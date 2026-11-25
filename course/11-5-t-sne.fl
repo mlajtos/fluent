@@ -47,10 +47,8 @@ poľ: { medze | ; jedno polenie intervalu šírok, pre všetky body naraz
   veľa: perplexita(podmienené(s)) > zvolená,
   stack((where(veľa, medze_0, s), where(veľa, s, medze_1)))
 },
-P: ${ ; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne perplexita
-  podm: podmienené(μ((poľ ⍣ 30)(stack((fill([m], 0.01), fill([m], 50)))), 0)),
-  $(podm + transpose(podm) ÷ (2 * m))
-},
+podm: podmienené(μ((poľ ⍣ 30)(stack((fill([m], 0.01), fill([m], 50)))), 0)),
+P: podm + transpose(podm) ÷ (2 * m),
 rovnaká: číslica (⊗ =) číslica,
 Grid(2)(
   Text("perplexita"), Scrubber(cieľ),
@@ -160,7 +158,7 @@ prvý: normalize(randn([144])),
 v1: (mocninová(kov) ⍣ 60)(prvý),
 bez: eye(144) - (v1 ⊗(*) v1), ; odčíta priemet na v₁, ako v 10.2
 v2: (mocninová(bez @ kov @ bez) ⍣ 60)(prvý),
-Z: ${ $(X @ transpose(stack((v1, v2)))) }, ; mapa z PCA, [m, 2]; ${ $… } ju drží spočítanú raz
+Z: X @ transpose(stack((v1, v2))), ; mapa z PCA, [m, 2]
 cudzíSused: { A | Σ(číslica_(argmin(štvorce(A) + (eye(m) * 1e9), -1)) ≠ číslica) },
 Grid(2)(
   Text("t-SNE"), Text("PCA"),

@@ -67,7 +67,7 @@ minimá: { λ | ; minimum ℓ(λ, ·) pre každé λ zo zoznamu, gradientovou me
 },
 λ: $0.5,
 cena: clamp(λ, 0, 4),
-dno: ${ $minimá([cena])_0 }, ; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne λ
+dno: minimá([cena])_0,
 Grid(2)(
   Text("cena λ"), Scrubber(λ, 0.01),
   Text("použitá cena"), cena,
@@ -78,7 +78,7 @@ Grid(2)(
 ),
 
 ; Sivé sú teraz vrstevnice ℓ(λ, x) a žltý bod je jej minimum. **Modrá** čiara sú minimá pre všetky ceny od 0 po 4.
-cesta: ${ $minimá((0 ... 40) ÷ 10) },
+cesta: minimá((0 ... 40) ÷ 10),
 canvas(436, 370) . figure((
   contour({ x | ℓ(cena)(x) - ℓ(cena)(dno) }, hladiny, faint, 1),
   contour(g, 0, ink, 2),

@@ -53,13 +53,13 @@ otoč: { A, i | ; Jacobiho rotácia: vynuluje prvok p, q každej matice z A, [m,
 },
 na3: { v | round(v * 1000) ÷ 1000 }, ; na tri desatinné miesta
 K2: gauss(body, body),
-otočená: ${ $(fold(0 ..< 90, otoč, stack((K2,)))_0) }, ; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne seed
+otočená: fold(0 ..< 90, otoč, stack((K2,)))_0,
 na3(otočená),
 
 ; Vlastné čísla Gramových matíc troch jadier na našich šiestich bodoch, od najväčšieho, na tri desatinné miesta:
 vlastné: { A | sort(Σ(fold(0 ..< 90, otoč, A) * E, -1) * -1) * -1 }, ; diagonály otočených matíc: [m, 6]
 K1: lineárne(body, body),
-tri: ${ $vlastné(stack((K1, štvorec(body, body), K2))) },
+tri: vlastné(stack((K1, štvorec(body, body), K2))),
 Grid(7)(
   Text("lineárne x·z"), unstack(na3(tri_0)),
   Text("štvorec (x·z)²"), unstack(na3(tri_1)),
@@ -82,7 +82,7 @@ Grid(7)(
 ; Konštanta 1 je tiež jadro, s φ(x) = 1. Z lineárneho jadra tak súčtom a súčinom vznikne polynomiálne jadro (1 + x·z)ᵈ. Gaussovské sa dá poskladať tiež: exp(−‖x − z‖² / (2·σ²)) je súčin exp(−‖x‖² / (2·σ²)) · exp(x·z / σ²) · exp(−‖z‖² / (2·σ²)), teda exp z násobku lineárneho jadra, z oboch strán vynásobené funkciou f.
 
 ; Najmenšie a najväčšie vlastné číslo Gramovej matice piatich zložených jadier; K₁ je lineárne a K₂ gaussovské z predošlej tabuľky.
-zložené: ${ $na3(vlastné(stack((3 * K1, K1 + K2, K1 * K2, (1 + K1)^2, exp(K1 ÷ 2))))) }, ; [5, 6]
+zložené: na3(vlastné(stack((3 * K1, K1 + K2, K1 * K2, (1 + K1)^2, exp(K1 ÷ 2))))), ; [5, 6]
 Grid(3)(
   Text("jadro"), Text("najmenšie vlastné číslo"), Text("najväčšie"),
   Text("3 · K₁"), zložené_0_5, zložené_0_0,
@@ -104,7 +104,7 @@ Grid(3)(
 ; Vlastné čísla Gramovej matice tejto funkcie na tých istých šiestich bodoch; pod nimi pre porovnanie gaussovské jadro.
 vzdialenosť: { a, b | Σ((unsqueeze(a, -2) - b)^2, -1) * -1 }, ; −‖x − z‖²
 N: vzdialenosť(body, body),
-nejadro: ${ $vlastné(stack((N, K2))) },
+nejadro: vlastné(stack((N, K2))),
 Grid(7)(
   Text("−‖x − z‖²"), unstack(na3(nejadro_0)),
   Text("gaussovské"), unstack(na3(nejadro_1)),

@@ -42,7 +42,7 @@ spočítaj: { m |
   náhodné: (rand([200, m]), rand([200, m])),
   stack((m, 2^m, m + 1, m * (m + 1) ÷ 2 + 1, max(Σ(polrovinami(náhodné), -1)), Σ(obdĺžnikmi(naKružnici(m))) ⌈ max(Σ(obdĺžnikmi(náhodné), -1))))
 },
-počty: ${ $concat(([[1], [2], [2], [2], [2], [2]], transpose(2 ... 8 ' spočítaj)), 1) }, ; [6, 8]; jeden bod vie každá množina hypotéz označiť oboma spôsobmi; ${ $… } drží hodnotu spočítanú raz
+počty: concat(([[1], [2], [2], [2], [2], [2]], transpose(2 ... 8 ' spočítaj)), 1), ; [6, 8]; jeden bod vie každá množina hypotéz označiť oboma spôsobmi
 Grid(9)(
   Text("bodov m"), unstack(počty_0),
   Text("všetkých označení, 2ᵐ"), unstack(počty_1),
@@ -139,7 +139,7 @@ canvas(480, 300) . figure((
 bodov: $7,
 m: clamp(round(bodov), 3, 9),
 S: (rand([1, m]), rand([1, m])),
-vie: ${ $(obdĺžnikmi(S) ⍴ [2, -1]) }, ; [2, 2ᵐ⁻¹]: riadok je trieda posledného bodu, stĺpec označenie ostatných
+vie: obdĺžnikmi(S) ⍴ [2, -1], ; [2, 2ᵐ⁻¹]: riadok je trieda posledného bodu, stĺpec označenie ostatných
 Grid(3)(
   Text("bodov m"), Scrubber(bodov), Text("strop"),
   Text("|Π(S)|: označenia S"), Σ(vie), J_m_4,

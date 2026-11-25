@@ -91,7 +91,7 @@ Grid(2)(
 ; Počet chýb v každom poradí, na týchto príkladoch a v priemere cez 200 iných losovaní:
 chýb: { x, θ | Σ(konzistentný(x, x ≥ θ)_1, -1) }, ; počet chýb na postupnosti x, keď je cieľom prah θ
 sady: rand([200, T]),
-priemery: ${ $stack((μ(chýb(sady, c)), μ(chýb(sort(sady), c)), μ(chýb(-sort(-sady), c)))) }, ; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne cieľ alebo seed
+priemery: stack((μ(chýb(sady, c)), μ(chýb(sort(sady), c)), μ(chýb(-sort(-sady), c)))),
 Grid(3)(
   Text("poradie"), Text("chýb M"), Text("priemer z 200"),
   Text("ako prišli"), chýb(x, c), naTri(priemery_0),
@@ -126,7 +126,7 @@ Grid(2)(
 
 ; Počet chýb podľa toho, kde je cieľ: **červená** proti protivníkovi, **modrá** priemer cez 200 náhodných postupností.
 protiProtivníkovi: stack(unstack(prahy) ' { θ | chýb(odProtivníka(θ), θ) }), ; [21]
-naNáhodných: ${ $stack(unstack(prahy) ' { θ | μ(chýb(sady, θ)) }) }, ; [21]
+naNáhodných: stack(unstack(prahy) ' { θ | μ(chýb(sady, θ)) }), ; [21]
 canvas(480, 240) . figure((
   mark(line, red, 2, prahy, protiProtivníkovi),
   mark(line, blue, 2, prahy, naNáhodných),

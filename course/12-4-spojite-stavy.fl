@@ -54,7 +54,7 @@ rieš: { k | ; value iteration na mriežke k × k: hodnoty buniek, sila v každe
 },
 dielov: $9,
 k: clamp(round(dielov), 3, 25),
-riešenie: ${ rieš(k) }, ; spočítané raz, kým sa nepohne k alebo seed
+riešenie: rieš(k),
 na2: { x | round(x * 100) ÷ 100 },
 Grid(3)(
   Text("dielov na osi k"), Scrubber(dielov), k,
@@ -98,7 +98,7 @@ canvas(480, 220) . figure((
 
 ; Štyri mriežky: počet buniek, šírka bunky, výnos jazdy a ako ďaleko od cieľa vozík po 120 krokoch je.
 skúšané: [5, 9, 15, 21],
-výsledky: ${ $stack(unstack(skúšané) ' { k | c: rieš(k)_2, stack((k*k, 2 ÷ k, výnos(c), abs(c_T_0))) }) }, ; [4, 4]
+výsledky: stack(unstack(skúšané) ' { k | c: rieš(k)_2, stack((k*k, 2 ÷ k, výnos(c), abs(c_T_0))) }), ; [4, 4]
 Grid(5)(
   Text("dielov na osi k"), unstack(skúšané),
   Text("buniek"), unstack(transpose(výsledky)_0),

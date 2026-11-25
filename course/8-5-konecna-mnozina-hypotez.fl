@@ -55,7 +55,7 @@ canvas(480, 300) . figure((
 ; ```
 
 ; 2000 trénovacích množín veľkosti m. Pre každú hypotézu podiel množín, s ktorými ostala konzistentná, **modré** body, a (1 − error(h))ᵐ, biela čiara. Sivá čiara je (1 − ε)ᵐ. Zvislá os je logaritmická; podiel pod 1/2000 sa zmerať nedá a také body ležia na dne.
-množiny: ${ $konzistentné(zD([2000, m])) }, ; [2000, 21]; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne m, D alebo seed
+množiny: konzistentné(zD([2000, m])), ; [2000, 21]
 dno: 0.0003,
 canvas(480, 240) . figure((
   mark(line, faint, 1, [0, 1], 1 - ε ^ m ⌈ dno * [1, 1]),
@@ -84,7 +84,7 @@ Grid(2)(
 ; To isté pre rôzne m: zmerané **modré** body a štyri odhady, od tesného **zeleného** po **červený** |H| · e^(−ε·m). Zvislá os je zase logaritmická.
 počty: [5, 10, 20, 30, 40, 60, 80, 120],
 platné: (0 ..< 120) < unsqueeze(unsqueeze(počty, 1), 1), ; [8, 1, 120]: prvých m príkladov z každých 120
-zmerané: ${ $μ(max(konzistentné(where(platné, zD([8, 2000, 120]), cieľ)) * zlé, -1), -1) }, ; [8]; nepočítaný príklad leží na prahu cieľa a nevylúči nič
+zmerané: μ(max(konzistentné(where(platné, zD([8, 2000, 120]), cieľ)) * zlé, -1), -1), ; [8]; nepočítaný príklad leží na prahu cieľa a nevylúči nič
 osM: linspace([5, 120], 116),
 čiara: { farba, odhad | mark(line, farba, 1.5, mask(osM, odhad > dno), mask(odhad, odhad > dno)) }, ; odhad len tam, kde je nad dnom obrázka
 canvas(480, 280) . figure((

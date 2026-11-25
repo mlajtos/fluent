@@ -136,7 +136,7 @@ canvas(480, 320) . figure((
 ; To je odhad z 8.4, a s ním aj tá istá vzorková zložitosť m ≥ 4/ε · ln(4/δ). O D sme nepredpokladali nič.
 
 ; 2000 trénovacích množín veľkosti m, každá so svojím R′:
-množiny: ${ $tesný(ľudia([2000, m])) }, ; [4, 2000]; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne m alebo seed
+množiny: tesný(ľudia([2000, m])), ; [4, 2000]
 chyby: chyba(množiny), ; [2000]
 všetky: trafil(množiny), ; [2000]
 Grid(2)(

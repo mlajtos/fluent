@@ -66,8 +66,8 @@ canvas(480, 480)
 ; 1000 náhodných štvoríc a 1000 náhodných pätíc bodov:
 štvorice: (rand([1000, 4]), rand([1000, 4])),
 pätice: (rand([1000, 5]), rand([1000, 5])),
-vieŠtyri: ${ $Σ(obdĺžnikmi(štvorice)_0, -1) }, ; [1000]: koľko označení každej štvorice vedia obdĺžniky; ${ $… } drží hodnotu spočítanú raz
-viePäť: ${ $Σ(obdĺžnikmi(pätice)_0, -1) },
+vieŠtyri: Σ(obdĺžnikmi(štvorice)_0, -1), ; [1000]: koľko označení každej štvorice vedia obdĺžniky
+viePäť: Σ(obdĺžnikmi(pätice)_0, -1),
 Grid(3)(
   Text(""), Text("štvorice"), Text("pätice"),
   Text("všetkých označení"), 16, 32,
@@ -147,8 +147,8 @@ canvas(480, 2^n ÷ 4 * 120)
 
 ; To isté na 1000 náhodných trojiciach a 1000 náhodných štvoriciach:
 trojice: (rand([1000, 3]), rand([1000, 3])),
-polTri: ${ $Σ(polrovinami(trojice)_0, -1) }, ; [1000]
-polŠtyri: ${ $Σ(polrovinami(štvorice)_0, -1) },
+polTri: Σ(polrovinami(trojice)_0, -1), ; [1000]
+polŠtyri: Σ(polrovinami(štvorice)_0, -1),
 Grid(3)(
   Text(""), Text("trojice"), Text("štvorice"),
   Text("všetkých označení"), 8, 16,

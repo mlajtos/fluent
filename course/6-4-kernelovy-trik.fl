@@ -78,7 +78,7 @@ uč: { K | fold(0 ..< 200, { α, i | ; krok z 6.3, v ktorom je namiesto xᵢ·x�
 posun: { K, α | max(hore(K, α)) + min(dole(K, α)) ÷ 2 },
 na4: { v | round(v * 10000) ÷ 10000 }, ; na štyri desatinné miesta
 K2: štvorec(body, body),
-α2: ${ $uč(K2) }, ; ${ $… } drží hodnotu spočítanú raz
+α2: uč(K2),
 b2: posun(K2, α2),
 w2: α2 * y @ φ(body),
 Grid(2)(
@@ -116,7 +116,7 @@ obrázok(rozhodni(štvorec, α2, b2), α2),
 použitá: clamp(šírka, 0.2, 1.5),
 gauss: { a, b | exp(Σ((unsqueeze(a, -2) - b)^2, -1) ÷ (-2 * použitá^2)) },
 Kg: gauss(body, body),
-αg: ${ $uč(Kg) }, ; spočíta sa znova, keď sa pohne σ
+αg: uč(Kg), ; spočíta sa znova, keď sa pohne σ
 bg: posun(Kg, αg),
 Grid(2)(
   Text("šírka σ"), Scrubber(šírka, 0.01),

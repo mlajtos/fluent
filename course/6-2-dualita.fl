@@ -134,7 +134,7 @@ rovina: stack(meshgrid(osi, osi), -1) ⍴ [-1, 2],
 cieľ: Σ((rovina - [2, 1.5])^2, -1),
 podmienka: Σ(rovina^2, -1) - 1,
 multiplikátory: (0 ... 80) ÷ 20, ; od 0 po 4 po 0.05
-L2: ${ $min(cieľ + (unsqueeze(multiplikátory, 1) * podmienka), 1) }, ; ${ $… } drží hodnotu spočítanú raz
+L2: min(cieľ + (unsqueeze(multiplikátory, 1) * podmienka), 1),
 Grid(2)(
   Text("primárna: najmenšie f(x) na kruhu"), min(where(podmienka < 1e-6, cieľ, 1e30)),
   Text("duálna: najväčšie L(λ)"), max(L2),

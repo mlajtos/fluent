@@ -74,7 +74,7 @@ Grid(2)(
 ; Ťahaj log₁₀ λ od -5 po 1: od takmer žiadnej pokuty po takú, že z polynómu ostane skoro konštanta.
 mocnina: $(-2),
 λ: 10^clamp(mocnina, -5, 1),
-θ: ${ $ridge(x, y, λ ⍴ [1]) }, ; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne λ
+θ: ridge(x, y, λ ⍴ [1]),
 Grid(2)(
   Text("log₁₀ λ"), Scrubber(mocnina, 0.1),
   Text("λ"), λ,
@@ -104,7 +104,7 @@ meraj: { m | ; [OTrCh, OTeCh] pre λ = 10^m
   naučené: ridge(T_0, T_1, 10^m),
   [μ((h(naučené, T_0) - T_1)^2), μ(Err(naOsi(naučené)))]
 },
-podľaλ: ${ $transpose(mocniny ' meraj) }, ; [2, 13]
+podľaλ: transpose(mocniny ' meraj), ; [2, 13]
 plot(mocniny, (podľaλ_1, podľaλ_0), ("OTeCh", "OTrCh"), ("log₁₀ λ", "chyba"), ({ m | m }, log10)),
 
 ; Najmenšia OTeCh a λ, pri ktorej je:
@@ -120,7 +120,7 @@ Grid(2)(
 
 ; Osem váh pre dvanásť bytov z prvého obrázka, každá čiara jedna váha. S rastúcou λ sa váhy zbiehajú k nule, nie každá najkratšou cestou.
 jemné: linspace([-3, 1], 25),
-cesty: ${ $ridge(x, y, 10^jemné) }, ; [9, 25]
+cesty: ridge(x, y, 10^jemné), ; [9, 25]
 canvas(480, 240) . figure(
   unstack(cesty_(1 ... 8)) ' { váha | mark(line, blue, 1.5, jemné, váha) },
   "log₁₀ λ", "váha"),

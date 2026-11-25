@@ -22,7 +22,7 @@ A: podmienky(body, y),
 J: { z | μ(log(1 + exp(-(A @ z)))) },
 dĺžka: { z | norm(z_[0, 1]) },
 odstup: { z, x | min(podmienky(x, y) @ z) ÷ dĺžka(z) }, ; najmenší geometrický odstup, ako v 5.1
-cesta: ${ $logistická(body) }, ; ${ $… } drží hodnotu spočítanú raz
+cesta: logistická(body),
 kroky: $20,
 k: clamp(round(kroky), 1, 150),
 Grid(2)(
@@ -48,7 +48,7 @@ nauč: { x, y | ; riešenie úlohy z 5.2 prejdením kandidátov: z = (w₁, w₂
   prípustný: min(Z @ transpose(P), 1) > 0.9999,
   Z_argmin(where(prípustný, Σ(slice(Z, [0, 0], [-1, 2])^2, -1), 1e30))
 },
-z: ${ $nauč(body, y) },
+z: nauč(body, y),
 farby: stack((blue, orange))_(y + 1 ÷ 2),
 skóre: { z | { x | Σ(x * z_[0, 1], -1) + z_2 } }, ; w·x + b pre každý riadok x
 príprava: ("príprava, 10 h", [0, 5]),
@@ -68,7 +68,7 @@ canvas(426, 400) . figure((
 ; Na dátach, ktoré sa dajú rozdeliť, krížová entropia minimum nemá. Keď hranica delí triedy bez chyby, sú všetky funkčné odstupy kladné; dvojnásobné w a b ich zdvojnásobia a každá chyba log(1 + e⁻ᵐ) klesne. Hranica sa pritom nepohne.
 
 ; **Modrá** je odstup hranice logistickej regresie po každom kroku, **žltá** čiara najväčší odstup. Bod je zvolený krok.
-odstupy: ${ $(min(cesta @ transpose(A), 1) ÷ norm(slice(cesta, [0, 0], [-1, 2]), -1)) }, ; [151]
+odstupy: min(cesta @ transpose(A), 1) ÷ norm(slice(cesta, [0, 0], [-1, 2]), -1), ; [151]
 canvas(480, 240) . figure((
   mark(line, yellow, 1.5, [1, 150], [1, 1] * odstup(z, body)),
   mark(line, blue, 2, 1 ... 150, slice(odstupy, [1])),
@@ -93,13 +93,13 @@ Grid(7)(
 ; Koľkým najbližším študentom pohnúť a o koľko ho posunúť k hranici; záporné číslo ho vzdiali. Ťahaj oboje.
 ktorý: $12,
 bližšie: $0.5,
-blízkosť: ${ $argsort(A @ z) },
+blízkosť: argsort(A @ z),
 j: blízkosť_clamp(round(ktorý), 0, 29),
 vzdialenosť: (A @ z)_j ÷ dĺžka(z), ; študenta j od hranice
 o: clamp(bližšie, -1, vzdialenosť),
 posunuté: body + (unsqueeze((0 ..< 30) = j, 1) * (o * (-y_j) * z_[0, 1] ÷ dĺžka(z))),
-zPo: ${ $nauč(posunuté, y) },
-cestaPo: ${ $logistická(posunuté) },
+zPo: nauč(posunuté, y),
+cestaPo: logistická(posunuté),
 otočenie: { z, z2 | abs(atan2(z2_1, z2_0) - atan2(z_1, z_0)) * 180 ÷ π },
 Grid(3)(
   Text("posunutý: koľký najbližší k hranici"), Scrubber(ktorý), Text(""),

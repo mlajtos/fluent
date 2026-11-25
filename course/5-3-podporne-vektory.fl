@@ -27,7 +27,7 @@ nauč: { x, y | ; kandidáti z 5.2 pre hocijaké body: vráti najlepšie prípus
 },
 odstup: { z | 1 ÷ norm(z_[0, 1]) },
 A: podmienky(body, y),
-z: ${ $nauč(body, y) }, ; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne seed
+z: nauč(body, y),
 tesné: A @ z < 1.0001,
 Grid(2)(
   Text("iná vzorka dát: seed"), Scrubber(seed, 1),
@@ -60,11 +60,11 @@ canvas(426, 400) . figure((
 ; Jedného študenta z dát vynecháme a hranicu naučíme znova, z ostatných 29. Študenti sú tu zoradení podľa vzdialenosti od hranice: 0 je najbližší.
 
 ; Koľký najbližší študent sa vynechá, od 0 po 29. Ťahaj ho.
-blízkosť: ${ $argsort(A @ z) }, ; čísla študentov od najbližšieho k hranici
+blízkosť: argsort(A @ z), ; čísla študentov od najbližšieho k hranici
 koľký: $3,
 k: blízkosť_clamp(round(koľký), 0, 29),
 ostatní: mask(0 ..< 30, (0 ..< 30) ≠ k),
-zBez: ${ $nauč(body_ostatní, y_ostatní) },
+zBez: nauč(body_ostatní, y_ostatní),
 otočenie: { z, z2 | abs(atan2(z2_1, z2_0) - atan2(z_1, z_0)) * 180 ÷ π },
 Grid(2)(
   Text("vynechaný: koľký najbližší k hranici"), Scrubber(koľký),
@@ -91,8 +91,8 @@ canvas(426, 400) . figure((
 ; Hranica naučená z rôznych častí dát:
 podporné: mask(0 ..< 30, tesné),
 nepodporné: mask(0 ..< 30, 1 - tesné),
-zPodporné: ${ $nauč(body_podporné, y_podporné) },
-zNepodporné: ${ $nauč(body_nepodporné, y_nepodporné) },
+zPodporné: nauč(body_podporné, y_podporné),
+zNepodporné: nauč(body_nepodporné, y_nepodporné),
 Grid(5)(
   Text("naučená z"), Text("w₁"), Text("w₂"), Text("b"), Text("odstup"),
   Text("všetkých 30 študentov"), unstack(z), odstup(z),
@@ -113,7 +113,7 @@ vzdialenosť: (A @ z)_j * odstup(z), ; študenta j od hranice
 o: clamp(bližšie, -1, vzdialenosť),
 kHranici: (-y_j) * z_[0, 1] * odstup(z), ; krok dĺžky 1 smerom k hranici
 posunuté: body + (unsqueeze((0 ..< 30) = j, 1) * (o * kHranici)),
-zPo: ${ $nauč(posunuté, y) },
+zPo: nauč(posunuté, y),
 Grid(2)(
   Text("posunutý: koľký najbližší k hranici"), Scrubber(ktorý),
   Text("o koľko bližšie k hranici"), Scrubber(bližšie, 0.01),

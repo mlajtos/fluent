@@ -41,7 +41,7 @@ Grid(4)(
 α: $1,
 krok: $60,
 k: clamp(round(krok), 0, 60),
-cesta: ${ $stack(ListScan(unstack(0 ..< 60), { θ, i | θ - (clamp(α, 0.1, 20) * (∇J)(θ)) }, [0, 0, 0])) }, ; [61, 3], spočítaná raz na každé α
+cesta: stack(ListScan(unstack(0 ..< 60), { θ, i | θ - (clamp(α, 0.1, 20) * (∇J)(θ)) }, [0, 0, 0])), ; [61, 3], spočítaná raz na každé α
 správne: { θ | Σ((X @ θ ≥ 0) = trieda) },
 Grid(2)(
   Text("dĺžka kroku α"), Scrubber(α, 0.1),
@@ -93,7 +93,7 @@ rohy: [[-1, -1], [1, 1], [-1, 1], [1, -1]],
 štyri: randn([4, 20, 2]) * 0.4 + unsqueeze(rohy, 1) ⍴ [80, 2],
 X4: concat((fill([80, 1], 1), štyri), 1),
 J4: { θ | z: X4 @ θ, -μ(trieda * log(g(z)) + (1 - trieda * log(g(-z)))) },
-θ4: ${ $fold(0 ..< 60, { θ, i | θ - (∇J4)(θ) }, [0, 0, 0]) },
+θ4: fold(0 ..< 60, { θ, i | θ - (∇J4)(θ) }, [0, 0, 0]),
 canvas(480, 340) . figure((
   contour(h(θ4), 0.5, ink, 2),
   mark(dots, paleta_trieda, 6, transpose(štyri)_0, transpose(štyri)_1),

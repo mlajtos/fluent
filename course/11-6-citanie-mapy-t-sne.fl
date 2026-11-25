@@ -27,10 +27,8 @@ poľ: { medze | ; jedno polenie intervalu šírok, pre všetky body a všetky tr
   veľa: perplexita(podmienené(s)) > unsqueeze(perplexity, -1),
   stack((where(veľa, medze_0, s), where(veľa, s, medze_1)))
 },
-P: ${ ; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne seed
-  podm: podmienené(μ((poľ ⍣ 30)(stack((fill([3, n], 0.01), fill([3, n], 50)))), 0)),
-  $(podm + permute(podm, [0, 2, 1]) ÷ (2 * n))
-},
+podm: podmienené(μ((poľ ⍣ 30)(stack((fill([3, n], 0.01), fill([3, n], 50)))), 0)),
+P: podm + permute(podm, [0, 2, 1]) ÷ (2 * n),
 Grid(3)(
   Text("perplexita 3"), Text("perplexita 10"), Text("perplexita 40"),
   P_0, P_1, P_2,

@@ -74,7 +74,7 @@ skús: { x, y | ; x, y: [vzoriek, 40]; päť čísel pre každý stupeň a vzork
     ))
   })
 },
-moje: ${ $transpose(skús(byty_0, byty_1) ⍴ [7, 5]) }, ; [5, 7]; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne seed
+moje: transpose(skús(byty_0, byty_1) ⍴ [7, 5]), ; [5, 7]
 plot(stupne, (moje_3, moje_1, moje_0), ("vo svete", "validačná", "trénovacia"), ("stupeň d", "chyba"), ({ d | d }, log10)),
 
 ; Víťaz podľa validačnej chyby, podľa trénovacej, a ten, koho by sme vybrali, keby sme svet videli. Tretí stĺpec je krok 3: chyba výslednej hypotézy toho stupňa, naučenej zo všetkých 40 bytov.
@@ -99,7 +99,7 @@ plot(stupne, (moje_1, moje_2, moje_3), ("holdout", "4-fold", "vo svete"), ("stup
 
 ; Priemerná chyba výslednej hypotézy vo svete podľa toho, čím sa vyberal stupeň:
 mnohé: vzorka([200, 40]),
-všetky: ${ $permute(skús(mnohé_0, mnohé_1), [1, 0, 2]) }, ; [5, 7, 200]
+všetky: permute(skús(mnohé_0, mnohé_1), [1, 0, 2]), ; [5, 7, 200]
 svet: transpose(všetky_4), ; [200, 7]
 vybraná: { odhad | μ(Σ(oneHot(argmin(odhad, 0), 7) * svet, -1)) },
 Grid(2)(

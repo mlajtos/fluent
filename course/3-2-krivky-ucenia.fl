@@ -42,8 +42,8 @@ Grid(2)(Text("stupeň d"), Scrubber(stupeň)),
 
 ; **Červená** je OTeCh, **modrá** OTrCh, **žltá** výchylka. Os t je logaritmická.
 počty: [12, 18, 24, 36, 48, 72, 96],
-podľaT: ${ $transpose(počty ' { t | meraj(d, t) }) }, ; [2, 7]; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne d
-strop: ${ $výchylka(d) },
+podľaT: transpose(počty ' { t | meraj(d, t) }), ; [2, 7]
+strop: výchylka(d),
 canvas(480, 300) . figure((
   mark(line, yellow, 1.5, počty, počty * 0 + strop),
   mark(line, red, 2, počty, podľaT_1),
@@ -68,8 +68,8 @@ Grid(8)(
 ; Veľkosť trénovacej množiny, od 12 po 60. Ťahaj ju.
 t: $20,
 stupne: 0 ... 5,
-podľaD: ${ $transpose(stupne ' { d | meraj(d, clamp(round(t), 12, 60)) }) }, ; [2, 6]
-výchylky: ${ $(stupne ' výchylka) },
+podľaD: transpose(stupne ' { d | meraj(d, clamp(round(t), 12, 60)) }), ; [2, 6]
+výchylky: stupne ' výchylka,
 Grid(2)(Text("t: príkladov v trénovacej množine"), Scrubber(t)),
 
 ; Štyri krivky z obrázka 2 v poznámkach. Os chyby je logaritmická.

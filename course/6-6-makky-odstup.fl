@@ -49,7 +49,7 @@ uč: { C | fold(0 ..< 200, { α, i | ; krok z 6.3 so stropom: αᵢ ostáva medz
 }, fill([30], 0)) },
 mocnina: $0,
 C: 10^clamp(mocnina, -1.5, 1),
-α: ${ $uč(C) }, ; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne C
+α: uč(C),
 w: α * y @ body,
 b: max(hore(α, C)) + min(dole(α, C)) ÷ 2,
 ξ: 1 - (y * (body @ w + b)) ⌈ 0,

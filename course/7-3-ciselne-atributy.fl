@@ -118,7 +118,7 @@ pestuj: { x, y | ; úrovne stromu: [úroveň, (atribút, prah, podiel triedy 1),
   },
   stack(drop(ListScan(unstack(0 ... D), rozdeľ, (0, 0, 0, y * 0)), 1) ' { u | stack((u_0, u_1, u_2)) })
 },
-strom: ${ $pestuj(x, y) }, ; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne seed
+strom: pestuj(x, y),
 atribúty: ("príprava", "cvičenia"),
 vrchol: { l, j |
   jehoPrah: strom_l_1_j,
@@ -172,7 +172,7 @@ canvas(480, 340) . figure((
 
 ; Chyby podľa hĺbky: **modrá** trénovacia, **červená** na nových príkladoch. Žltý bod je hĺbka zvolená vyššie.
 hĺbky: 0 ... D,
-chyby: ${ $transpose(stack(unstack(hĺbky) ' { d | stack((chyba(T, d), chyba(nové, d))) })) }, ; [2, 9]
+chyby: transpose(stack(unstack(hĺbky) ' { d | stack((chyba(T, d), chyba(nové, d))) })), ; [2, 9]
 canvas(480, 240) . figure((
   mark(line, blue, 2, hĺbky, chyby_0),
   mark(line, red, 2, hĺbky, chyby_1),

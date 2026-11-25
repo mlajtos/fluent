@@ -82,7 +82,7 @@ u: A_(poradia_0_raz),
 v: A_(poradia_1_raz),
 t: A_(poradia_2_raz),
 objem: Σ(u * (v vektorovo t), -1, 1), ; nula, keď sa roviny nepretnú v bode
-trojice: ${ $((v vektorovo t) + (t vektorovo u) + (u vektorovo v) ÷ objem) }, ; [4060, 3]; ${ $… } drží hodnotu spočítanú raz
+trojice: (v vektorovo t) + (t vektorovo u) + (u vektorovo v) ÷ objem, ; [4060, 3]
 prípustné: { Z | min(Z @ transpose(A), 1) > (1 - (norm(Z, -1) * 1e-5)) }, ; s rezervou na zaokrúhľovanie
 Grid(2)(
   Text("trojíc"), #trojice,
@@ -102,9 +102,9 @@ Grid(2)(
 ),
 
 ; Prípustní kandidáti zoradení podľa cieľa. Riešením úlohy je prvý.
-Z: ${ $concat((trojice, dvojice)) },
+Z: concat((trojice, dvojice)),
 ciele: Σ(slice(Z, [0, 0], [-1, 2])^2, -1) ÷ 2,
-poradie: ${ $argsort(where(prípustné(Z), ciele, 1e30)) },
+poradie: argsort(where(prípustné(Z), ciele, 1e30)),
 prví: poradie_[0, 1, 2],
 z: Z_(poradie_0),
 Grid(4)(

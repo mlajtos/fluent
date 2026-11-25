@@ -65,7 +65,11 @@ optimizer take any listed cell, and run again every value made from it".
 arrives. What it defines from cells follows them; what it writes or makes happens then,
 once – a `⟳` it starts starts at the run. The program does not run again when something
 it read changes; an edit runs it again. Its value is the IDE's live 0. Test: "a program
-runs once, and what it shows of a variable follows it".
+runs once, and what it shows of a variable follows it". Its lines run one after another,
+and to the engine each is an instant of its own: what a line worked out is computed once,
+where a later line first reads it, and stands for every line and every step after. Test:
+"a value a line of a program worked out is worked out once, for every later line that
+reads it".
 
 **The IDE shows a sample** of each live value, taken after an occurrence, at most once a
 display frame.

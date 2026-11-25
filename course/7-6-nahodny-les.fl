@@ -63,7 +63,7 @@ hlasy: { les, body, d | ; body: [m, 2]; trieda, ktorú bodu dá každý strom or
   j: fold(0 ..< d, { j, l | u: les_l, 2*j + (where(vyber(u_0, j), po_1, po_0) > vyber(u_1, j)) }, po_0 + Σ(les_0_0, -1, 1) * 0),
   vyber(les_d_2, j) > 0.5
 },
-sám: ${ $pestuj(fill([1, n], 1), 0) }, ; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne seed
+sám: pestuj(fill([1, n], 1), 0),
 G: 64,
 stredBunky: (0 ..< G) + 0.5 * 5 ÷ G,
 mriežka: stack((flat(fill([G, G], 1) * stredBunky), flat(fill([G, G], 1) * unsqueeze(stredBunky, 1))), 1), ; [G·G, 2]: stredy štvorčekov roviny
@@ -84,7 +84,7 @@ obrázok(hlasy(sám, mriežka, D)_0),
 ; Koľko stromov hlasuje, od 1 po 25. Ťahaj to. Chyba je na 4000 nových študentoch.
 B: 25,
 váhy: Σ(oneHot(floor(rand([B, n]) * n), n), 1), ; [strom, študent]: koľkokrát je vo vzorke stromu
-bagging: ${ $pestuj(váhy, 0) },
+bagging: pestuj(váhy, 0),
 nové: svet(4000),
 chyba: { triedy, S | μ(triedy ≠ S_1, -1) },
 väčšina: { h, b | μ(h_(0 ..< b), 0) > 0.5 },
@@ -105,7 +105,7 @@ obrázok(μ(hlasy(bagging, mriežka, D)_(0 ..< b), 0)),
 ; Bootstrapové stromy sa na seba stále podobajú: všetky hľadajú najlepší test v tých istých dátach a blízko koreňa nájdu skoro to isté. Náhodný les ich odlíši viac. Každý vrchol si najprv vylosuje, ktoré atribúty smie skúsiť, a najlepší test hľadá len medzi nimi. Tu sú atribúty dva a vrchol si losuje jeden.
 
 ; Hlasy náhodného lesa, pre ten istý počet stromov:
-les: ${ $pestuj(váhy, 1) },
+les: pestuj(váhy, 1),
 obrázok(μ(hlasy(les, mriežka, D)_(0 ..< b), 0)),
 
 ; Chyby na nových študentoch. Prvý stĺpec je priemer chýb jednotlivých stromov, druhý chyba ich spoločného hlasovania.

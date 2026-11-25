@@ -59,7 +59,7 @@ uč: { stavy | ; šesťdesiat kôl na vzorke stavov: θ po každom z nich, [61, 
   },
   stack(ListScan(unstack(0 ..< 60), kolo, fill([6], 0)))
 },
-priebeh: ${ $uč(stavy) }, ; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne vzorka
+priebeh: uč(stavy),
 na2: { x | round(x * 100) ÷ 100 },
 Grid(7)(
   Text("po kolách"), Text("1"), Text("x"), Text("v"), Text("x²"), Text("x·v"), Text("v²"),
@@ -84,7 +84,7 @@ kCieľu: $jazda({ s | -sign(s_0) }),
 koľko: $60,
 kôl: clamp(round(koľko), 0, 60),
 θ: priebeh_kôl,
-cesta: ${ $jazda(podľa(θ)) },
+cesta: jazda(podľa(θ)),
 Grid(3)(
   Text("počet kôl"), Scrubber(koľko), kôl,
   Text("výnos jazdy podľa V"), na2(výnos(cesta)), Text(""),
@@ -128,7 +128,7 @@ canvas(480, 220) . figure((
 
 ; Výnos jazdy, ktorú riadi V po 1, 2, 5, 20 a 60 kolách:
 vybrané: [1, 2, 5, 20, 60],
-poKolách: ${ $(vybrané ' { q | výnos(jazda(podľa(priebeh_q))) }) },
+poKolách: vybrané ' { q | výnos(jazda(podľa(priebeh_q))) },
 Grid(6)(
   Text("po kolách"), unstack(vybrané),
   Text("výnos jazdy"), unstack(na2(poKolách)),
@@ -141,7 +141,7 @@ Grid(6)(
 
 ; Štyri veľkosti vzorky: výnos jazdy po 60 kolách a ako ďaleko od cieľa vozík na konci je.
 veľkosti: [10, 30, 100, 300],
-skúšky: ${ $stack(unstack(veľkosti) ' { m | c: jazda(podľa(uč(rand([m, 2]) * 2 - 1)_60)), stack((výnos(c), abs(c_T_0))) }) }, ; [4, 2]
+skúšky: stack(unstack(veľkosti) ' { m | c: jazda(podľa(uč(rand([m, 2]) * 2 - 1)_60)), stack((výnos(c), abs(c_T_0))) }), ; [4, 2]
 Grid(5)(
   Text("stavov vo vzorke m"), unstack(veľkosti),
   Text("výnos jazdy"), unstack(na2(transpose(skúšky)_0)),

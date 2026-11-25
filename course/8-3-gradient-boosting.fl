@@ -102,7 +102,7 @@ počet: $10,
 rýchlosť: $0.3,
 M: clamp(round(počet), 0, najviac),
 ν: clamp(rýchlosť, 0.05, 1),
-stromy: ${ $boost(rezíduá, ν) }, ; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne ν alebo seed
+stromy: boost(rezíduá, ν),
 Grid(2)(
   Text("stromov M"), Scrubber(počet),
   Text("rýchlosť učenia ν"), Scrubber(rýchlosť, 0.01),
@@ -142,8 +142,8 @@ chyby: { ν | ; [2, 100]: trénovacia chyba a chyba vo svete po každom strome
   s: boost(rezíduá, ν),
   stack((μ((F0 + (doteraz @ odpovede(s, x)) - y)^2, -1), Err(F0 + (doteraz @ odpovede(s, os)))))
 },
-rýchlo: ${ $chyby(1) },
-pomaly: ${ $chyby(0.1) },
+rýchlo: chyby(1),
+pomaly: chyby(0.1),
 koľké: 1 ... najviac,
 canvas(480, 260) . figure((
   mark(line, faint, 1, [1, najviac], [šum^2, šum^2]),

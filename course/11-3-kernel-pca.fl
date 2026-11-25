@@ -55,7 +55,7 @@ súradnice: { K | ; [2, n]: z₁ a z₂ každého bodu
   E: vlastné(A),
   E * √(Σ(E * (E @ A), -1, 1))
 },
-Z: ${ $súradnice(K) }, ; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne σ
+Z: súradnice(K),
 canvas(400, 380) . figure((mark(dots, paleta_prstenec, 5, Z_0, Z_1),), "z₁", "z₂"),
 
 ; Súradnica z₁ každého bodu, hlúčik dole a prstenec hore, a medzera medzi nimi:
@@ -75,12 +75,12 @@ Grid(1)(
 ; Súradnica nového bodu x sa počíta ako v 11.2, len zo skalárnych súčinov sú hodnoty jadra: z₁(x) = Σᵢ aᵢ·k̃ᵢ, kde a = e₁ ÷ √κ₁ a k̃ᵢ je K(x, xᵢ) po centrovaní. Dá sa teda spočítať v každom bode roviny.
 
 ; Vrstevnice z₁(x) v pôvodnej rovine. **Biela** je hladina uprostred medzery, sivé sú hladiny o 0.2 nižšie a o 0.2 a 0.4 vyššie.
-váhy: ${ $(Z_0 ÷ Σ(Z_0^2)) }, ; a = e₁ ÷ √κ₁ = z₁ ÷ κ₁
+váhy: Z_0 ÷ Σ(Z_0^2), ; a = e₁ ÷ √κ₁ = z₁ ÷ κ₁
 z1: { x | ; z₁ nového bodu, x: [.., 2]
   k: jadro(x, dáta, použitá),
   k - μ(k, -1, 1) - μ(K, 0) + μ(K) @ váhy
 },
-stred: ${ $(min(mask(Z_0, ¬prstenec)) + max(mask(Z_0, prstenec)) ÷ 2) },
+stred: min(mask(Z_0, ¬prstenec)) + max(mask(Z_0, prstenec)) ÷ 2,
 canvas(400, 380) . figure((
   contour({ x | z1(x) - stred }, [-0.2, 0.2, 0.4], faint, 1),
   contour({ x | z1(x) - stred }, 0, ink, 2),
@@ -94,7 +94,7 @@ canvas(400, 380) . figure((
 
 ; Medzera na osi z₁ medzi hlúčikom a prstencom pre jedenásť šírok. Kde je záporná, prvý komponent skupiny neoddelil. Žltý bod je zvolená šírka.
 šírky: [0.15, 0.2, 0.3, 0.4, 0.6, 0.8, 1, 1.5, 2, 3, 4],
-medzery: ${ $(šírky ' { s | medzera(súradnice(jadro(dáta, dáta, s))_0) }) },
+medzery: šírky ' { s | medzera(súradnice(jadro(dáta, dáta, s))_0) },
 canvas(400, 220) . figure((
   mark(line, faint, 1, [0.15, 4], [0, 0]),
   mark(line, blue, 2, šírky, medzery),

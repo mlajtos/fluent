@@ -41,7 +41,7 @@ krok: { α, i |
   t: max(hore(α)) - min(dole(α)) ÷ (Σ(d * (K @ d)) ⌈ 1e-9), ; vrchol L na priamke, po ktorej sa dvojica hýbe
   α + (y * d * (t ⌊ min(where(y * d < 0, α, 1e30)) ⌈ 0)) ; najďalej po αᵢ = 0
 },
-cesta: ${ $stack(ListScan(unstack(0 ..< 50), krok, fill([30], 0))) }, ; [51, 30]; ${ $… } drží hodnotu spočítanú raz
+cesta: stack(ListScan(unstack(0 ..< 50), krok, fill([30], 0))), ; [51, 30]
 váhy: { α | α * y @ body }, ; w = Σ αᵢ·yᵢ·xᵢ
 posun: { α | max(hore(α)) + min(dole(α)) ÷ 2 },
 funkčný: { α | y * (body @ váhy(α) + posun(α)) },

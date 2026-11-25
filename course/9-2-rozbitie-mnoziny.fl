@@ -71,7 +71,7 @@ spočítaj: { m |
   Y: označenia(m),
   stack((m, 2^m, Σ(prahom(miesta(m), Y)_0), Σ(intervalom(miesta(m), Y)_0)))
 },
-počty: ${ $transpose(1 ... 8 ' spočítaj) }, ; [4, 8]; ${ $… } drží hodnotu spočítanú raz
+počty: transpose(1 ... 8 ' spočítaj), ; [4, 8]
 Grid(9)(
   Text("bodov m"), unstack(počty_0),
   Text("všetkých označení, 2ᵐ"), unstack(počty_1),

@@ -90,7 +90,7 @@ poľ: { medze | ; jedno polenie: medze je [2, n], dolná a horná hranica šírk
   veľa: perplexita(podmienené(s)) > zvolená,
   stack((where(veľa, medze_0, s), where(veľa, s, medze_1)))
 },
-σi: ${ $μ((poľ ⍣ 30)(stack((fill([n], 0.01), fill([n], 20)))), 0) }, ; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne perplexita
+σi: μ((poľ ⍣ 30)(stack((fill([n], 0.01), fill([n], 20)))), 0),
 Grid(4)(
   Text("perplexita"), Scrubber(cieľ), zvolená, Text(""),
   Text(""), Text("modrý"), Text("oranžový"), Text("zelený"),

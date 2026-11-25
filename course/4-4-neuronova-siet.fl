@@ -54,7 +54,7 @@ J: { θ | z: výstup(θ, štyri), -μ(trieda * log(g(z)) + (1 - trieda * log(g(-
 správne: { θ | Σ((výstup(θ, štyri) ≥ 0) = trieda) },
 krok: { θ | gradient: (∇J)(θ), θ ' { w, k | w - (4 * gradient_k) } }, ; krok s α = 4 na každom poli
 štarty: unstack(0 ..< 10) ' { k | nový(2) },
-cesta: ${ $(ListScan(unstack(0 ..< 100), krok, štarty_clamp(round(štart), 0, 9))) }, ; θ po každom zo 100 krokov
+cesta: ListScan(unstack(0 ..< 100), krok, štarty_clamp(round(štart), 0, 9)), ; θ po každom zo 100 krokov
 naučená: cesta_100,
 Grid(2)(
   Text("štart"), Scrubber(štart),
@@ -88,8 +88,8 @@ canvas(340, 340) . figure((
 
 ; Všetkých desať štartov po 100 krokoch, a desať štartov siete so štyrmi skrytými neurónmi:
 nauč: { š | fold(0 ..< 100, krok, š) },
-konce: ${ $(štarty ' { š | θ: nauč(š), [J(θ), správne(θ)] }) },
-širšia: ${ $(unstack(0 ..< 10) ' { k | správne(nauč(nový(4))) }) },
+konce: štarty ' { š | θ: nauč(š), [J(θ), správne(θ)] },
+širšia: unstack(0 ..< 10) ' { k | správne(nauč(nový(4))) },
 Grid(11)(
   Text("štart"), unstack(0 ..< 10),
   Text("J(θ)"), konce ' { v | round(v_0 * 100) ÷ 100 },

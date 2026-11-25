@@ -92,7 +92,7 @@ canvas(480, 240) . figure((
 konzistentný: { x, y | (x ≥ prahy_(argmax(dovtedy(x, y) = 0, -1))) ≠ y }, ; algoritmus z 13.1: odhaduje prvou konzistentnou hypotézou
 oba: { x | (Σ(konzistentný(x, x ≥ c), -1), Σ(halving(x, x ≥ c)_2, -1)) }, ; chyby konzistentného algoritmu a halvingu na postupnosti x
 zlá: (0 ..< T) ⌊ round(c * k) + 0.5 ÷ k,
-naNáhodných: ${ $stack(oba(rand([200, T]))) }, ; [2, 200]; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne |H|, cieľ alebo seed
+naNáhodných: stack(oba(rand([200, T]))), ; [2, 200]
 Grid(3)(
   Text("postupnosť"), Text("konzistentný"), Text("halving"),
   Text("ako prišla"), oba(x),
@@ -120,7 +120,7 @@ náhoda: rand([k]) * 0.5, ; z rovnako dobrých príkladov vyberie protivník ná
   menšina: where(odhad, n - za, za),
   (Σ(kandidáti * najtesnejší, -1), za, odhad, where(menšina > 0, 1 - odhad, odhad)) ; opak odhadu, ak mu aspoň jedna hypotéza dá za pravdu
 },
-hra: ${ $stack(ListScan(unstack(1 ..< T), { živé, t | p: ťah(živé), $(živé * ((p_0 ≥ prahy) = p_3)) }, fill([k + 1], 1))) }, ; [T, k + 1]: konzistentné hypotézy pred každým kolom; $ drží hotový krok
+hra: stack(ListScan(unstack(1 ..< T), { živé, t | p: ťah(živé), $(živé * ((p_0 ≥ prahy) = p_3)) }, fill([k + 1], 1))), ; [T, k + 1]: konzistentné hypotézy pred každým kolom; $ drží hotový krok
 ťahy: ťah(hra),
 sedem: { v | unstack(slice(v, [0], [7])) },
 Grid(8)(

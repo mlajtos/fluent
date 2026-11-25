@@ -68,7 +68,7 @@ krok: { s, ťah | ; ťah: akcie a náhodné čísla všetkých prechádzok, [2, 
   $where(koniec_s, s, nový) ; po konci hry sa stojí; $ drží hotový krok
 },
 akcie: floor(rand([T, N]) * 4),
-stavy: ${ $stack(ListScan(unstack(stack((akcie, rand([T, N])), 1)), krok, fill([N], 8))) }, ; [T+1, N]; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne seed
+stavy: stack(ListScan(unstack(stack((akcie, rand([T, N])), 1)), krok, fill([N], 8))), ; [T+1, N]
 ide: concat((fill([1, N], 1), 1 - koniec_(slice(stavy, [0], [T])))), ; 1, kým hra trvá
 odmeny: R_stavy * ide,
 prvá: transpose(stavy)_0,

@@ -68,7 +68,7 @@ lnOdhad: { m, d, ε | ; logaritmus odhadu 2 · J(2m, d) · 2^(−ε·m/2); m a d
   vrch: max(lnC, -1),
   vrch + log(exp(-vrch) + Σ(exp(lnC - unsqueeze(vrch, -1)), -1)) + (1 - (ε * m ÷ 2) * log(2))
 },
-množiny: ${ $stack(chyby(krajné(zD([2000, m])))) }, ; [3, 2000]; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne m alebo seed
+množiny: stack(chyby(krajné(zD([2000, m])))), ; [3, 2000]
 naŠtyri: { v | round(v * 10000) ÷ 10000 },
 Grid(2)(
   Text("podiel množín, ktoré nie sú ε-sieť"), μ(množiny_2 > ε),
@@ -94,8 +94,8 @@ stačí: { d, ε, δ | ; najmenšie m, pri ktorom je odhad najviac δ, pre každ
     $(stack((where(veľa, stred, s_0), where(veľa, s_1, stred)))) ; $(…) drží krok spočítaný raz
   }, stack((d * 0 + 1, d * 0 + 2^21)))_1
 },
-preDva: ${ $stačí([2], ε, δ) }, ; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne ε alebo δ
-preD: ${ $stačí([d], ε, δ) },
+preDva: stačí([2], ε, δ),
+preD: stačí([d], ε, δ),
 Grid(2)(
   Text("VC dimenzia d"), Scrubber(rozmer),
   Text("spoľahlivosť δ"), Scrubber(istota, 0.005),
@@ -114,7 +114,7 @@ strop: 10000,
   mark(line, farba, 2, mask(osM, vidno), exp(mask(lnB, vidno)))
 },
 počty: [20, 40, 80, 160, 320],
-zmerané: ${ $stack(unstack(počty) ' { t | μ(chyby(krajné(zD([2000, t])))_2 > ε) }) }, ; [5]
+zmerané: stack(unstack(počty) ' { t | μ(chyby(krajné(zD([2000, t])))_2 > ε) }), ; [5]
 canvas(480, 300) . figure((
   mark(line, faint, 1, [10, 100000], [1, 1]),
   mark(line, faint, 1, [10, 100000], [δ, δ]),
@@ -134,7 +134,7 @@ canvas(480, 300) . figure((
 
 ; Pre zvolené ε a δ: koľko príkladov stačí, teda najmenšie m, pri ktorom je odhad pod δ; to isté na jednotku d/ε; a koľko príkladov treba aspoň, (d − 1)/(16 · ε).
 rozmery: [1, 2, 3, 4, 10, 100],
-treba: ${ $stačí(rozmery, ε, δ) }, ; [6]
+treba: stačí(rozmery, ε, δ), ; [6]
 Grid(7)(
   Text("d"), unstack(rozmery),
   Text("stačí"), unstack(treba),
@@ -147,7 +147,7 @@ Grid(7)(
 ; Posledný riadok je odhad z druhej strany (poznámky, časť 7.4): množine hypotéz s VC dimenziou d + 1 nestačí menej než d/(16 · ε) príkladov, nech sa učí akokoľvek. Dôkaz postaví D na rozbitej množine; kým učenie väčšinu jej bodov nevidelo, vie o ich triedach len hádať, lebo na rozbitej množine je každé označenie možné. Z toho istého dôvodu sa množina hypotéz s nekonečnou VC dimenziou nedá naučiť zo žiadneho vopred daného počtu príkladov. Medzi „treba aspoň“ a „stačí“ je veľká konštanta a logaritmus, ale oba rastú ako d/ε: VC dimenzia je tá správna miera.
 
 ; Všeobecný odhad vedľa odhadov z 8.4 a 8.5, pre ε = 0.1 a δ = 0.05:
-všeobecne: ${ $stačí([1, 4], 0.1, 0.05) },
+všeobecne: stačí([1, 4], 0.1, 0.05),
 Grid(3)(
   Text("množina hypotéz"), Text("odhad šitý na mieru"), Text("cez VC dimenziu"),
   Text("21 prahov, 8.5; všetky prahy, d = 1"), ceil(log(21 ÷ 0.05) ÷ 0.1), všeobecne_0,

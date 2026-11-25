@@ -57,7 +57,7 @@ počet: $200,
 presnosť: $0.2,
 m: clamp(round(počet), 10, 500),
 ε: clamp(presnosť, 0.1, 0.5),
-naDátach: ${ $pozorovaná(vzorka([1, m]))_0 }, ; [19]; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne m alebo seed
+naDátach: pozorovaná(vzorka([1, m]))_0, ; [19]
 naučená: argmin(naDátach),
 Grid(2)(
   Text("príkladov m"), Scrubber(počet),
@@ -98,7 +98,7 @@ canvas(480, 300) . figure((
 ; Poznámky používajú jednoduchší tvar toho istého odhadu, |H| · e^(−(ε/2)²·m); všade, kde je pod 1, je o niečo voľnejší.
 
 ; 500 trénovacích množín veľkosti m. Ako často sa niektorá hypotéza odchýli aspoň o ε/2, čo o tom hovoria odhady, a ako často je naučená hypotéza horšia než h\* o viac než ε:
-množiny: ${ $pozorovaná(vzorka([500, m])) }, ; [500, 19]
+množiny: pozorovaná(vzorka([500, m])), ; [500, 19]
 odchýlky: max(abs(množiny - chyba), -1), ; [500]: najväčší rozdiel cez hypotézy
 navyše: chyba_(argmin(množiny, -1)) - β, ; [500]: error(ĥ) − error(h*)
 Grid(2)(
@@ -128,7 +128,7 @@ canvas(480, 220) . figure((
 istota: $0.05,
 δ: clamp(istota, 0.01, 0.5),
 treba: ceil(2 ÷ ε^2 * log(2 * 19 ÷ δ)),
-priTreba: ${ $pozorovaná(vzorka([200, treba])) }, ; [200, 19]
+priTreba: pozorovaná(vzorka([200, treba])), ; [200, 19]
 Grid(2)(
   Text("spoľahlivosť δ"), Scrubber(istota, 0.005),
   Text("presnosť ε, zvolená vyššie"), ε,

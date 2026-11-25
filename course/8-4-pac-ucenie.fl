@@ -78,7 +78,7 @@ canvas(480, 320) . figure(ListConcat((
 
 ; 500 trénovacích množín veľkosti m, každá so svojím R′. Koľké z nich majú chybu nad ε, a čo o tom hovorí odhad:
 chyby: { m | DR - μ(vnútri(unsqueeze(tesný(ľudia([500, m])), -1), nové), -1) }, ; [500]: error(R′) každej množiny
-priM: ${ $chyby(m) }, ; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne m alebo seed
+priM: chyby(m),
 Grid(2)(
   Text("priemerná error(R′)"), μ(priM),
   Text("podiel množín s error(R′) > ε"), μ(priM > ε),
@@ -104,7 +104,7 @@ canvas(480, 220) . figure((
 istota: $0.05,
 δ: clamp(istota, 0.01, 0.5),
 treba: ceil(4 ÷ ε * log(4 ÷ δ)),
-priTreba: ${ $chyby(treba) },
+priTreba: chyby(treba),
 Grid(2)(
   Text("spoľahlivosť δ"), Scrubber(istota, 0.005),
   Text("presnosť ε, zvolená vyššie"), ε,

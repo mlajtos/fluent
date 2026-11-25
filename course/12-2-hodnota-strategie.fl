@@ -81,9 +81,9 @@ najviac: 1000,
 štarty: [0, 1, 2, 4, 6, 8, 9, 10, 11],
 hrany: bunky (⊗ ≤) (0 ..< 11), ; riadok P krát hrany je jeho priebežný súčet
 krok: { s, u | $where(koniec_s, s, Σ(prechody(stratégia)_s @ hrany < unsqueeze(u, -1), -1)) }, ; po konci hry sa stojí; $ drží hotový krok
-stavy: ${ $stack(ListScan(unstack(rand([T, najviac * 9])), krok, štarty ⧉ najviac)) }, ; [T+1, prechádzka]; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne seed
+stavy: stack(ListScan(unstack(rand([T, najviac * 9])), krok, štarty ⧉ najviac)), ; [T+1, prechádzka]
 ide: concat((fill([1, najviac * 9], 1), 1 - koniec_(slice(stavy, [0], [T])))), ; 1, kým hra trvá
-výnosy: ${ $(Σ(R_stavy * ide * unsqueeze(γ^(0 ... T), -1), 0) ⍴ [najviac, 9]) }, ; riadok: jedna prechádzka z každého štartu
+výnosy: Σ(R_stavy * ide * unsqueeze(γ^(0 ... T), -1), 0) ⍴ [najviac, 9], ; riadok: jedna prechádzka z každého štartu
 počet: $200,
 N: clamp(round(počet), 10, najviac),
 odhady: { n | μ(slice(výnosy, [0], [floor(najviac ÷ n) * n]) ⍴ [-1, n, 9], 1) }, ; priemery skupín po n prechádzkach: [skupina, štart]
@@ -104,7 +104,7 @@ Grid(10)(
 
 ; Typický rozdiel podľa počtu prechádzok N; žltý bod je N zvolené vyššie. Sivá priamka je smerodajná odchýlka výnosu jednej prechádzky delená √N. Obe osi sú logaritmické.
 počty: [10, 20, 50, 100, 200, 500, 1000],
-rozdiely: ${ $(počty ' typický) },
+rozdiely: počty ' typický,
 odchýlka: typický(1),
 canvas(480, 240) . figure((
   mark(line, faint, 1, počty, odchýlka ÷ √(počty)),

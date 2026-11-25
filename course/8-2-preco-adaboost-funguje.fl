@@ -48,7 +48,7 @@ adaboost: { h, y | ; h: [pňov, m], odpovede každého pňa; vráti [kôl, 3 + m
   },
   stack(drop(ListScan(unstack(0 ..< kôl), kolo, (fill([#y], 1 ÷ (#y)), 0, 0, 0)), 1) ' { k | concat((stack((k_1, k_2, k_3)), k_0)) })
 },
-beh: ${ $adaboost(h, y) }, ; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne seed
+beh: adaboost(h, y),
 peň: transpose(beh)_0,
 ε: transpose(beh)_1,
 α: transpose(beh)_2,
@@ -99,9 +99,9 @@ canvas(360, 320) . figure(ListConcat((
 doteraz: (0 ..< kôl) (⊗ ≥) (0 ..< kôl), ; [60, 60]: v riadku T−1 jednotky pre prvých T pňov
 odpovede: { body | where(transpose(body)_atribút < unsqueeze(θ, 1), 1, -1) * unsqueeze(strana, 1) }, ; [60, bodov]
 F: { body | doteraz @ (unsqueeze(α, 1) * odpovede(body)) }, ; [60, bodov]: f po každom kole
-Fx: ${ $F(x) },
+Fx: F(x),
 trénovacia: μ(sign(Fx) ≠ y, 1),
-naNových: ${ $μ(sign(F(nové_0)) ≠ nové_1, 1) },
+naNových: μ(sign(F(nové_0)) ≠ nové_1, 1),
 kolá: 1 ... kôl,
 canvas(480, 240) . figure((
   mark(line, green, 2, kolá, naNových),

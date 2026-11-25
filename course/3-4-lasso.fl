@@ -71,8 +71,8 @@ Grid(2)(
 ; Ťahaj λ od 0 po 1.5. Každý seed je iných 40 bytov z toho istého sveta.
 sila: $0.2,
 λ: clamp(sila, 0, 1.5),
-θLasso: ${ $lasso(∇chyba, λ) }, ; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne λ alebo seed
-θRidge: ${ $ridge(∇chyba, λ) },
+θLasso: lasso(∇chyba, λ),
+θRidge: ridge(∇chyba, λ),
 Grid(2)(
   Text("λ"), Scrubber(sila, 0.01),
   Text("iná vzorka dát: seed"), Scrubber(seed, 1),
@@ -92,8 +92,8 @@ Grid(3)(
 
 ; Cesty váh pre šestnásť hodnôt λ od 0 po 1.5: vľavo lasso, vpravo ridge. **Žlté** sú tri potrebné atribúty, **modré** deväť nepotrebných.
 mnohé: linspace([0, 1.5], 16),
-cestyLasso: ${ $lasso(∇chyba, mnohé ⍴ [-1, 1]) }, ; [16, n]
-cestyRidge: ${ $ridge(∇chyba, mnohé ⍴ [-1, 1]) },
+cestyLasso: lasso(∇chyba, mnohé ⍴ [-1, 1]), ; [16, n]
+cestyRidge: ridge(∇chyba, mnohé ⍴ [-1, 1]),
 cesty: { θ |
   canvas(330, 240) . figure(
     unstack(transpose(θ)) ' { váha, j | mark(line, cond(guard(j < 3, { yellow }), { blue }), 1.5, mnohé, váha) },
@@ -113,7 +113,7 @@ G: Σ(unsqueeze(Xs, -1) * unsqueeze(Xs, -2), 1) ÷ t, ; [200, n, n]
 b: Σ(Xs * unsqueeze(ys, -1), 1) ÷ t, ; [200, n]
 spády: { θ | 2 * (Σ(unsqueeze(θ, -1) * G, -2) - b) }, ; θ: [16, 200, n]
 všetky: mnohé ⍴ [-1, 1, 1],
-OTeCh: ${ $stack((μ(Err(ridge(spády, všetky)), -1), μ(Err(lasso(spády, všetky)), -1))) }, ; [2, 16]
+OTeCh: stack((μ(Err(ridge(spády, všetky)), -1), μ(Err(lasso(spády, všetky)), -1))), ; [2, 16]
 plot(mnohé, OTeCh, ("ridge", "lasso"), ("λ", "OTeCh")),
 
 ; V tomto svete je pravda riedka: len tri váhy z dvanástich nie sú nula. To lassu vyhovuje. S λ okolo 0.1 až 0.2 je jeho OTeCh pod najmenšími štvorcami, kým ridge ju na tomto obrázku len zväčšuje. Vynulované atribúty navyše netreba pri odhade ani čítať. Ako λ zvoliť, ukáže 3.5.

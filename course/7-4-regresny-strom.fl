@@ -102,7 +102,7 @@ odhad: { stromy, x, d | ; odpovede stromov orezaných na hĺbku d: [strom, m]
   j: fold(0 ..< d, { j, l | 2*j + (x > vyber(stromy_l_0, j)) }, x + Σ(stromy_0_0, -1, 1) * 0),
   vyber(stromy_d_1, j)
 },
-strom: ${ $pestuj(T_0, T_1) }, ; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne seed
+strom: pestuj(T_0, T_1),
 môj: { x, d | odhad(strom, x, d)_0 },
 Err: { odhady | μ((odhady - stred(os))^2, -1) + šum^2 }, ; odhady na osi: [.., 100]
 hĺbka: $2,
@@ -138,7 +138,7 @@ Grid(7)(
 
 ; Stromy zvolenej hĺbky naučené z ôsmich rôznych trénovacích množín, **modré**. **Žltá** je priemer stromov z 200 množín, **biela** stred sveta.
 sady: vzorka([200, n]),
-stromy: ${ $pestuj(sady_0, sady_1) },
+stromy: pestuj(sady_0, sady_1),
 odhady: { d | odhad(stromy, os, d) }, ; [200, 100]
 canvas(480, 300) . figure((
   mark(line, blue * 0.6, 1, hrany, schody(odhady(d)_0)),
@@ -154,11 +154,11 @@ canvas(480, 300) . figure((
 ), plochy, ceny),
 
 ; Tri časti očakávanej testovacej chyby pre každú hĺbku, spriemerované cez plochy:
-rozklad: ${ $transpose(stack(unstack(hĺbky) ' { d |
+rozklad: transpose(stack(unstack(hĺbky) ' { d |
   o: odhady(d),
   priemerný: μ(o, 0),
   stack((μ((priemerný - stred(os))^2), μ((o - priemerný)^2), šum^2, μ(Err(o))))
-})) }, ; [4, 6]
+})), ; [4, 6]
 Grid(7)(
   Text("hĺbka"), unstack(hĺbky),
   Text("výchylka²"), unstack(round(rozklad_0 * 1000) ÷ 1000),
