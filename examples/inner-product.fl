@@ -1,4 +1,4 @@
-; # ∙ Inner product – matrix multiply is just `× ∙ +`: multiply, then add up.
+; # ∙ Inner product – matrix multiply is just `* ∙ +`: multiply, then add up.
 
 ; Keep the shape of the operation, swap the two functions, and the same product becomes something else. One combinator serves every such pair: here arithmetic, then shortest paths.
 
