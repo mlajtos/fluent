@@ -169,7 +169,7 @@ describe("combinators", () => {
     }
     // a prelude value prints as its definition, never as JavaScript
     expect(value("String(⊢)")).toBe("FunctionArity(({ a, b | b }, { a | a }))")
-    expect(value("String(.)")).toBe("{ x, f | f @ x }")
+    expect(value("String(.)")).toBe("{ x, f | apply(f, x) }")
     expect(value("String(compose)")).toBe("⍨ then")
   })
   test("a fork given two tines is an Error, not a constant ◌", () => {
@@ -1443,10 +1443,17 @@ describe("backtick code literals", () => {
 })
 
 describe("apply and evaluate", () => {
-  test("@ applies to a bare argument and spreads a list", () => {
-    expect(value("double: { x | x × 2 }, double @ 5")).toBe(10)
-    expect(value("∇({ x | x^2 }) @ 3")).toBe(6)
-    expect(value("add @ (1, 2)")).toBe(3)
+  test("apply applies to a bare argument and spreads a list", () => {
+    expect(value("double: { x | x × 2 }, apply(double, 5)")).toBe(10)
+    expect(value("apply(∇({ x | x^2 }), 3)")).toBe(6)
+    expect(value("apply(add, (1, 2))")).toBe(3)
+  })
+  test("· and @ are the matrix product", () => {
+    expect(value("[[1, 2], [3, 4]] · [[0, 1], [1, 0]]")).toEqual([[2, 1], [4, 3]])
+    expect(value("[[1, 2], [3, 4]] @ [[0, 1], [1, 0]]")).toEqual([[2, 1], [4, 3]])
+    expect(value("[[1, 2], [3, 4]] @ [1, 1]")).toEqual([3, 7])
+    expect(value("[1, 2, 3] @ [4, 5, 6]")).toBe(32)
+    expect(value("2 @ 3")).toBeInstanceOf(Error)
   })
   test(". pipes and spreads a list, mirrored", () => {
     expect(value("5 . { x | x × 2 }")).toBe(10)

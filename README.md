@@ -65,7 +65,8 @@ More in the playground: press <kbd>Ctrl</kbd>+<kbd>O</kbd> for the full gallery.
 | — | `solve` | `FunctionSolve` |
 | `≡` | `match` | `Match` |
 | `.` | `pipe` | `FunctionPipe` |
-| `@` | `apply` | `FunctionApply` |
+| — | `apply` | `FunctionApply` |
+| `·` `@` | `matmul` | `TensorMatrixMultiply` |
 | `$` | `signal` | `Reactive` |
 | `⊛` | `conv` | `TensorConvolution` |
 
