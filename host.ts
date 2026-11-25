@@ -661,7 +661,7 @@ setMeta(Layers, { places: "cell" })
 
 // MARK: Running the program
 
-// the program's text – or, of a notebook, its code cells' texts
+// the program's text – or its code cells' texts
 let source: string | string[] | null = null
 // the last run's top-level scope: an edit keeps its cells by name
 let lastScope: CurrentScope | null = null
@@ -696,7 +696,7 @@ const run = () => {
     // an Error that a statement before the last gives is shown nowhere, so it is marked where it is
     const dropped = (v: Value, statement: SyntaxTreeNode) => { if (v instanceof Error) { warn(v, statement.origin) } }
     const whole = (text: string) => evaluateProgram(CodeParse(text), scope, dropped)
-    // a notebook's cell that fails is its own Error: the cells after it still run
+    // a cell that fails is its own Error: the cells after it still run
     const cell = (text: string) => { try { return whole(text) } catch (e) { return asError(e) } }
     value = evaluateGeneration(() => keepingFrom(from, scope, () => typeof code === "string" ? whole(code) : code.map(cell)))
   } catch (e) {
@@ -721,9 +721,8 @@ const receive = (m: ToWorker) => {
   switch (m.t) {
     case "code": {
       // a program written in an older version goes back to the page as it is written now,
-      // which sends it to run; one that reads the same now runs as it is
-      const now = (m.v ?? VERSION) < VERSION ? migrate(m.source) : m.source
-      if (now !== m.source) { post({ t: "migrated", source: now }); return }
+      // which sends that to run
+      if ((m.v ?? VERSION) < VERSION) { post({ t: "migrated", source: migrate(m.source) }); return }
       source = m.source
       scheduleRun()
       return

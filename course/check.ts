@@ -1,4 +1,4 @@
-// Runs course programs headlessly, as the notebook runs them – cell by cell in one scope,
+// Runs course programs headlessly, as the page runs them – cell by cell in one scope,
 // with the IDE's widgets bound – and prints each code cell's value: numbers rounded, a
 // picture as its shape, a widget as its type and what it holds.
 // Exits 1 when a cell fails to parse or holds an Error anywhere in its value, or when a
@@ -9,7 +9,7 @@
 
 import { CodeParse, getParseErrors, evaluateSyntaxTreeNode, evaluateGeneration, createScope, engine, Signal, type Value } from "../language"
 import { startHost } from "../host"
-import { cellsOf, sourcesOf } from "../notebook"
+import { blocksOf, sourcesOf } from "../notebook"
 import { EXAMPLES } from "../examples"
 import { Glob } from "bun"
 
@@ -46,8 +46,8 @@ const files = args.length > 0 ? args : [...new Glob("course/*.fl").scanSync(".")
 for (const file of files) {
   const source = file.startsWith("example:") ? (EXAMPLES as Record<string, string>)[file.slice(8)]?.trim() ?? "" : await Bun.file(file).text()
   const before = failures, t0 = performance.now()
-  const cells = sourcesOf(cellsOf(source)), scope = createScope()
-  const prose = cellsOf(source).filter((cell) => cell.kind === "text").map((cell) => cell.source).join("\n\n").replace(/```[\s\S]*?```/g, "")
+  const cells = sourcesOf(blocksOf(source)), scope = createScope()
+  const prose = blocksOf(source).filter((cell) => cell.kind === "text").map((cell) => cell.source).join("\n\n").replace(/```[\s\S]*?```/g, "")
   const notFluent = [...new Set([...prose.matchAll(/`([^`]+)`/g)].map((m) => m[1]!))].filter((span) => getParseErrors(span).length > 0)
   failures += notFluent.length
   let values: any[] = []

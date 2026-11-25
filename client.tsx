@@ -81,7 +81,7 @@ import {
   type Desc, type Doc, type SourceKind, type ToPage, type ToWorker, type Tree as SyntaxTree, type Where,
 } from "./protocol"
 import { EXAMPLES } from "./examples"
-import { blocksOf, cellsOf, notesOf, programOf, sourcesOf, type NotebookCell } from "./notebook"
+import { blocksOf, notesOf, sourcesOf, type NotebookCell } from "./notebook"
 import { useSignals } from "@preact/signals-react/runtime"
 import { ErrorBoundary } from "react-error-boundary"
 import { useEffect, type CSSProperties, type JSX, memo, useMemo, useRef, useState } from "react"
@@ -166,7 +166,7 @@ function receive({ data: m, target }: MessageEvent<ToPage>) {
       return
     }
     case "parsed": { showParseErrors(m); return }
-    case "migrated": { program.value = m.source; return }
+    case "migrated": { migrated(m.source); return }
     case "warnings": { showWarnings(m); return }
     case "lives": case "tensor": { update(m); return }
     case "source": { startSource(m.id, m.kind, m.size, m.fps); return }
@@ -379,9 +379,7 @@ const convertTextToHTML = async (value: string) => {
     // data-href – prose wants real navigation
     const href = a.getAttribute("href") || a.getAttribute("data-href")
     if (!href) { continue }
-    // a link into the playground keeps the view it is followed from
-    const query = href.startsWith(RELATIVE_LINK_SENTINEL) ? new URL(href).search : null
-    const relative = query && view !== "notebook" && !new RegExp(`[?&]${view}\\b`).test(query) ? `${query}&${view}` : query
+    const relative = href.startsWith(RELATIVE_LINK_SENTINEL) ? new URL(href).search : null
     a.setAttribute("href", relative ?? href)
     if (relative) { a.setAttribute("title", relative) }
   }
@@ -753,12 +751,16 @@ const editorsShowing = (document: number): editor.IStandaloneCodeEditor[] => [..
 })
 const rangeOf = (o: Where) => ({ startLineNumber: o.s[0], startColumn: o.s[1], endLineNumber: o.e[0], endColumn: o.e[1] })
 
-// in split a value's origin counts lines in its cell; the one editor shows the whole program
-let cellPlace: ((origin: Where) => Where | null) | null = null
+// A place in one of the program's cells counts lines in that cell; the main editor shows
+// the whole program, where the cell starts further down
+const inProgram = (origin: Where): Where | null => {
+  const cell = blocks.peek().find((b) => b.kind === "code" && documentHash(b.source) === origin.d)
+  return cell ? { s: [origin.s[0] + cell.from, origin.s[1]], e: [origin.e[0] + cell.from, origin.e[1]], d: origin.d } : null
+}
 const setHoverHighlight = (from: Where | null) => {
-  const origin = from && cellPlace ? cellPlace(from) : from
+  const inCell = from && inProgram(from), origin = inCell ?? from
   // an origin without a document is the main program's
-  const target = !origin ? null : origin.d === 0 || cellPlace ? mainEditor : editorsShowing(origin.d)[0] ?? null
+  const target = !origin ? null : inCell || origin.d === 0 ? mainEditor : editorsShowing(origin.d)[0] ?? null
   if (hoverTarget && hoverTarget !== target) { hoverCollections.get(hoverTarget)?.set([]) }
   hoverTarget = target
   if (!target || !origin) { return }
@@ -777,7 +779,9 @@ const showParseErrors = ({ d, errors }: Extract<ToPage, { t: "parsed" }>) => {
 const showWarnings = ({ warnings }: Extract<ToPage, { t: "warnings" }>) => {
   for (const ed of editorRegistry) {
     const model = ed.getModel(), d = model && documentHash(model.getValue())
-    if (model) { monaco.editor.setModelMarkers(model, "fluent-run", markersOf(warnings.filter(({ o }) => o.d === d), monaco.MarkerSeverity.Warning)) }
+    if (!model) { continue }
+    const here = ed === mainEditor ? warnings.flatMap((w) => { const o = inProgram(w.o); return o ? [{ ...w, o }] : [] }) : warnings.filter(({ o }) => o.d === d)
+    monaco.editor.setModelMarkers(model, "fluent-run", markersOf(here, monaco.MarkerSeverity.Warning))
   }
 }
 
@@ -1040,12 +1044,6 @@ function Framed({ d }: { d: Desc | null }): JSX.Element {
       </Panel>
     </WithOrigin>
   )
-}
-
-// the program's value – the playground's output panel
-function ResultPanel(): JSX.Element {
-  useSignals()
-  return <Framed d={root.desc.value ?? null} />
 }
 
 // a function's source, whole – a long line wraps – colored as the editor colors it
@@ -1311,10 +1309,10 @@ function CodeView({ value, onChange }: { value: string, onChange?: (code: string
   )
 }
 
-// An editor fills its container – the playground's main panel; with `auto` it sizes
+// An editor fills its container – the page's source; with `auto` it sizes
 // itself to its content and grows as you type – for editors in auto-sized rows (tour
 // cells, REPL cells), where "100%" of an auto row would collapse to nothing. It grows to
-// `limit` pixels and scrolls from there; a notebook's cell has no limit.
+// `limit` pixels and scrolls from there.
 type EditorProps = {
   value: string, onChange: (code: string) => void, auto: boolean,
   limit?: number, options?: editor.IStandaloneEditorConstructionOptions, mounted?: (editor: editor.IStandaloneCodeEditor) => void,
@@ -1656,17 +1654,23 @@ registeredProviders.push(monaco.languages.registerCompletionItemProvider("fluent
   },
 }))
 
+// the URL names a pristine example; a saved program is its own document, in ?code=
+const setUrl = (key: string, value: string) => {
+  const url = new URL(window.location.href)
+  url.searchParams.delete(key === "code" ? "example" : "code")
+  url.searchParams.set(key, value)
+  if (key === "code") { url.searchParams.set("v", String(VERSION)) } else { url.searchParams.delete("v") }
+  window.history.pushState({}, "", url.toString())
+}
+// an example by name, in an editor – the main one, when none is named
+const openExample = (name: string, into: editor.ICodeEditor | null = mainEditor) => {
+  into?.getModel()?.setValue(exampleSource(name))
+  setUrl("example", name)
+}
+
 // the gallery (⌘O) and sharing as a URL (⌘S), for every editor
 const editorOnMount = (editor: editor.IStandaloneCodeEditor) => {
   const quickInput = editor.addCommand(0, (accessor, use) => use(accessor.get(IQuickInputService)))!
-  // the URL names a pristine example; a saved program is its own document, in ?code=
-  const setUrl = (key: string, value: string) => {
-    const url = new URL(window.location.href)
-    url.searchParams.delete(key === "code" ? "example" : "code")
-    url.searchParams.set(key, value)
-    if (key === "code") { url.searchParams.set("v", String(VERSION)) } else { url.searchParams.delete("v") }
-    window.history.pushState({}, "", url.toString())
-  }
   editor.addAction({
     id: "fluent-load-example",
     label: "Load example",
@@ -1681,10 +1685,7 @@ const editorOnMount = (editor: editor.IStandaloneCodeEditor) => {
       })
       editor.trigger("", quickInput, (service: any) => {
         service.pick(items, { placeHolder: "Select an example to load" }).then((selected: any) => {
-          if (!selected) { return }
-          if (asNotebook) { openInNotebook(selected.label); return }
-          editor.getModel()?.setValue(getExample(selected.label))
-          setUrl("example", selected.label)
+          if (selected) { openExample(selected.label, editor) }
         })
       })
     },
@@ -1695,23 +1696,21 @@ const editorOnMount = (editor: editor.IStandaloneCodeEditor) => {
     keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS],
     run: (editor) => setUrl("code", StringSerialize(editor.getModel()?.getValue() ?? "")),
   })
-  editor.addAction({
-    id: "fluent-open-notebook",
-    label: "Open as a notebook",
-    contextMenuGroupId: "navigation",
-    contextMenuOrder: 1.6,
-    run: () => openAs("notebook"),
-  })
-  editor.addAction({
-    id: "fluent-open-split",
-    label: "Open as a notebook beside its source",
-    contextMenuGroupId: "navigation",
-    contextMenuOrder: 1.7,
-    run: () => openAs("split"),
-  })
 }
 
-// MARK: Playground
+// MARK: Page
+// The program as it draws, beside its source in one editor: prose – every comment – and each
+// cell's value on one side, what wrote them on the other. The source is what is edited; the
+// drawn side follows it.
+//
+// The two are laid out as rows, a cell a row (notebook.ts): the shorter side of a row is
+// padded to the taller – the drawn side by its own height, the source by a gap after the
+// cell's lines – so a cell and its source start at one height all the way down, and the two
+// sides scroll as one page. A rule parts the rows across both sides, the row under the
+// pointer is tinted across both, and the row the cursor is in is marked on both.
+//
+// A narrow screen shows one side at a time, and a button turns the page over, at the row
+// that was on top.
 
 // Shortcuts the browser also wants (Safari especially: ⌘O = open file,
 // ⌘S = save page, ⌘P = print). Monaco's own keybindings only hear keys while
@@ -1734,8 +1733,9 @@ window.addEventListener("error", (e) => {
 }, true)
 
 // The program: from the URL – ?code=, or a gallery ?example= – then every edit. The worker
-// runs the latest. A saved program says which version of Fluent it is written in (?v=, 1
-// when it doesn't); one written in an older version comes back migrated, and runs as that.
+// runs the latest, cell by cell. A saved program says which version of Fluent it is written
+// in (?v=, 1 when it doesn't); one written in an older version comes back as it is written
+// now, and runs as that.
 const programInUrl = (): { source: string, v: number } | null => {
   const params = new URLSearchParams(window.location.search)
   const code = StringDeserialize(params.get("code") ?? ""), example = params.get("example")
@@ -1744,36 +1744,167 @@ const programInUrl = (): { source: string, v: number } | null => {
 const linked = programInUrl()
 const program = signal(linked?.source ?? "Tour")
 let written = linked?.v ?? VERSION
-
-// The page shows the program cell by cell (notebook.ts). The cells are what is edited
-// there: the program follows them, and the worker runs the code cells, a value each.
-// ?raw shows the program whole instead, in one editor beside its one value. ?split shows
-// both: the notebook as it draws, beside the whole source in one editor, which is what is
-// edited there.
-type Held = NotebookCell & { id: number }
-type PageView = "notebook" | "split" | "raw"
-const view: PageView = (["raw", "split"] as const).find((v) => new URLSearchParams(window.location.search).has(v)) ?? "notebook"
-const asNotebook = view === "notebook"
-let cellCount = 0
-const hold = (cell: NotebookCell): Held => ({ ...cell, id: ++cellCount })
-const cells = signal<Held[]>(asNotebook ? cellsOf(program.peek()).map(hold) : [])
+const blocks = computed(() => blocksOf(program.value))
 function sendProgram() {
-  toWorker(view === "raw" ? { t: "code", source: program.value, v: written }
-    : { t: "cells", sources: sourcesOf(asNotebook ? cells.value : cellsOf(program.value)) })
-  written = VERSION
+  if (written < VERSION) { toWorker({ t: "code", source: program.value, v: written }); return }
+  toWorker({ t: "cells", sources: sourcesOf(blocks.value) })
 }
-effect(() => {
-  if (asNotebook) { program.value = programOf(cells.value) }
-  sendProgram()
+effect(sendProgram)
+const migrated = (source: string) => {
+  written = VERSION
+  if (source === program.peek()) { sendProgram() } else { program.value = source }
+}
+
+// the source scrolls past its last line, as the drawn side scrolls past its last cell
+const SOURCE_OPTIONS: editor.IStandaloneEditorConstructionOptions = { ...EDITOR_OPTIONS, scrollBeyondLastLine: true }
+
+type Side = "drawn" | "source"
+
+// A code cell's value: the item of the program's value that is its. A cell that gives
+// nothing – it is empty, or all comment – shows nothing, and so does one that gives a
+// function: that prints as its source, which stands beside it.
+const CellValue = memo(function CellValue({ index }: { index: number }): JSX.Element | null {
+  useSignals()
+  const all = resolve(root.desc.value), d = all?.k === "list" ? all.items[index] : undefined, now = resolve(d)
+  if (!d || !now || now.k === "null" || (now.k === "function" && now.source !== undefined)) { return null }
+  return (
+    <div className="py-1.5 px-2 min-w-0 overflow-x-auto" data-testid="cell-value">
+      <ErrorBoundary fallbackRender={({ error }) => <ErrorView d={{ k: "error", chain: [{ message: `This view failed: ${(error as Error)?.message ?? error}` }] }} />} resetKeys={[d]}>
+        <View d={d} />
+      </ErrorBoundary>
+    </div>
+  )
 })
 
-// the main editor follows the program: an edit re-renders it, and nothing else
-function MainEditor(): JSX.Element {
-  useSignals()
-  return <CodeEditorView value={program.value} onChange={(next) => { program.value = next }} auto={false} />
+// A cell as it reads: its prose, or its value – among the comments its source carries, in
+// the source's order, so no comment on the source side is missing from this one
+const Prose = ({ text }: { text: string }) => text === "" ? null : <div className="px-2 py-1 min-w-0"><Markdown text={text} /></div>
+const DrawnCell = memo(({ kind, source, n }: { kind: NotebookCell["kind"], source: string, n: number }) => {
+  if (kind === "text") { return <Prose text={source} /> }
+  const { above, below } = notesOf(source)
+  return <><Prose text={above} /><CellValue index={n - 1} /><Prose text={below} /></>
+})
+
+const NARROW = "(max-width: 767px)"
+const useNarrow = (): boolean => {
+  const [narrow, setNarrow] = useState(() => window.matchMedia(NARROW).matches)
+  useEffect(() => {
+    const query = window.matchMedia(NARROW), changed = () => setNarrow(query.matches)
+    query.addEventListener("change", changed)
+    return () => query.removeEventListener("change", changed)
+  }, [])
+  return narrow
 }
 
-function Playground(): JSX.Element {
+// a gap in the source, and the row it pads: -1 is the drawn side's header
+type Gap = { id: string, zone: editor.IViewZone & { marginDomNode: HTMLElement }, row: number }
+
+function Page(): JSX.Element {
+  useSignals()
+  const text = program.value, cells = blocks.value
+  // the row the cursor is in, and the row under the pointer
+  const [active, setActive] = useState(-1), [pointed, setPointed] = useState(-1)
+  const narrow = useNarrow(), [shown, setShown] = useState<Side>("drawn")
+  const drawn = useRef<HTMLDivElement>(null), lead = useRef<HTMLDivElement>(null), source = useRef<editor.IStandaloneCodeEditor | null>(null)
+  const gaps = useRef<Gap[]>([]), marks = useRef<editor.IEditorDecorationsCollection | null>(null), queued = useRef(false)
+  // the side scrolled last, and where this put each side: a side's scroll to there is its echo
+  const leader = useRef<Side>("drawn"), sent = useRef<Record<Side, number | null>>({ drawn: null, source: null })
+  const now = useRef({ cells, active, pointed, narrow })
+  now.current = { cells, active, pointed, narrow }
+  const failed = resolve(root.desc.value)
+  const example = new URLSearchParams(window.location.search).get("example") ?? ""
+
+  // one page: the side that was scrolled leads, the other stands at the same height
+  const topOf = (side: Side) => side === "drawn" ? drawn.current!.scrollTop : source.current!.getScrollTop()
+  const put = (side: Side, top: number) => {
+    if (Math.abs(topOf(side) - top) < 1) { return }
+    sent.current[side] = top
+    if (side === "drawn") { drawn.current!.scrollTop = top } else { source.current!.setScrollTop(top) }
+  }
+  const follow = (side: Side) => {
+    if (!drawn.current || !source.current || now.current.narrow) { return }
+    const echo = sent.current[side]
+    sent.current[side] = null
+    if (echo !== null && Math.abs(topOf(side) - echo) < 2) { return }
+    leader.current = side
+    put(side === "drawn" ? "source" : "drawn", topOf(side))
+  }
+
+  // the row a line of the source is in: its cell's, or the cell's above a blank line
+  const rowAt = (line: number) => now.current.cells.findLastIndex((cell) => cell.from <= line)
+
+  // The source's side of what the rows show: a rule over each row's first line, a tint
+  // over the pointed row's lines and its gap, a bar beside the cursor's row
+  const mark = () => {
+    const ed = source.current, model = ed?.getModel(), { cells, active, pointed } = now.current
+    if (!ed || !model) { return }
+    const lines = (i: number) => new monaco.Range(cells[i]!.from + 1, 1, i < cells.length - 1 ? cells[i + 1]!.from : model.getLineCount(), 1)
+    marks.current ??= ed.createDecorationsCollection()
+    marks.current.set([
+      ...cells.slice(1).map((cell) => ({ range: new monaco.Range(cell.from + 1, 1, cell.from + 1, 1), options: { isWholeLine: true, className: "row-rule" } })),
+      ...(cells[pointed] ? [{ range: lines(pointed), options: { isWholeLine: true, className: "row-pointed", marginClassName: "row-pointed" } }] : []),
+      ...(cells[active] ? [{ range: lines(active), options: { isWholeLine: true, linesDecorationsClassName: "row-active" } }] : []),
+    ])
+    for (const { zone, row } of gaps.current) { zone.domNode.className = zone.marginDomNode.className = row === pointed ? "row-pointed" : "" }
+  }
+
+  // Each row as tall as its taller side. A line's top without the gaps this put in is its
+  // top less the gaps above it, so the source is measured as it wraps. A side shown alone
+  // has no rows to keep: each is as tall as it is.
+  const align = () => {
+    const pane = drawn.current, ed = source.current, model = ed?.getModel(), { cells, narrow } = now.current
+    const rows = pane ? [...pane.querySelectorAll<HTMLElement>("[data-cell]")] : []
+    if (!pane || !ed || !model || !lead.current || rows.length !== cells.length) { return }
+    const want: { after: number, height: number, row: number }[] = []
+    if (narrow) {
+      for (const row of rows) { row.style.height = "" }
+    } else if (cells.length) {
+      const above = (line: number) => gaps.current.reduce((sum, { zone }) => zone.afterLineNumber < line ? sum + (zone.heightInPx ?? 0) : sum, 0)
+      const top = (line: number) => ed.getTopForLineNumber(line) - above(line)
+      const last = model.getLineCount(), end = ed.getBottomForLineNumber(last) - above(last)
+      // the first cell's source stands where its drawing does, under the drawn side's header
+      const inset = ed.getDomNode()!.getBoundingClientRect().top - pane.getBoundingClientRect().top
+      const head = lead.current.offsetHeight - (inset + top(cells[0]!.from + 1))
+      if (head > 0.5) { want.push({ after: 0, height: head, row: -1 }) }
+      cells.forEach((cell, i) => {
+        const written = (i < cells.length - 1 ? top(cells[i + 1]!.from + 1) : end) - top(cell.from + 1)
+        const row = rows[i]!, height = Math.ceil(Math.max(written, (row.firstElementChild as HTMLElement).offsetHeight))
+        row.style.height = `${height}px`
+        if (height - written > 0.5) { want.push({ after: i < cells.length - 1 ? cells[i + 1]!.from : last, height: height - written, row: i }) }
+      })
+    }
+    const same = want.length === gaps.current.length && want.every((w, i) => w.after === gaps.current[i]!.zone.afterLineNumber && w.row === gaps.current[i]!.row)
+    if (!same || want.some((w, i) => Math.abs(w.height - (gaps.current[i]!.zone.heightInPx ?? 0)) > 0.5)) {
+      ed.changeViewZones((to) => {
+        if (same) {
+          want.forEach((w, i) => { gaps.current[i]!.zone.heightInPx = w.height; to.layoutZone(gaps.current[i]!.id) })
+        } else {
+          gaps.current.forEach(({ id }) => to.removeZone(id))
+          gaps.current = want.map(({ after, height, row }) => {
+            const zone = { afterLineNumber: after, heightInPx: height, domNode: document.createElement("div"), marginDomNode: document.createElement("div") }
+            return { id: to.addZone(zone), zone, row }
+          })
+        }
+      })
+      mark()
+    }
+    if (!narrow) { put(leader.current === "drawn" ? "source" : "drawn", topOf(leader.current)) }
+  }
+  const realign = () => {
+    if (queued.current) { return }
+    queued.current = true
+    requestAnimationFrame(() => { queued.current = false; align() })
+  }
+  // the rows are measured again when the source changes, and when anything drawn changes size
+  useEffect(() => {
+    realign()
+    const watch = new ResizeObserver(realign)
+    drawn.current?.querySelectorAll("[data-cell] > *").forEach((cell) => watch.observe(cell))
+    if (drawn.current) { watch.observe(drawn.current) }
+    return () => watch.disconnect()
+  }, [cells, narrow])
+  useEffect(mark, [cells, active, pointed])
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const shortcut = (e.metaKey || e.ctrlKey) && !e.altKey ? GLOBAL_SHORTCUTS[e.code] : undefined
@@ -1797,338 +1928,46 @@ function Playground(): JSX.Element {
     }
   }, [])
 
-  return (
-    <div className="absolute inset-0 z-50 p-2 bg-neutral-900 grid text-white">
-      <div className="grid gap-2 overflow-scroll h-full" style={{ gridTemplateColumns: "repeat(2, minmax(auto, 1fr))", gridTemplateRows: "repeat(1, minmax(auto, 1fr))" }}>
-        <div className="contents"><ResultPanel /></div>
-        <div className="contents"><MainEditor /></div>
-      </div>
-    </div>
-  )
-}
-
-// MARK: Notebook
-// The page's own view. The program as Jupyter and Mathematica show one: cells down the
-// page, a code cell's value under it, the cell's number in the margin. Every edit runs the whole notebook again, as an edit of the program does, so a
-// value shown is the value the cells above give now. ⇧↵ steps to the next code cell, and
-// makes one after the last.
-
-const CELL_OPTIONS: editor.IStandaloneEditorConstructionOptions = {
-  ...EDITOR_OPTIONS,
-  lineNumbers: "off",
-  folding: false,
-  glyphMargin: false,
-  lineDecorationsWidth: 8,
-  lineNumbersMinChars: 0,
-  renderLineHighlight: "none",
-  overviewRulerLanes: 0,
-  overviewRulerBorder: false,
-  stickyScroll: { enabled: false },
-  // a cell is as tall as its text: the wheel scrolls the page
-  scrollbar: { vertical: "hidden", handleMouseWheel: false, alwaysConsumeMouseWheel: false },
-}
-
-const cellEditors = new Map<number, editor.IStandaloneCodeEditor>()
-// the cell to step into once it is on the page
-let entering = 0
-const changeCell = (id: number, source: string) => { cells.value = cells.value.map((cell) => cell.id === id ? { ...cell, source } : cell) }
-const addCell = (after: number, kind: NotebookCell["kind"]) => {
-  const at = cells.peek().findIndex((cell) => cell.id === after), cell = hold({ kind, source: "" })
-  entering = cell.id
-  cells.value = [...cells.peek().slice(0, at + 1), cell, ...cells.peek().slice(at + 1)]
-}
-const removeCell = (id: number) => {
-  cellEditors.delete(id)
-  cells.value = cells.peek().filter((cell) => cell.id !== id)
-}
-const stepFrom = (id: number) => {
-  const all = cells.peek(), next = all.slice(all.findIndex((cell) => cell.id === id) + 1).find((cell) => cell.kind === "code")
-  if (next) { cellEditors.get(next.id)?.focus() } else { addCell(all.at(-1)!.id, "code") }
-}
-
-// a code cell's number stands in a narrow margin beside its source; its value, under the
-// source, needs no label
-const CELL_GRID = { gridTemplateColumns: "1.25rem minmax(0, 1fr)" }
-const Label = ({ n }: { n: number }) => (
-  <div className="pt-[11px] text-right text-[10px] font-mono select-none text-neutral-600">{n}</div>
-)
-
-// what the cell's buttons do, shown while the pointer or the cursor is in the cell
-const CellButtons = ({ id }: { id: number }) => (
-  <div className="absolute right-1 -top-2 z-10 hidden group-hover:flex group-focus-within:flex gap-1 text-xs font-mono">
-    {([["+ code", () => addCell(id, "code")], ["+ text", () => addCell(id, "text")], ["delete", () => removeCell(id)]] as const).map(([label, act]) => (
-      <button key={label} className="px-1.5 rounded bg-neutral-800 text-neutral-400 hover:bg-neutral-700 hover:text-neutral-100 cursor-pointer" onMouseDown={(e) => e.preventDefault()} onClick={act}>{label}</button>
-    ))}
-  </div>
-)
-
-// A code cell's value: the item of the program's value that is its. A cell that gives
-// nothing – it is empty, or all comment – shows nothing.
-function CellValue({ index, besideSource = false }: { index: number, besideSource?: boolean }): JSX.Element | null {
-  useSignals()
-  const all = resolve(root.desc.value), d = all?.k === "list" ? all.items[index] : undefined, now = resolve(d)
-  if (!d || !now || now.k === "null") { return null }
-  // a function prints as its source: beside the source itself that says nothing
-  if (besideSource && now.k === "function" && now.source !== undefined) { return null }
-  return (
-    <div className="py-1.5 px-2 min-w-0 overflow-x-auto" data-testid="notebook-output">
-      <ErrorBoundary fallbackRender={({ error }) => <ErrorView d={{ k: "error", chain: [{ message: `This view failed: ${(error as Error)?.message ?? error}` }] }} />} resetKeys={[d]}>
-        <View d={d} />
-      </ErrorBoundary>
-    </div>
-  )
-}
-// under its source in the notebook, past the margin the cell's number stands in
-const Output = ({ index }: { index: number }) => <><div /><CellValue index={index} /></>
-
-const CodeCell = memo(({ cell, n }: { cell: Held, n: number }) => (
-  <div className="group relative grid gap-x-2 py-1 border-l-2 border-transparent focus-within:border-[#3987e5]" style={CELL_GRID} data-testid="notebook-code">
-    <CellButtons id={cell.id} />
-    <Label n={n} />
-    <CodeEditorView
-      value={cell.source}
-      onChange={(source) => changeCell(cell.id, source)}
-      auto
-      limit={Infinity}
-      options={CELL_OPTIONS}
-      mounted={(ed) => {
-        cellEditors.set(cell.id, ed)
-        ed.onKeyDown((e) => {
-          if (!e.shiftKey || e.keyCode !== monaco.KeyCode.Enter) { return }
-          e.preventDefault()
-          e.stopPropagation()
-          stepFrom(cell.id)
-        })
-        if (entering === cell.id) { entering = 0; ed.focus() }
-      }}
-    />
-    <Output index={n - 1} />
-  </div>
-))
-
-// A text cell shows its Markdown; a double click opens its source, and ⇧↵ or a click
-// elsewhere closes it
-const TextCell = memo(({ cell }: { cell: Held }) => {
-  const [open, setOpen] = useState(entering === cell.id)
-  useEffect(() => { if (entering === cell.id) { entering = 0 } }, [])
-  return (
-    <div className="group relative grid gap-x-2 py-1 border-l-2 border-transparent focus-within:border-[#3987e5]" style={CELL_GRID} data-testid="notebook-text">
-      <CellButtons id={cell.id} />
-      <div />
-      {open ? (
-        <textarea
-          autoFocus
-          className={`${frameStyle} w-full bg-transparent font-mono text-sm outline-none resize-none`}
-          rows={cell.source.split("\n").length}
-          value={cell.source}
-          onChange={(e) => changeCell(cell.id, e.target.value)}
-          onBlur={() => setOpen(false)}
-          onKeyDown={(e) => { if (e.shiftKey && e.key === "Enter") { e.preventDefault(); setOpen(false) } }}
-        />
-      ) : (
-        <div className="px-2 py-1 min-w-0" onDoubleClick={() => setOpen(true)}>
-          <Markdown text={cell.source.trim() === "" ? "*empty text – double-click to write*" : cell.source} />
-        </div>
-      )}
-    </div>
-  )
-})
-
-// An example opened in the notebook, as the gallery's picker opens one in the editor; back
-// and forward step through the ones opened
-const notebookOf = (source: string) => { cells.value = cellsOf(source).map(hold) }
-const openInNotebook = (name: string) => {
-  const url = new URL(window.location.href)
-  url.search = `?example=${encodeURIComponent(name)}`
-  window.history.pushState({}, "", url.toString())
-  notebookOf(exampleSource(name))
-  document.querySelector("[data-notebook]")?.scrollTo(0, 0)
-}
-
-// the program as a link, edits and all: for the address bar, and for another view
-const linkTo = (to: PageView) => {
-  const url = new URL(window.location.href)
-  url.search = `?code=${StringSerialize(program.peek())}&v=${VERSION}${to === "notebook" ? "" : `&${to}`}`
-  return url.toString()
-}
-const openAs = (to: PageView) => { window.location.href = linkTo(to) }
-const VIEWS: Record<PageView, string> = {
-  notebook: "the program cell by cell, a value under each",
-  split: "the notebook beside the whole source, scrolling as one",
-  raw: "the program whole, in one editor beside its value",
-}
-// the other views, by name
-const ViewButtons = () => (
-  <>
-    {(Object.keys(VIEWS) as PageView[]).filter((to) => to !== view).map((to) => (
-      <button key={to} className="px-1.5 rounded hover:bg-neutral-800 hover:text-neutral-100 cursor-pointer" title={VIEWS[to]} onClick={() => openAs(to)}>{to}</button>
-    ))}
-  </>
-)
-
-function Notebook(): JSX.Element {
-  useSignals()
-  const all = cells.value, failed = resolve(root.desc.value)
-  const shown = new URLSearchParams(window.location.search).get("example") ?? ""
-  useEffect(() => {
-    const onPopState = () => { const l = programInUrl(); if (l && l.source !== program.peek()) { notebookOf(l.source) } }
-    // ⌘S puts the notebook, as it is now, in the address bar – a link to share
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || e.code !== "KeyS") { return }
-      e.preventDefault()
-      e.stopPropagation()
-      window.history.pushState({}, "", linkTo("notebook"))
-    }
-    window.addEventListener("popstate", onPopState)
-    window.addEventListener("keydown", onKeyDown, true)
-    return () => {
-      window.removeEventListener("popstate", onPopState)
-      window.removeEventListener("keydown", onKeyDown, true)
-    }
-  }, [])
-  let n = 0
-  return (
-    <div className="absolute inset-0 z-50 overflow-auto bg-neutral-900 text-white" data-notebook>
-      <div className="mx-auto max-w-4xl px-1 sm:px-4 pt-3 pb-40">
-        <div className="flex justify-end items-center gap-1 pb-2 text-xs font-mono text-neutral-500">
-          {/* every example, by name: the gallery's picker for a page with no main editor, and for a phone */}
-          <select className="px-1 py-0.5 rounded bg-transparent hover:bg-neutral-800 hover:text-neutral-100 cursor-pointer max-w-[12rem]" value={shown in EXAMPLES ? shown : ""} onChange={(e) => openInNotebook(e.target.value)} data-testid="notebook-examples">
-            <option value="" disabled>open an example</option>
-            {Object.keys(EXAMPLES).map((name) => <option key={name} value={name}>{name}</option>)}
-          </select>
-          <ViewButtons />
-        </div>
-        {failed?.k === "error" && <ErrorView d={failed} />}
-        {all.map((cell) => cell.kind === "code" ? <CodeCell key={cell.id} cell={cell} n={++n} /> : <TextCell key={cell.id} cell={cell} />)}
-        {all.length === 0 && (
-          <button className="px-1.5 rounded bg-neutral-800 text-neutral-400 text-xs font-mono cursor-pointer" onClick={() => { const cell = hold({ kind: "code", source: "" }); entering = cell.id; cells.value = [cell] }}>+ code</button>
-        )}
-      </div>
-    </div>
-  )
-}
-
-// MARK: Split
-// The notebook as it draws, beside the program's whole source in one editor: prose – every
-// comment – and each cell's value on one side, what wrote them on the other. The source is what is edited; the
-// drawn side follows it.
-//
-// The two are laid out as rows, a cell a row: the shorter side of a row is padded to the
-// taller – the drawn side by its own height, the source by a gap after the cell's lines –
-// so a cell and its source start at one height all the way down, and the two sides scroll
-// as one page. The cell the cursor is in is marked.
-
-// the source scrolls past its last line, as the drawn side scrolls past its last cell
-const SOURCE_OPTIONS: editor.IStandaloneEditorConstructionOptions = { ...EDITOR_OPTIONS, scrollBeyondLastLine: true }
-
-type Side = "drawn" | "source"
-
-// A cell as it reads: its prose, or its value – among the comments its source carries, in
-// the source's order, so no comment on the source side is missing from this one
-const Prose = ({ text }: { text: string }) => text === "" ? null : <div className="px-2 py-1 min-w-0"><Markdown text={text} /></div>
-const DrawnCell = memo(({ kind, source, n }: { kind: NotebookCell["kind"], source: string, n: number }) => {
-  if (kind === "text") { return <Prose text={source} /> }
-  const { above, below } = notesOf(source)
-  return <><Prose text={above} /><CellValue index={n - 1} besideSource /><Prose text={below} /></>
-})
-
-function Split(): JSX.Element {
-  useSignals()
-  const text = program.value, blocks = useMemo(() => blocksOf(text), [text])
-  const [active, setActive] = useState(-1)
-  const drawn = useRef<HTMLDivElement>(null), lead = useRef<HTMLDivElement>(null), source = useRef<editor.IStandaloneCodeEditor | null>(null)
-  const placed = useRef(blocks), gaps = useRef<{ id: string, zone: editor.IViewZone }[]>([]), queued = useRef(false)
-  // the side scrolled last, and where this put each side: a side's scroll to there is its echo
-  const leader = useRef<Side>("drawn"), sent = useRef<Record<Side, number | null>>({ drawn: null, source: null })
-  placed.current = blocks
-  const failed = resolve(root.desc.value)
-
-  // one page: the side that was scrolled leads, the other stands at the same height
-  const topOf = (side: Side) => side === "drawn" ? drawn.current!.scrollTop : source.current!.getScrollTop()
-  const put = (side: Side, top: number) => {
-    if (Math.abs(topOf(side) - top) < 1) { return }
-    sent.current[side] = top
-    if (side === "drawn") { drawn.current!.scrollTop = top } else { source.current!.setScrollTop(top) }
+  // the page turned over: the row on top of the side that was shown is on top of the other
+  const turn = () => {
+    const pane = drawn.current, ed = source.current, to: Side = shown === "drawn" ? "source" : "drawn"
+    if (!pane || !ed) { return }
+    const rows = [...pane.querySelectorAll<HTMLElement>("[data-cell]")]
+    const row = shown === "drawn" ? rows.findIndex((r) => r.offsetTop + r.offsetHeight > pane.scrollTop) : rowAt((ed.getVisibleRanges()[0]?.startLineNumber ?? 1) - 1)
+    setShown(to)
+    // the side is laid out once it is on the page
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (to === "drawn") { pane.scrollTop = rows[row]?.offsetTop ?? 0 } else { ed.setScrollTop(row < 0 ? 0 : ed.getTopForLineNumber(now.current.cells[row]!.from + 1)) }
+    }))
   }
-  const follow = (side: Side) => {
-    if (!drawn.current || !source.current) { return }
-    const echo = sent.current[side]
-    sent.current[side] = null
-    if (echo !== null && Math.abs(topOf(side) - echo) < 2) { return }
-    leader.current = side
-    put(side === "drawn" ? "source" : "drawn", topOf(side))
-  }
-
-  // Each row as tall as its taller side. A line's top without the gaps this put in is its
-  // top less the gaps above it, so the source is measured as it wraps.
-  const align = () => {
-    const pane = drawn.current, ed = source.current, model = ed?.getModel(), cells = placed.current
-    const rows = pane ? [...pane.querySelectorAll<HTMLElement>("[data-cell]")] : []
-    if (!pane || !ed || !model || !lead.current || rows.length !== cells.length || !cells.length) { return }
-    const above = (line: number) => gaps.current.reduce((sum, { zone }) => zone.afterLineNumber < line ? sum + (zone.heightInPx ?? 0) : sum, 0)
-    const top = (line: number) => ed.getTopForLineNumber(line) - above(line)
-    const last = model.getLineCount(), end = ed.getBottomForLineNumber(last) - above(last)
-    const want: { after: number, height: number }[] = []
-    // the first cell's source stands where its drawing does, under the drawn side's header
-    const inset = ed.getDomNode()!.getBoundingClientRect().top - pane.getBoundingClientRect().top
-    const head = lead.current.offsetHeight - (inset + top(cells[0]!.from + 1))
-    if (head > 0.5) { want.push({ after: 0, height: head }) }
-    cells.forEach((cell, i) => {
-      const written = (i < cells.length - 1 ? top(cells[i + 1]!.from + 1) : end) - top(cell.from + 1)
-      const row = rows[i]!, height = Math.ceil(Math.max(written, (row.firstElementChild as HTMLElement).offsetHeight))
-      row.style.height = `${height}px`
-      if (height - written > 0.5) { want.push({ after: i < cells.length - 1 ? cells[i + 1]!.from : last, height: height - written }) }
-    })
-    const same = want.length === gaps.current.length && want.every((w, i) => w.after === gaps.current[i]!.zone.afterLineNumber)
-    if (!same || want.some((w, i) => Math.abs(w.height - (gaps.current[i]!.zone.heightInPx ?? 0)) > 0.5)) {
-      ed.changeViewZones((to) => {
-        if (same) {
-          want.forEach((w, i) => { gaps.current[i]!.zone.heightInPx = w.height; to.layoutZone(gaps.current[i]!.id) })
-        } else {
-          gaps.current.forEach(({ id }) => to.removeZone(id))
-          gaps.current = want.map((w) => { const zone = { afterLineNumber: w.after, heightInPx: w.height, domNode: document.createElement("div") }; return { id: to.addZone(zone), zone } })
-        }
-      })
-    }
-    put(leader.current === "drawn" ? "source" : "drawn", topOf(leader.current))
-  }
-  const realign = () => {
-    if (queued.current) { return }
-    queued.current = true
-    requestAnimationFrame(() => { queued.current = false; align() })
-  }
-  // the rows are measured again when the source changes, and when anything drawn changes size
-  useEffect(() => {
-    realign()
-    const watch = new ResizeObserver(realign)
-    drawn.current?.querySelectorAll("[data-cell] > *").forEach((cell) => watch.observe(cell))
-    if (drawn.current) { watch.observe(drawn.current) }
-    return () => watch.disconnect()
-  }, [blocks])
-  useEffect(() => {
-    cellPlace = (origin) => {
-      const cell = placed.current.find((b) => b.kind === "code" && documentHash(b.source) === origin.d)
-      return cell ? { s: [origin.s[0] + cell.from, origin.s[1]], e: [origin.e[0] + cell.from, origin.e[1]], d: origin.d } : null
-    }
-    return () => { cellPlace = null }
-  }, [])
-  const cellAt = (line: number) => placed.current.findIndex((b) => b.from <= line && line <= b.to)
+  const hidden = (side: Side) => narrow && shown !== side ? "hidden" : ""
 
   let n = 0
   return (
-    <div className="absolute inset-0 z-50 bg-neutral-900 text-white grid" style={{ gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)" }} data-split>
-      <div ref={drawn} className="relative overflow-auto min-h-0" onScroll={() => follow("drawn")} data-testid="split-drawn">
-        <div className="px-1 sm:px-4 pb-[100vh]">
-          <div ref={lead} className="flex justify-end items-center gap-1 pt-3 pb-2 text-xs font-mono text-neutral-500"><ViewButtons /></div>
-          {failed?.k === "error" && <ErrorView d={failed} />}
-          {blocks.map((block, i) => (
-            <div key={`${i}${block.kind}`} data-cell={i} className={`border-l-2 pl-1 ${i === active ? "border-[#3987e5]" : "border-transparent"}`}>
-              <div className="flow-root"><DrawnCell kind={block.kind} source={block.source} n={block.kind === "code" ? ++n : 0} /></div>
+    <div className="absolute inset-0 z-50 bg-neutral-900 text-white grid" style={{ gridTemplateColumns: narrow ? "minmax(0, 1fr)" : "minmax(0, 1fr) minmax(0, 1fr)" }} data-split>
+      <div ref={drawn} className={`relative overflow-auto min-h-0 ${hidden("drawn")}`} onScroll={() => follow("drawn")} onPointerLeave={() => setPointed(-1)} data-testid="split-drawn">
+        <div className="pb-[100vh]">
+          <div ref={lead} className="flex justify-end items-center gap-1 px-1 sm:px-4 pt-3 pb-2 text-xs font-mono text-neutral-500">
+            {/* every example, by name: the editor's ⌘O for a pointer, and for a phone */}
+            <select className="px-1 py-0.5 rounded bg-transparent hover:bg-neutral-800 hover:text-neutral-100 cursor-pointer max-w-[12rem]" value={example in EXAMPLES ? example : ""} onChange={(e) => openExample(e.target.value)} data-testid="examples">
+              <option value="" disabled>open an example</option>
+              {Object.keys(EXAMPLES).map((name) => <option key={name} value={name}>{name}</option>)}
+            </select>
+          </div>
+          {failed?.k === "error" && <div className="px-1 sm:px-4"><ErrorView d={failed} /></div>}
+          <div data-testid="split-cells">{cells.map((cell, i) => (
+            <div
+              key={`${i}${cell.kind}`}
+              data-cell={i}
+              className={`border-l-2 pl-1 pr-1 sm:pl-4 sm:pr-4 ${i === active ? "border-[#3987e5]" : "border-transparent"} ${i === pointed ? "row-pointed" : ""} ${i > 0 ? "row-rule" : ""}`}
+              onPointerEnter={() => setPointed(i)}
+            >
+              <div className="flow-root"><DrawnCell kind={cell.kind} source={cell.source} n={cell.kind === "code" ? ++n : 0} /></div>
             </div>
-          ))}
+          ))}</div>
         </div>
       </div>
-      <div className="min-h-0 grid" data-testid="split-source">
+      <div className={`min-h-0 grid ${hidden("source")}`} data-testid="split-source">
         <CodeEditorView
           value={text}
           onChange={(next) => { program.value = next }}
@@ -2137,14 +1976,25 @@ function Split(): JSX.Element {
           mounted={(ed) => {
             source.current = ed
             ed.onDidScrollChange((e) => { if (e.scrollTopChanged) { follow("source") } })
-            ed.onDidChangeCursorPosition((e) => setActive(cellAt(e.position.lineNumber - 1)))
+            ed.onDidChangeCursorPosition((e) => setActive(rowAt(e.position.lineNumber - 1)))
+            // over a gap the pointer is on the row the gap pads
+            ed.onMouseMove(({ target }) => {
+              const line = target.type === monaco.editor.MouseTargetType.CONTENT_VIEW_ZONE ? target.detail.afterLineNumber : target.position?.lineNumber
+              setPointed(line === undefined ? -1 : rowAt(line - 1))
+            })
+            ed.onMouseLeave(() => setPointed(-1))
             ed.onDidLayoutChange(realign)
             realign()
           }}
         />
       </div>
+      {narrow && (
+        <button className="fixed right-3 bottom-3 z-10 px-3 py-1.5 rounded-full bg-neutral-800 text-neutral-200 text-xs font-mono shadow-lg cursor-pointer" onClick={turn} data-testid="turn">
+          {shown === "drawn" ? "source" : "page"}
+        </button>
+      )}
     </div>
   )
 }
 
-createRoot(document.getElementById("root")!).render(view === "notebook" ? <Notebook /> : view === "split" ? <Split /> : <Playground />)
+createRoot(document.getElementById("root")!).render(<Page />)

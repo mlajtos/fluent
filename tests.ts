@@ -8,7 +8,7 @@ import { startHost } from "./host"
 import { numberText, tensorView, connect, update, call, write, mirrors, documentHash, type ToPage, type ToWorker } from "./protocol"
 import { EXAMPLES } from "./examples"
 import { TOUR_SOURCE } from "./tour"
-import { blocksOf, cellsOf, notesOf, programOf, sourcesOf } from "./notebook"
+import { blocksOf, notesOf, sourcesOf } from "./notebook"
 
 // The evaluation host binds the widgets and the live sources, as in the IDE's worker.
 // The page is the page's own mirror (protocol.ts), plus this inbox of all it was sent;
@@ -2610,7 +2610,7 @@ describe("every name in shipped Fluent source resolves", () => {
         const inner = [scope, ...bound]
         body.slice(0, -1).forEach((s: any, i: number) => {
           if (s.type !== "Operation") { return }
-          // a program's statement before a blank line ends a cell: the notebook shows its value
+          // a program's statement before a blank line ends a cell: the page shows its value
           const next = body[i + 1].origin, between = next ? String(s.origin.document ?? "").split("\n").slice(s.origin.end.line, next.start.line - 1) : []
           if (n.type === "Program" && between.some((line) => line.trim() === "")) { return }
           const head = s.content.operator, name = symbolOf(head)
@@ -2651,7 +2651,7 @@ describe("every name in shipped Fluent source resolves", () => {
   })
   test("the statement a cell ends with is read: in a whole program a blank line after it makes it so", () => {
     const start = "B: [[1, 2], [3, 4]], A: [[1, 0], [0, 1]],\n"
-    // as a notebook's cell, B(A) is shown; the same text run whole agrees
+    // as a cell, B(A) is shown; the same text run whole agrees
     expect(value(`${start}\nB(A),\n\n5`)).toBe(5)
     expect(value(`${start}\nB(A),\n; a note under it\n\n5`)).toBe(5)
     // inside a cell it is still dropped unread, and says so
@@ -3121,10 +3121,10 @@ describe("the evaluation host", () => {
     expect(source).toBe("guess: $(10), hist: $([10]), Button(\"step\", { here: guess, guess← here + 1, hist← hist concat [guess] }), $[1, 2]")
     // the page sends it back as the program, in today's version, and it runs
     expect((await evaluate(source)).k).not.toBe("error")
-    // an old link that reads the same today runs as it is
+    // an old link that reads the same today comes back as it is
     const again = inbox.length
     toHost({ t: "code", source: "1 + 2", v: 1 })
-    expect(numberIn(descOf(await after(again, "lives", 0), 0))).toBe(3)
+    expect((await after(again, "migrated")).source).toBe("1 + 2")
   })
   test("it starts by listing the environment, with doc cards", () => {
     const ready = inbox.find((m) => m.t === "ready") as Extract<ToPage, { t: "ready" }>
@@ -4217,10 +4217,10 @@ describe("doc cards", () => {
   }
 })
 
-describe("a notebook is a program seen cell by cell", () => {
+describe("a program is seen cell by cell", () => {
   const program = '; # Title\n; prose\n\nx: [1, 2, 3], ; a note\n\nf: { a |\n\n  a + 1\n},\n\ns: "a\n\nb",\nf(x)'
   test("blocks a blank line parts are cells – comment lines text, the rest code, its closing comma off", () => {
-    expect(cellsOf(program)).toEqual([
+    expect(blocksOf(program).map(({ kind, source }) => ({ kind, source }))).toEqual([
       { kind: "text", source: "# Title\nprose" },
       { kind: "code", source: "x: [1, 2, 3] ; a note" },
       // a blank line inside braces or a string parts nothing
@@ -4237,24 +4237,16 @@ describe("a notebook is a program seen cell by cell", () => {
     // a comment under the cell's last line of code stands under its value
     expect(notesOf('; caption\nText("## Heading"),\n; what follows it')).toEqual({ above: "caption", below: "what follows it" })
   })
-  test("cells joined are the program again, for every shipped example", () => {
-    expect(programOf(cellsOf(program))).toBe(program)
-    for (const [name, source] of Object.entries(EXAMPLES)) {
-      const cells = cellsOf(source), again = programOf(cells)
-      expect([name, cellsOf(again)]).toEqual([name, cells])
-      expect([name, getParseErrors(again).length]).toEqual([name, getParseErrors(source).length])
-    }
-  })
   test("the course's contents links every lesson", () => {
     const contents = (EXAMPLES as Record<string, string>).ml!
     for (const name of Object.keys(EXAMPLES).filter((n) => /^ml-\d/.test(n))) { expect([name, contents.includes(`](?example=${name})`)]).toEqual([name, true]) }
   })
   test("code cells run in one scope, a value each, and each value is named in its own cell", async () => {
-    const cells = cellsOf('; text\n\nx: [1, 2, 3],\n\ns: "a \\"quoted\\" word",\n\nf: { a | a + 1 },\n\nnope + 1,\n\nf(x) + StringLength(s)')
+    const cells = blocksOf('; text\n\nx: [1, 2, 3],\n\ns: "a \\"quoted\\" word",\n\nf: { a | a + 1 },\n\nnope + 1,\n\nf(x) + StringLength(s)')
     const start = inbox.length
     toHost({ t: "cells", sources: sourcesOf(cells) })
     let d: any
-    // the notebook's value, live 0: a list
+    // the program's value, live 0: a list
     for (let i = 0; i < 500 && d?.k !== "list"; i++) {
       await new Promise((r) => setTimeout(r, 10))
       d = inbox.slice(start).flatMap((m) => m.t === "lives" ? m.lives : []).findLast((l) => l.id === 0)?.desc

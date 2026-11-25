@@ -89,9 +89,10 @@ export const VERSION = 2
 
 // page → worker
 export type ToWorker =
-  // the program, and the version it is written in when that is older than VERSION
+  // a program to run whole – or, with the version it is written in when that is older than
+  // VERSION, to send back as it is written now
   | { t: "code", source: string, v?: number }
-  // a notebook's code cells: each runs as a program, all in one scope, and the value is the list of theirs
+  // the program's code cells: each runs as a program, all in one scope, and the value is the list of theirs
   | { t: "cells", sources: string[] }
   // parse a document for its editor's markers
   | { t: "parse", source: string }

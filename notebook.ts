@@ -1,10 +1,9 @@
-// A notebook is a program seen cell by cell. The blocks of its source that a blank line
-// parts are its cells: a block of comment lines is text, any other is code. Joined again
-// they are the program the editor shows, and nothing about a notebook is stored but that.
+// A program seen cell by cell. The blocks of its source that a blank line parts are its
+// cells: a block of comment lines is text, any other is code. The page draws a cell a row
+// (client.tsx): text as prose, code as its value.
 //
-// Its code cells run in order in one scope (host.ts), so a name a cell defines is known to
-// the cells after it – and the notebook's value is the list of its cells' values, one to
-// show under each.
+// The code cells run in order in one scope (host.ts), so a name a cell defines is known to
+// the cells after it – and the program's value there is the list of its cells' values.
 
 export type NotebookCell = { kind: "code" | "text", source: string }
 // a cell where the program has it: its first line and its last, counted from 0
@@ -74,17 +73,6 @@ export const notesOf = (source: string): { above: string, below: string } => {
   }
   return { above: prose(0, end + 1), below: prose(end + 1, lines.length) }
 }
-export const cellsOf = (program: string): NotebookCell[] => blocksOf(program).map(({ kind, source }) => ({ kind, source }))
 
-export const programOf = (cells: NotebookCell[]): string => {
-  const written = cells.filter((cell) => cell.source.trim() !== "")
-  const lastCode = written.findLast((cell) => cell.kind === "code")
-  return written.map((cell) => {
-    if (cell.kind === "text") { return cell.source.split("\n").map((line) => line === "" ? ";" : `; ${line}`).join("\n") }
-    const { last } = scan(cell.source)
-    return cell === lastCode || last < 0 || cell.source[last] === "," ? cell.source : `${cell.source.slice(0, last + 1)},${cell.source.slice(last + 1)}`
-  }).join("\n\n")
-}
-
-// what a notebook runs: its code cells, in order
+// what the worker runs: the code cells, in order
 export const sourcesOf = (cells: NotebookCell[]): string[] => cells.filter((cell) => cell.kind === "code").map((cell) => cell.source)

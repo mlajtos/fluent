@@ -388,7 +388,7 @@ const operation = (node: SyntaxTreeNode & { type: "Operation" }, fn: Value, env:
 // Error would be dropped unseen. A decline (NoMatch) is no failure – a choice that had
 // nothing to do. A program's top level shows each statement, so there every statement runs,
 // and `dropped` hears each value it drops. There a blank line ends a cell (notebook.ts),
-// and the statement before it is the cell's value, which the notebook shows: it is read.
+// and the statement before it is the cell's value, which the page shows: it is read.
 const statements = (nodes: SyntaxTreeNode[], env: CurrentScope, block: boolean, dropped?: (value: Value, node: SyntaxTreeNode) => void): Value => {
   let last: Value = null
   for (let i = 0; i < nodes.length; i++) {
