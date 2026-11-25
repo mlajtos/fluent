@@ -1,0 +1,135 @@
+; # 8.5 Konečná množina hypotéz – záruka, ktorej stačí vedieť, koľko hypotéz je
+
+; Pri obdĺžnikoch (8.4) sa odhad opieral o ich tvar. Keď je hypotéz konečne veľa, tvar netreba: stačí ich počet |H| (poznámky Y. Mansoura, časť 3.4.1). Predpoklad ostáva: cieľový koncept cₜ je jednou z hypotéz, takže aspoň jedna hypotéza je s každou trénovacou množinou konzistentná. Učenie vráti hociktorú konzistentnú.
+
+; ## Svet
+; Príklad je číslo x medzi 0 a 1. Hypotéza je prah: h(x) je 1, keď je x aspoň θ, inak 0. Prahov je 21: 0, 0.05, 0.1, …, 1. Cieľový koncept je prah 0.6. Chyba hypotézy je váha, ktorú D dáva úseku medzi jej prahom a prahom cieľa: tam odpovedá inak než cieľ.
+
+; Počet príkladov m, od 1 po 200, presnosť ε, od 0.02 po 0.5, a tvar rozdelenia D, od 0.3 po 3: pri 1 je D rovnomerné, pod 1 sú príklady hustejšie pri jednotke, nad 1 pri nule. Ťahaj všetky tri.
+k: 20,
+prahy: (0 ... k) ÷ k, ; [21]: prah θ každej hypotézy
+cieľ: 0.6,
+počet: $30,
+presnosť: $0.1,
+šikmosť: $1,
+m: clamp(round(počet), 1, 200),
+ε: clamp(presnosť, 0.02, 0.5),
+tvar: clamp(šikmosť, 0.3, 3),
+zD: { rozmery | rand(rozmery) ^ tvar }, ; príklady z D
+chyba: abs(prahy^(1 ÷ tvar) - (cieľ^(1 ÷ tvar))), ; [21]: error(h), váha úseku medzi prahom hypotézy a prahom cieľa
+zlé: chyba > (ε + 1e-6), ; ε-zlé hypotézy: tie s error(h) > ε
+konzistentné: { x | ; x: [.., m]; pre každú trénovaciu množinu, ktoré hypotézy sú s ňou konzistentné: [.., 21]
+  y: x ≥ cieľ,
+  najväčšíZáporný: max(where(y, -1, x), -1, 1),
+  najmenšíKladný: min(where(y, x, 2), -1, 1),
+  (prahy > najväčšíZáporný) * (prahy ≤ najmenšíKladný)
+},
+x: zD([m]),
+prešli: konzistentné(x),
+Grid(2)(
+  Text("príkladov m"), Scrubber(počet),
+  Text("presnosť ε"), Scrubber(presnosť, 0.005),
+  Text("tvar D"), Scrubber(šikmosť, 0.01),
+  Text("hypotéz |H|"), k + 1,
+  Text("z nich ε-zlých"), Σ(zlé),
+  Text("konzistentných s príkladmi"), Σ(prešli),
+  Text("najväčšia error(h) konzistentnej hypotézy"), round(max(prešli * chyba) * 1000) ÷ 1000,
+),
+
+; Každý bod hore je jedna hypotéza: vodorovne jej prah θ, zvislo jej chyba. **Žlté** sú konzistentné s trénovacou množinou, sivé nie. Hypotézy nad sivou čiarou ε sú ε-zlé. Dolu sú príklady: **modré** majú triedu 1, **červené** 0.
+kladné: x ≥ cieľ,
+canvas(480, 300) . figure((
+  mark(line, faint, 1, [0, 1], [ε, ε]),
+  mark(dots, faint, 5, mask(prahy, 1 - prešli), mask(chyba, 1 - prešli)),
+  mark(dots, yellow, 9, mask(prahy, prešli), mask(chyba, prešli)),
+  mark(dots, red, 4, mask(x, 1 - kladné), mask(x, 1 - kladné) * 0 - 0.06),
+  mark(dots, blue, 4, mask(x, kladné), mask(x, kladné) * 0 - 0.06),
+), ("x, a prah θ", [0, 1]), ("error(h)", [-0.1, 0.7])),
+
+; Konzistentné sú práve prahy medzi najväčším záporným a najmenším kladným príkladom. Učenie zlyhá, ak je medzi nimi aj niektorá ε-zlá: žltý bod nad sivou čiarou. Či tú zlú vráti, závisí od toho, ktorú konzistentnú si vyberie; záruka má platiť pre každý výber.
+
+; ## Jedna zlá hypotéza
+; Hypotéza s chybou error(h) zaradí jeden náhodný príklad rovnako ako cieľ s pravdepodobnosťou 1 − error(h). Aby ostala konzistentná, musí sa jej to podariť m-krát za sebou. Pre ε-zlú hypotézu je to preto málo pravdepodobné:
+; ```text
+; Pr[h je konzistentná s m príkladmi] = (1 − error(h))ᵐ ≤ (1 − ε)ᵐ < e^(−ε·m)
+; ```
+
+; 2000 trénovacích množín veľkosti m. Pre každú hypotézu podiel množín, s ktorými ostala konzistentná, **modré** body, a (1 − error(h))ᵐ, biela čiara. Sivá čiara je (1 − ε)ᵐ. Zvislá os je logaritmická; podiel pod 1/2000 sa zmerať nedá a také body ležia na dne.
+množiny: ${ $konzistentné(zD([2000, m])) }, ; [2000, 21]; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne m, D alebo seed
+dno: 0.0003,
+canvas(480, 240) . figure((
+  mark(line, faint, 1, [0, 1], 1 - ε ^ m ⌈ dno * [1, 1]),
+  mark(line, ink, 1.5, prahy, 1 - chyba ^ m ⌈ dno),
+  mark(dots, blue, 6, prahy, μ(množiny, 0) ⌈ dno),
+), ("prah θ hypotézy", [0, 1]), ("podiel množín", [dno, 1], log10)),
+
+; ## Všetky zlé naraz
+; Učenie zlyhá, ak ostane konzistentná aspoň jedna ε-zlá hypotéza. Pravdepodobnosť, že nastane aspoň jedna z viacerých udalostí, je najviac súčet ich pravdepodobností:
+; ```text
+; Pr[niektorá ε-zlá h je konzistentná] ≤ Σ (1 − error(h))ᵐ ≤ |H| · (1 − ε)ᵐ < |H| · e^(−ε·m)
+; ```
+; Súčet je cez ε-zlé hypotézy.
+
+; Zmeraný podiel množín, s ktorými je konzistentná niektorá ε-zlá hypotéza, a odhady, od najtesnejšieho po najjednoduchší:
+Grid(2)(
+  Text("zmerané na 2000 množinách"), μ(max(množiny * zlé, -1)),
+  Text("Σ (1 − error(h))ᵐ cez ε-zlé"), Σ(zlé * (1 - chyba ^ m)),
+  Text("počet ε-zlých · (1 − ε)ᵐ"), Σ(zlé) * (1 - ε ^ m),
+  Text("|H| · (1 − ε)ᵐ"), k + 1 * (1 - ε ^ m),
+  Text("|H| · e^(−ε·m)"), k + 1 * exp(-(ε * m)),
+),
+
+; Prvý odhad je zmeranému číslu najbližšie; o chlp ho zmerané číslo môže aj prekročiť, lebo je z 2000 pokusov, nie zo všetkých. Každý ďalší je voľnejší, lebo zabúda niečo, čo o tomto svete vieme: najprv chyby jednotlivých hypotéz, potom to, koľko je zlých. Posledný potrebuje len |H|, ε a m. Preto platí pre každé D a každý cieľ.
+
+; To isté pre rôzne m: zmerané **modré** body a štyri odhady, od tesného **zeleného** po **červený** |H| · e^(−ε·m). Zvislá os je zase logaritmická.
+počty: [5, 10, 20, 30, 40, 60, 80, 120],
+platné: (0 ..< 120) < unsqueeze(unsqueeze(počty, 1), 1), ; [8, 1, 120]: prvých m príkladov z každých 120
+zmerané: ${ $μ(max(konzistentné(where(platné, zD([8, 2000, 120]), cieľ)) * zlé, -1), -1) }, ; [8]; nepočítaný príklad leží na prahu cieľa a nevylúči nič
+osM: linspace([5, 120], 116),
+čiara: { farba, odhad | mark(line, farba, 1.5, mask(osM, odhad > dno), mask(odhad, odhad > dno)) }, ; odhad len tam, kde je nad dnom obrázka
+canvas(480, 280) . figure((
+  čiara(red, k + 1 * exp(-(ε * osM))),
+  čiara(orange, k + 1 * (1 - ε ^ osM)),
+  čiara(yellow, Σ(zlé) * (1 - ε ^ osM)),
+  čiara(green, Σ(zlé * (1 - chyba ^ unsqueeze(osM, 1)), -1)),
+  mark(dots, blue, 7, počty, zmerané ⌈ dno),
+), ("príkladov m", [0, 120]), ("pravdepodobnosť zlyhania", [dno, 30], log10)),
+
+; Tri voľnejšie odhady sú na logaritmickej osi takmer rovnobežné priamky: klesajú ako (1 − ε)ᵐ a líšia sa len násobkom pred ním. Zelený klesá aspoň tak rýchlo, lebo chyby ε-zlých hypotéz sú väčšie než ε.
+
+; ## Vzorková zložitosť
+; Aby učenie zlyhalo s pravdepodobnosťou najviac δ, stačí |H| · e^(−ε·m) ≤ δ, čiže
+; ```text
+; m ≥ 1/ε · ln(|H|/δ) = 1/ε · (ln |H| + ln(1/δ))
+; ```
+
+; Spoľahlivosť δ, od 0.01 po 0.5. Ťahaj ju. Koľko príkladov žiada odhad pre 21 prahov a zvolené ε, a čo sa s toľkými stane v 2000 pokusoch:
+istota: $0.05,
+δ: clamp(istota, 0.01, 0.5),
+treba: ceil(log(k + 1 ÷ δ) ÷ ε),
+Grid(2)(
+  Text("spoľahlivosť δ"), Scrubber(istota, 0.005),
+  Text("presnosť ε, zvolená vyššie"), ε,
+  Text("m ≥ 1/ε · ln(|H|/δ)"), treba,
+  Text("podiel množín, kde je niektorá ε-zlá konzistentná"), μ(max(konzistentné(zD([2000, treba])) * zlé, -1)),
+),
+
+; Počet hypotéz vstupuje do odhadu len logaritmom. Poznámky to ukazujú na dvoch triedach nad n dvojhodnotovými premennými (časti 3.4.3 a 3.4.4): disjunkcií literálov je 3ⁿ, lebo každá premenná v disjunkcii je, je v nej negovaná, alebo chýba; parít je 2ⁿ.
+
+; Vzorková zložitosť pre ε = 0.1 a δ = 0.05:
+stačí: { lnH | ceil(lnH + log(1 ÷ 0.05) ÷ 0.1) },
+naDve: { v | round(v * 100) ÷ 100 },
+Grid(4)(
+  Text("množina hypotéz"), Text("|H|"), Text("ln |H|"), Text("m"),
+  Text("21 prahov"), Text("21"), naDve(log(21)), stačí(log(21)),
+  Text("disjunkcie, n = 10"), Text("3¹⁰ = 59 049"), naDve(10 * log(3)), stačí(10 * log(3)),
+  Text("disjunkcie, n = 20"), Text("3²⁰ ≈ 3.5 · 10⁹"), naDve(20 * log(3)), stačí(20 * log(3)),
+  Text("disjunkcie, n = 50"), Text("3⁵⁰ ≈ 7.2 · 10²³"), naDve(50 * log(3)), stačí(50 * log(3)),
+  Text("parity, n = 50"), Text("2⁵⁰ ≈ 1.1 · 10¹⁵"), naDve(50 * log(2)), stačí(50 * log(2)),
+),
+
+; Disjunkcií päťdesiatich premenných je viac než 10²³ a príkladov stačí necelých šesťsto. ln |H| je, až na násobok ln 2, počet bitov, ktorými sa dá jedna hypotéza z H zapísať: čím kratšie sa hypotézy dajú opísať, tým menej príkladov treba. To je Occamova britva v číslach (časť 3.6).
+;
+; Dve veci tento odhad nevie. Množina hypotéz musí byť konečná; obdĺžnikov alebo priamok je nekonečne veľa a ln |H| tam nahradí VC dimenzia. A cieľ musí byť v H. Čo sa dá povedať, keď nie je, ukáže 8.6.
+;
+; Ďalej: [8.6 Keď cieľ nie je medzi hypotézami](?example=ml-8-6) · [obsah](?example=ml)

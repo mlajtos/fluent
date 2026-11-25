@@ -1,0 +1,149 @@
+; # 8.1 AdaBoost – slabé klasifikátory, z ktorých každý opravuje chyby predošlých
+
+; Bagging (7.5) učí stromy nezávisle od seba a potom ich spriemeruje. Boosting učí klasifikátory jeden po druhom: každý ďalší sa sústredí na príklady, ktoré tie predošlé zaradili zle. Stačia mu slabé klasifikátory, len o niečo lepšie než hádzanie mincou. Najznámejší taký algoritmus je AdaBoost. Zošit prejde príklad z prednášky (adaboost – príklad) kolo po kole.
+
+; ## Dáta
+; Desať príkladov v rovine, päť z každej triedy, rozložených ako na obrázkoch príkladu. Triedy sa tu volajú +1 a −1, nie 1 a 0: so znamienkami sa bude dobre počítať.
+
+; **Modré** príklady majú triedu +1, **červené** −1.
+x1: [1, 1.5, 3.5, 5.5, 7, 3, 5, 2.5, 8.5, 9],
+x2: [5, 2, 8, 9, 7.5, 6, 5.5, 1, 8.5, 2.5],
+y: [1, 1, 1, 1, 1, -1, -1, -1, -1, -1],
+m: #y,
+paleta: stack((red, blue)),
+farby: paleta_(y > 0),
+osX1: ("x₁", [0, 10]),
+osX2: ("x₂", [0, 10]),
+canvas(330, 300) . figure((mark(dots, farby, 9, x1, x2),), osX1, osX2),
+
+; ## Peň
+; Slabý klasifikátor je tu peň: strom s jediným testom (7.3). Porovná jeden atribút s prahom a na jednej strane prahu odpovie +1, na druhej −1.
+
+; Peň, ktorý testuje x₁: pod prahom odpovie +1, nad ním −1. Ťahaj prah, od 0 po 10. Pod ním to isté pre všetkých 36 pňov, ktoré sa oplatí skúsiť: dva atribúty, deväť prahov medzi susednými hodnotami a dve možnosti, na ktorej strane je +1.
+stredy: { v | s: sort(v), slice(s, [0], [m - 1]) + slice(s, [1]) ÷ 2 }, ; prahy v strede medzi susednými hodnotami
+prahy: concat((stredy(x1), stredy(x2))), ; [18]: deväť pre x₁, deväť pre x₂
+jedna: where(stack((x1, x2))_((0 ..< 18) ≥ 9) < unsqueeze(prahy, 1), 1, -1), ; [18, 10]: odpovede pňov, ktoré pod prahom hovoria +1
+h: concat((jedna, -jedna)), ; [36, 10]: a k nim pne, ktoré pod prahom hovoria −1
+zlých: Σ(h ≠ y, 1), ; [36]: koľko príkladov peň zaradí zle
+prah: $2,
+Grid(2)(
+  Text("prah"), Scrubber(prah, 0.05),
+  Text("zle zaradených príkladov z 10"), Σ(where(x1 < clamp(prah, 0, 10), 1, -1) ≠ y),
+  Text("najmenej zle zaradených, zo všetkých pňov"), min(zlých),
+  Text("koľko pňov ich má tak málo"), Σ(zlých = min(zlých)),
+),
+
+; Jeden peň tieto dáta nerozdelí: aj ten najlepší zaradí tri príklady z desiatich zle.
+
+; ## Váhy príkladov
+; AdaBoost dá každému príkladu váhu Dₜ(i); váhy sú spolu 1 a na začiatku sú všetky rovnaké, D₁(i) = 1/m. V každom kole t = 1, 2, … urobí tri veci:
+;
+; 1. Naučí slabý klasifikátor hₜ na príkladoch s váhami Dₜ. Jeho chyba εₜ je súčet váh príkladov, ktoré zaradil zle. Tu sa vyskúšajú všetky pne a vyhrá ten s najmenšou εₜ; pri zhode prvý v poradí.
+; 2. Dá mu hlas αₜ: čím menšia chyba, tým väčší hlas.
+; 3. Zmení váhy: zle zaradeným príkladom ich zväčší, správne zaradeným zmenší.
+; ```text
+; αₜ = 1/2 · ln((1 − εₜ) / εₜ)
+; Dₜ₊₁(i) = Dₜ(i) · exp(−αₜ · yᵢ · hₜ(xᵢ)) / Zₜ
+; ```
+; Súčin yᵢ · hₜ(xᵢ) je +1, keď peň príklad zaradil správne, a −1, keď zle. Zₜ je súčet nových váh, aby boli spolu zase 1.
+
+; Tri kolá. Váhy príkladov, s ktorými sa učil prvý, druhý a tretí peň:
+T: 3,
+kolo: { stav, t |
+  D: stav_0,
+  chyby: (h ≠ y) matmul D, ; vážená chyba každého pňa
+  víťaz: (0 ..< 36) = argmin(round(chyby * 10000)), ; pri zhode prvý
+  ε: Σ(chyby * víťaz),
+  α: log(1 - ε ÷ ε) ÷ 2,
+  nové: D * exp(-(α * y * (víťaz matmul h))),
+  ($(nové ÷ Σ(nové)), $argmax(víťaz), $ε, $α) ; $ drží kolo spočítané, ďalšie ho nepočíta znova
+},
+kolá: ListScan(unstack(0 ..< T), kolo, (fill([m], 1÷m), 0, 0, 0)),
+naTri: { v | round(v * 1000) ÷ 1000 },
+D: stack(kolá ' { k | naTri(k_0) }), ; [T+1, 10]
+Grid(11)(
+  Text("i"), unstack(1 ... m),
+  Text("yᵢ"), unstack(y),
+  Text("D₁"), unstack(D_0),
+  Text("D₂"), unstack(D_1),
+  Text("D₃"), unstack(D_2),
+),
+
+; Ktorý peň v ktorom kole vyhral, jeho chyba a jeho hlas:
+peň: stack(drop(kolá, 1) ' { k | k_1 }), ; [T]: číslo víťazného pňa
+ε: stack(drop(kolá, 1) ' { k | k_2 }),
+α: stack(drop(kolá, 1) ' { k | k_3 }),
+atribúty: ("x₁", "x₂"),
+znamienka: ("+1", "−1"),
+naŠtyri: { v | round(v * 10000) ÷ 10000 },
+riadok: { t | (Text(atribúty_(peň_t % 18 ≥ 9)), prahy_(peň_t % 18), Text(znamienka_(peň_t ≥ 18)), naŠtyri(ε_t), naŠtyri(α_t)) },
+Grid(6)(
+  Text("kolo t"), Text("hₜ testuje"), Text("prah"), Text("pod prahom"), Text("chyba εₜ"), Text("hlas αₜ"),
+  Text("1"), riadok(0),
+  Text("2"), riadok(1),
+  Text("3"), riadok(2),
+),
+
+; Hlasy 0.42, 0.65 a 0.92 sú tie z posledného obrázka príkladu. V prvom kole majú chybu 0.3 tri pne, práve h₁, h₂ a h₃, a vyhral prvý v poradí. V druhom majú h₂ a h₃ zase rovnakú chybu, 0.214. Prvý peň zaradil zle príklady 3, 4 a 5; ich váha preto v D₂ stúpla z 0.1 na 0.167 a ostatným klesla. Druhý peň sa týmto trom vyhol a pomýlil sa na príkladoch 6, 7 a 8, ktoré sú najťažšie v D₃.
+
+; ## Kolo po kole
+; Obrázok jedného kola, ako v príklade: peň hₜ a váhy Dₜ, s ktorými sa učil.
+
+; Kolo, od 1 po 3. Ťahaj ho.
+ktoré: $1,
+t: clamp(round(ktoré), 1, T) - 1,
+Grid(2)(
+  Text("kolo t"), Scrubber(ktoré),
+  Text("chyba εₜ"), naŠtyri(ε_t),
+  Text("hlas αₜ"), naŠtyri(α_t),
+),
+
+; Vľavo peň hₜ: v **modrej** časti roviny odpovedá +1, v **červenej** −1. Veľkosť bodu je jeho váha Dₜ(i); biely krúžok majú príklady, ktoré peň zaradil zle. Vpravo hlasovanie prvých t pňov.
+oblasti: { f | ([], [], { obrázok, miesto, späť, medzi | ; značka pre figure: pixel medzi osami má farbu triedy, ktorú mu dá f
+  q: pixels(obrázok),
+  where(unsqueeze(medzi(q), -1), light(paleta_(f(späť(q)) > 0)) * 0.18, obrázok)
+}) },
+odpoveď: { k, body | ; odpoveď pňa číslo k v bodoch [.., 2]
+  po: moveaxis(body, -1, 0),
+  where(where(k % 18 ≥ 9, po_1, po_0) < prahy_(k % 18), 1, -1) * where(k ≥ 18, -1, 1)
+},
+H: { body, t | Σ(stack(unstack(0 ... t) ' { j | α_j * odpoveď(peň_j, body) }), 0) }, ; vážený súčet hlasov prvých t+1 pňov
+body: stack((x1, x2), 1),
+bodky: { váhy | unstack(0 ..< m) ' { i | mark(dots, farby_i, váhy_i * 90, [x1_i], [x2_i]) } },
+zle: mask(0 ..< m, odpoveď(peň_t, body) ≠ y),
+Grid(2)(
+  canvas(300, 280) . figure(ListConcat((
+    oblasti({ b | odpoveď(peň_t, b) }),
+    mark(dots, ink, D_t_zle * 90 + 7, x1_zle, x2_zle),
+  ), bodky(D_t)), osX1, osX2),
+  canvas(300, 280) . figure((
+    oblasti({ b | H(b, t) }),
+    mark(dots, farby, 8, x1, x2),
+  ), osX1, osX2),
+),
+
+; ## Hlasovanie
+; Výsledný klasifikátor je vážené hlasovanie všetkých pňov: znamienko súčtu ich odpovedí, každej násobenej hlasom.
+; ```text
+; H(x) = sign(α₁ · h₁(x) + α₂ · h₂(x) + α₃ · h₃(x))
+; ```
+
+; Súčet hlasov pre každý príklad po prvom, druhom a treťom kole, a jeho trieda:
+súčty: stack(unstack(0 ..< T) ' { t | round(H(body, t) * 100) ÷ 100 }), ; [T, 10]
+Grid(11)(
+  Text("i"), unstack(1 ... m),
+  Text("po 1. kole"), unstack(súčty_0),
+  Text("po 2. kole"), unstack(súčty_1),
+  Text("po 3. kole"), unstack(súčty_2),
+  Text("yᵢ"), unstack(y),
+),
+
+; Trénovacia chyba hlasovania po každom kole: podiel príkladov, kde má súčet iné znamienko než yᵢ.
+Grid(4)(
+  Text("po kole"), Text("1"), Text("2"), Text("3"),
+  Text("trénovacia chyba"), unstack(μ(sign(súčty) ≠ y, 1)),
+),
+
+; Po treťom kole sedí znamienko pri všetkých desiatich príkladoch. Tri pne, z ktorých každý sám robí tri chyby, spolu nerobia žiadnu: každý sa mýli inde a tam ho ostatné dva prehlasujú. Hranica hlasovania je lomená čiara, akú žiadny peň sám nenakreslí.
+;
+; Ďalej: [8.2 Prečo AdaBoost funguje](?example=ml-8-2) · [obsah](?example=ml)

@@ -125,4 +125,4 @@ Grid(3)(
 ;
 ; V knižnici scikit-learn je náhodný les trieda RandomForestClassifier. Cvičenie 4 ju použije s 50 stromami na texty piesní, kde je atribútov toľko, koľko slov v slovníku.
 ;
-; Ďalej: [10.1 Analýza hlavných komponentov](?example=ml-10-1) · [obsah](?example=ml)
+; Ďalej: [8.1 AdaBoost](?example=ml-8-1) · [obsah](?example=ml)

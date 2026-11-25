@@ -1,0 +1,194 @@
+; # 8.2 Prečo AdaBoost funguje – trénovacia chyba klesá, aj keď sú pne čoraz slabšie
+
+; V 8.1 stačili tri pne a trénovacia chyba bola nula. Nebola to náhoda malého príkladu. AdaBoost má záruku: kým je každý slabý klasifikátor čo len o trochu lepší než hádzanie mincou, trénovacia chyba hlasovania klesá, a klesá rýchlo. Zošit to zmeria na väčších dátach a ukáže, odkiaľ sa záruka berie.
+
+; ## Svet
+; Študenti ako v 7.3: príprava a body z cvičení, oboje v desiatkach. Skúšku tu urobí, kto má prípravu a cvičenia spolu nad 5. Hranica je šikmá a peň vie rezať len rovnobežne s osami: žiadny peň ju sám netrafí.
+
+; Trénovacia množina, 100 študentov: **modrí** skúšku urobili, trieda +1, **červení** nie, trieda −1. Sivá čiara je pravidlo sveta.
+n: 100,
+svet: { počet |
+  body: rand([počet, 2]) * 5,
+  (body, where(Σ(body, -1) > 5, 1, -1))
+},
+S: svet(n),
+x: S_0,
+y: S_1,
+po: transpose(x), ; [2, n]
+paleta: stack((red, blue)),
+študenti: (
+  mark(line, faint, 1, [0, 5], [5, 0]),
+  mark(dots, red, 6, mask(po_0, y < 0), mask(po_1, y < 0)),
+  mark(dots, blue, 6, mask(po_0, y > 0), mask(po_1, y > 0)),
+),
+príprava: ("príprava, 10 h", [0, 5]),
+cvičenia: ("cvičenia, 10 bodov", [0, 5]),
+canvas(360, 320) . figure(študenti, príprava, cvičenia),
+
+; ## Šesťdesiat kôl
+; Algoritmus je ten z 8.1. Pňov je teraz 396: dva atribúty, 99 prahov medzi susednými hodnotami a dve možnosti, na ktorej strane je +1. Kôl je 60. Súčet hlasov prvých T pňov označme f(x); hlasovanie odpovie jeho znamienkom.
+
+; Prvých desať kôl: ktorý peň vyhral, jeho vážená chyba a jeho hlas.
+stredy: { v | s: sort(v), slice(s, [0], [n - 1]) + slice(s, [1]) ÷ 2 },
+prahy: flat((stredy ⍤ 1)(po)), ; [198]: 99 pre prípravu, 99 pre cvičenia
+K: 2 * (n - 1),
+jedna: where(po_((0 ..< K) ≥ (n - 1)) < unsqueeze(prahy, 1), 1, -1), ; [198, n]: odpovede pňov, ktoré pod prahom hovoria +1
+h: concat((jedna, -jedna)), ; [396, n]: a k nim pne, ktoré pod prahom hovoria −1
+kôl: 60,
+adaboost: { h, y | ; h: [pňov, m], odpovede každého pňa; vráti [kôl, 3 + m]: číslo pňa, ε, α a váhy po kole
+  yh: $(h * y), ; yᵢ · h(xᵢ) pre každý peň: +1, kde zaradil správne, −1, kde zle
+  kolo: { stav, t |
+    D: stav_0,
+    chyby: (yh < 0) matmul D, ; vážená chyba každého pňa
+    víťaz: (0 ..< (#h)) = argmin(round(chyby * 100000)), ; pri zhode prvý
+    ε: Σ(chyby * víťaz),
+    α: log(1 - ε ÷ ε) ÷ 2,
+    nové: D * exp(-(α * (víťaz matmul yh))),
+    ($(nové ÷ Σ(nové)), $argmax(víťaz), $ε, $α) ; $ drží kolo spočítané, ďalšie ho nepočíta znova
+  },
+  stack(drop(ListScan(unstack(0 ..< kôl), kolo, (fill([#y], 1 ÷ (#y)), 0, 0, 0)), 1) ' { k | concat((stack((k_1, k_2, k_3)), k_0)) })
+},
+beh: ${ $adaboost(h, y) }, ; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne seed
+peň: transpose(beh)_0,
+ε: transpose(beh)_1,
+α: transpose(beh)_2,
+θ: prahy_(peň % K),
+atribút: peň % K ≥ (n - 1),
+strana: where(peň ≥ K, -1, 1),
+atribúty: ("príprava", "cvičenia"),
+znamienka: ("+1", "−1"),
+naTri: { v | round(v * 1000) ÷ 1000 },
+riadok: { t | (t + 1, Text(atribúty_(atribút_t)), naTri(θ_t), Text(znamienka_(peň_t ≥ K)), naTri(ε_t), naTri(α_t)) },
+Grid(6)(
+  Text("kolo t"), Text("hₜ testuje"), Text("prah"), Text("pod prahom"), Text("chyba εₜ"), Text("hlas αₜ"),
+  ListConcat(unstack(0 ..< 10) ' riadok),
+),
+
+; Koľko pňov hlasuje, od 1 po 60. Ťahaj to. Chyba na nových príkladoch je na 4000 študentoch, ktorých učenie nevidelo. Každý seed je iných 100 trénovacích študentov z toho istého sveta.
+hlasy: { hodnoty, a, T | ; súčet hlasov tých z prvých T pňov, ktoré testujú atribút a
+  Σ((0 ..< kôl) < T * (atribút = a) * α * strana * where(unsqueeze(hodnoty, -1) < θ, 1, -1), -1)
+},
+f: { body, T | hlasy(transpose(body)_0, 0, T) + hlasy(transpose(body)_1, 1, T) },
+koľko: $10,
+T: clamp(round(koľko), 1, kôl),
+nové: svet(4000),
+Grid(2)(
+  Text("pňov T"), Scrubber(koľko),
+  Text("iná vzorka dát: seed"), Scrubber(seed, 1),
+  Text("vážená chyba ε pňa z kola T"), ε_(T - 1),
+  Text("trénovacia chyba hlasovania"), μ(sign(f(x, T)) ≠ y),
+  Text("chyba hlasovania na nových príkladoch"), μ(sign(f(nové_0, T)) ≠ nové_1),
+),
+
+; Hlasovanie prvých T pňov: v **modrej** časti roviny odpovedá +1, v **červenej** −1. Biely krúžok majú príklady, ktorých váha po T kolách je aspoň dvojnásobok začiatočnej.
+oblasti: { T | ([], [], { obrázok, miesto, späť, medzi | ; značka pre figure: pixel medzi osami má farbu podľa znamienka f
+  q: späť(pixels(obrázok)), ; [výška, šírka, 2]: miesto pixelu v jednotkách dát
+  súčet: unsqueeze(hlasy(transpose(permute(q, [1, 0, 2])_0)_1, 1, T), 1) + hlasy(transpose(q_0)_0, 0, T),
+  where(unsqueeze(medzi(pixels(obrázok)), -1), light(paleta_(súčet > 0)) * 0.18, obrázok)
+}) },
+váhy: beh_(T - 1)_(3 + (0 ..< n)),
+ťažké: mask(0 ..< n, váhy ≥ (2÷n)),
+canvas(360, 320) . figure(ListConcat((
+  (oblasti(T), mark(dots, ink, 11, po_0_ťažké, po_1_ťažké)),
+  študenti,
+)), príprava, cvičenia),
+
+; Hranica hlasovania je schodisko, ktoré sa k šikmej čiare s každým pňom primkne tesnejšie. Váhy sa pritom sťahujú k hranici: tam sú príklady, na ktorých sa doterajšie pne mýlili, a tam hľadá chyby ďalší peň.
+
+; Chyby hlasovania po každom kole: **červená** trénovacia, **zelená** na nových príkladoch. Žlté body sú zvolené T.
+doteraz: (0 ..< kôl) (⊗ ≥) (0 ..< kôl), ; [60, 60]: v riadku T−1 jednotky pre prvých T pňov
+odpovede: { body | where(transpose(body)_atribút < unsqueeze(θ, 1), 1, -1) * unsqueeze(strana, 1) }, ; [60, bodov]
+F: { body | doteraz matmul (unsqueeze(α, 1) * odpovede(body)) }, ; [60, bodov]: f po každom kole
+Fx: ${ $F(x) },
+trénovacia: μ(sign(Fx) ≠ y, 1),
+naNových: ${ $μ(sign(F(nové_0)) ≠ nové_1, 1) },
+kolá: 1 ... kôl,
+canvas(480, 240) . figure((
+  mark(line, green, 2, kolá, naNových),
+  mark(line, red, 2, kolá, trénovacia),
+  mark(dots, yellow, 8, [T, T], stack((trénovacia_(T - 1), naNových_(T - 1)))),
+), ("kolo", [0, kôl]), ("chyba", [0, 0.35])),
+
+; Trénovacia chyba neklesá v každom kole, ale do niekoľkých desiatok kôl je na nule. Chyba na nových príkladoch klesá s ňou a potom sa drží na mieste, hoci pne ďalej pribúdajú.
+
+; ## Exponenciálna chyba
+; Súčin yᵢ · f(xᵢ) je kladný, keď hlasovanie zaradilo príklad správne, a čím je väčší, tým väčšou prevahou hlasov. AdaBoost v skutočnosti nezmenšuje počet chýb, ale exponenciálnu chybu:
+; ```text
+; E = 1/m · Σ exp(−yᵢ · f(xᵢ))
+; ```
+; Sčíta sa cez všetkých m trénovacích príkladov; tu je m = 100.
+
+; **Červená** je chyba 0–1 na jednom príklade: 1, keď je yᵢ · f(xᵢ) záporné, inak 0. **Modrá** je exp(−yᵢ · f(xᵢ)): nikde nie je pod červenou.
+os: linspace([-2, 2], 201),
+canvas(480, 220) . figure((
+  mark(line, red, 2, [-2, 0, 0, 2], [1, 1, 0, 0]),
+  mark(line, blue, 2, os, exp(-os) ⌊ 4),
+), ("y · f(x)", [-2, 2]), ("chyba na príklade", [0, 4])),
+
+; Trénovacia chyba je preto najviac E. A E sa dá vypočítať aj bez príkladov, len z chýb pňov. Váhy z 8.1 sú totiž Dₜ₊₁(i) = exp(−yᵢ · f(xᵢ)) / (m · Z₁ · … · Zₜ), kde Zₜ je súčet, ktorým sa v kole t delilo. Váhy sú spolu 1, takže
+; ```text
+; E = Z₁ · Z₂ · … · Z_T        a pre hlas z 8.1        Zₜ = 2 · √(εₜ · (1 − εₜ))
+; ```
+
+; E dvoma spôsobmi, z chýb pňov a z príkladov, a pod ním trénovacia chyba:
+Z: 2 * √(ε * (1 - ε)),
+súčinZ: exp(doteraz matmul log(Z)), ; [60]: Z₁ · … · Z_T pre každé T
+E: μ(exp(-(Fx * y)), 1),
+vybrané: [1, 2, 3, 5, 10, 20, 40, 60] - 1,
+Grid(9)(
+  Text("kolo T"), unstack(vybrané + 1),
+  Text("εₜ"), unstack(naTri(ε_vybrané)),
+  Text("Zₜ"), unstack(naTri(Z_vybrané)),
+  Text("Z₁ · … · Z_T"), unstack(naTri(súčinZ_vybrané)),
+  Text("E z príkladov"), unstack(naTri(E_vybrané)),
+  Text("trénovacia chyba"), unstack(naTri(trénovacia_vybrané)),
+),
+
+; Oba riadky E sú to isté číslo. Trénovacia chyba je vždy pod ním. Je to násobok 1/m, takže je zaručene nulová, len čo E klesne pod 0.01; v skutočnosti je na nule oveľa skôr.
+
+; ## Prečo práve taký hlas
+; Správne zaradené príklady majú spolu váhu 1 − ε a kolo ju vynásobí e^(−α); zle zaradené majú ε a násobia sa e^(α). Preto Z(α) = (1 − ε) · e^(−α) + ε · e^(α). AdaBoost berie hlas, pri ktorom je Z najmenšie: tak sa E v každom kole zmenší najviac, ako sa s tým pňom dá.
+
+; Chyba pňa ε, od 0.01 po 0.5. Ťahaj ju.
+chyba: $0.3,
+e: clamp(chyba, 0.01, 0.5),
+hlas: log(1 - e ÷ e) ÷ 2,
+ZPri: { a | 1 - e * exp(-a) + (e * exp(a)) },
+Grid(2)(
+  Text("chyba pňa ε"), Scrubber(chyba, 0.005),
+  Text("hlas α z 8.1: 1/2 · ln((1 − ε)/ε)"), hlas,
+  Text("Z pri tomto hlase"), ZPri(hlas),
+  Text("2 · √(ε · (1 − ε))"), 2 * √(e * (1 - e)),
+),
+
+; Z pre každý hlas α. Žltý bod je hlas z 8.1: leží v najnižšom mieste krivky. Sivá čiara je Z = 1, nad ňou by kolo E zväčšilo.
+hlasyOs: linspace([0, 2.5], 101),
+canvas(480, 220) . figure((
+  mark(line, faint, 1, [0, 2.5], [1, 1]),
+  mark(line, blue, 2, hlasyOs, ZPri(hlasyOs) ⌊ 1.5),
+  mark(dots, yellow, 9, [hlas], [ZPri(hlas)]),
+), ("hlas α", [0, 2.5]), ("Z", [0, 1.5])),
+
+; Pri ε = 0.5, pri minci, je najlepší hlas 0 a Z je 1: taký peň nepomôže. Pri každom ε pod 0.5 je Z menšie než 1.
+
+; ## Slabý stačí
+; Označme γₜ = 1/2 − εₜ: o koľko je peň z kola t lepší než minca. Potom Zₜ = √(1 − 4γₜ²) ≤ exp(−2γₜ²), a ak je každé γₜ aspoň γ, platí
+; ```text
+; trénovacia chyba ≤ Z₁ · … · Z_T ≤ exp(−2 · γ² · T)
+; ```
+
+; Záruka s najslabším pňom zo 60 kôl, vedľa toho, čo sa naozaj stalo:
+γ: 0.5 - max(ε),
+Grid(2)(
+  Text("najväčšia εₜ"), max(ε),
+  Text("γ: najmenšia prevaha nad mincou"), γ,
+  Text("exp(−2 · γ² · 60)"), exp(-2 * γ^2 * kôl),
+  Text("Z₁ · … · Z₆₀"), súčinZ_(kôl - 1),
+  Text("trénovacia chyba po 60 kolách"), trénovacia_(kôl - 1),
+),
+
+; Pne sú s pribúdajúcimi kolami slabšie; vidno to v riadku εₜ tabuľky vyššie. Váhy sa sťahujú na príklady, ktoré sa zaraďujú ťažko, a na nich je aj najlepší peň len o málo lepší než minca. Záruke to stačí: kým εₜ ostáva pod 0.5 o pevný kus γ, horná hranica trénovacej chyby klesá s počtom kôl exponenciálne. Jediné, čo AdaBoost od slabého klasifikátora žiada, je, aby bol na každých váhach aspoň trochu lepší než minca.
+;
+; O chybe na nových príkladoch táto záruka nehovorí nič; tú si treba zmerať, ako v 3.5. Odhadom, ktoré sa jej týkajú, sa venuje druhá polovica týždňa, od 8.4.
+;
+; Ďalej: [8.3 Gradient boosting](?example=ml-8-3) · [obsah](?example=ml)

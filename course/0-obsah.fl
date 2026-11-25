@@ -78,6 +78,17 @@
 ; | [7.5 Bagging](?example=ml-7-5) | veľa stromov z jednej trénovacej množiny a ich priemer |
 ; | [7.6 Náhodný les](?example=ml-7-6) | stromy hlasujú, a čím menej sa na seba podobajú, tým lepšie |
 
+; ## Týždeň 8: boosting, teória učenia II: PAC
+;
+; | Zošit | Čo ukazuje |
+; |---|---|
+; | [8.1 AdaBoost](?example=ml-8-1) | slabé klasifikátory, z ktorých každý opravuje chyby predošlých |
+; | [8.2 Prečo AdaBoost funguje](?example=ml-8-2) | trénovacia chyba klesá, aj keď sú pne čoraz slabšie |
+; | [8.3 Gradient boosting](?example=ml-8-3) | každý ďalší strom sa učí to, čo doterajšie nevedeli |
+; | [8.4 PAC učenie](?example=ml-8-4) | pravdepodobne približne správne, na hre s obdĺžnikom |
+; | [8.5 Konečná množina hypotéz](?example=ml-8-5) | záruka, ktorej stačí vedieť, koľko hypotéz je |
+; | [8.6 Keď cieľ nie je medzi hypotézami](?example=ml-8-6) | trénovacia chyba klame, ale nie o veľa |
+
 ; ## Týždeň 10: učenie bez učiteľa: PCA, zhlukovanie
 ;
 ; | Zošit | Čo ukazuje |

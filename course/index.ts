@@ -44,6 +44,12 @@ import ml73 from "./7-3-ciselne-atributy.fl" with { type: "text" }
 import ml74 from "./7-4-regresny-strom.fl" with { type: "text" }
 import ml75 from "./7-5-bagging.fl" with { type: "text" }
 import ml76 from "./7-6-nahodny-les.fl" with { type: "text" }
+import ml81 from "./8-1-adaboost.fl" with { type: "text" }
+import ml82 from "./8-2-preco-adaboost-funguje.fl" with { type: "text" }
+import ml83 from "./8-3-gradient-boosting.fl" with { type: "text" }
+import ml84 from "./8-4-pac-ucenie.fl" with { type: "text" }
+import ml85 from "./8-5-konecna-mnozina-hypotez.fl" with { type: "text" }
+import ml86 from "./8-6-ked-ciel-nie-je-medzi-hypotezami.fl" with { type: "text" }
 import ml101 from "./10-1-hlavne-komponenty.fl" with { type: "text" }
 import ml102 from "./10-2-pca-ako-kompresia.fl" with { type: "text" }
 import ml103 from "./10-3-k-means.fl" with { type: "text" }
@@ -97,6 +103,12 @@ export const COURSE = {
   "ml-7-4": example(ml74),
   "ml-7-5": example(ml75),
   "ml-7-6": example(ml76),
+  "ml-8-1": example(ml81),
+  "ml-8-2": example(ml82),
+  "ml-8-3": example(ml83),
+  "ml-8-4": example(ml84),
+  "ml-8-5": example(ml85),
+  "ml-8-6": example(ml86),
   "ml-10-1": example(ml101),
   "ml-10-2": example(ml102),
   "ml-10-3": example(ml103),

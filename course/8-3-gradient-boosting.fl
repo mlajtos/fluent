@@ -1,0 +1,200 @@
+; # 8.3 Gradient boosting – každý ďalší strom sa učí to, čo doterajšie nevedeli
+
+; AdaBoost (8.1) upozorní ďalší klasifikátor na chyby predošlých tým, že zmení váhy príkladov. Gradient boosting ide za tým istým inou cestou, ktorá sa hodí aj na regresiu: každý ďalší strom sa učí to, čo doterajšiemu modelu ešte chýba. Model je súčet (poznámky V. Božu, časť 1):
+; ```text
+; F_M(x) = F₀(x) + h₁(x) + h₂(x) + … + h_M(x)
+; ```
+; F₀ je začiatočný odhad a každé hₘ je slabý model, malý regresný strom. Tu je to peň: strom s jediným testom.
+
+; ## Svet
+; Byty z 2.9 a 7.4: plocha rovnomerne od 30 do 120 m², cena okolo stredu, ktorý s plochou rastie čoraz pomalšie, a šum so smerodajnou odchýlkou 0.25.
+
+; Trénovacia množina, 30 bytov. Biela krivka je stred sveta.
+šum: 0.25,
+stred: { x | √(x - 0.3) * 2.4 + 1 },
+vzorka: { tvar |
+  x: rand(tvar) * 0.9 + 0.3,
+  y: stred(x) + (randn(tvar) * šum),
+  (x, y)
+},
+n: 30,
+T: vzorka([1, n]),
+x: T_0_0,
+y: T_1_0,
+hustá: linspace([0.3, 1.2], 451),
+plochy: ("plocha, 100 m²", [0.2, 1.3]),
+ceny: ("cena, 100 tis. €", [0.3, 4]),
+canvas(480, 300) . figure((
+  mark(line, ink, 1.5, hustá, stred(hustá)),
+  mark(dots, ink, 6, x, y),
+), plochy, ceny),
+
+; ## Rezíduá
+; Chyba je štvorcová, ako v celej regresii doteraz. Začiatočný odhad F₀ je konštanta, priemer cien. Rezíduum bytu je to, čo k odhadu chýba do jeho skutočnej ceny:
+; ```text
+; rᵢ = yᵢ − F₀(xᵢ)
+; ```
+; Prvý peň h₁ sa neučí ceny, ale rezíduá. Rastie ako regresný strom v 7.4: hľadá prah, po ktorom je rozptyl rezíduí v oboch častiach čo najmenší, a v každej časti odpovie ich priemerom.
+
+; Vľavo byty, **žltá** F₀ a **červené** rezíduá. Vpravo tie isté rezíduá ako body a **modrý** peň h₁, ktorý sa ich naučil.
+zoradené: sort(x),
+prahy: slice(zoradené, [0], [n - 1]) + slice(zoradené, [1]) ÷ 2, ; [29]: stredy medzi susednými plochami
+vľavo: x < unsqueeze(prahy, 1), ; [29, n]: či je byt pod prahom
+nĽ: Σ(vľavo, 1),
+peň: { r | ; najlepší peň pre ciele r: prah, odpoveď pod ním a odpoveď nad ním
+  sĽ: vľavo matmul r,
+  a: sĽ ÷ nĽ,
+  b: Σ(r) - sĽ ÷ (n - nĽ),
+  víťaz: (0 ..< (n - 1)) = argmax(sĽ * a + (Σ(r) - sĽ * b)), ; najväčšie zníženie rozptylu
+  [Σ(prahy * víťaz), Σ(a * víťaz), Σ(b * víťaz)]
+},
+F0: μ(y),
+h1: peň(y - F0),
+Grid(2)(
+  canvas(300, 240) . figure((
+    mark(segments, red, 1.5, x, y, x, y * 0 + F0),
+    mark(line, yellow, 2, [0.3, 1.2], [F0, F0]),
+    mark(dots, ink, 5, x, y),
+  ), plochy, ceny),
+  canvas(300, 240) . figure((
+    mark(line, faint, 1, [0.3, 1.2], [0, 0]),
+    mark(line, blue, 2, [0.3, h1_0, h1_0, 1.2], h1_[1, 1, 2, 2]),
+    mark(dots, red, 5, x, y - F0),
+  ), plochy, ("rezíduum", [-1.6, 1.6])),
+),
+
+; Súčet F₁ = F₀ + h₁ je už schod: lacnejšie byty odhaduje nižšie, drahšie vyššie. Rezíduá voči F₁ sú menšie a učí sa ich ďalší peň.
+
+; ## Strom za stromom
+; Celý algoritmus (poznámky, časť 2) opakuje pre m = 1, …, M tri kroky: spočíta rezíduá voči F₍ₘ₋₁₎, naučí na nich strom hₘ a pridá ho k modelu. Pridáva ho skrátený rýchlosťou učenia ν (časť 7.2):
+; ```text
+; Fₘ(x) = F₍ₘ₋₁₎(x) + ν · hₘ(x)
+; ```
+
+; Prvé štyri stromy pri ν = 1: prah každého pňa a čo k odhadu pridá pod ním a nad ním.
+najviac: 100,
+boost: { cieľ, ν | ; [100, 3]: prah a dve odpovede každého stromu, už vynásobené ν
+  kolo: { stav, m |
+    F: stav_0, ; odhady doterajšieho modelu pre trénovacie byty
+    p: peň(cieľ(F)),
+    ($(F + (ν * where(x < p_0, p_1, p_2))), $(p * [1, ν, ν])) ; $ drží kolo spočítané, ďalšie ho nepočíta znova
+  },
+  stack(drop(ListScan(unstack(0 ..< najviac), kolo, (y * 0 + F0, 0)), 1) ' { k | k_1 })
+},
+rezíduá: { F | y - F },
+odpovede: { stromy, v | s: transpose(stromy), where(v < unsqueeze(s_0, 1), unsqueeze(s_1, 1), unsqueeze(s_2, 1)) }, ; [100, bodov]: čo každý strom pridá v bodoch v
+odhad: { stromy, v, M | F0 + ((0 ..< najviac) < M matmul odpovede(stromy, v)) }, ; F_M v bodoch v
+naTri: { v | round(v * 1000) ÷ 1000 },
+prvé: transpose(naTri(boost(rezíduá, 1)_(0 ... 3))), ; [3, 4]
+Grid(5)(
+  Text("strom m"), Text("1"), Text("2"), Text("3"), Text("4"),
+  Text("prah, 100 m²"), unstack(prvé_0),
+  Text("pod prahom pridá"), unstack(prvé_1),
+  Text("nad prahom pridá"), unstack(prvé_2),
+),
+
+; Prvý peň delí byty na menšie a väčšie: pod prahom odhad zníži, nad ním zvýši. Ďalšie opravujú, čo po ňom ostalo. Niekde pridajú, inde uberú, a ten istý prah sa môže zopakovať.
+
+; Počet stromov M, od 0 po 100, a rýchlosť učenia ν, od 0.05 po 1. Ťahaj oboje. Chyba vo svete je ako v 7.4: štvorec vzdialenosti od stredu sveta, spriemerovaný cez plochy, plus šum².
+os: (0 ..< 100) + 0.5 * 0.009 + 0.3, ; sto plôch, rovnomerne od 0.3 po 1.2
+Err: { odhady | μ((odhady - stred(os))^2, -1) + šum^2 },
+počet: $10,
+rýchlosť: $0.3,
+M: clamp(round(počet), 0, najviac),
+ν: clamp(rýchlosť, 0.05, 1),
+stromy: ${ $boost(rezíduá, ν) }, ; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne ν alebo seed
+Grid(2)(
+  Text("stromov M"), Scrubber(počet),
+  Text("rýchlosť učenia ν"), Scrubber(rýchlosť, 0.01),
+  Text("trénovacia chyba"), μ((odhad(stromy, x, M) - y)^2),
+  Text("chyba vo svete"), Err(odhad(stromy, os, M)),
+  Text("šum²: chyba stredu sveta"), šum^2,
+),
+
+; **Modrá** je F_M, súčet F₀ a prvých M stromov. **Biela** je stred sveta.
+canvas(480, 300) . figure((
+  mark(line, ink, 1.5, hustá, stred(hustá)),
+  mark(line, blue, 2, hustá, odhad(stromy, hustá, M)),
+  mark(dots, ink, 6, x, y),
+), plochy, ceny),
+
+; Model po 1, 3, 10 a 50 stromoch, pri zvolenej ν:
+poStromoch: { M |
+  canvas(170, 150) . figure((
+    mark(line, ink, 1, hustá, stred(hustá)),
+    mark(line, blue, 1.5, hustá, odhad(stromy, hustá, M)),
+    mark(dots, ink, 3, x, y),
+  ), [0.2, 1.3], [0.3, 4])
+},
+Grid(4)(
+  Text("M = 1"), Text("M = 3"), Text("M = 10"), Text("M = 50"),
+  poStromoch(1), poStromoch(3), poStromoch(10), poStromoch(50),
+),
+
+; Jeden peň je jeden schod. Súčet pňov je schodisko a každý ďalší peň mu pridá schod tam, kde sú rezíduá ešte veľké. Pri ν = 1 je schodisko po 50 stromoch členité a beží od bytu k bytu; pri malej ν sa k dátam blíži pomaly a ostáva hladšie.
+
+; ## Koľko stromov
+; Počet stromov M je hlavný parameter (poznámky, časť 7.1). Veľa stromov znamená preučenie, ako veľká hĺbka v 7.4.
+
+; Chyby po každom strome, pre ν = 1 hrubou čiarou a pre ν = 0.1 tenkou: **modré** sú trénovacie, **červené** vo svete. Sivá čiara je šum².
+doteraz: (0 ..< najviac) (⊗ ≥) (0 ..< najviac), ; [100, 100]: v riadku M−1 jednotky pre prvých M stromov
+chyby: { ν | ; [2, 100]: trénovacia chyba a chyba vo svete po každom strome
+  s: boost(rezíduá, ν),
+  stack((μ((F0 + (doteraz matmul odpovede(s, x)) - y)^2, -1), Err(F0 + (doteraz matmul odpovede(s, os)))))
+},
+rýchlo: ${ $chyby(1) },
+pomaly: ${ $chyby(0.1) },
+koľké: 1 ... najviac,
+canvas(480, 260) . figure((
+  mark(line, faint, 1, [1, najviac], [šum^2, šum^2]),
+  mark(line, blue, 2.5, koľké, rýchlo_0),
+  mark(line, red, 2.5, koľké, rýchlo_1),
+  mark(line, blue, 1, koľké, pomaly_0),
+  mark(line, red, 1, koľké, pomaly_1),
+), ("stromov M", [0, najviac]), ("chyba", [0, 0.35])),
+
+; Kde je chyba vo svete najmenšia, a aká je po všetkých 100 stromoch:
+Grid(4)(
+  Text(""), Text("najmenšia chyba vo svete"), Text("pri M"), Text("po 100 stromoch"),
+  Text("ν = 1"), naTri(min(rýchlo_1)), argmin(rýchlo_1) + 1, naTri(rýchlo_1_(najviac - 1)),
+  Text("ν = 0.1"), naTri(min(pomaly_1)), argmin(pomaly_1) + 1, naTri(pomaly_1_(najviac - 1)),
+),
+
+; Trénovacia chyba klesá s každým stromom. Chyba vo svete klesá len spočiatku: pri ν = 1 je najmenšia už po niekoľkých stromoch a potom rastie. Pri ν = 0.1 treba stromov viac, ale dno je nižšie a za ním chyba rastie pomalšie. Menšia ν žiada väčšie M; v praxi sa berie ν okolo 0.1 a M sa vyberie na validačnej množine (3.5): učenie sa zastaví, keď na nej chyba prestane klesať.
+
+; ## Prečo gradient
+; Chyba modelu na trénovacích dátach je L = Σ ½ · (yᵢ − F(xᵢ))². Pozrime sa na ňu ako na funkciu odhadov F(x₁), …, F(xₙ), nie parametrov. Jej záporná derivácia podľa odhadu F(xᵢ) je yᵢ − F(xᵢ): rezíduum. Učiť strom na rezíduách je teda krok gradientovej metódy (2.4), len sa nehýbe parametrami, ale odhadmi, a namiesto presného gradientu ide smerom, ktorý vie trafiť strom. Rýchlosť učenia ν je dĺžka kroku.
+;
+; Tým sa boosting otvára každej chybovej funkcii, ktorá sa dá derivovať (časti 4 až 6): strom sa učí jej záporný gradient. Pre chybu L1 z 2.3 je to len znamienko rezídua. Pri klasifikácii, kde y je 0 alebo 1 a F sa cez sigmoidu mení na pravdepodobnosť p (4.1), je to y − p.
+
+; Cieľ pre ďalší strom na začiatku, keď je model ešte len F₀: záporný gradient troch chybových funkcií, ako ho spočíta ∇, a pod každým vzorec z poznámok. Štyri byty: najmenší, desiaty a dvadsiaty podľa plochy a najväčší. Pri klasifikácii je trieda 1 byt drahší než 250 tis. €.
+štyri: argsort(x)_[0, 9, 19, 29],
+F: y * 0 + F0,
+drahý: y > 2.5,
+Fk: y * 0 + log(μ(drahý) ÷ (1 - μ(drahý))), ; začiatočný odhad pri klasifikácii: logaritmus šancí triedy 1 (časť 6.4)
+L2: { F | Σ((y - F)^2) ÷ 2 },
+L1: { F | Σ(abs(y - F)) },
+krížová: { F | Σ(log(1 + exp(F)) - (drahý * F)) }, ; krížová entropia z 4.2 pre p = g(F)
+vybrané: { v | unstack(naTri(v_štyri)) },
+Grid(5)(
+  Text("plocha, 100 m²"), vybrané(x),
+  Text("L2: −∂L/∂F(xᵢ)"), vybrané(-((∇L2)(F))),
+  Text("yᵢ − F(xᵢ)"), vybrané(y - F),
+  Text("L1: −∂L/∂F(xᵢ)"), vybrané(-((∇L1)(F))),
+  Text("sign(yᵢ − F(xᵢ))"), vybrané(sign(y - F)),
+  Text("klasifikácia: −∂L/∂F(xᵢ)"), vybrané(-((∇krížová)(Fk))),
+  Text("yᵢ − p(xᵢ)"), vybrané(drahý - (1 ÷ (1 + exp(-Fk)))),
+),
+
+; Všeobecný algoritmus má jeden krok navyše: po naučení stromu hľadá dĺžku kroku γₘ, s ktorou chyba klesne najviac. Pri L2 vyjde γₘ = 1, preto ju bolo možné vynechať; pri L1, kde strom vidí len znamienka, bez nej nevedno, ako ďaleko ísť.
+
+; Stromy naučené na rezíduách a stromy naučené na zápornom gradiente L2, ktorý spočítalo ∇, sú tie isté. Prahy prvých štyroch:
+Grid(5)(
+  Text("strom"), Text("1"), Text("2"), Text("3"), Text("4"),
+  Text("z rezíduí"), unstack(naTri(transpose(boost(rezíduá, 1))_0_(0 ... 3))),
+  Text("zo záporného gradientu"), unstack(naTri(transpose(boost({ F | -((∇L2)(F)) }, 1))_0_(0 ... 3))),
+),
+
+; Okrem M a ν sa nastavuje ešte hĺbka stromov (časť 7.3): pne dávajú súčet funkcií jednotlivých atribútov, hlbšie stromy zachytia aj to, ako atribúty pôsobia spolu. A každý strom sa môže učiť len na náhodnej časti príkladov (časť 7.4), podobne ako v baggingu (7.5).
+;
+; Ďalej: [8.4 PAC učenie](?example=ml-8-4) · [obsah](?example=ml)

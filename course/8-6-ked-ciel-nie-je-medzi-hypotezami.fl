@@ -1,0 +1,155 @@
+; # 8.6 Keď cieľ nie je medzi hypotézami – trénovacia chyba klame, ale nie o veľa
+
+; Odhad z 8.5 predpokladal, že cieľový koncept je jednou z hypotéz. Vo svete so šumom to neplatí: žiadna hypotéza nie je konzistentná so všetkými príkladmi. Mení sa preto cieľ aj učenie (poznámky Y. Mansoura, časť 3.4.2). Nech h\* je hypotéza s najmenšou chybou v H. Od naučenej hypotézy h už nechceme error(h) ≤ ε, ale
+; ```text
+; error(h) ≤ error(h*) + ε
+; ```
+; A učenie nevráti konzistentnú hypotézu, ale tú, ktorá má najmenšiu chybu na dátach: minimalizácia empirického rizika, ERM z 2.9.
+
+; ## Svet
+; Byty z 2.9: plocha rovnomerne od 30 do 120 m², cena okolo stredu sveta so šumom 0.25. Koncept, ktorý sa učíme: byt je drahý, ak stojí viac než 250 tis. €. Hypotéza je prah θ na ploche: byt je drahý, ak má aspoň θ. Prahov je 19: 30, 35, …, 120 m².
+
+; 300 bytov: **modré** sú drahé, **červené** nie. Biela krivka je stred sveta, sivá čiara 250 tis. €.
+šum: 0.25,
+stred: { x | √(x - 0.3) * 2.4 + 1 },
+vzorka: { tvar |
+  x: rand(tvar) * 0.9 + 0.3,
+  y: stred(x) + (randn(tvar) * šum),
+  (x, y)
+},
+hranica: 2.5,
+ukážka: vzorka([300]),
+je: ukážka_1 > hranica,
+os: (0 ..< 900) + 0.5 * 0.001 + 0.3, ; 900 plôch, rovnomerne od 0.3 po 1.2
+canvas(480, 300) . figure((
+  mark(line, faint, 1, [0.3, 1.2], [hranica, hranica]),
+  mark(line, ink, 1.5, os, stred(os)),
+  mark(dots, red, 4, mask(ukážka_0, 1 - je), mask(ukážka_1, 1 - je)),
+  mark(dots, blue, 4, mask(ukážka_0, je), mask(ukážka_1, je)),
+), ("plocha, 100 m²", [0.2, 1.3]), ("cena, 100 tis. €", [0.3, 4])),
+
+; Malé byty sú lacné a veľké drahé, ale okolo 70 m² rozhoduje šum: byty rovnakej plochy sú raz drahé, raz nie. Žiadny prah ich neoddelí. Chybu každej hypotézy vo svete, error(h), vieme vypočítať, lebo svet sme si vymysleli: je to stredná hodnota (2.8) cez plochy aj šum.
+
+; Najlepšia hypotéza h\* a jej chyba β, ktorú poznámky volajú vlastná chyba úlohy. Pod ňou sa v H nedostane nič.
+prahy: (0 ... 18) * 0.05 + 0.3, ; [19]: prah θ každej hypotézy
+pDrahý: erf(stred(os) - hranica ÷ šum ÷ √(2)) + 1 ÷ 2, ; pravdepodobnosť, že byt danej plochy je drahý
+chyba: μ(where(os ≥ unsqueeze(prahy, 1), 1 - pDrahý, pDrahý), 1), ; [19]: error(h)
+β: min(chyba),
+naTri: { v | round(v * 1000) ÷ 1000 },
+Grid(2)(
+  Text("hypotéz |H|"), #prahy,
+  Text("prah h*, 100 m²"), naTri(prahy_(argmin(chyba))),
+  Text("β: error(h*)"), naTri(β),
+  Text("error prahu 0.3: každý byt je drahý"), naTri(chyba_0),
+  Text("error prahu 1.2: žiadny byt nie je drahý"), naTri(chyba_18),
+),
+
+; ## Chyba na dátach
+; Učenie vidí len m príkladov. Pre každú hypotézu spočíta jej chybu na nich, êrror(h): podiel príkladov, ktoré zaradila zle. V 2.9 sa volala Err_T(h) a error(h) bola Err_P(h). Vráti hypotézu ĥ s najmenšou êrror.
+
+; Počet príkladov m, od 10 po 500, a presnosť ε, od 0.1 po 0.5. Ťahaj oboje.
+pozorovaná: { S | ; S: (plochy, ceny), každé [množín, m]; êrror každej hypotézy na každej množine: [množín, 19]
+  plochy: $(S_0),
+  drahé: $(S_1 > hranica),
+  stack(unstack(prahy) ' { θ | μ((plochy ≥ θ) ≠ drahé, -1) }, -1)
+},
+počet: $200,
+presnosť: $0.2,
+m: clamp(round(počet), 10, 500),
+ε: clamp(presnosť, 0.1, 0.5),
+naDátach: ${ $pozorovaná(vzorka([1, m]))_0 }, ; [19]; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne m alebo seed
+naučená: argmin(naDátach),
+Grid(2)(
+  Text("príkladov m"), Scrubber(počet),
+  Text("presnosť ε"), Scrubber(presnosť, 0.005),
+  Text("prah naučenej hypotézy ĥ"), naTri(prahy_naučená),
+  Text("êrror(ĥ): jej chyba na dátach"), naTri(naDátach_naučená),
+  Text("error(ĥ): jej chyba vo svete"), naTri(chyba_naučená),
+  Text("error(ĥ) − error(h*)"), naTri(chyba_naučená - β),
+  Text("najväčší rozdiel medzi êrror(h) a error(h)"), naTri(max(abs(naDátach - chyba))),
+),
+
+; Chyba každej hypotézy vo svete, biela, a na dátach, **modrá**. Sivé čiary sú o ε/2 nad a pod bielou. Žltý bod je naučená hypotéza ĥ.
+canvas(480, 300) . figure((
+  mark(line, faint, 1, prahy, chyba + (ε ÷ 2)),
+  mark(line, faint, 1, prahy, chyba - (ε ÷ 2) ⌈ 0),
+  mark(line, ink, 1.5, prahy, chyba),
+  mark(dots, ink, 4, prahy, chyba),
+  mark(line, blue, 1, prahy, naDátach),
+  mark(dots, blue, 6, prahy, naDátach),
+  mark(dots, yellow, 9, [prahy_naučená], [naDátach_naučená]),
+), ("prah θ, 100 m²", [0.3, 1.2]), ("chyba", [0, 0.8])),
+
+; Kým všetky modré body ležia medzi sivými čiarami, učenie sa nemôže veľmi pomýliť. Chyba ĥ na dátach je najviac taká ako chyba h\* na dátach, lebo ĥ je tam najlepšia; a každá z nich je od svojej chyby vo svete najviac ε/2. Preto
+; ```text
+; error(ĥ) ≤ êrror(ĥ) + ε/2 ≤ êrror(h*) + ε/2 ≤ error(h*) + ε
+; ```
+; Ostáva zistiť, ako často modré body medzi sivými čiarami ostanú.
+
+; ## Hoeffdingova nerovnosť
+; Pre jednu hypotézu je êrror(h) priemer m nezávislých núl a jednotiek, z ktorých každá je jednotkou s pravdepodobnosťou error(h). Priemer sa od strednej hodnoty odchýli o γ alebo viac len zriedka:
+; ```text
+; Pr[|êrror(h) − error(h)| ≥ γ] ≤ 2 · e^(−2·γ²·m)
+; ```
+; To je Hoeffdingova nerovnosť. Hypotéz je |H| a zlyhať nesmie žiadna; pravdepodobnosti sa sčítajú ako v 8.5, s γ = ε/2:
+; ```text
+; Pr[niektorá h má |êrror(h) − error(h)| ≥ ε/2] ≤ 2 · |H| · e^(−ε²·m/2)
+; ```
+; Poznámky používajú jednoduchší tvar toho istého odhadu, |H| · e^(−(ε/2)²·m); všade, kde je pod 1, je o niečo voľnejší.
+
+; 500 trénovacích množín veľkosti m. Ako často sa niektorá hypotéza odchýli aspoň o ε/2, čo o tom hovoria odhady, a ako často je naučená hypotéza horšia než h\* o viac než ε:
+množiny: ${ $pozorovaná(vzorka([500, m])) }, ; [500, 19]
+odchýlky: max(abs(množiny - chyba), -1), ; [500]: najväčší rozdiel cez hypotézy
+navyše: chyba_(argmin(množiny, -1)) - β, ; [500]: error(ĥ) − error(h*)
+Grid(2)(
+  Text("podiel množín, kde sa niektorá h odchýli aspoň o ε/2"), μ(odchýlky ≥ (ε ÷ 2)),
+  Text("2 · |H| · e^(−ε²·m/2)"), naTri(2 * 19 * exp(-(ε^2 * m ÷ 2))),
+  Text("|H| · e^(−(ε/2)²·m), ako v poznámkach"), naTri(19 * exp(-(ε^2 * m ÷ 4))),
+  Text("podiel množín s error(ĥ) > error(h*) + ε"), μ(navyše > ε),
+  Text("error(ĥ) − error(h*), priemer cez množiny"), naTri(μ(navyše)),
+),
+
+; Tých 500 najväčších odchýlok zoradených od najmenšej, **modrá**, a to, o koľko je ĥ horšia než h\*, **zelená**, zoradené tiež. Sivá čiara je ε/2.
+canvas(480, 220) . figure((
+  mark(line, faint, 1, [1, 500], ε ÷ 2 * [1, 1]),
+  mark(line, green, 2, 1 ... 500, sort(navyše) ⌊ ε),
+  mark(line, blue, 2, 1 ... 500, sort(odchýlky) ⌊ ε),
+), ("trénovacie množiny, zoradené", [0, 500]), ("rozdiel chýb", [0, ε])),
+
+; Odhad väčší než 1 nehovorí nič; s rastúcim m oba rýchlo klesajú. Aj tak sú opatrné, a dvakrát. Hypotézy sa odchýlia zriedkavejšie, než odhady pripúšťajú. A naučená hypotéza býva oveľa bližšie k h\* než o ε: zelená čiara leží hlboko pod modrou. Na to, aby učenie vybralo dobrú hypotézu, nemusia chyby na dátach sedieť všade, stačí, aby zlé hypotézy nevyzerali lepšie než dobré.
+
+; ## Vzorková zložitosť
+; Aby odhad zlyhania bol najviac δ, stačí 2 · |H| · e^(−ε²·m/2) ≤ δ. Voľnejší tvar z poznámok dá o niečo väčšie číslo:
+; ```text
+; m ≥ 2/ε² · ln(2·|H|/δ)        v poznámkach: m ≥ 4/ε² · ln(|H|/δ)
+; ```
+
+; Spoľahlivosť δ, od 0.01 po 0.5. Ťahaj ju. Koľko príkladov žiada Hoeffdingov odhad pre 19 prahov a zvolené ε, a čo sa s toľkými stane v 200 pokusoch:
+istota: $0.05,
+δ: clamp(istota, 0.01, 0.5),
+treba: ceil(2 ÷ ε^2 * log(2 * 19 ÷ δ)),
+priTreba: ${ $pozorovaná(vzorka([200, treba])) }, ; [200, 19]
+Grid(2)(
+  Text("spoľahlivosť δ"), Scrubber(istota, 0.005),
+  Text("presnosť ε, zvolená vyššie"), ε,
+  Text("m ≥ 2/ε² · ln(2·|H|/δ)"), treba,
+  Text("podiel množín, kde sa niektorá h odchýli aspoň o ε/2"), μ(max(abs(priTreba - chyba), -1) ≥ (ε ÷ 2)),
+  Text("podiel množín s error(ĥ) > error(h*) + ε"), μ(chyba_(argmin(priTreba, -1)) - β > ε),
+),
+
+; Vzorková zložitosť pre |H| = 19 a δ = 0.05, keď cieľ v H je (8.5) a keď nie je:
+vH: { ε | ceil(log(19 ÷ 0.05) ÷ ε) },
+mimoH: { ε | ceil(2 ÷ ε^2 * log(2 * 19 ÷ 0.05)) },
+poznámky: { ε | ceil(4 ÷ ε^2 * log(19 ÷ 0.05)) },
+Grid(5)(
+  Text("ε"), Text("0.2"), Text("0.1"), Text("0.05"), Text("0.01"),
+  Text("cieľ v H: 1/ε · ln(|H|/δ)"), vH(0.2), vH(0.1), vH(0.05), vH(0.01),
+  Text("cieľ mimo H: 2/ε² · ln(2·|H|/δ)"), mimoH(0.2), mimoH(0.1), mimoH(0.05), mimoH(0.01),
+  Text("v poznámkach: 4/ε² · ln(|H|/δ)"), poznámky(0.2), poznámky(0.1), poznámky(0.05), poznámky(0.01),
+),
+
+; Namiesto 1/ε je tu 1/ε²: desaťkrát presnejšie znamená stokrát viac príkladov. Keď je cieľ v H, zlú hypotézu vyradí jediný príklad, na ktorom sa pomýli. Keď nie je, mýli sa každá hypotéza, a aby sa dve dali rozlíšiť, treba ich chyby odhadnúť priemerom z veľa príkladov.
+;
+; Počet hypotéz vstupuje zase len logaritmom. V odhade je vidno hľadanie rovnováhy z 3.2: bohatšia H má menšiu vlastnú chybu error(h\*), ale väčšie ln |H|, takže pri tom istom m sa jej chybám na dátach dá veriť menej. Pre nekonečné množiny hypotéz, akými sú priamky alebo obdĺžniky, nahradí ln |H| VC dimenzia.
+;
+; Ďalej: [10.1 Analýza hlavných komponentov](?example=ml-10-1) · [obsah](?example=ml)

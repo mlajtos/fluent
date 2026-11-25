@@ -1,0 +1,139 @@
+; # 8.4 PAC učenie – pravdepodobne približne správne, na hre s obdĺžnikom
+
+; Trénovacia chyba klame (2.9) a chybu vo svete sme doteraz vedeli len zmerať, lebo sme si svet vymysleli. Teória PAC učenia dáva záruku vopred: koľko príkladov stačí, aby naučená hypotéza mala s veľkou pravdepodobnosťou malú chybu, nech je svet akýkoľvek. PAC je skratka z probably approximately correct: pravdepodobne približne správne. Zošit ide po úvodnom príklade z poznámok Y. Mansoura (časť 3.2).
+
+; ## Hra
+; Chceme sa naučiť, kto je typický človek. Človek je bod: výška a váha. Typický je ten, kto leží v cieľovom obdĺžniku R; v poznámkach je to výška od 170 do 180 cm a váha od 70 do 90 kg. Obdĺžnik nepoznáme. Dostaneme len príklady: ľudí vytiahnutých nezávisle z rozdelenia D a o každom, či je typický. O D nepredpokladáme nič, len to, že sa nemení. Tu sme si ho vymysleli: výšky sú okolo 175 cm a vyšší ľudia bývajú ťažší.
+
+; 300 ľudí z D: **modrí** sú typickí, +, **červení** nie, −. Biely obdĺžnik je R.
+ľudia: { tvar |
+  výška: randn(tvar) * 8 + 175,
+  váha: výška - 175 * 0.7 + 78 + (randn(tvar) * 8),
+  (výška, váha)
+},
+R: [170, 180, 70, 90], ; výška od, do, váha od, do
+vnútri: { r, body | (body_0 ≥ r_0) * (body_0 ≤ r_1) * (body_1 ≥ r_2) * (body_1 ≤ r_3) },
+obvod: { r, farba, hrúbka | mark(line, farba, hrúbka, r_[0, 1, 1, 0, 0], r_[2, 2, 3, 3, 2]) },
+bodky: { S, veľkosť, okno | ; značky pre tie príklady S, ktoré sú v okne obrázka: kladné modré, záporné červené
+  modré: vnútri(R, S),
+  červené: vnútri(okno, S) - modré,
+  (mark(dots, red, veľkosť, mask(S_0, červené), mask(S_1, červené)), mark(dots, blue, veľkosť, mask(S_0, modré), mask(S_1, modré)))
+},
+ukážka: ľudia([300]),
+canvas(480, 320) . figure(ListConcat((
+  bodky(ukážka, 4, [150, 200, 45, 115]),
+  (obvod(R, ink, 1.5),),
+)), ("výška, cm", [150, 200]), ("váha, kg", [45, 115])),
+
+; ## Stratégia
+; Hypotéza je tiež obdĺžnik, R′. Jej chyba je pravdepodobnosť, že nového človeka z D zaradí inak než R:
+; ```text
+; error(R′) = D(R Δ R′)
+; ```
+; kde R Δ R′ je miesto, ktoré patrí len jednému z obdĺžnikov. Učenie vyberie konzistentnú hypotézu: obdĺžnik, v ktorom sú všetky kladné príklady a žiadny záporný. Takých je veľa; berieme najmenší, tesne okolo kladných príkladov. Ten leží celý v R, takže sa mýli len na typických ľuďoch, ktorých nechal vonku.
+
+; Počet príkladov m, od 5 po 500, a presnosť ε, od 0.02 po 0.5. Ťahaj oboje. Chyba R′ je zmeraná na 4000 nových ľuďoch.
+tesný: { S | ; S: (výšky, váhy), každé [.., m]; najmenší obdĺžnik okolo kladných príkladov: [4, ..]
+  kladné: vnútri(R, S),
+  stack((min(where(kladné, S_0, 1e9), -1), max(where(kladné, S_0, -1e9), -1), min(where(kladné, S_1, 1e9), -1), max(where(kladné, S_1, -1e9), -1)))
+},
+nové: ľudia([4000]),
+DR: μ(vnútri(R, nové)), ; váha R pod D: podiel typických ľudí
+počet: $30,
+presnosť: $0.2,
+m: clamp(round(počet), 5, 500),
+ε: clamp(presnosť, 0.02, 0.5),
+S: ľudia([m]),
+R1: tesný(S),
+Grid(2)(
+  Text("príkladov m"), Scrubber(počet),
+  Text("presnosť ε"), Scrubber(presnosť, 0.005),
+  Text("kladných príkladov"), Σ(vnútri(R, S)),
+  Text("error(R′)"), DR - μ(vnútri(R1, nové)),
+),
+
+; **Žltý** obdĺžnik je R′, biely R. Sivé čiary odrezávajú od R štyri pásy pri jeho stranách; každý má pod D váhu ε/4.
+pásy: { ε | ; hrany pásov: výška, pod ktorou je ľavý pás, a nad ktorou pravý; váha, pod ktorou je dolný, a nad ktorou horný
+  k: round(ε ÷ 4 * 4000),
+  typickí: vnútri(R, nové),
+  podľaVýšky: sort(mask(nové_0, typickí)),
+  podľaVáhy: sort(mask(nové_1, typickí)),
+  stack((podľaVýšky_(k - 1), podľaVýšky_(-k), podľaVáhy_(k - 1), podľaVáhy_(-k)))
+},
+p: pásy(ε),
+canvas(480, 320) . figure(ListConcat((
+  (mark(segments, faint, 1, stack((p_0, p_1, R_0, R_0)), stack((R_2, R_2, p_2, p_3)), stack((p_0, p_1, R_1, R_1)), stack((R_3, R_3, p_2, p_3))),),
+  bodky(S, 5, [160, 190, 60, 100]),
+  (obvod(R, ink, 1.5), obvod(R1, yellow, 2)),
+)), ("výška, cm", [160, 190]), ("váha, kg", [60, 100])),
+
+; Kým má každý pás vnútri aspoň jeden príklad, R′ do každého siaha, to, čo z R nechal vonku, sa zmestí do štyroch pásov, a chyba je najviac 4 · ε/4 = ε. Zlé sú len trénovacie množiny, ktoré niektorý pás celkom minú.
+
+; ## Pravdepodobne
+; Jeden príklad minie daný pás s pravdepodobnosťou 1 − ε/4, všetkých m nezávislých príkladov s pravdepodobnosťou (1 − ε/4)ᵐ. Pásy sú štyri, takže
+; ```text
+; Pr[error(R′) > ε] ≤ 4 · (1 − ε/4)ᵐ ≤ 4 · e^(−ε·m/4)
+; ```
+; Pravdepodobnosť je cez náhodný výber trénovacej množiny. Dá sa zmerať: stačí hru zopakovať veľakrát.
+
+; 500 trénovacích množín veľkosti m, každá so svojím R′. Koľké z nich majú chybu nad ε, a čo o tom hovorí odhad:
+chyby: { m | DR - μ(vnútri(unsqueeze(tesný(ľudia([500, m])), -1), nové), -1) }, ; [500]: error(R′) každej množiny
+priM: ${ $chyby(m) }, ; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne m alebo seed
+Grid(2)(
+  Text("priemerná error(R′)"), μ(priM),
+  Text("podiel množín s error(R′) > ε"), μ(priM > ε),
+  Text("4 · (1 − ε/4)ᵐ"), 4 * (1 - (ε ÷ 4) ^ m),
+  Text("4 · e^(−ε·m/4)"), 4 * exp(-(ε * m ÷ 4)),
+),
+
+; Tých 500 chýb zoradených od najmenšej, **modrá**. Sivá čiara je ε: zlé množiny sú tie napravo od miesta, kde ju modrá pretne.
+canvas(480, 220) . figure((
+  mark(line, faint, 1, [1, 500], [ε, ε]),
+  mark(line, blue, 2, 1 ... 500, sort(priM) ⌊ (2.5 * ε)),
+), ("trénovacie množiny, zoradené", [0, 500]), ("error", [0, 2.5 * ε])),
+
+; Zmeraný podiel je vždy pod odhadom, zvyčajne hlboko. Odhad je opatrný: ráta s najhorším možným D a pásy sčíta, akoby sa neprekrývali. Zato platí pre každé D a každý cieľový obdĺžnik, bez toho, aby sme ich poznali.
+
+; ## Koľko príkladov stačí
+; Chceme, aby zlých trénovacích množín bolo najviac δ. Stačí, aby 4 · e^(−ε·m/4) ≤ δ, a to je
+; ```text
+; m ≥ 4/ε · ln(4/δ)
+; ```
+
+; Spoľahlivosť δ, od 0.01 po 0.5. Ťahaj ju. Koľko príkladov žiada odhad pre zvolené ε a δ, a čo sa s toľkými príkladmi stane v 500 hrách:
+istota: $0.05,
+δ: clamp(istota, 0.01, 0.5),
+treba: ceil(4 ÷ ε * log(4 ÷ δ)),
+priTreba: ${ $chyby(treba) },
+Grid(2)(
+  Text("spoľahlivosť δ"), Scrubber(istota, 0.005),
+  Text("presnosť ε, zvolená vyššie"), ε,
+  Text("m ≥ 4/ε · ln(4/δ)"), treba,
+  Text("podiel množín s error(R′) > ε"), μ(priTreba > ε),
+  Text("najväčšia error(R′) z 500"), max(priTreba),
+),
+
+; Počet príkladov podľa odhadu pre niekoľko ε a δ:
+koľko: { ε, δ | ceil(4 ÷ ε * log(4 ÷ δ)) },
+Grid(4)(
+  Text(""), Text("δ = 0.1"), Text("δ = 0.05"), Text("δ = 0.01"),
+  Text("ε = 0.1"), koľko(0.1, 0.1), koľko(0.1, 0.05), koľko(0.1, 0.01),
+  Text("ε = 0.05"), koľko(0.05, 0.1), koľko(0.05, 0.05), koľko(0.05, 0.01),
+  Text("ε = 0.01"), koľko(0.01, 0.1), koľko(0.01, 0.05), koľko(0.01, 0.01),
+),
+
+; Desaťkrát menšia ε žiada desaťkrát viac príkladov. Desaťkrát menšia δ ich nežiada ani dvakrát toľko: od δ závisí m len logaritmicky. Istota je lacná, presnosť drahá.
+
+; ## PAC učenie
+; To isté všeobecne (poznámky, časť 3.3). X je priestor príkladov a D rozdelenie na ňom. Koncept je funkcia z X do {0, 1}; trieda konceptov C je množina takých funkcií, tu všetky obdĺžniky. Cieľový koncept cₜ je z C. Hypotéza h je z množiny hypotéz H, ktorá môže, ale nemusí byť tá istá ako C, a jej chyba je
+; ```text
+; error(h) = Pr[h(x) ≠ cₜ(x)]        pre x vytiahnuté z D
+; ```
+; Trieda C je **PAC naučiteľná** pomocou H, ak existuje algoritmus, ktorý pre každý cieľový koncept cₜ z C, pre každé rozdelenie D a pre každé ε a δ medzi 0 a 1/2 vráti s pravdepodobnosťou aspoň 1 − δ hypotézu h z H, ktorá má error(h) ≤ ε. Príklady dostáva len ako dvojice (x, cₜ(x)) s x z D.
+;
+; - **ε** je presnosť: o koľko sa hypotéza smie od cieľa líšiť. Odtiaľ „približne“.
+; - **δ** je spoľahlivosť: ako často smie učenie zlyhať, lebo dostalo nešťastnú trénovaciu množinu. Odtiaľ „pravdepodobne“.
+;
+; Učenie je efektívne, ak mu stačí čas polynomiálny v 1/ε, v ln(1/δ) a vo veľkosti príkladov. Počet príkladov, ktorý záruka žiada, sa volá vzorková zložitosť. Obdĺžniky sú teda PAC naučiteľné, so vzorkovou zložitosťou 4/ε · ln(4/δ). Dôkaz sa opieral o tvar obdĺžnika. Odhad, ktorý tvar nepotrebuje a stačí mu počet hypotéz, je v 8.5.
+;
+; Ďalej: [8.5 Konečná množina hypotéz](?example=ml-8-5) · [obsah](?example=ml)
