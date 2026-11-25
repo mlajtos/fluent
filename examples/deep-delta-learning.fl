@@ -1,51 +1,59 @@
 ; # Deep Delta Learning – a stack of delta blocks learns sin(x) from 24 points.
+
 ; A delta block edits its state x along one direction k, by the delta rule:
-;   x' = x + β·k·(v − k·x)
-; It reads from x where to write (k, a unit vector), what to write (v), and how
-; hard (β, from 0 to 2): β = 0 keeps x, 1 replaces its k-part with v, 2 reflects it.
+; ```text
+; x' = x + β·k·(v − k·x)
+; ```
+; It reads from x where to write (k, a unit vector), what to write (v), and how hard (β, from 0 to 2): β = 0 keeps x, 1 replaces its k-part with v, 2 reflects it.
 
-d: 16, depth: 3,
+; ## The data
 
-; Learnable parameters: an embedding, Wk, wv and wβ for each block, a readout
-E: ~(randn([d]) × 1.5),
+; 24 points of sin(x) to learn from, and the curve between them, which the model never sees:
+xs: ⚄([24]) * 2*π,
+grid: linspace([0, 2*π], 200),
+canvas(480, 300) . figure((
+  mark(line, faint, 1.5, grid, sin(grid)),
+  mark(dots, ink, 6, xs, sin(xs)),
+), "x", "sin(x)"),
+
+; ## The model
+; One number goes in and becomes 16 features, three delta blocks edit them in turn, and a readout makes one number of them again. All of it is learned: the embedding, the readout, and what each block reads k, v and β with.
+
+; **sin(x) and the model**, on the 200 points it never trained on:
+d: 16,
+depth: 3,
+E: ~(randn([d]) * 1.5), ; the embedding
 e: ~randn([d]),
-Wk: ~(randn([depth, d, d]) ÷ √(d)),
-wv: ~(randn([depth, d]) ÷ √(d)),
-wβ: ~(randn([depth, d]) ÷ √(d)),
-u: ~(randn([d]) ÷ √(d)),
-
-; Delta block i, on a batch of states x [n, d]
+Wk: ~(randn([depth, d, d]) ÷ √(d)), ; where each block writes
+wv: ~(randn([depth, d]) ÷ √(d)), ; what it writes
+wβ: ~(randn([depth, d]) ÷ √(d)), ; how hard
+u: ~(randn([d]) ÷ √(d)), ; the readout
 Δ: { x, i |
-  q: matmul(x, Wk_i), k: q ÷ (norm(q, -1, 1) + 1e-6),
-  v: Σ(x × wv_i, -1, 1),
-  β: 2 × sigmoid(Σ(x × wβ_i, -1, 1)),
-  x + (β × (v - Σ(k × x, -1, 1)) × k)
+  ; delta block i, on a batch of states x [n, d]
+  q: matmul(x, Wk_i),
+  k: q ÷ (norm(q, -1, 1) + 1e-6),
+  v: Σ(x * wv_i, -1, 1),
+  β: 2 * sigmoid(Σ(x * wβ_i, -1, 1)),
+  x + (β * (v - Σ(k * x, -1, 1)) * k)
 },
+f: { t |
+  h: tanh(unsqueeze(t, -1) * E + e),
+  Σ(fold(0..<depth, Δ, h) * u, -1)
+},
+pred: ${ f(grid) },
+plot(grid, (sin(grid), pred), ("sin(x)", "model")),
 
-; The model: one number in, d features, the blocks in turn, one number out
-f: { t | h: tanh(unsqueeze(t, -1) × E + e), Σ(fold(0..<depth, Δ, h) × u, -1) },
+; ## Training
+; 600 steps of Adam on the mean squared error over the 24 points. Every 10th step the error is logged, on those points and on the 200 unseen ones.
 
-; Data: 24 points to learn from, and 200 in between that it never sees
-xs: ⚄([24]) × 2×π,
-grid: linspace([0, 2×π], 200),
-
-; Training
+; **How far off it is** (root-mean-square), on the 24 training points and on the 200 unseen ones:
 𝓛: { mean((f(xs) - sin(xs))^2) },
 unseen: { mean((f(grid) - sin(grid))^2) },
 opt: adam(0.01),
 losses: $[],
 tests: $[],
-pred: ${ f(grid) },
-; a step at a time; every 10th, the errors are logged
 { i |
   l: opt(𝓛),
-  when(i % 10 = 0, { losses← losses ++ [l], tests← tests ++ [unseen()] })
+  when(i % 10 = 0, { losses:= losses ++ [l], tests:= tests ++ [unseen()] })
 } ⟳ 600,
-
-; Results
-(
-  Text("**sin(x) and the model**, on the 200 points it never trained on:"),
-  plot(grid, (sin(grid), pred), ("sin(x)", "model")),
-  Text("**How far off it is** (root-mean-square), on the 24 training points and on the 200 unseen ones:"),
-  ${ plot(0..<(#losses) × 10, (√(losses), √(tests)), ("train", "unseen")) },
-)
+${ plot(0..<(#losses) * 10, (√(losses), √(tests)), ("train", "unseen")) }

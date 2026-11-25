@@ -1,30 +1,25 @@
 ; # 🎚 A volume knob – drag its dot around; it stops at 0 and at 11
 
+; Nothing here says how an angle follows a pointer. The program says where the dot sits for a volume; `vary` finds the volume that puts the dot nearest the pointer, and `constrain` keeps that volume between 0 and 11.
+
+; The volume the knob holds:
+volume: $4,
+volume,
+
+; Drag the dot around the track:
 W: 220,
 H: 200,
 dim: [0.25, 0.25, 0.25],
 gold: [1, 0.8, 0.2],
-
-; the model: the volume, 0 to 11
-volume: $4,
-
-; which way the knob points: from lower left, round the top, to lower right
-turn: { v | 0.75×π + v÷11×1.5×π },
-tip: { v | [110, 100] + 60×stack((cos(turn(v)), sin(turn(v))), -1) },
-
-; the track, drawn once
-track: canvas(W, H) . draw(line(arc([110, 100], 60, [0.75×π, 2.25×π], 48)), dim, 6),
-
-; draw a state: how far it is turned, the dot and the number
+turn: { v | 0.75*π + v÷11*1.5*π }, ; which way the knob points: from lower left, round the top, to lower right
+tip: { v | [110, 100] + 60*stack((cos(turn(v)), sin(turn(v))), -1) },
+track: canvas(W, H) . draw(line(arc([110, 100], 60, [0.75*π, 2.25*π], 48)), dim, 6), ; drawn once
 view: { v |
+  ; a state drawn: how far it is turned, the dot and the number
   label: String(round(v)),
   track
-    . draw(line(arc([110, 100], 60, [0.75×π, turn(v)], 48)), gold, 6)
+    . draw(line(arc([110, 100], 60, [0.75*π, turn(v)], 48)), gold, 6)
     . draw(dots(tip(v) ⍴ [1, 2]), ink, 18)
-    . paint(letters(label, [110 - (#label)×8.4, 86], 28), solid(ink))
+    . paint(letters(label, [110 - (#label)*8.4, 86], 28), solid(ink))
 },
-(
-  Text("# 🎚 A volume knob"),
-  Text("Drag the dot around the track. Nothing says how an angle follows a pointer: vary finds the volume that puts the dot nearest it, and constrain keeps the volume between 0 and 11."),
-  drag(volume, { v | tip(v) ⍴ [1, 2] }, vary . constrain({ v | clamp(v, 0, 11) }), view),
-)
+drag(volume, { v | tip(v) ⍴ [1, 2] }, vary . constrain({ v | clamp(v, 0, 11) }), view)

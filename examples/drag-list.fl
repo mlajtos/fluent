@@ -1,10 +1,8 @@
 ; # ☰ Reorder a list – drag a row; the others make room
 
-W: 280,
-H: 200,
-dim: [0.2, 0.2, 0.2],
-gray: [0.5, 0.5, 0.5],
+; The program says only which orders a drag can reach: the task in hand in any row, the others moved over. `closest` picks the order that puts the row under the pointer.
 
+; The row each task sits in, in the order the tasks were written – all the program keeps of the list:
 tasks: (
   "Buy milk",
   "Call mom",
@@ -13,33 +11,34 @@ tasks: (
   "Water the plants",
 ),
 n: #tasks,
-
-; the model: the row each task sits in
 row: $(0 ..< n),
+row,
 
-; the middle of each task's row: a press anywhere on the row takes it
-centers: { s | stack((s × 0 + 140, s×36 + 28), -1) },
-
-; the states a drag of task i reaches: task i in row j, the rest moved over
+; Drag a task up or down – the others make room, and it stays where you let go:
+W: 280,
+H: 200,
+dim: [0.2, 0.2, 0.2],
+gray: [0.5, 0.5, 0.5],
+centers: { s | stack((s * 0 + 140, s*36 + 28), -1) }, ; the middle of each task's row: a press anywhere on the row takes it
 reach: { s, i |
+  ; the states a drag of task i reaches: task i in row j, the rest moved over
   j: (0 ..< n) ⍴ [n, 1],
   k: s_i,
-  shift: (k < s)×(s ≤ j) - (j ≤ s)×(s < k),
+  shift: (k < s)*(s ≤ j) - (j ≤ s)*(s < k),
   where(0..<n = i, j, s - shift)
 },
-
-; draw a state: each task's row, its handle and its words
 card: { y | { p |
   d: abs(p - [140, y + 18]) - [124, 14],
   norm(d ⌈ 0, -1) + (max(d, -1) ⌊ 0) - 4
 } },
 grip: { y |
   ys: [y + 12, y + 18, y + 24],
-  segments(stack((ys × 0 + 16, ys), -1), stack((ys × 0 + 32, ys), -1))
+  segments(stack((ys * 0 + 16, ys), -1), stack((ys * 0 + 32, ys), -1))
 },
 view: { s |
+  ; a state drawn: each task's row, its handle and its words
   drawTask: { picture, t |
-    y: s_t×36 + 10,
+    y: s_t*36 + 10,
     picture
       . paint(card(y), solid(dim))
       . draw(grip(y), gray, 2)
@@ -47,8 +46,4 @@ view: { s |
   },
   fold(0..<n, drawTask, canvas(W, H))
 },
-(
-  Text("# ☰ Reorder a list"),
-  Text("Drag a task up or down: the others make room, and it stays where you let go. The program says only which orders a drag can reach – closest picks the one that puts the row under the pointer."),
-  drag(row, centers, closest(reach), view, 130),
-)
+drag(row, centers, closest(reach), view, 130)

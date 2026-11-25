@@ -1,21 +1,22 @@
 ; # Touch the Loss Landscape – one loss definition drives both the surface and the descent.
-; Edit it live.
 
-𝓛: { p | (p_0^2 + p_1 - 11)^2 + (p_0 + p_1^2 - 7)^2 }, ; Himmelblau – four minima
+; The loss is written once. The surface is that loss at every place of the view, and the ball rolls down the same loss – so edit it, and both follow.
 
-θ: ~[0, 0], ; the ball – grab it
-lr: $0.4,
-step: { sgd(lr × 0.005)({ 𝓛(θ) }) },
-
-; the surface: the same 𝓛 evaluated over the whole view via ⊗
+; The loss over the view, darker where it is lower – Himmelblau's function, which has four minima – and the ball. Grab the ball and put it anywhere:
+𝓛: { p | (p_0^2 + p_1 - 11)^2 + (p_0 + p_1^2 - 7)^2 },
+θ: ~[0, 0], ; the ball
 n: 300,
 view: [[-5, 5], [-5, 5]],
-surface: log(linspace(view_1, n) (⊗ { y, x | 𝓛([x, y]) }) linspace(view_0, n) + 1),
+surface: log(linspace(view_1, n) (⊗ { y, x | 𝓛([x, y]) }) linspace(view_0, n) + 1), ; the same 𝓛 at every place of the view, via ⊗
+Layers(surface, Trail(θ, view), Point2D(θ, view)),
 
-(
-  Text("# Touch the Loss Landscape"),
-  Grid([1, 5])(Text("lr"), Slider(lr)),
+; Let it roll: a press takes 100 steps downhill, their size set by lr.
+lr: $0.4,
+step: { sgd(lr * 0.005)({ 𝓛(θ) }) },
+Grid([1, 4, 2])(
+  Text("lr"), Slider(lr),
   Button("Descend ×100", { step ⟳ 100 }),
-  Layers(surface, Trail(θ, view), Point2D(θ, view)),
-  ${ 𝓛(θ) }, ; live loss – updates while you drag
-)
+),
+
+; The loss where the ball is – it follows while you drag:
+${ 𝓛(θ) }

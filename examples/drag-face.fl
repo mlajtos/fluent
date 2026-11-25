@@ -1,52 +1,48 @@
 ; # 🙂 A face between faces – drag the mouth's corner; the face blends three
 
-W: 240,
-H: 240,
-dim: [0.35, 0.35, 0.35],
-gold: [1, 0.8, 0.2],
+; A face is three numbers: how much it smiles, how high its brows are raised, how far its eyes and mouth are open. Three faces are given – happy, sad and surprised – and each puts the corner of the mouth somewhere else. `blend` mixes the three by how near the pointer is to those three places.
 
-; a face is three numbers: smile, brows raised, eyes and mouth open
+; The face shown, as its three numbers:
 happy: [1, 0.3, 0.1],
 sad: [-1, -0.5, 0.1],
 surprised: [0, 1, 1],
 faces: stack((happy, sad, surprised)),
+face: $(happy),
+Grid(2)(
+  Text("smile"), face_0,
+  Text("brows raised"), face_1,
+  Text("eyes and mouth open"), face_2,
+),
 
-; where the mouth's right corner sits, for one face or a row of them
+; Drag the **gold** corner of the mouth: up is happy, down is sad, in toward the middle is surprised. The small dots are where each of the three faces puts it.
+W: 240,
+H: 240,
+dim: [0.35, 0.35, 0.35],
+gold: [1, 0.8, 0.2],
 corner: { f |
+  ; where the mouth's right corner sits, for one face or a row of them
   c: moveaxis(f, -1, 0),
-  stack((165 - c_2×35, 170 - c_0×24), -1)
+  stack((165 - c_2*35, 170 - c_0*24), -1)
 },
-
-; the lips: side 1 is the upper, -1 the lower
 lip: { f, side |
+  ; the lips: side 1 is the upper, -1 the lower
   smile: f_0,
   open: f_2,
   t: linspace([-1, 1], 24),
-  y: 170 - t^2×smile×24 - (1 - t^2)×side×open×14,
-  stack((120 + t×(45 - open×35), y), -1)
+  y: 170 - t^2*smile*24 - (1 - t^2)*side*open*14,
+  stack((120 + t*(45 - open*35), y), -1)
 },
-
-; the model: the face shown
-face: $(happy),
-
-; the head, and where the corner sits on each of the three faces, drawn once
 head: canvas(W, H)
   . draw(dots(corner(faces)), dim, 6)
-  . draw({ p | norm(p - [120, 120], -1) - 92 }, dim, 2),
-
-; draw a state
+  . draw({ p | norm(p - [120, 120], -1) - 92 }, dim, 2), ; the head and the three small dots, drawn once
 view: { f |
-  brow: 82 - f_1×12,
+  brow: 82 - f_1*12,
   head
-    . draw(dots([[95, 108], [145, 108]]), ink, 6 + f_2×10)
+    . draw(dots([[95, 108], [145, 108]]), ink, 6 + f_2*10)
     . draw(line(stack(([80, brow], [108, brow]))), ink, 3)
     . draw(line(stack(([132, brow], [160, brow]))), ink, 3)
     . draw(line(lip(f, 1)), ink, 3)
     . draw(line(lip(f, -1)), ink, 3)
     . draw(dots(corner(f) ⍴ [1, 2]), gold, 9)
 },
-(
-  Text("# 🙂 A face between faces"),
-  Text("Drag the **gold** corner of the mouth: up is happy, down is sad, in toward the middle is surprised. blend mixes the three faces by how near the pointer is to where each puts the corner – the small dots."),
-  drag(face, { f | corner(f) ⍴ [1, 2] }, blend({ f, i | faces }), view),
-)
+drag(face, { f | corner(f) ⍴ [1, 2] }, blend({ f, i | faces }), view)

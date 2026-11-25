@@ -1,17 +1,21 @@
 ; # ✂ Crop a picture – drag a corner to resize, the middle to move
 
+; A frame is four numbers: its left, top, right and bottom. Its spots are the four corners and the middle. The middle is the corners' average, so `vary` moves all four together when it is in hand – nothing else says how.
+
+; The size of the frame:
+frame: $[70, 40, 230, 160],
+Grid(2)(
+  Text("width"), round(frame_2 - frame_0),
+  Text("height"), round(frame_3 - frame_1),
+),
+
+; Drag a corner to resize the frame, or its middle to move it:
 W: 300,
 H: 200,
 sky: [[0.1, 0.2, 0.45], [0.35, 0.55, 0.8], [0.95, 0.85, 0.6]],
-
-; a picture to crop: clouds, from fractal noise
-photo: canvas(W, H) . paint({ p | fbm(p ÷ 60, 4)×0.5 + 0.5 }, ramp(sky)),
-
-; the model: the frame's left, top, right and bottom
-frame: $[70, 40, 230, 160],
-
-; its four corners, then its middle
+photo: canvas(W, H) . paint({ p | fbm(p ÷ 60, 4)*0.5 + 0.5 }, ramp(sky)), ; a picture to crop: clouds, from fractal noise
 spots: { f |
+  ; the frame's four corners, then its middle
   stack((
     [f_0, f_1],
     [f_2, f_1],
@@ -20,24 +24,14 @@ spots: { f |
     [f_0 + f_2 ÷ 2, f_1 + f_3 ÷ 2],
   ))
 },
-
-; the left stays left of the right, the top above the bottom
-inOrder: { f | [f_0 ⌊ f_2, f_1 ⌊ f_3, f_0 ⌈ f_2, f_1 ⌈ f_3] },
-
-; where each pixel of the picture is, x then y
-xy: moveaxis(pixels(photo), -1, 0),
-
-; draw a state: the picture, dimmed outside the frame, and the frame
+inOrder: { f | [f_0 ⌊ f_2, f_1 ⌊ f_3, f_0 ⌈ f_2, f_1 ⌈ f_3] }, ; the left stays left of the right, the top above the bottom
+xy: moveaxis(pixels(photo), -1, 0), ; where each pixel of the picture is, x then y
 view: { f |
-  inside: (f_0 ≤ xy_0)×(xy_0 ≤ f_2)×(f_1 ≤ xy_1)×(xy_1 ≤ f_3),
+  ; a state drawn: the picture, dimmed outside the frame, and the frame
+  inside: (f_0 ≤ xy_0)*(xy_0 ≤ f_2)*(f_1 ≤ xy_1)*(xy_1 ≤ f_3),
   corners: spots(f)_(0 ..< 4),
-  where(unsqueeze(inside, -1), photo, photo × 0.3)
+  where(unsqueeze(inside, -1), photo, photo * 0.3)
     . draw(line(concat((corners, corners_[0]))), ink, 1.5)
     . draw(dots(spots(f)), ink, 9)
 },
-(
-  Text("# ✂ Crop a picture"),
-  Text("Drag a corner to resize the frame, or its middle to move it. The middle is the corners' average, so vary moves all four together – nothing else says how."),
-  drag(frame, spots, vary . constrain(inOrder), view),
-  Text(concat((String(round(frame_2 - frame_0)), " × ", String(round(frame_3 - frame_1))))),
-)
+drag(frame, spots, vary . constrain(inOrder), view)

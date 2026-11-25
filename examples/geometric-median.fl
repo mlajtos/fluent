@@ -1,40 +1,32 @@
-; # 📍 Geometric median – drag the three orange anchors. The blue point rolls
-; downhill on the total-distance field to the spot closest to all three,
-; re-optimizing (adam) live as you drag. The field below is that distance,
-; recomputed each frame; the blue point descends it.
+; # 📍 Geometric median – drag the three orange anchors; the blue point rolls to the spot closest to all three
 
+; The geometric median of some points is the spot whose distances to them add up to the least. Here that sum is a field over the plane, darker where it is lower and drawn again as the anchors move, and a point rolls downhill on it.
+
+; Drag the **orange** anchors – the **blue** point keeps finding the spot closest to all three:
 view: [[-2, 2], [-2, 2]],
 n: 140,
 soft: 0.02, ; softens the distance at 0 so the gradient stays finite
-
-; three draggable anchors, each a 2-vector
 a: $[-1.2, 0.8],
 b: $[1.3, 1.0],
 c: $[0.1, -1.3],
-
-; total distance from a point p to every anchor (indexed form is ⊗-friendly)
-dist: { p, q | √((p_0 - q_0)^2 + (p_1 - q_1)^2 + soft) },
-F: { p | dist(p, a) + dist(p, b) + dist(p, c) },
-
-; the blue point descends F – the only trainable thing here
-p: ~[1.6, 1.6],
-opt: adam(0.06),
-𝓛: { F(p) },
-{ opt(𝓛) } ⟳ Time()×60, ; 60 steps a second
-
-; the distance field as a heatmap, recomputed as the anchors move
+dist: { p, q | √((p_0 - q_0)^2 + (p_1 - q_1)^2 + soft) }, ; by index, so ⊗ can spread it over the plane
+F: { p | dist(p, a) + dist(p, b) + dist(p, c) }, ; the total distance from p to every anchor
+p: ~[1.6, 1.6], ; the blue point – the only thing that learns here
 g: linspace([-2, 2], n),
 field: ${ g (⊗ { y, x | F([x, y]) }) g },
+Layers(
+  field,
+  Point2D(a, view, "orange"),
+  Point2D(b, view, "orange"),
+  Point2D(c, view, "orange"),
+  Trail(p, view, "deepskyblue"),
+  Point2D(p, view, "deepskyblue"),
+),
 
-(
-  Text("# 📍 Geometric median"),
-  Text("Drag the **orange** anchors — the **blue** point keeps finding the spot closest to all three."),
-  Layers(
-    field,
-    Point2D(a, view, "orange"),
-    Point2D(b, view, "orange"),
-    Point2D(c, view, "orange"),
-    Trail(p, view, "deepskyblue"),
-    Point2D(p, view, "deepskyblue"),
-  ),
-)
+; The descent is 60 steps of Adam a second, down the field.
+
+; The total distance from the blue point to the three anchors:
+opt: adam(0.06),
+𝓛: { F(p) },
+{ opt(𝓛) } ⟳ Time()*60,
+${ F(p) }

@@ -1,41 +1,34 @@
 ; # ⏱ Pick a time range – drag an end, or the bar between to move both
 
+; A range is two numbers, from and to. Its picture has three spots to take hold of: the two ends, and the bar's middle, which moves both. `vary` finds the range that brings the spot in hand to the pointer; `constrain` rounds it to quarter hours and keeps the ends in the day, in order.
+
+; The range, in hours:
+span: $[9, 13],
+Grid(2)(
+  Text("from"), span_0,
+  Text("to"), span_1,
+),
+
+; Drag either end, or grab the bar in the middle to move the whole range:
 W: 300,
 H: 110,
 dim: [0.35, 0.35, 0.35],
-
-; the model: from and to, in hours
-span: $[9, 13],
-
-; where an hour sits on the line
-x: { h | 18 + h×11 },
-
-; the two ends, then the bar's middle
-spots: { s | stack(([x(s_0), 50], [x(s_1), 50], [x(s_0 + s_1 ÷ 2), 50])) },
-
-; quarter hours, in the day, in order
-tidy: { s | sort(clamp(round(s × 4) ÷ 4, 0, 24)) },
-
-; the day, its hours and their numbers, drawn once
+x: { h | 18 + h*11 }, ; where an hour sits on the line
+spots: { s | stack(([x(s_0), 50], [x(s_1), 50], [x(s_0 + s_1 ÷ 2), 50])) }, ; the two ends, then the bar's middle
+tidy: { s | sort(clamp(round(s * 4) ÷ 4, 0, 24)) }, ; quarter hours, in the day, in order
 ticks: x(0 ..< 25),
-top: stack((ticks, ticks × 0 + 58), -1),
+top: stack((ticks, ticks * 0 + 58), -1),
 hourLabel: { picture, h |
   picture . paint(letters(String(h), [x(h) - 4, 70], 12), solid(dim))
 },
 day: fold([0, 6, 12, 18, 24], hourLabel, canvas(W, H))
   . draw(line([[x(0), 50], [x(24), 50]]), dim, 4)
-  . draw(segments(top, top + [0, 5]), dim, 1),
-
-; draw a state: the range and its ends, on the day
+  . draw(segments(top, top + [0, 5]), dim, 1), ; the day, its hours and their numbers, drawn once
 view: { s |
+  ; a state drawn: the range and its ends, on the day
   ends: stack(([x(s_0), 50], [x(s_1), 50])),
   day
     . draw(line(ends), blue, 8)
     . draw(dots(ends), ink, 14)
 },
-(
-  Text("# ⏱ Pick a time range"),
-  Text("Drag either end, or grab the bar in the middle to move the whole range. constrain rounds to quarter hours and keeps the ends in the day, in order."),
-  drag(span, spots, vary . constrain(tidy), view),
-  Text(concat(("From ", String(span_0), " h to ", String(span_1), " h"))),
-)
+drag(span, spots, vary . constrain(tidy), view)

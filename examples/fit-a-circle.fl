@@ -1,44 +1,38 @@
 ; # ⭕ Fit a circle – the circle nearest five spots, found by walking downhill
 
+; Five spots measured on the edge of something round: a table, a pond, a tree trunk. No formula gives the circle nearest all five, but the miss has a slope – so the circle can walk downhill on it.
 
-; five spots on the edge of something round – drag us (orange)
+; Drag the **orange** spots: the **yellow** ring follows, its middle in **blue**.
 a: $[99, 78],
 b: $[150, 32],
 c: $[228, 66],
 d: $[224, 137],
 e: $[128, 160],
 spots: stack((a, b, c, d, e)), ; [5, 2]
-
-; the circle, which the walk moves
-middle: ~[160, 100],
+middle: ~[160, 100], ; the circle, which the walk moves
 radius: ~40,
-
-; how far each spot is from the ring – 0 when it sits on it
-miss: { norm(spots - middle, -1) - radius },
-𝓛: { mean(miss()^2) },
-
-; walk downhill, 60 steps a second
-opt: sgd(0.1),
-{ opt(𝓛) } ⟳ Time()×60,
-
-; draw it
 ring: { p | norm(p - middle, -1) - radius },
 picture: canvas(320, 200)
   . draw(ring, yellow, 2)
   . draw(dots(middle ⍴ [1, 2]), blue, 6),
+view: [[0, 320], [0, 200]], ; the picture's corners, so the orange dots land where they are drawn
+Layers(
+  picture,
+  Point2D(a, view, "orange"),
+  Point2D(b, view, "orange"),
+  Point2D(c, view, "orange"),
+  Point2D(d, view, "orange"),
+  Point2D(e, view, "orange"),
+),
 
-; the picture's corners, so the orange dots land where they are drawn
-view: [[0, 320], [0, 200]],
-(
-  Text("# ⭕ Fit a circle"),
-  Text("Five spots measured on the edge of something round: a table, a pond, a tree trunk. No formula gives the circle nearest all five, but the miss has a slope. Drag the **orange** spots: the **yellow** ring follows, its middle in **blue**."),
-  Grid(2)(Text("radius"), radius),
-  Layers(
-    picture,
-    Point2D(a, view, "orange"),
-    Point2D(b, view, "orange"),
-    Point2D(c, view, "orange"),
-    Point2D(d, view, "orange"),
-    Point2D(e, view, "orange"),
-  ),
+; The walk takes 60 steps a second, each a little way down the mean of the squared misses.
+
+; The ring's radius, and how far each spot is from the ring – 0 when it sits on it:
+miss: { norm(spots - middle, -1) - radius },
+𝓛: { mean(miss()^2) },
+opt: sgd(0.1),
+{ opt(𝓛) } ⟳ Time()*60,
+Grid(2)(
+  Text("radius"), radius,
+  Text("each spot's miss"), ${ miss() },
 )

@@ -1,37 +1,32 @@
 ; # ⛰ Draw and differentiate – a hill, a contour on it, and the way uphill
 
+; A hill is a function: it gives every place its height. This one is two round bumps, one 100 high and one 70. Two things are drawn from it – the line where the hill is a given height, and, by its slope, the way uphill from a spot.
 
-; a round bump, 1 high at its top and about w wide
+; The height **c** the line is drawn at – drag it – and how high the hill is at the dot:
 bump: { p, top, w |
+  ; a round bump, 1 high at its top and about w wide
   d: norm(p - top, -1),
   exp(-(d^2 ÷ w^2))
 },
 hill: { p |
-  100×bump(p, [120, 90], 60)
-  + 70×bump(p, [225, 75], 40)
+  100*bump(p, [120, 90], 60)
+  + 70*bump(p, [225, 75], 40)
 },
+c: $50,
+spot: $[90, 130],
+Grid(2)(
+  Text("c"), Scrubber(c),
+  Text("height at the dot"), hill(spot),
+),
 
-c: $50, ; drag me
-spot: $[90, 130], ; drag me (orange)
+; The **yellow** line is where the hill is c high. The **blue** arrow is `grad(hill)` at the **orange** dot: it points uphill, and is longer where the hill is steeper.
 
-; level(f) draws where f is 0: here, where the hill is c high
-edge: level({ p | hill(p) - c }),
-
-; the way uphill, longer where the hill is steeper
+; Drag the dot onto the line, and the arrow leaves it square on:
+edge: level({ p | hill(p) - c }), ; level(f) draws where f is 0
 up: grad(hill)(spot),
-arrow: line(stack((spot, spot + up×25))),
-
-; draw it
+arrow: line(stack((spot, spot + up*25))),
 picture: canvas(320, 200)
   . draw(edge, yellow, 2)
   . draw(arrow, blue, 2),
-
-; the picture's corners, so the orange dot lands where it is drawn
-view: [[0, 320], [0, 200]],
-(
-  Text("# ⛰ Draw and differentiate"),
-  Text("The **yellow** line is where the hill is **c** high. The **blue** arrow is grad(hill) at the **orange** dot: it points uphill. Drag the dot onto the line, and the arrow leaves it square on."),
-  Grid(2)(Text("c"), Scrubber(c)),
-  Grid(2)(Text("height at the dot"), hill(spot)),
-  Layers(picture, Point2D(spot, view, "orange")),
-)
+view: [[0, 320], [0, 200]], ; the picture's corners, so the orange dot lands where it is drawn
+Layers(picture, Point2D(spot, view, "orange"))

@@ -1,27 +1,19 @@
 ; # 〰 Pull a curve – grab it anywhere and pull; ∇ moves its handles to follow
 
+; The state is the curve's two handles, and nothing says how a handle should move when the curve is pulled. The program says where the curve's points are for given handles; `vary` finds, by ∇, the least move of the handles that brings the point in hand to the pointer.
+
+; Grab the **blue** curve anywhere, or a **pink** handle, and pull:
 W: 320,
 H: 200,
 gray: [0.4, 0.4, 0.4],
-
 ends: [[30, 150], [290, 150]],
-
-; the model: the two handles between the ends
-handles: $[[110, 40], [210, 40]],
-
-; 64 points along the curve, then every spot to grab: those and the handles
-curve: { h | bezier(concat((ends_[0], h, ends_[1])), 64) },
-points: { h | concat((curve(h), h)) },
-
-; draw a state
+handles: $[[110, 40], [210, 40]], ; the model: the two handles between the ends
+curve: { h | bezier(concat((ends_[0], h, ends_[1])), 64) }, ; 64 points along the curve
+points: { h | concat((curve(h), h)) }, ; every spot to grab: those and the handles
 view: { h |
   canvas(W, H)
     . draw(line(concat((ends_[0], h, ends_[1]))), gray, 1)
     . draw(line(curve(h)), blue, 3)
     . draw(dots(h), pink, 9)
 },
-(
-  Text("# 〰 Pull a curve"),
-  Text("Grab the **blue** curve anywhere, or a **pink** handle, and pull. Nothing says how a handle should move: vary finds, by ∇, the least move that brings the point in your hand to the pointer."),
-  drag(handles, points, vary, view),
-)
+drag(handles, points, vary, view)

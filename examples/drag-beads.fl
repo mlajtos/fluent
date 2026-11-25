@@ -1,5 +1,12 @@
 ; # ⭕ Ring of beads – drag a bead around the ring, and the others make room
 
+; Five beads sit in five slots on a ring. The program lists the states a drag can reach – the bead in hand in any slot, the others moved over – and `closest` picks the one whose drawing puts the bead nearest the pointer.
+
+; The slot each bead sits in, counted clockwise from the top:
+at: $(0 ..< 5),
+at,
+
+; Drag a bead around the ring:
 W: 240,
 H: 240,
 gray: [0.3, 0.3, 0.3],
@@ -10,36 +17,23 @@ colors: [
   [0.4, 0.65, 0.95],
   [0.7, 0.5, 0.9],
 ],
-
-; where slot k sits on the ring
 slot: { k |
-  a: k×2×π÷5 - π÷2,
-  [120, 120] + 80×stack((cos(a), sin(a)), -1)
+  ; where slot k sits on the ring
+  a: k*2*π÷5 - π÷2,
+  [120, 120] + 80*stack((cos(a), sin(a)), -1)
 },
-
-; the model: the slot each bead sits in
-at: $(0 ..< 5),
-
-; the states a drag of bead b reaches: b in slot j, the rest moved over
 reach: { s, b |
+  ; the states a drag of bead b reaches: b in slot j, the rest moved over
   j: (0 ..< 5) ⍴ [5, 1],
   k: s_b,
-  shift: (k < s)×(s ≤ j) - (j ≤ s)×(s < k),
+  shift: (k < s)*(s ≤ j) - (j ≤ s)*(s < k),
   where(0..<5 = b, j, s - shift)
 },
-
-; the ring, drawn once
-ring: canvas(W, H) . draw({ p | norm(p - [120, 120], -1) - 80 }, gray, 2),
-
-; draw a state
+ring: canvas(W, H) . draw({ p | norm(p - [120, 120], -1) - 80 }, gray, 2), ; drawn once
 view: { s |
   bead: { picture, i |
     picture . draw(dots(slot(s_i) ⍴ [1, 2]), colors_i, 24)
   },
   fold(0..<5, bead, ring)
 },
-(
-  Text("# ⭕ Ring of beads"),
-  Text("Drag a bead around the ring: the others make room. The program lists the states a drag can reach, and closest picks the one whose drawing puts the bead nearest the pointer."),
-  drag(at, slot, closest(reach), view),
-)
+drag(at, slot, closest(reach), view)
