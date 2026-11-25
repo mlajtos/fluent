@@ -60,6 +60,12 @@ import ml102 from "./10-2-pca-ako-kompresia.fl" with { type: "text" }
 import ml103 from "./10-3-k-means.fl" with { type: "text" }
 import ml104 from "./10-4-k-medoids.fl" with { type: "text" }
 import ml105 from "./10-5-hierarchicke-zhlukovanie.fl" with { type: "text" }
+import ml111 from "./11-1-kde-pca-nestaci.fl" with { type: "text" }
+import ml112 from "./11-2-pca-cez-gramovu-maticu.fl" with { type: "text" }
+import ml113 from "./11-3-kernel-pca.fl" with { type: "text" }
+import ml114 from "./11-4-sne-podobnosti.fl" with { type: "text" }
+import ml115 from "./11-5-t-sne.fl" with { type: "text" }
+import ml116 from "./11-6-citanie-mapy-t-sne.fl" with { type: "text" }
 import kreslenie from "./x-kreslenie.fl" with { type: "text" }
 
 // a gallery example opens with a line break, as a template literal does
@@ -124,5 +130,11 @@ export const COURSE = {
   "ml-10-3": example(ml103),
   "ml-10-4": example(ml104),
   "ml-10-5": example(ml105),
+  "ml-11-1": example(ml111),
+  "ml-11-2": example(ml112),
+  "ml-11-3": example(ml113),
+  "ml-11-4": example(ml114),
+  "ml-11-5": example(ml115),
+  "ml-11-6": example(ml116),
   "ml-kreslenie": example(kreslenie),
 }

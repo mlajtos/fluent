@@ -1,0 +1,124 @@
+; # 11.3 Kernel PCA – hlavné komponenty v atribútoch, ktoré nevypočítame
+
+; PCA z 11.2 potrebuje z dát len skalárne súčiny xᵢ·xⱼ. Kernel PCA ich nahradí hodnotami jadra K(xᵢ, xⱼ) = φ(xᵢ)·φ(xⱼ) a inak nezmení nič: nájde hlavné komponenty bodov φ(x), hoci φ nikdy nevypočíta (Bishop 12.3). Priemet na smer v atribútoch φ už nie je priemetom na priamku v pôvodnej rovine: nová súradnica je nelineárna funkcia x₁ a x₂. Skúsime to na hlúčiku v prstenci z 11.1, s ktorým si PCA neporadila.
+
+; ## Dáta
+; Tých istých sto bodov ako v 11.1: štyridsať v hlúčiku a šesťdesiat v prstenci. Farba je len pre čitateľa.
+
+; **Modrý** hlúčik a **oranžový** prstenec. Body 0 až 39 sú hlúčik, body 40 až 99 prstenec, v poradí podľa uhla.
+n: 100,
+prstenec: (0 ..< n) ≥ 40, ; 1 pre bod prstenca
+uhly: (0 ..< n) + rand([n]) * 2 * π ÷ 60, ; prstenec je obsadený rovnomerne, bod na každých 6°
+polomery: 2 + (clamp(randn([n]), -2, 2) * 0.15),
+dáta: where(unsqueeze(prstenec, -1), stack((cos(uhly), sin(uhly)), 1) * unsqueeze(polomery, 1), clamp(randn([n, 2]), -2, 2) * 0.3),
+paleta: stack((blue, orange)),
+x1: transpose(dáta)_0,
+x2: transpose(dáta)_1,
+osX1: ("x₁", [-2.6, 2.6]),
+osX2: ("x₂", [-2.6, 2.6]),
+canvas(400, 380) . figure((mark(dots, paleta_prstenec, 5, x1, x2),), osX1, osX2),
+
+; ## Gramova matica jadra
+; Jadro je gaussovské, zo 6.4:
+; ```text
+; K(x, z) = exp(−‖x − z‖² / (2·σ²))
+; ```
+; Pre dva blízke body je takmer 1, pre vzdialené takmer 0; čo je blízko, určuje šírka σ. Gramova matica má na mieste (i, j) číslo K(xᵢ, xⱼ) a nahradí maticu X·Xᵀ z 11.2.
+
+; Šírka σ, od 0.15 po 4. Ťahaj ju. Pod ňou Gramova matica: vľavo hore hlúčik, vpravo dole prstenec.
+šírka: $0.6,
+použitá: clamp(šírka, 0.15, 4),
+štvorce: { a, b | unsqueeze(Σ(a^2, -1), -1) + Σ(b^2, -1) - (2 * (a matmul transpose(b))) }, ; ‖a − b‖² pre každý riadok a s každým riadkom b
+jadro: { a, b, s | exp(štvorce(a, b) ÷ (-2 * s^2)) },
+K: jadro(dáta, dáta, použitá),
+Grid(2)(
+  Text("šírka σ"), Scrubber(šírka, 0.01),
+  Text("použitá šírka"), použitá,
+  Text("Gramova matica K"), K,
+),
+
+; Pri σ = 0.6 sú si body hlúčika navzájom podobné, bližšie viac a vzdialenejšie menej: svetlý štvorec vľavo hore. Bod prstenca je podobný len niekoľkým susedom po obvode, preto je z prstenca svetlý len pás pri diagonále; v rohoch pokračuje, lebo prstenec je uzavretý. Hlúčik a prstenec si podobné nie sú, medzi nimi je matica tmavá.
+
+; ## Hlavné komponenty
+; Postup je z 11.2. Maticu K centrujeme, čo je to isté, ako keby sme body φ(x) merali od ich ťažiska. Mocninová metóda nájde jej vlastné vektory e₁ a e₂ s vlastnými číslami κ₁ a κ₂. Nové súradnice bodov sú z₁ = √κ₁ · e₁ a z₂ = √κ₂ · e₂.
+
+; Sto bodov v nových súradniciach z₁ a z₂:
+centruj: { G | G - μ(G, 0) - μ(G, 1, 1) + μ(G) },
+krok: { A | { v | normalize(A matmul v) } },
+vlastné: { A | ; dva vlastné vektory, [2, n]; mocninová metóda začína od riadkov bodov 0 a 40
+  e1: (krok(A) ⍣ 100)(A_0),
+  e2: (krok(A - (Σ(e1 * (A matmul e1)) * (e1 ⊗(*) e1))) ⍣ 100)(A_40),
+  stack((e1, e2))
+},
+súradnice: { K | ; [2, n]: z₁ a z₂ každého bodu
+  A: centruj(K),
+  E: vlastné(A),
+  E * √(Σ(E * (E matmul A), -1, 1))
+},
+Z: ${ $súradnice(K) }, ; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne σ
+canvas(400, 380) . figure((mark(dots, paleta_prstenec, 5, Z_0, Z_1),), "z₁", "z₂"),
+
+; Súradnica z₁ každého bodu, hlúčik dole a prstenec hore, a medzera medzi nimi:
+medzera: { z | min(mask(z, ¬prstenec)) - max(mask(z, prstenec)) },
+Grid(1)(
+  canvas(400, 130) . figure((mark(dots, paleta_prstenec, 5, Z_0, prstenec),), "z₁", ("", [-1, 2])),
+  Grid(2)(
+    Text("najmenšie z₁ v hlúčiku"), min(mask(Z_0, ¬prstenec)),
+    Text("najväčšie z₁ v prstenci"), max(mask(Z_0, prstenec)),
+    Text("medzera"), medzera(Z_0),
+  ),
+),
+
+; Pri σ = 0.6 leží celý hlúčik na osi z₁ vpravo od celého prstenca. To je to, čo v 11.1 nedokázal priemet na žiadny smer a čo dokázala vzdialenosť od ťažiska r. Tam sme r zvolili sami, podľa obrázka. Tu ho nikto nezadal: prvý hlavný komponent v atribútoch gaussovského jadra vyšiel z dát.
+
+; ## Komponent ako funkcia roviny
+; Súradnica nového bodu x sa počíta ako v 11.2, len zo skalárnych súčinov sú hodnoty jadra: z₁(x) = Σᵢ aᵢ·k̃ᵢ, kde a = e₁ ÷ √κ₁ a k̃ᵢ je K(x, xᵢ) po centrovaní. Dá sa teda spočítať v každom bode roviny.
+
+; Vrstevnice z₁(x) v pôvodnej rovine. **Biela** je hladina uprostred medzery, sivé sú hladiny o 0.2 nižšie a o 0.2 a 0.4 vyššie.
+váhy: ${ $(Z_0 ÷ Σ(Z_0^2)) }, ; a = e₁ ÷ √κ₁ = z₁ ÷ κ₁
+z1: { x | ; z₁ nového bodu, x: [.., 2]
+  k: jadro(x, dáta, použitá),
+  k - μ(k, -1, 1) - μ(K, 0) + μ(K) matmul váhy
+},
+stred: ${ $(min(mask(Z_0, ¬prstenec)) + max(mask(Z_0, prstenec)) ÷ 2) },
+canvas(400, 380) . figure((
+  contour({ x | z1(x) - stred }, [-0.2, 0.2, 0.4], faint, 1),
+  contour({ x | z1(x) - stred }, 0, ink, 2),
+  mark(dots, paleta_prstenec, 5, x1, x2),
+), osX1, osX2),
+
+; Hladiny z₁ sú uzavreté krivky okolo hlúčika: z₁ je najväčšie v jeho strede a klesá na všetky strany. Biela hladina je hranica, ktorá hlúčik oddelí od prstenca, a v priestore atribútov φ je to rovina kolmá na prvý hlavný komponent. Na rozdiel od 6.4 ju nenašlo učenie s triedami; triedy kernel PCA nevidela.
+
+; ## Šírka σ
+; Jadro treba zvoliť, a pri gaussovskom aj jeho šírku. Od nej závisí, čo komponenty uvidia.
+
+; Medzera na osi z₁ medzi hlúčikom a prstencom pre jedenásť šírok. Kde je záporná, prvý komponent skupiny neoddelil. Žltý bod je zvolená šírka.
+šírky: [0.15, 0.2, 0.3, 0.4, 0.6, 0.8, 1, 1.5, 2, 3, 4],
+medzery: ${ $(šírky ' { s | medzera(súradnice(jadro(dáta, dáta, s))_0) }) },
+canvas(400, 220) . figure((
+  mark(line, faint, 1, [0.15, 4], [0, 0]),
+  mark(line, blue, 2, šírky, medzery),
+  mark(dots, blue, 5, šírky, medzery),
+  mark(dots, yellow, 9, [použitá], [medzera(Z_0)]),
+), ("šírka σ", log10), ("medzera na osi z₁", [-1.5, 1])),
+
+; Aký podiel rozptylu bodov φ(x) pripadá na prvé dva komponenty: vlastné číslo delené súčtom diagonály centrovanej matice K.
+podiely: Σ(Z^2, -1) ÷ Σ(centruj(K) * eye(n)),
+Grid(2)(
+  Text("použitá šírka σ"), použitá,
+  Text("podiel prvého komponentu"), podiely_0,
+  Text("podiel druhého komponentu"), podiely_1,
+),
+
+; Pri úzkom jadre, σ = 0.15, je každý bod podobný len sám sebe a najbližším susedom. Prvé dva komponenty potom nesú len 6 % a 5 % rozptylu a venujú sa hustému hlúčiku: delia ho na časti, kým celý prstenec im splýva do jedného miesta. Zvyšok rozptylu je rozdelený medzi desiatky ďalších komponentov. Kernel PCA ich môže mať až n, nie len toľko, koľko je atribútov.
+;
+; Pri širokom jadre, σ = 4, sú si podobné všetky body a jadro rozlišuje už len veľké vzdialenosti. Dva komponenty nesú 45 % a 44 % rozptylu a mapa z₁, z₂ je takmer pôvodný obrázok, hlúčik uprostred prstenca: kernel PCA sa vrátila k obyčajnej PCA a skupiny zase neoddelí. Medzi tým, od σ = 0.3 po σ = 1, prvý komponent skupiny oddelí.
+;
+; Pri SVM sa dala šírka vybrať na dátach, ktoré učenie nevidelo (3.5). Tu taká možnosť nie je: učenie bez učiteľa nemá odpovede, s ktorými by sa výsledok porovnal, a medzeru z obrázka vyššie sme vedeli zmerať len preto, že skupiny poznáme. V praxi sa skúša niekoľko šírok a výsledok sa posudzuje podľa toho, na čo má slúžiť.
+
+; ## Čo sa stratilo
+; Obyčajná PCA si po naučení pamätá ťažisko a niekoľko smerov a z k súradníc vie bod zložiť späť (10.2). Kernel PCA si musí pamätať všetky body dát, lebo súradnica nového bodu je súčet cez ne, a počíta s maticou n × n, čo je pri desaťtisícoch bodov veľa. Cesta späť chýba: bod x̄ + z₁·u₁ leží v priestore atribútov φ a v pôvodnej rovine mu spravidla nezodpovedá žiadny bod.
+;
+; Kernel PCA stále hľadá smery, len v inom priestore. Druhá metóda tohto týždňa, t-SNE, sa smerov vzdá úplne a pýta sa len, kto je komu blízko.
+;
+; Ďalej: [11.4 SNE: podobnosti](?example=ml-11-4) · [obsah](?example=ml)

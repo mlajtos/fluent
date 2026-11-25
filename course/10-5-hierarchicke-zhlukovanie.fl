@@ -145,4 +145,4 @@ Grid(2)(
 ;
 ; Za strom sa platí pamäťou a časom: treba celú tabuľku vzdialeností, n × n čísel, a po každom spojení ju opraviť. Pre desaťtisíce bodov je to veľa; k-means si vystačí s K centroidmi.
 ;
-; Koniec. [Obsah](?example=ml)
+; Ďalej: [11.1 Kde PCA nestačí](?example=ml-11-1) · [obsah](?example=ml)

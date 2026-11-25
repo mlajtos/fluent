@@ -1,0 +1,134 @@
+; # 11.2 PCA cez Gramovu maticu – hlavné komponenty zo skalárnych súčinov
+
+; Kernelový trik zo 6.4 fungoval preto, že duálna úloha SVM poznala dáta len cez skalárne súčiny xᵢ·xⱼ. Aby sa dal použiť aj na PCA, treba PCA prepísať tak, aby jej tiež stačili skalárne súčiny. Tento zošit to urobí na študentoch z 10.1, kde poznáme správny výsledok a každý krok sa dá skontrolovať. Až 11.3 potom skalárny súčin vymení za jadro (Bishop 12.3, HTF 14.5.4).
+
+; ## Dáta
+; Sto študentov z 10.1 s dvoma atribútmi, prípravou a cvičeniami, meranými od ťažiska. Matica X má riadok za študenta.
+
+; Študenti a ich prvý hlavný komponent, **modrý**, nájdený ako v 10.1 z kovariančnej matice:
+n: 100,
+usilovnosť: randn([n]),
+dáta: stack((3 + 0.9*usilovnosť, 2.5 + 0.6*usilovnosť), 1) + (randn([n, 2]) * 0.35),
+ťažisko: μ(dáta, 0),
+X: dáta - ťažisko,
+S: transpose(X) matmul X ÷ n,
+u1: ({ v | normalize(S matmul v) } ⍣ 30)([1, 0]),
+u2: [-(u1_1), u1_0],
+λ1: Σ(u1 * (S matmul u1)),
+λ2: Σ(u2 * (S matmul u2)),
+os1: transpose([[-2], [2]] * u1 * √(λ1)),
+príprava: ("príprava od priemeru, 10 h", [-3, 3]),
+cvičenia: ("cvičenia od priemeru, 10 bodov", [-2, 2]),
+canvas(481, 320) . figure((
+  mark(dots, ink, 5, transpose(X)_0, transpose(X)_1),
+  mark(line, blue, 3, os1_0, os1_1),
+), príprava, cvičenia),
+
+; ## Dve matice
+; Kovariančná matica S = 1/n · Xᵀ·X má riadok a stĺpec za každý atribút a hovorí, ktoré atribúty sa menia spolu. Z tých istých dát sa dá zložiť aj druhá matica, K = X·Xᵀ. Tá má riadok a stĺpec za každého študenta a na mieste (i, j) skalárny súčin xᵢ·xⱼ. Je to Gramova matica zo 6.5, pre lineárne jadro.
+
+; Obe matice. S má 2 × 2 čísla, K ich má 100 × 100. V obrázku K sú študenti zoradení od najmenšej prípravy po najväčšiu a políčko je tým svetlejšie, čím väčší je súčin xᵢ·xⱼ.
+K: X matmul transpose(X),
+poradie: argsort(transpose(dáta)_0),
+zoradená: { M | transpose(M_poradie)_poradie }, ; riadky aj stĺpce v poradí podľa prípravy
+Grid(2)(
+  Text("S, 2 × 2"), Text("K, 100 × 100"),
+  S, zoradená(K),
+),
+
+; Dvaja študenti, ktorí sú obaja pod priemerom alebo obaja nad ním, majú súčin kladný: to sú svetlé rohy vľavo hore a vpravo dole. Jeden pod priemerom a druhý nad ním dajú súčin záporný, a dvaja priemerní súčin okolo nuly.
+
+; ## Vlastné vektory K
+; Nech u je vlastný vektor S s vlastným číslom λ, teda Xᵀ·X·u = n·λ·u. Vynásobme obe strany zľava maticou X:
+; ```text
+; X·Xᵀ·(X·u) = n·λ·(X·u),   teda   K·z = n·λ·z   pre z = X·u
+; ```
+; Vektor z = X·u poznáme: sú to súradnice všetkých študentov na komponente u, jedno číslo za študenta. Rovnica hovorí, že je to vlastný vektor matice K a jeho vlastné číslo je n·λ. Súradnice sa teda dajú nájsť priamo z K, bez S a bez smeru u.
+
+; Mocninová metóda na matici K nájde dva vlastné vektory, e₁ a e₂ dĺžky 1. Ich vlastné čísla κ, vydelené n, vedľa vlastných čísel λ matice S:
+krok: { A | { v | normalize(A matmul v) } },
+štart: transpose(X)_0, ; príprava každého študenta: vektor dĺžky n
+e1: (krok(K) ⍣ 30)(štart),
+κ1: Σ(e1 * (K matmul e1)),
+zvyšok: K - (κ1 * (e1 ⊗(*) e1)), ; K bez prvého komponentu
+e2: (krok(zvyšok) ⍣ 30)(transpose(X)_1),
+κ2: Σ(e2 * (K matmul e2)),
+Grid(3)(
+  Text(""), Text("prvý komponent"), Text("druhý komponent"),
+  Text("λ: vlastné číslo S"), λ1, λ2,
+  Text("κ ÷ n: vlastné číslo K, delené n"), κ1 ÷ n, κ2 ÷ n,
+),
+
+; Vlastný vektor e₁ má dĺžku 1, kým súradnice z₁ majú rozptyl λ₁, takže súčet ich štvorcov je n·λ₁ = κ₁. Stačí teda e₁ natiahnuť: z₁ = √κ₁ · e₁.
+
+; Súradnice prvých piatich študentov na prvom komponente, oboma cestami, a najväčší rozdiel cez všetkých sto:
+z1: X matmul u1, ; ako v 10.1: priemet na smer u₁
+zK: e1 * √(κ1), ; z Gramovej matice
+Grid(1)(
+  Grid(6)(
+    Text("z₁ = u₁·(x − x̄)"), unstack(slice(z1, [0], [5])),
+    Text("z₁ = √κ₁ · e₁"), unstack(slice(zK, [0], [5])),
+  ),
+  Grid(2)(Text("najväčší rozdiel cez všetkých sto študentov"), max(abs(z1 - zK))),
+),
+
+; ## Kde ostal smer
+; Smer u₁ sme nepotrebovali, ale nestratil sa. Z rovnice Xᵀ·X·u = n·λ·u vyjde u = Xᵀ·z ÷ (n·λ): smer je vážený súčet bodov,
+; ```text
+; u₁ = Σᵢ aᵢ·xᵢ,   kde   a = e₁ ÷ √κ₁
+; ```
+; Je to ten istý tvar ako w = Σᵢ αᵢ·yᵢ·xᵢ pri SVM v 6.3: to, čo metóda našla, je zložené z bodov dát, s jednou váhou na bod.
+
+; Váha aᵢ každého študenta podľa jeho prípravy, a smer, ktorý z váh vyjde, vedľa u₁ z kovariančnej matice:
+váhy: e1 ÷ √(κ1),
+Grid(1)(
+  canvas(481, 200) . figure((mark(dots, blue, 4, transpose(X)_0, váhy),), príprava, "váha aᵢ"),
+  Grid(3)(
+    Text(""), Text("zložka pri príprave"), Text("zložka pri cvičeniach"),
+    Text("Σᵢ aᵢ·xᵢ"), unstack(váhy matmul X),
+    Text("u₁ z matice S"), unstack(u1),
+  ),
+),
+
+; Študent s nadpriemernou prípravou má váhu kladnú, s podpriemernou zápornú. Váha je jeho súradnica z₁ delená κ₁, takže body ďaleko od ťažiska rozhodujú o smere najviac.
+
+; ## Centrovanie
+; Všetko vyššie predpokladá, že atribúty sú merané od ťažiska. Aj to sa dá zariadiť len zo skalárnych súčinov. Nech G je Gramova matica pôvodných, necentrovaných bodov. Skalárny súčin (xᵢ − x̄)·(xⱼ − x̄) po roznásobení dá
+; ```text
+; K = G − 1ₙ·G − G·1ₙ + 1ₙ·G·1ₙ
+; ```
+; kde 1ₙ je matica n × n, ktorá má všade 1/n. Slovami: od každého políčka sa odčíta priemer jeho riadku a priemer jeho stĺpca a pripočíta sa priemer celej matice.
+
+; Gramova matica necentrovaných bodov, tá istá po centrovaní vzorcom, a najväčší rozdiel oproti K = X·Xᵀ. Študenti sú zoradení ako vyššie.
+G: dáta matmul transpose(dáta),
+centruj: { G | G - μ(G, 0) - μ(G, 1, 1) + μ(G) }, ; mínus priemery stĺpcov a riadkov, plus priemer všetkého
+Grid(2)(
+  Text("G: súčiny pôvodných bodov"), Text("G po centrovaní"),
+  zoradená(G), zoradená(centruj(G)),
+  Text("najväčší rozdiel oproti K"), max(abs(centruj(G) - K)),
+),
+
+; Súčiny necentrovaných bodov sú všetky kladné a hovoria najmä to, kto má veľké čísla: najsvetlejší je roh, kde sa stretnú dvaja študenti s najdlhšou prípravou. Po centrovaní je obrázok ten istý ako K vyššie.
+
+; ## Nový bod
+; Súradnicu z₁ pre študenta, ktorý v dátach nebol, dáva v 10.1 priemet u₁·(x − x̄). Keď za u₁ dosadíme Σᵢ aᵢ·xᵢ, ostanú zase len skalárne súčiny, nového bodu s bodmi dát: z₁(x) = Σᵢ aᵢ·k̃ᵢ, kde k̃ᵢ je súčin x·xᵢ centrovaný tými istými priemermi ako G.
+
+; Nový študent: príprava a cvičenia v desiatkach. Ťahaj oboje.
+nováPríprava: $4.5,
+novéCvičenia: $3,
+nový: [nováPríprava, novéCvičenia],
+k: dáta matmul nový, ; súčiny nového bodu s bodmi dát
+kCentrované: k - μ(k) - μ(G, 0) + μ(G),
+Grid(2)(
+  Text("príprava, 10 h"), Scrubber(nováPríprava, 0.1),
+  Text("cvičenia, 10 bodov"), Scrubber(novéCvičenia, 0.1),
+  Text("z₁ = u₁·(x − x̄)"), Σ(u1 * (nový - ťažisko)),
+  Text("z₁ = Σᵢ aᵢ·k̃ᵢ"), Σ(váhy * kCentrované),
+),
+
+; ## Čo sa tým získalo
+; Na týchto dátach nič: namiesto matice 2 × 2 sme hľadali vlastné vektory matice 100 × 100 a vyšlo to isté. Cesta cez K sa oplatí, keď je atribútov viac než bodov. Sto obrázkov s desaťtisíc pixelmi má kovariančnú maticu 10 000 × 10 000, ale Gramovu len 100 × 100.
+;
+; Hlavný zisk je však iný. Celý výpočet, súradnice bodov dát, centrovanie aj súradnice nového bodu, potreboval z dát len čísla xᵢ·xⱼ. Keď ich nahradíme hodnotami jadra K(xᵢ, xⱼ) = φ(xᵢ)·φ(xⱼ), ten istý výpočet urobí PCA v atribútoch φ, ktoré nikdy nevypočítame. To je kernel PCA.
+;
+; Ďalej: [11.3 Kernel PCA](?example=ml-11-3) · [obsah](?example=ml)

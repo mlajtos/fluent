@@ -108,3 +108,14 @@
 ; | [10.3 K-means](?example=ml-10-3) | zhluky okolo centroidov, krok za krokom |
 ; | [10.4 K-medoids](?example=ml-10-4) | stred zhluku je jeden z bodov, vzdialenosť hocijaká |
 ; | [10.5 Hierarchické zhlukovanie](?example=ml-10-5) | strom zhlukov od jednotlivých bodov po celok |
+
+; ## Týždeň 11: nelineárna redukcia dimenzionality
+;
+; | Zošit | Čo ukazuje |
+; |---|---|
+; | [11.1 Kde PCA nestačí](?example=ml-11-1) | dáta, ktoré žiadny smer nezhrnie |
+; | [11.2 PCA cez Gramovu maticu](?example=ml-11-2) | hlavné komponenty zo skalárnych súčinov |
+; | [11.3 Kernel PCA](?example=ml-11-3) | hlavné komponenty v atribútoch, ktoré nevypočítame |
+; | [11.4 SNE: podobnosti](?example=ml-11-4) | kto je komu susedom |
+; | [11.5 t-SNE](?example=ml-11-5) | mapa, v ktorej ostanú susedia susedmi |
+; | [11.6 Čítanie mapy t-SNE](?example=ml-11-6) | čo mapa hovorí a čo nie |

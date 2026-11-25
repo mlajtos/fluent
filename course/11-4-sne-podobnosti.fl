@@ -1,0 +1,139 @@
+; # 11.4 SNE: podobnosti – kto je komu susedom
+
+; Metóda t-SNE (van der Maaten a Hinton, 2008) kreslí mapu: každému bodu dát priradí bod roviny tak, aby body, ktoré sú si blízke v dátach, boli blízko aj v mape. Robí to v dvoch krokoch. Najprv opíše číslami, kto je komu v dátach susedom. Potom hľadá body mapy, pre ktoré tie isté čísla vyjdú čo najpodobnejšie. Tento zošit je o prvom kroku, ktorý t-SNE prevzala od staršej metódy SNE, stochastic neighbor embedding; druhý krok je v 11.5.
+
+; ## Dáta
+; Deväťdesiat bodov v troch zhlukoch po tridsať. Zhluky nie sú rovnako husté: prvý je tesný, druhý voľnejší a tretí riedky. Body sú v rovine, aby bolo všetko vidno; metóda z nich použije len vzdialenosti, a tie by rovnako dostala v priestore so 144 súradnicami.
+
+; Tri zhluky rôznej hustoty: **modrý**, **oranžový** a **zelený**.
+n: 90,
+zhluk: floor((0 ..< n) ÷ 30),
+stredy: [[-2.4, 1.6], [2.2, 1.9], [0, -1.9]],
+rozptyly: [0.25, 0.6, 1.1],
+body: randn([3, 30, 2]) * (rozptyly ⍴ [3, 1, 1]) + unsqueeze(stredy, 1) ⍴ [n, 2],
+paleta: stack((blue, orange, green)),
+x1: transpose(body)_0,
+x2: transpose(body)_1,
+osX1: ("x₁", [-5, 5]),
+osX2: ("x₂", [-5, 4.5]),
+canvas(440, 418) . figure((mark(dots, paleta_zhluk, 5, x1, x2),), osX1, osX2),
+
+; ## Podobnosť ako pravdepodobnosť
+; Predstavme si, že bod i si má vybrať jedného suseda, a vyberá náhodne: bližšie body s väčšou pravdepodobnosťou, podľa gaussovskej krivky so stredom v xᵢ a šírkou σᵢ. Pravdepodobnosť, že si vyberie bod j, je
+; ```text
+; p(j|i) = exp(−‖xᵢ − xⱼ‖² / (2·σᵢ²)) / Σₖ exp(−‖xᵢ − xₖ‖² / (2·σᵢ²))
+; ```
+; kde súčet v menovateli ide cez všetky body k okrem i; sám seba si bod nevyberá, p(i|i) = 0. Čitateľ je gaussovské jadro zo 6.4. Delenie súčtom z neho robí rozdelenie pravdepodobnosti: čísla p(j|i) pre pevné i dajú spolu 1.
+
+; Bod i, od 0 po 89, a šírka σ, od 0.05 po 3. Ťahaj oboje; vpravo je hodnota, ktorá sa použije.
+ktorý: $70,
+šírka: $0.5,
+i: clamp(round(ktorý), 0, n - 1),
+použitá: clamp(šírka, 0.05, 3),
+D: Σ((unsqueeze(body, 1) - body)^2, -1) + (eye(n) * 1e9), ; štvorce vzdialeností; na diagonále veľa, aby si bod nevybral sám seba
+podmienené: { s | ; p(j|i) pre šírky s: [n, n], riadok je bod i
+  e: exp(min(D, -1, 1) - D ÷ (2 * unsqueeze(s, -1)^2)), ; mínus najmenšia vzdialenosť v riadku: podiel sa nezmení a exp nepodtečie
+  e ÷ Σ(e, -1, 1)
+},
+p: podmienené(fill([n], použitá))_i,
+Grid(3)(
+  Text("bod i"), Scrubber(ktorý), i,
+  Text("šírka σ"), Scrubber(šírka, 0.01), použitá,
+  Text("najväčšie p(j|i)"), max(p), Text(""),
+  Text("bodov s p(j|i) nad 1 %"), Σ(p > 0.01), Text(""),
+),
+
+; Bod i je **biely**, kružnica okolo neho má polomer σ. Ostatné body sú tým žltšie, čím väčšie je ich p(j|i).
+kruh: linspace([0, 2 * π], 49),
+canvas(440, 418) . figure((
+  mark(line, faint, 1, x1_i + (použitá * cos(kruh)), x2_i + (použitá * sin(kruh))),
+  mark(dots, faint * 0.5 + (unsqueeze(p ÷ max(p), -1) * (yellow - (faint * 0.5))), 5, x1, x2),
+  mark(dots, ink, 7, [x1_i], [x2_i]),
+), osX1, osX2),
+
+; Pri malej šírke berie takmer celú pravdepodobnosť jediný, najbližší bod. Pri veľkej sú si skoro rovní všetci a o susedoch sa nedozvieme nič. A tá istá šírka znamená v každom zhluku niečo iné. Pri σ = 0.5 dá bod 0 z modrého zhluku viac než 1 % každému z 29 ostatných bodov svojho zhluku; bod 70 zo zeleného ich tak nájde dvanásť.
+
+; ## Perplexita
+; Koľko susedov bod pri danej šírke má, sa dá zmerať entropiou zo 7.1. Entropia rozdelenia p(·|i) je H = −Σⱼ p(j|i)·log₂ p(j|i), a číslo
+; ```text
+; Perp = 2^H
+; ```
+; sa volá perplexita. Keby si bod vyberal rovnako často z k susedov a z iných nikdy, bola by H = log₂ k a perplexita presne k. Perplexitu preto možno čítať ako efektívny počet susedov.
+
+; Perplexita bodu i pri zvolenej šírke, a pod ňou perplexita podľa šírky pre tri body: bod 0 z modrého zhluku, bod 30 z oranžového a bod 60 zo zeleného. Žltý bod je zvolené i a σ.
+perplexita: { P | exp(-Σ(P * log(P ⌈ 1e-12), -1)) }, ; 2^H pre každý riadok: exp z entropie v prirodzených logaritmoch je to isté číslo
+skúšané: 60^linspace([0, 1], 40) * 0.05, ; 40 šírok od 0.05 po 3, rovnomerne na logaritmickej osi
+podľaŠírky: transpose(stack(unstack(skúšané) ' { s | perplexita(podmienené(fill([n], s))) })), ; [n, 40]
+Grid(1)(
+  Grid(2)(
+    Text("entropia H, bitov"), log(perplexita(p)) ÷ log(2),
+    Text("perplexita 2^H"), perplexita(p),
+  ),
+  canvas(440, 260) . figure((
+    mark(line, blue, 2, skúšané, podľaŠírky_0),
+    mark(line, orange, 2, skúšané, podľaŠírky_30),
+    mark(line, green, 2, skúšané, podľaŠírky_60),
+    mark(dots, yellow, 9, [použitá], [perplexita(p)]),
+  ), ("šírka σ", [0.05, 3], log10), ("perplexita", [0, 90])),
+),
+
+; Perplexita so šírkou rastie: od 1, jediného suseda, a pri veľmi širokej krivke by došla k 89, všetkým ostatným bodom. Bod z tesného zhluku má desať susedov už pri malej šírke; bod z riedkeho ich toľko nazbiera až pri niekoľkonásobne väčšej. Schod na modrej krivke je miesto, kde bod z tesného zhluku vyčerpal vlastný zhluk a na ďalších susedov musí dočiahnuť k cudziemu.
+
+; ## Šírka pre každý bod
+; SNE preto nedáva všetkým bodom jednu šírku. Zvolí sa perplexita, jedno číslo pre celé dáta, a každý bod dostane vlastnú σᵢ, pri ktorej má práve túto perplexitu. Keďže perplexita so šírkou len rastie, σᵢ sa nájde polením intervalu.
+
+; Perplexita, od 2 po 40. Ťahaj ju. Pod ňou priemerná šírka σᵢ v každom zhluku.
+cieľ: $10,
+zvolená: clamp(cieľ, 2, 40),
+poľ: { medze | ; jedno polenie: medze je [2, n], dolná a horná hranica šírky každého bodu
+  s: μ(medze, 0),
+  veľa: perplexita(podmienené(s)) > zvolená,
+  stack((where(veľa, medze_0, s), where(veľa, s, medze_1)))
+},
+σi: ${ $μ((poľ ⍣ 30)(stack((fill([n], 0.01), fill([n], 20)))), 0) }, ; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne perplexita
+Grid(4)(
+  Text("perplexita"), Scrubber(cieľ), zvolená, Text(""),
+  Text(""), Text("modrý"), Text("oranžový"), Text("zelený"),
+  Text("priemerná σᵢ"), unstack(μ(σi ⍴ [3, 30], -1)),
+),
+
+; Kružnica s polomerom σᵢ okolo každého bodu:
+dieliky: (0 ..< 48) * 2 * π ÷ 48, ; kružnica zo 48 úsečiek
+oblúk: { stred, t | flat(unsqueeze(stred, -1) + (unsqueeze(σi, -1) * t)) }, ; 48 bodov kružnice okolo každého bodu dát
+canvas(440, 418) . figure((
+  mark(segments, faint, 1, oblúk(x1, cos(dieliky)), oblúk(x2, sin(dieliky)), oblúk(x1, cos(dieliky + (π ÷ 24))), oblúk(x2, sin(dieliky + (π ÷ 24)))),
+  mark(dots, paleta_zhluk, 5, x1, x2),
+), osX1, osX2),
+
+; V tesnom zhluku sú kružnice malé, v riedkom veľké, a bod na okraji zhluku má väčšiu než bod uprostred. Perplexita tak určuje, v akej mierke sa metóda na dáta pozerá: pri malej vidí každý bod len najbližších susedov, pri veľkej dočiahne aj do iných zhlukov. Autori odporúčajú hodnoty medzi 5 a 50; musí byť menšia než počet bodov.
+
+; ## Matica P
+; Čísla p(j|i) pre všetky dvojice tvoria maticu n × n. Riadok i je rozdelenie susedov bodu i. Symetrická nie je, lebo každý riadok má svoju šírku: p(j|i) a p(i|j) sú rôzne čísla. t-SNE z nich urobí jedno číslo na dvojicu,
+; ```text
+; pᵢⱼ = (p(j|i) + p(i|j)) / (2·n)
+; ```
+; Tieto čísla dajú spolu 1 cez všetky dvojice: je to rozdelenie pravdepodobnosti na dvojiciach bodov, a pᵢⱼ hovorí, ako často by sme pri náhodnom výbere dvojice susedov vytiahli práve i a j.
+
+; Vľavo matica p(j|i), vpravo symetrická P. Body sú v poradí zhlukov: modrý, oranžový, zelený.
+podm: podmienené(σi),
+P: podm + transpose(podm) ÷ (2 * n),
+Grid(2)(
+  Text("p(j|i)"), Text("pᵢⱼ"),
+  podm, P,
+),
+
+; Čo matice hovoria číslami:
+rovnaký: zhluk (⊗ =) zhluk, ; 1 pre dvojicu z toho istého zhluku
+Grid(2)(
+  Text("súčet každého riadku p(j|i)"), μ(Σ(podm, -1)),
+  Text("súčet všetkých pᵢⱼ"), Σ(P),
+  Text("najväčší rozdiel p(j|i) − p(i|j)"), max(podm - transpose(podm)),
+  Text("podiel P na dvojiciach z toho istého zhluku"), Σ(P * rovnaký),
+  Text("perplexita každého riadku p(j|i), priemer"), μ(perplexita(podm)),
+),
+
+; Tri škvrnité štvorce na diagonále sú tri zhluky: takmer celá pravdepodobnosť leží na dvojiciach z toho istého zhluku, hoci metóda o zhlukoch nevie. Štvorec riedkeho zhluku je rovnako svetlý ako štvorec tesného. Vďaka vlastným šírkam má každý bod svojich desať susedov, nech sú blízko alebo ďaleko; o hustote zhlukov sa z matice P nedá zistiť nič.
+;
+; Matica P je všetko, čo si t-SNE z dát vezme. Súradnice bodov už nepotrebuje, a nezáleží jej ani na tom, koľko súradníc mali. V 11.5 sa k matici P hľadá mapa.
+;
+; Ďalej: [11.5 t-SNE](?example=ml-11-5) · [obsah](?example=ml)

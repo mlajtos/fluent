@@ -1,0 +1,117 @@
+; # 11.6 Čítanie mapy t-SNE – čo mapa hovorí a čo nie
+
+; Mapa z 11.5 ukázala šesť ostrovov tam, kde PCA ukázala prekrývajúce sa škvrny. Zvádza to čítať z nej aj ďalšie veci: ktorý ostrov je väčší, ktoré dva sú si bližšie. Tento zošit pustí t-SNE na dáta, ktoré vidíme celé, lebo sú v rovine, a porovná mapu s tým, čo v dátach naozaj je. Mapu nakreslí trikrát, pre tri perplexity.
+
+; ## Dáta
+; Deväťdesiat bodov roviny v troch zhlukoch po tridsať. Modrý je tesný, oranžový voľnejší a leží hneď vedľa neho, zelený je riedky a ďaleko od oboch.
+
+; Tri zhluky: rôzne veľké a rôzne ďaleko od seba.
+n: 90,
+zhluk: floor((0 ..< n) ÷ 30),
+stredy: [[-2.5, 1], [-0.5, 1], [4.5, -1.5]],
+rozptyly: [0.2, 0.5, 1],
+body: randn([3, 30, 2]) * (rozptyly ⍴ [3, 1, 1]) + unsqueeze(stredy, 1) ⍴ [n, 2],
+paleta: stack((blue, orange, green)),
+canvas(440, 300) . figure((mark(dots, paleta_zhluk, 5, transpose(body)_0, transpose(body)_1),), ("x₁", [-4, 7.5]), ("x₂", [-4.5, 3])),
+
+; ## Tri perplexity
+; Perplexita je efektívny počet susedov, ktorých má každý bod v matici P (11.4). Tu sú tri: 3, 10 a 40. Tretia je väčšia než zhluk, ktorý má len 30 bodov.
+
+; Matica P pre perplexitu 3, 10 a 40. Body sú v poradí zhlukov: modrý, oranžový, zelený.
+perplexity: [3, 10, 40],
+D: Σ((unsqueeze(body, 1) - body)^2, -1) + (eye(n) * 1e9),
+podmienené: { s | e: exp(min(D, -1, 1) - D ÷ (2 * unsqueeze(s, -1)^2)), e ÷ Σ(e, -1, 1) }, ; p(j|i) pre šírky s: [3, n] dá [3, n, n]
+perplexita: { p | exp(-Σ(p * log(p ⌈ 1e-12), -1)) },
+poľ: { medze | ; jedno polenie intervalu šírok, pre všetky body a všetky tri perplexity naraz
+  s: μ(medze, 0),
+  veľa: perplexita(podmienené(s)) > unsqueeze(perplexity, -1),
+  stack((where(veľa, medze_0, s), where(veľa, s, medze_1)))
+},
+P: ${ ; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne seed
+  podm: podmienené(μ((poľ ⍣ 30)(stack((fill([3, n], 0.01), fill([3, n], 50)))), 0)),
+  $(podm + permute(podm, [0, 2, 1]) ÷ (2 * n))
+},
+Grid(3)(
+  Text("perplexita 3"), Text("perplexita 10"), Text("perplexita 40"),
+  P_0, P_1, P_2,
+),
+
+; Pri perplexite 3 má každý riadok len niekoľko svetlých políčok: bod pozná iba pár najbližších. Pri 10 sú to tri štvorce ako v 11.4. Pri 40 už bodu vlastný zhluk nestačí a časť pravdepodobnosti padne aj mimo štvorcov, najmä medzi modrý a oranžový zhluk, ktoré sú pri sebe.
+
+; ## Tri mapy
+; Každá matica dostane svoju mapu. Všetky tri sa hľadajú naraz, tým istým krokom ako v 11.5 a z toho istého náhodného začiatku.
+
+; Začiatok, od 0 po 9: každý je iné náhodné rozloženie bodov pri nule. Tlačidlo pustí 300 krokov od zvoleného začiatku; pod ním krok výpočtu a chyba každej mapy po ňom.
+pokus: $0,
+ktorý: clamp(round(pokus), 0, 9),
+začiatky: randn([10, 1, n, 2]) * 0.01,
+štart: začiatky_ktorý + fill([3, 1, 1], 0), ; ten istý začiatok pre všetky tri mapy: [3, n, 2]
+mimo: 1 - eye(n),
+váhy: { Y | mimo ÷ (1 + Σ((unsqueeze(Y, -2) - unsqueeze(Y, -3))^2, -1)) }, ; 1 / (1 + ‖yᵢ − yⱼ‖²) v každej mape: [3, n, n]
+chyby: { Y | Σ(Σ(P * (log(P ⌈ 1e-12) - log(váhy(Y) + eye(n))), -1), -1) + log(Σ(Σ(váhy(Y), -1), -1)) }, ; KL(P‖Q) každej mapy: [3]
+C: { Y | Σ(chyby(Y)) },
+Y: $štart,
+krokov: $0,
+krok: { when(krokov < 300, { Y:= Y - (100 * (∇C)(Y)), krokov:= krokov + 1 }) },
+spusti: { Y:= štart, krokov:= 0, krok ⟳ 300 },
+spusti(),
+Grid(4)(
+  Text("začiatok"), Scrubber(pokus), ktorý, Button("Spusti znova", spusti),
+  Text("krok"), krokov, Text(""), Text(""),
+  Text(""), Text("perplexita 3"), Text("perplexita 10"), Text("perplexita 40"),
+  Text("KL(P‖Q)"), unstack(chyby(Y)),
+),
+
+; Tri mapy tých istých dát. Farba je zhluk; osi každej mapy majú vlastnú mierku, rovnakú v oboch smeroch.
+mapa: { k |
+  kraj: max(abs(Y_k)) * 1.1 ⌈ 0.02,
+  canvas(240, 228) . figure((mark(dots, paleta_zhluk, 4, transpose(Y_k)_0, transpose(Y_k)_1),), ("y₁", [-(kraj), kraj]), ("y₂", [-(kraj), kraj]))
+},
+Grid(3)(
+  Text("perplexita 3"), Text("perplexita 10"), Text("perplexita 40"),
+  mapa(0), mapa(1), mapa(2),
+),
+
+; Tri mapy tých istých bodov vyzerajú ako troje rôznych dát. Pri perplexite 3 sa zhluky roztrhali na drobné skupinky rozhádzané po mape, lebo každý bod drží len pár najbližších susedov. Pri 10 sú z nich tri ostrovy. Pri 40 sú ostrovy malé a ležia v rade tak ako zhluky v dátach. Čísla KL medzi stĺpcami porovnávať nemožno: každá mapa má inú maticu P.
+
+; ## Veľkosť ostrova
+; Zelený zhluk je v dátach takmer päťkrát širší než modrý. Veľkosť zhluku tu meriame ako priemernú vzdialenosť jeho bodov od ich ťažiska.
+
+; Veľkosť každého zhluku v násobkoch veľkosti modrého: v dátach a v troch mapách.
+tretiny: { B | B ⍴ [3, 30, 2] }, ; body po zhlukoch
+veľkosti: { B | r: μ(norm(tretiny(B) - μ(tretiny(B), 1, 1), -1), -1), unstack(round(r ÷ r_0 * 100) ÷ 100) },
+Grid(4)(
+  Text(""), Text("modrý"), Text("oranžový"), Text("zelený"),
+  Text("dáta"), veľkosti(body),
+  Text("mapa, perplexita 3"), veľkosti(Y_0),
+  Text("mapa, perplexita 10"), veľkosti(Y_1),
+  Text("mapa, perplexita 40"), veľkosti(Y_2),
+),
+
+; Pri perplexite 10 sú všetky tri ostrovy rovnako veľké a pri 40 je zelený rovnako veľký ako modrý. Je to dôsledok vlastných šírok σᵢ z 11.4: každý bod má rovnaký počet susedov, v tesnom zhluku blízko a v riedkom ďaleko, a mapa im všetkým dá rovnako miesta. Pri perplexite 3 sú ostrovy roztrhané a čísla vyjdú pri každom začiatku inak. Veľkosť ostrova v mape preto nehovorí nič o tom, aký rozptýlený je zhluk v dátach.
+
+; ## Vzdialenosť ostrovov
+; Zelený zhluk je v dátach od modrého skoro štyrikrát ďalej než oranžový.
+
+; Vzdialenosti ťažísk zhlukov v násobkoch vzdialenosti modrý–oranžový: v dátach a v troch mapách.
+ďaleko: { B | c: μ(tretiny(B), 1), d: stack((norm(c_0 - c_1), norm(c_0 - c_2), norm(c_1 - c_2))), unstack(round(d ÷ d_0 * 100) ÷ 100) },
+Grid(4)(
+  Text(""), Text("modrý–oranžový"), Text("modrý–zelený"), Text("oranžový–zelený"),
+  Text("dáta"), ďaleko(body),
+  Text("mapa, perplexita 3"), ďaleko(Y_0),
+  Text("mapa, perplexita 10"), ďaleko(Y_1),
+  Text("mapa, perplexita 40"), ďaleko(Y_2),
+),
+
+; Pri perplexite 10 je zelený ostrov od modrého len o málo ďalej než oranžový, 1.13-krát namiesto 3.89-krát. Bod má desať susedov, takmer všetkých vo vlastnom zhluku, a o tom, kde ležia ostatné zhluky, sa z matice P nedozvie takmer nič. Ostrovy sa preto rozložia tak, ako im to z náhodného začiatku vyjde; pri začiatku 1 je to 1.87 a pri začiatku 2 je zelený ostrov k modrému dokonca bližšie než oranžový. Pri perplexite 40 siahajú susedia aj do cudzích zhlukov a mapa poradie vzdialeností zachová pri každom začiatku, hoci nie ich pomery.
+
+; ## Ako mapu čítať
+; - **Ostrov** znamená skupinu bodov, ktoré sú si v dátach navzájom susedmi. To je to, čo t-SNE zachováva, a tomu sa dá veriť.
+; - **Veľkosť ostrova** o hustote ani rozptyle skupiny nehovorí.
+; - **Vzdialenosť ostrovov** hovorí málo, a pri perplexite menšej než zhluky nič.
+; - **Perplexita** mení obraz. Pri príliš malej sa zhluk rozpadne na drobné skupinky, lebo každý bod pozná len pár najbližších; pri väčšej, než je zhluk sám, sa ostrovy scvrknú na malé kôpky. Mapu sa oplatí nakresliť pre niekoľko hodnôt.
+; - **Začiatok** tiež. Chyba C nemá jediné minimum a z iného začiatku vyjdú ostrovy inak rozložené, otočené či prevrátené. Vyskúšaj to vyššie: zmeň začiatok a stlač tlačidlo.
+;
+; Mapa t-SNE je teda nástroj na pozeranie, nie na meranie. Ukáže, či dáta tvoria skupiny a ktoré body k sebe patria; kernel PCA a PCA dávajú súradnice, s ktorými sa dá ďalej počítať a do ktorých sa dá premietnuť nový bod.
+;
+; Koniec. [Obsah](?example=ml)

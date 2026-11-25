@@ -1,0 +1,142 @@
+; # 11.1 Kde PCA nestačí – dáta, ktoré žiadny smer nezhrnie
+
+; PCA z 10.1 nahrádza bod jeho priemetmi na niekoľko smerov. Je to lineárna metóda: nová súradnica je vždy z = u·(x − x̄), vážený súčet atribútov. Tento zošit ukáže dvoje dát, pri ktorých to nestačí, hoci v oboch je poriadok, ktorý oko vidí hneď. Zvyšok týždňa patrí dvom metódam, ktoré si s nimi poradia: kernel PCA (11.2, 11.3) a t-SNE (11.4 až 11.6).
+
+; ## Hlúčik v prstenci
+; Sto bodov roviny rozložených ako v 6.4: štyridsať tvorí hlúčik okolo nuly a šesťdesiat prstenec okolo neho. Tam mali body triedy a hľadala sa hranica. Tu triedy nie sú; farba je len pre čitateľa a metódy ju neuvidia.
+
+; Sto bodov: **modrý** hlúčik a **oranžový** prstenec.
+n: 100,
+prstenec: (0 ..< n) ≥ 40, ; 1 pre bod prstenca
+uhly: (0 ..< n) + rand([n]) * 2 * π ÷ 60, ; prstenec je obsadený rovnomerne, bod na každých 6°
+polomery: 2 + (clamp(randn([n]), -2, 2) * 0.15),
+dáta: where(unsqueeze(prstenec, -1), stack((cos(uhly), sin(uhly)), 1) * unsqueeze(polomery, 1), clamp(randn([n, 2]), -2, 2) * 0.3),
+x: dáta - μ(dáta, 0), ; od ťažiska, ako v 10.1
+paleta: stack((blue, orange)),
+x1: transpose(x)_0,
+x2: transpose(x)_1,
+osX1: ("x₁", [-2.6, 2.6]),
+osX2: ("x₂", [-2.6, 2.6]),
+canvas(400, 380) . figure((mark(dots, paleta_prstenec, 5, x1, x2),), osX1, osX2),
+
+; ## Každý smer ich zmieša
+; Dve čísla chceme nahradiť jedným tak, aby z neho bolo vidno, či bod patrí do hlúčika alebo do prstenca. PCA ponúka priemet na smer u. Priemety hlúčika ležia okolo nuly. Priemety prstenca však tiež: prstenec má body pred hlúčikom, za ním, ale aj vedľa neho, a tie sa premietnu doprostred.
+
+; Uhol smeru u, v stupňoch. Ťahaj ho.
+uhol: $30,
+u: [cos(deg2rad(uhol)), sin(deg2rad(uhol))],
+z: x matmul u,
+medzi: { z | hlúčik: mask(z, ¬prstenec), Σ(prstenec * (z > min(hlúčik)) * (z < max(hlúčik))) }, ; koľko bodov prstenca má priemet medzi priemetmi hlúčika
+Grid(2)(
+  Text("uhol smeru u, °"), Scrubber(uhol),
+  Text("rozptyl priemetov z"), μ(z^2),
+  Text("bodov prstenca medzi priemetmi hlúčika, zo 60"), medzi(z),
+),
+
+; Hore body a **biela** priamka smeru u. Dole to, čo po priemete ostane: číslo z každého bodu, hlúčik v dolnom riadku a prstenec v hornom.
+konce: transpose([[-2.6], [2.6]] * u ÷ max(abs(u))), ; konce priamky na okrajoch obrázka
+Grid(1)(
+  canvas(400, 380) . figure((
+    mark(line, ink, 1.5, konce_0, konce_1),
+    mark(dots, paleta_prstenec, 5, x1, x2),
+  ), osX1, osX2),
+  canvas(400, 130) . figure((mark(dots, paleta_prstenec, 5, z, prstenec),), ("priemet z", [-2.6, 2.6]), ("", [-1, 2])),
+),
+
+; Dolný obrázok vyzerá pri každom uhle rovnako: modré body uprostred a oranžové po celej dĺžke, aj medzi modrými. Prah na osi z, ktorý by ich oddelil, nie je.
+
+; Počet bodov prstenca medzi priemetmi hlúčika pre každý uhol. Žltý bod je uhol zvolený vyššie.
+stupne: 0 ..< 180,
+smery: stack((cos(deg2rad(stupne)), sin(deg2rad(stupne))), 1), ; [180, 2]
+zmiešané: (medzi ⍤ 1)(transpose(x matmul transpose(smery))),
+canvas(400, 200) . figure((
+  mark(line, blue, 2, stupne, zmiešané),
+  mark(dots, yellow, 9, [uhol % 180], [medzi(z)]),
+), ("uhol, °", [0, 180]), ("bodov prstenca medzi", [0, 30])),
+
+; Hlavné komponenty týchto bodov a to, čo o nich PCA povie:
+S: transpose(x) matmul x ÷ n,
+hlavný: atan2(2 * S_0_1, S_0_0 - S_1_1) ÷ 2, ; uhol prvého komponentu: v rovine naň stačí vzorec
+u1: [cos(hlavný), sin(hlavný)],
+u2: [-(u1_1), u1_0],
+λ1: Σ(u1 * (S matmul u1)),
+λ2: Σ(u2 * (S matmul u2)),
+Grid(3)(
+  Text(""), Text("u₁"), Text("u₂"),
+  Text("vlastné číslo λ"), λ1, λ2,
+  Text("vysvetlený rozptyl"), λ1 ÷ (λ1 + λ2), λ2 ÷ (λ1 + λ2),
+  Text("najmenej bodov prstenca medzi, cez všetky uhly"), min(zmiešané), Text(""),
+),
+
+; Krivka nikde neklesne k nule, takže žiadny smer hlúčik od prstenca neoddelí. A PCA ani nemá podľa čoho vyberať: mrak je zo všetkých strán takmer rovnako široký, obe vlastné čísla sú podobné a každý komponent vysvetľuje približne polovicu rozptylu. V 10.1 prvý komponent vrátil skrytú usilovnosť. Tu je skryté číslo to, či bod leží v hlúčiku, a z priemetu sa vyčítať nedá.
+
+; ## Číslo, ktoré ich rozdelí
+; Také číslo pritom existuje. Je to vzdialenosť od ťažiska, r = √(x₁² + x₂²).
+
+; Vzdialenosť každého bodu od ťažiska, hlúčik dole a prstenec hore:
+r: norm(x, -1),
+Grid(1)(
+  canvas(400, 130) . figure((mark(dots, paleta_prstenec, 5, r, prstenec),), ("vzdialenosť od ťažiska r", [0, 2.6]), ("", [-1, 2])),
+  Grid(2)(
+    Text("najväčšie r v hlúčiku"), max(mask(r, ¬prstenec)),
+    Text("najmenšie r v prstenci"), min(mask(r, prstenec)),
+  ),
+),
+
+; Medzi skupinami je na osi r široká medzera. Lenže r nie je priemet na žiadny smer: nie je to vážený súčet x₁ a x₂. Jeho štvorec je vážený súčet iných atribútov, x₁² a x₂², teda tých, ktoré v 6.4 vyrábala funkcia φ. PCA by ho mohla nájsť, keby hľadala smery medzi nimi. To je myšlienka kernel PCA: hlavné komponenty v nových atribútoch, a tak ako pri SVM bez toho, aby sa nové atribúty počítali.
+
+; ## Veľa skupín, málo smerov
+; Druhé dáta sú obrázky 12 × 12 pixelov ako v 10.2, tentoraz šesť rôznych číslic po dvadsať kusov. Každá číslica má svoju kostru; od obrázka k obrázku sa mení sklon písma a hrúbka ťahu a pribudne trochu šumu. Bod má 144 súradníc.
+
+; Osem obrázkov z každej číslice, číslica je stĺpec. Spolu ich je 120.
+m: 120,
+číslica: floor((0 ..< m) ÷ 20),
+kostry: [
+  [[6, 2], [8, 3.4], [8.5, 6], [8, 8.6], [6, 10], [4, 8.6], [3.5, 6], [4, 3.4], [6, 2]],
+  [[4, 4.2], [6.4, 2], [6.4, 3], [6.4, 4], [6.4, 5], [6.4, 6], [6.4, 7.5], [6.4, 9], [6.4, 10]],
+  [[3.6, 3.8], [4.8, 2.3], [6.8, 2.2], [8.2, 3.6], [7.6, 5.6], [6, 7.2], [4.4, 8.6], [3.4, 10], [8.6, 10]],
+  [[3.4, 2.8], [5.6, 2.2], [7.8, 3.2], [7.4, 5], [5.4, 5.9], [7.8, 6.8], [8.2, 8.6], [6, 9.8], [3.4, 9]],
+  [[7, 10], [7, 8], [7, 6], [7, 4], [7, 2], [5.4, 4], [3.8, 6], [3.4, 7.2], [8.8, 7.2]],
+  [[3.4, 2.2], [5, 2.2], [7, 2.2], [8.6, 2.2], [7.8, 4], [7, 5.8], [6.3, 7.4], [5.7, 8.8], [5.3, 10]],
+], ; číslice 0, 1, 2, 3, 4 a 7: lomená čiara cez 9 bodov
+sklon: randn([m]) * 0.25,
+hrúbka: rand([m]) * 0.7 + 0.5,
+kostra: permute(kostry_číslica, [2, 0, 1]), ; [2, m, 9]
+ky: kostra_1,
+kx: kostra_0 + (unsqueeze(sklon, -1) * (6 - ky)), ; sklon posúva vrch doprava a spodok doľava
+uzly: stack((kx, ky), -1),
+a: unsqueeze(slice(uzly, [0, 0], [-1, 8]), 1), ; začiatky ôsmich úsečiek, [m, 1, 8, 2]
+b: unsqueeze(slice(uzly, [0, 1]), 1) - a, ; ich smery
+stredy: (0 ..< 12) + 0.5,
+pixely: stack((stredy tile 12, repeat(stredy, 12)), -1) ⍴ [1, 144, 1, 2], ; stred každého pixelu, po riadkoch
+pozdĺž: clamp(Σ(pixely - a * b, -1) ÷ Σ(b^2, -1), 0, 1),
+kÚsečke: min(norm(pixely - a - (unsqueeze(pozdĺž, -1) * b), -1), -1), ; [m, 144]: vzdialenosť pixelu od čiary
+obrázky: exp(-((kÚsečke ÷ unsqueeze(hrúbka, -1))^2)) + (randn([m, 144]) * 0.05),
+obrázky_((0 ..< 8) ⊗(+) (0 ..< 6 * 20)) ⍴ [8, 6, 12, 12],
+
+; Obrázky tej istej číslice sú si podobné a obrázky rôznych číslic nie: v priestore so 144 súradnicami je to šesť oddelených skupín. Prvé dva hlavné komponenty z nich majú urobiť mapu, bod roviny za každý obrázok.
+
+; Mapa z PCA: súradnice z₁ a z₂ každého obrázka, farba je číslica.
+X: obrázky - μ(obrázky, 0),
+C: transpose(X) matmul X ÷ m,
+krok: { C | { v | normalize(C matmul v) } },
+štart: normalize(randn([144])),
+v1: (krok(C) ⍣ 60)(štart),
+bez: eye(144) - (v1 ⊗(*) v1), ; odčíta priemet na v₁, ako v 10.2
+v2: (krok(bez matmul C matmul bez) ⍣ 60)(štart),
+Z: X matmul transpose(stack((v1, v2))), ; [m, 2]
+šesť: stack((blue, orange, green, yellow, pink, purple)),
+canvas(400, 380) . figure((mark(dots, šesť_číslica, 6, transpose(Z)_0, transpose(Z)_1),), "z₁", "z₂"),
+
+; Koľko rozptylu mapa zachovala, a pre koľko obrázkov je najbližší sused inou číslicou: v mape a v pôvodnom priestore.
+štvorce: { A | s: Σ(A^2, -1), unsqueeze(s, -1) + s - (2 * (A matmul transpose(A))) }, ; štvorec vzdialenosti každého riadku A od každého
+cudzíSused: { A | Σ(číslica_(argmin(štvorce(A) + (eye(m) * 1e9), -1)) ≠ číslica) },
+Grid(2)(
+  Text("vysvetlený rozptyl, z₁ a z₂ spolu"), Σ(Z^2) ÷ Σ(X^2),
+  Text("obrázkov s cudzím susedom v mape, zo 120"), cudzíSused(Z),
+  Text("obrázkov s cudzím susedom v 144 súradniciach"), cudzíSused(X),
+),
+
+; V pôvodnom priestore má každý obrázok najbližšie obrázok tej istej číslice. V mape sú nula, jednotka a štvorka oddelené, ale dvojka, trojka a sedmička sa prekrývajú, a štrnásť obrázkov má za najbližšieho suseda inú číslicu. Dva komponenty zachovali len dve pätiny rozptylu. Tu nie je chyba v zakrivení ako pri prstenci: dva smery jednoducho nestačia, aby od seba udržali šesť skupín, a PCA sa snaží zachovať veľké vzdialenosti, nie to, kto je komu sused. Metóda t-SNE to obráti. Súradnice mapy nepočíta zo smerov; hľadá ich tak, aby blízke body ostali blízko.
+;
+; Ďalej: [11.2 PCA cez Gramovu maticu](?example=ml-11-2) · [obsah](?example=ml)

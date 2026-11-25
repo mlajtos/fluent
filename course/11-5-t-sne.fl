@@ -1,0 +1,178 @@
+; # 11.5 t-SNE – mapa, v ktorej ostanú susedia susedmi
+
+; Matica P z 11.4 hovorí, kto je komu v dátach susedom. t-SNE k nej hľadá mapu: bod roviny yᵢ za každý bod dát xᵢ, a to tak, aby susedské vzťahy medzi bodmi mapy boli čo najpodobnejšie tým v P (van der Maaten a Hinton, 2008). Súradnice mapy nie sú funkciou atribútov ako pri PCA. Sú to voľné parametre, dve čísla na bod, a hľadajú sa gradientovou metódou.
+
+; ## Dáta
+; 120 obrázkov číslic z 11.1, šesť číslic po dvadsať kusov. Každý je bod so 144 súradnicami. PCA z nich v 11.1 urobila mapu, v ktorej sa tri číslice prekrývali.
+
+; Osem obrázkov z každej číslice, číslica je stĺpec:
+m: 120,
+číslica: floor((0 ..< m) ÷ 20),
+kostry: [
+  [[6, 2], [8, 3.4], [8.5, 6], [8, 8.6], [6, 10], [4, 8.6], [3.5, 6], [4, 3.4], [6, 2]],
+  [[4, 4.2], [6.4, 2], [6.4, 3], [6.4, 4], [6.4, 5], [6.4, 6], [6.4, 7.5], [6.4, 9], [6.4, 10]],
+  [[3.6, 3.8], [4.8, 2.3], [6.8, 2.2], [8.2, 3.6], [7.6, 5.6], [6, 7.2], [4.4, 8.6], [3.4, 10], [8.6, 10]],
+  [[3.4, 2.8], [5.6, 2.2], [7.8, 3.2], [7.4, 5], [5.4, 5.9], [7.8, 6.8], [8.2, 8.6], [6, 9.8], [3.4, 9]],
+  [[7, 10], [7, 8], [7, 6], [7, 4], [7, 2], [5.4, 4], [3.8, 6], [3.4, 7.2], [8.8, 7.2]],
+  [[3.4, 2.2], [5, 2.2], [7, 2.2], [8.6, 2.2], [7.8, 4], [7, 5.8], [6.3, 7.4], [5.7, 8.8], [5.3, 10]],
+], ; číslice 0, 1, 2, 3, 4 a 7: lomená čiara cez 9 bodov
+sklon: randn([m]) * 0.25,
+hrúbka: rand([m]) * 0.7 + 0.5,
+kostra: permute(kostry_číslica, [2, 0, 1]), ; [2, m, 9]
+ky: kostra_1,
+kx: kostra_0 + (unsqueeze(sklon, -1) * (6 - ky)), ; sklon posúva vrch doprava a spodok doľava
+uzly: stack((kx, ky), -1),
+a: unsqueeze(slice(uzly, [0, 0], [-1, 8]), 1), ; začiatky ôsmich úsečiek, [m, 1, 8, 2]
+b: unsqueeze(slice(uzly, [0, 1]), 1) - a, ; ich smery
+stredy: (0 ..< 12) + 0.5,
+pixely: stack((stredy tile 12, repeat(stredy, 12)), -1) ⍴ [1, 144, 1, 2], ; stred každého pixelu, po riadkoch
+pozdĺž: clamp(Σ(pixely - a * b, -1) ÷ Σ(b^2, -1), 0, 1),
+kÚsečke: min(norm(pixely - a - (unsqueeze(pozdĺž, -1) * b), -1), -1), ; [m, 144]: vzdialenosť pixelu od čiary
+obrázky: exp(-((kÚsečke ÷ unsqueeze(hrúbka, -1))^2)) + (randn([m, 144]) * 0.05),
+obrázky_((0 ..< 8) ⊗(+) (0 ..< 6 * 20)) ⍴ [8, 6, 12, 12],
+
+; ## Podobnosti v dátach
+; Matica P vznikne ako v 11.4: zo štvorcov vzdialeností obrázkov, s vlastnou šírkou σᵢ pre každý obrázok, nájdenou tak, aby mal zvolenú perplexitu.
+
+; Perplexita, od 2 po 40. Pod ňou matica P; obrázky sú v poradí číslic. Po zmene perplexity pusti výpočet mapy nižšie znova.
+cieľ: $10,
+zvolená: clamp(cieľ, 2, 40),
+štvorce: { A | s: Σ(A^2, -1), unsqueeze(s, -1) + s - (2 * (A matmul transpose(A))) }, ; štvorec vzdialenosti každého riadku A od každého
+mimo: 1 - eye(m), ; 0 na diagonále: dvojica i, i sa nepočíta
+D: štvorce(obrázky) + (eye(m) * 1e9),
+podmienené: { s | e: exp(min(D, -1, 1) - D ÷ (2 * unsqueeze(s, -1)^2)), e ÷ Σ(e, -1, 1) }, ; p(j|i) pre šírky s
+perplexita: { p | exp(-Σ(p * log(p ⌈ 1e-12), -1)) },
+poľ: { medze | ; jedno polenie intervalu šírok, pre všetky body naraz
+  s: μ(medze, 0),
+  veľa: perplexita(podmienené(s)) > zvolená,
+  stack((where(veľa, medze_0, s), where(veľa, s, medze_1)))
+},
+P: ${ ; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne perplexita
+  podm: podmienené(μ((poľ ⍣ 30)(stack((fill([m], 0.01), fill([m], 50)))), 0)),
+  $(podm + transpose(podm) ÷ (2 * m))
+},
+rovnaká: číslica (⊗ =) číslica,
+Grid(2)(
+  Text("perplexita"), Scrubber(cieľ),
+  Text("použitá perplexita"), zvolená,
+  Text("podiel P na dvojiciach tej istej číslice"), Σ(P * rovnaká),
+  Text("matica P"), P,
+),
+
+; Šesť svetlých štvorcov na diagonále je šesť číslic. Pri perplexite 10 leží 97 % pravdepodobnosti na dvojiciach obrázkov tej istej číslice, hoci matica vznikla len zo vzdialeností.
+
+; ## Podobnosti v mape
+; V mape sa susedstvo meria tak isto, pravdepodobnosťou na dvojiciach bodov, len krivka je iná:
+; ```text
+; qᵢⱼ = (1 + ‖yᵢ − yⱼ‖²)⁻¹ / Σₖ Σₗ (1 + ‖yₖ − yₗ‖²)⁻¹
+; ```
+; kde súčet v menovateli ide cez všetky dvojice k ≠ l. Funkcia 1 / (1 + d²) je, až na násobok, hustota Studentovho t-rozdelenia s jedným stupňom voľnosti, a od neho má metóda písmeno t. Staršia SNE mala aj v mape gaussovskú krivku.
+
+; Obe krivky podľa vzdialenosti d: **modrá** je gaussovská exp(−d²), **oranžová** 1 / (1 + d²). Zvislá os je logaritmická.
+d: linspace([0, 4], 81),
+Grid(1)(
+  canvas(440, 240) . figure((
+    mark(line, blue, 2, d, exp(-(d^2))),
+    mark(line, orange, 2, d, 1 ÷ (1 + d^2)),
+  ), ("vzdialenosť v mape d", [0, 4]), ("podobnosť", [1e-7, 1], log10)),
+  Grid(4)(
+    Text("d"), 1, 2, 4,
+    Text("exp(−d²)"), exp(-1), exp(-4), exp(-16),
+    Text("1 / (1 + d²)"), 1 ÷ 2, 1 ÷ 5, 1 ÷ 17,
+  ),
+),
+
+; Gaussovská krivka klesá tak rýchlo, že dvojica vo vzdialenosti 4 je pre ňu už úplne cudzia. Krivka t má ťažký chvost: aj vzdialenej dvojici nechá trochu podobnosti. Autori ju zvolili pre to, čo nazvali problém tlačenice (crowding problem). V 144 rozmeroch môže mať bod veľa susedov, ktorí sú všetci približne rovnako ďaleko od neho aj od seba navzájom; v rovine sa toľko bodov v rovnakej vzdialenosti nezmestí. Mapa preto musí mierne vzdialené body odsunúť ďalej, než boli v dátach. Pri krivke s ťažkým chvostom ju to stojí málo, lebo aj väčšej vzdialenosti v mape ešte zodpovedá citeľná podobnosť.
+
+; ## Chyba mapy
+; Ako veľmi sa Q líši od P, meria Kullbackova–Leiblerova divergencia:
+; ```text
+; C = KL(P‖Q) = Σᵢ Σⱼ pᵢⱼ · log(pᵢⱼ / qᵢⱼ)
+; ```
+; Je nulová, keď sú rozdelenia rovnaké, a inak kladná. Je to krížová entropia zo 4.2 mínus entropia P: o koľko horšie opisuje dvojice susedov rozdelenie Q, než by ich opísalo samo P. Symetrická nie je. Dvojica s veľkým pᵢⱼ a malým qᵢⱼ, susedia z dát, ktorých mapa roztrhla, stojí veľa. Dvojica s malým pᵢⱼ a veľkým qᵢⱼ, cudzí v dátach a blízko v mape, stojí málo. t-SNE preto drží pokope najmä susedov; veľké vzdialenosti necháva voľnejšie.
+;
+; Gradient C podľa bodu mapy yᵢ má jednoduchý tvar:
+; ```text
+; ∂C/∂yᵢ = 4 · Σⱼ (pᵢⱼ − qᵢⱼ) · (yᵢ − yⱼ) / (1 + ‖yᵢ − yⱼ‖²)
+; ```
+; Každá dvojica je pružina medzi yᵢ a yⱼ. Kde je pᵢⱼ väčšie než qᵢⱼ, body sú v mape ďalej, než majú byť, a krok proti gradientu ich pritiahne; kde je menšie, odtlačí ich.
+
+; Mapa na začiatku: 120 bodov náhodne pri nule. Jej chyba, a gradient vzorcom a operátorom ∇ pre prvý bod mapy:
+štart: randn([m, 2]) * 0.01,
+rozdiely: { Y | unsqueeze(Y, 1) - Y }, ; yᵢ − yⱼ: [m, m, 2]
+váhy: { Y | mimo ÷ (1 + Σ(rozdiely(Y)^2, -1)) }, ; 1 / (1 + ‖yᵢ − yⱼ‖²), mimo diagonály
+Q: { Y | váhy(Y) ÷ Σ(váhy(Y)) },
+C: { Y | Σ(P * log(P ⌈ 1e-12)) - Σ(P * log(váhy(Y) + eye(m))) + log(Σ(váhy(Y))) }, ; Σ p·log p − Σ p·log q, s log q rozpísaným
+vzorec: { Y | 4 * Σ(unsqueeze(P - Q(Y) * váhy(Y), -1) * rozdiely(Y), 1) },
+Grid(3)(
+  Text("C na začiatku"), C(štart), Text(""),
+  Text("∂C/∂y₀ vzorcom"), unstack(vzorec(štart)_0),
+  Text("∂C/∂y₀ cez ∇"), unstack((∇C)(štart)_0),
+  Text("najväčší rozdiel cez všetky body"), max(abs(vzorec(štart) - (∇C)(štart))), Text(""),
+),
+
+; ## Gradientová metóda
+; Krok je ten z 2.4, y := y − α · ∇C(y), pre všetkých 120 bodov naraz. Dĺžka kroku α = 100 vyzerá obrovská, ale čísla pᵢⱼ a qᵢⱼ sú rádovo 1/n², takže gradient je drobný.
+
+; Tlačidlo pustí 300 krokov od náhodného začiatku; krok výpočtu a chyba po ňom sa menia počas behu. Krok na obrázku, od 0 po 300, určuje, ktorú mapu z cesty ukážu obrázky nižšie. Ťahaj ho.
+kroky: 0 ... 300,
+α: 100,
+Y: $štart, ; mapa, [m, 2]
+krokov: $0,
+cesta: $(štart + fill([301, 1, 1], 0)), ; mapa po každom kroku, [301, m, 2]
+priebeh: $fill([301], 0), ; C po každom kroku
+krok: { when(krokov < 300, {
+  Y:= Y - (α * (∇C)(Y)),
+  krokov:= krokov + 1,
+  cesta:= where(kroky ≥ krokov ⍴ [301, 1, 1], Y, cesta), ; nová mapa na miesto tohto kroku aj všetkých ďalších
+  priebeh:= where(kroky ≥ krokov, C(Y), priebeh)
+}) },
+spusti: { Y:= štart, krokov:= 0, cesta:= štart + fill([301, 1, 1], 0), priebeh:= fill([301], 1) * C(štart), krok ⟳ 300 },
+spusti(),
+ukáž: $300,
+k: clamp(round(ukáž), 0, 300),
+Grid(3)(
+  Button("Spusti znova", spusti), Text(""), Text(""),
+  Text("krok výpočtu"), krokov, Text(""),
+  Text("C = KL(P‖Q) po ňom"), C(Y), Text(""),
+  Text("krok na obrázku"), Scrubber(ukáž), k,
+),
+
+; Mapa po zvolenom kroku: bod za každý obrázok, farba je číslica. Farbu metóda nevidí.
+šesť: stack((blue, orange, green, yellow, pink, purple)),
+kraj: max(abs(cesta)) * 1.1 ⌈ 1,
+canvas(440, 418) . figure((mark(dots, šesť_číslica, 6, transpose(cesta_k)_0, transpose(cesta_k)_1),), ("y₁", [-(kraj), kraj]), ("y₂", [-(kraj), kraj])),
+
+; Chyba C po každom kroku. Žltý bod je krok na obrázku.
+canvas(440, 220) . figure((
+  mark(line, blue, 2, kroky, priebeh),
+  mark(dots, yellow, 9, [k], [priebeh_k]),
+), ("krok", [0, 300]), ("C", [0, priebeh_0 * 1.1 ⌈ 0.1])),
+
+; Na začiatku sú všetky body na jednej kôpke a qᵢⱼ je pre každú dvojicu takmer rovnaké. Chyba padá najrýchlejšie hneď na začiatku, z 2.40 na 0.79 za prvých desať krokov: po nich je z kôpky šesť krátkych pásikov, každá číslica zvlášť, ešte natlačených pri sebe. Ďalšie kroky ich od seba odsúvajú. Po 80 krokoch má mapa takmer konečné rozloženie, s chybou 0.25, a zvyšných 220 krokov ostrovy už len pomaly vzďaľuje a rozťahuje, až po chybu 0.16.
+
+; ## Mapa a PCA
+; Mapa z t-SNE vedľa mapy z prvých dvoch hlavných komponentov, a pre koľko obrázkov je najbližší sused v mape inou číslicou.
+X: obrázky - μ(obrázky, 0),
+kov: transpose(X) matmul X ÷ m,
+mocninová: { A | { v | normalize(A matmul v) } },
+prvý: normalize(randn([144])),
+v1: (mocninová(kov) ⍣ 60)(prvý),
+bez: eye(144) - (v1 ⊗(*) v1), ; odčíta priemet na v₁, ako v 10.2
+v2: (mocninová(bez matmul kov matmul bez) ⍣ 60)(prvý),
+Z: ${ $(X matmul transpose(stack((v1, v2)))) }, ; mapa z PCA, [m, 2]; ${ $… } ju drží spočítanú raz
+cudzíSused: { A | Σ(číslica_(argmin(štvorce(A) + (eye(m) * 1e9), -1)) ≠ číslica) },
+Grid(2)(
+  Text("t-SNE"), Text("PCA"),
+  canvas(330, 314) . figure((mark(dots, šesť_číslica, 5, transpose(Y)_0, transpose(Y)_1),), "y₁", "y₂"), canvas(330, 314) . figure((mark(dots, šesť_číslica, 5, transpose(Z)_0, transpose(Z)_1),), "z₁", "z₂"),
+  Text("obrázkov s cudzím susedom"), Text("obrázkov s cudzím susedom"),
+  cudzíSused(Y), cudzíSused(Z),
+),
+
+; Po 300 krokoch je v mape t-SNE šesť oddelených ostrovov, jeden za každú číslicu, a žiadny obrázok nemá za najbližšieho suseda inú číslicu. Metóda pritom dostala len vzdialenosti obrázkov; o číslicach nevie. V mape PCA sa dvojka, trojka a sedmička prekrývajú a cudzieho suseda má štrnásť obrázkov.
+;
+; Za to sa platí. Osi y₁ a y₂ neznamenajú nič: mapa sa dá otočiť alebo prevrátiť a chyba C ostane rovnaká. Mapa nie je funkcia atribútov, takže nový obrázok sa do hotovej mapy nedá jednoducho pridať, ako sa dal pri PCA aj pri kernel PCA. A výpočet potrebuje maticu n × n a stovky krokov; pre desaťtisíce bodov sa používajú približné verzie.
+;
+; Čo z mapy možno vyčítať a čo nie, a čo s ňou urobí perplexita, ukáže 11.6.
+;
+; Ďalej: [11.6 Čítanie mapy t-SNE](?example=ml-11-6) · [obsah](?example=ml)
