@@ -1,19 +1,16 @@
 ; # Recursion – two ways.
 
-; Named – a binding is visible inside its own body, so it just calls its
-; own name. This is the everyday way to recurse:
-fact: { n | cond(guard(n = 0, { 1 }), { n × fact(n-1) }) },
+; A function that calls itself, written by its name and without one.
+
+; Named: a binding is visible inside its own body, so the function calls its own name. This is the everyday way to recurse. The factorial of 5 and the tenth Fibonacci number:
+fact: { n | cond(guard(n = 0, { 1 }), { n * fact(n-1) }) },
 fib: { n | cond(guard(n < 2, { n }), { fib(n-1) + fib(n-2) }) },
+Grid(2)(
+  Text("`fact(5)`"), fact(5),
+  Text("`fib(10)`"), fib(10),
+),
 
-(
-  fact(5), ; 120
-  fib(10), ; 55
-
-  ; Anonymous – a nameless function has no name to call, so 'fix' (the
-  ; Y combinator, also 𝕐) hands it one: fix({ f | … f … }) ties the knot
-  ; with no binding in sight. Euclid's gcd, defined and applied on the
-  ; spot without ever being named:
-  fix({ gcd |
-    { a, b | cond(guard(b = 0, { a }), { gcd(b, a % b) }) }
-  })(48, 36), ; 12
-)
+; Anonymous: a nameless function has no name to call, so `fix` – the Y combinator, also `𝕐` – hands it one. Euclid's greatest common divisor of 48 and 36, defined and applied on the spot without ever being named:
+fix({ gcd |
+  { a, b | cond(guard(b = 0, { a }), { gcd(b, a % b) }) }
+})(48, 36)

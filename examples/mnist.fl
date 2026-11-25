@@ -1,75 +1,68 @@
-; # 🔢 A differentiable logic-gate network learns MNIST – the B-type machine,
-; scaled up. 512 → 200 soft boolean gates wired at random over 196 pixels;
-; each gate's identity (which of the 16 two-input truth tables it computes) is
-; a learnable softmax, educated by gradient descent. No neurons, just logic.
+; # 🔢 A differentiable logic-gate network learns MNIST – the B-type machine, scaled up.
 
-; --- data: 14×14 binarised MNIST (6000 train, 1000 test) as safetensors ---
-; the signal is an empty list until the fetch resolves to [Xtrain, Ytrain, Xtest, Ytest]
-mnist: LoadSafeTensorFromURL("mnist.safetensors"),
+; A network of soft logic gates – no neurons – reads handwritten digits. 512 gates each read two pixels, and 200 more each read two of those gates. The wires are drawn at random and never change. What learns is which of the 16 functions of two inputs each gate is: a softmax over them, educated by gradient descent.
+
+; ## The data
+; MNIST's digits, shrunk to 14 × 14 pixels that are on or off. The network trains on 3000 of them and is scored on 500 others, which keeps a step light enough to train live in the browser.
+
+; The first ten digits it trains on:
+mnist: LoadSafeTensorFromURL("mnist.safetensors"), ; an empty list until the file arrives, then [Xtrain, Ytrain, Xtest, Ytest]
 loaded: { (#mnist) > 0 },
-; train on 3000 of the 6000, score on 500 of the 1000 – keeps each frame light
-; so the whole thing trains live and smoothly in the browser (pixels × examples)
 Xtr: { transpose(slice(mnist_0_1, 0, 3000)) }, ; [196, 3000]
 Ytr: { transpose(slice(mnist_1_1, 0, 3000)) }, ; [10, 3000]
 Xte: { transpose(slice(mnist_2_1, 0, 500)) }, ; [196, 500]
 Yte: { transpose(slice(mnist_3_1, 0, 500)) }, ; [10, 500]
+${ cond(guard(loaded(), { concat(unstack(slice(mnist_0_1, 0, 10) ⍴ [10, 14, 14]), 1) }), { fill([14, 140], 0) }) },
 
-; --- fixed random wiring: two source signals per gate ---
-G1: 512, G2: 200,
-; layer 1 reads pixels
-IA1: floor(rand([G1]) × 196),
-IB1: floor(rand([G1]) × 196),
-; layer 2 reads layer 1
-IA2: floor(rand([G2]) × G1),
-IB2: floor(rand([G2]) × G1),
+; ## A soft gate
+; A gate of two inputs is one of 16 truth tables. A soft gate is a mix of all 16, weighted by the softmax of 16 numbers that learn. Its inputs may be anything from 0 to 1, so it blends its table's four answers by how much the inputs are 00, 01, 10 and 11.
 
-; the 16 two-input truth tables: row i is i in binary, [f00, f01, f10, f11]
-TT: floor(0..<16 (⊗ ÷) [8, 4, 2, 1]) % 2,
-; pool 20 gates per class: GROUP[c, g] = 1 where gate g belongs to class c
-GROUP: 0..<10 ⊗(=) floor(0..<G2 ÷ (G2 ÷ 10)),
-
-; a soft gate: expected truth table softmax(θ)·TT, blended over the 4 input corners
+; The 16 truth tables, a row each: the answer to 00, 01, 10 and 11.
+TT: floor(0..<16 (⊗ ÷) [8, 4, 2, 1]) % 2, ; row i is i in binary
 gate: { A, B, W |
   Wt: transpose(W),
-  reshape(Wt_0, [#A, 1])×((1 - A)×(1 - B))
-    + reshape(Wt_1, [#A, 1])×((1 - A)×B)
-    + reshape(Wt_2, [#A, 1])×(A×(1 - B))
-    + reshape(Wt_3, [#A, 1])×(A×B)
+  reshape(Wt_0, [#A, 1])*((1 - A)*(1 - B))
+    + reshape(Wt_1, [#A, 1])*((1 - A)*B)
+    + reshape(Wt_2, [#A, 1])*(A*(1 - B))
+    + reshape(Wt_3, [#A, 1])*(A*B)
 },
-sm: { th | matmul(softmax(th), TT) },
+sm: { th | matmul(softmax(th), TT) }, ; each gate's expected truth table
+TT,
 
-; the learnable parameters: each gate's softmax logits over the 16 functions
-t1: ~(randn([G1, 16]) × 0.1),
-t2: ~(randn([G2, 16]) × 0.1),
+; ## The network
+; Layer 1's gates each read two pixels, and layer 2's each read two gates of layer 1. Layer 2 is split into ten groups of 20 gates, one for each digit; a digit's score is how many of its gates are on.
 
+; How many of layer 1's 512 gates are, most of all, each of the 16 functions – as they learn:
+G1: 512, G2: 200,
+IA1: floor(rand([G1]) * 196), ; layer 1 reads pixels
+IB1: floor(rand([G1]) * 196),
+IA2: floor(rand([G2]) * G1), ; layer 2 reads layer 1
+IB2: floor(rand([G2]) * G1),
+GROUP: 0..<10 ⊗(=) floor(0..<G2 ÷ (G2 ÷ 10)), ; GROUP[c, g] is 1 where gate g belongs to digit c
+t1: ~(randn([G1, 16]) * 0.1), ; what learns: each gate's 16 numbers
+t2: ~(randn([G2, 16]) * 0.1),
 model: { X |
   h1: gate(gather(X, IA1), gather(X, IB1), sm(t1)),
   h2: gate(gather(h1, IA2), gather(h1, IB2), sm(t2)),
   matmul(GROUP, h2) ; [10, examples] logits
 },
+${ Σ(oneHot(argmax(t1, -1), 16), 0) },
 
-; cross-entropy over the 10 classes (numerically-stable log-softmax on axis 0)
-loss: { -mean(Σ(Ytr() × logSoftmax(model(Xtr()), 0), 0)) },
+; ## Training
+; 1500 steps of Adam on the cross-entropy over the ten digits, which start once the data has arrived.
 
-; train 1500 steps once the data has loaded – the budget is 0 until then
+; The training loss after each step:
+loss: { -mean(Σ(Ytr() * logSoftmax(model(Xtr()), 0), 0)) },
 opt: adam(0.05),
 losses: $[],
-budget: ${ loaded() × 1500 },
-{ losses← losses ++ [opt(loss)] } ⟳ budget,
+budget: ${ loaded() * 1500 }, ; 0 until the data has loaded
+{ losses:= losses ++ [opt(loss)] } ⟳ budget,
+losses,
 
-; live accuracy on the held-out test set
+; The share of the 500 digits it never trained on that it reads right, in percent:
 accuracy: ${
   cond(guard(loaded(), {
     hits: argmax(model(Xte()), 0) = argmax(Yte(), 0),
-    round(mean(hits) × 1000) ÷ 10
+    round(mean(hits) * 1000) ÷ 10
   }), 0)
-},
-
-(
-  Text("# 🔢 Logic gates learn MNIST"),
-  Text("A network of soft boolean gates – no neurons – reads handwritten digits."),
-  Text("**test accuracy** (%), on digits it never trained on:"),
-  accuracy,
-  Text("**training loss**:"),
-  losses,
-)
+}

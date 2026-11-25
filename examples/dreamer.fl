@@ -1,30 +1,36 @@
 ; # 🔮 The Name Dreamer – a 12k-parameter transformer invents names, live.
-; The training data follows the corpus: pausing, editing the text and resuming
-; re-trains on your data without resetting the weights.
 
-; --- vocabulary: ' ' → 0, a…z → 1…26 (anything else collapses to space) ---
+; A small transformer reads names a letter at a time and learns to guess the letter that comes next. Left to go on guessing, it makes up names of its own. It trains here, in your tab, as you watch.
+
+; ## The data
+; The whole dataset is this one text. Pause the training, further down, to edit it: when training resumes, it goes on with the weights it has, on your names.
+
+; The names it learns from:
 V: 27, T: 8, C: 32, F: 96,
-enc: { s | clamp(StringToCodes(s) - 96, 0, 26) },
+enc: { s | clamp(StringToCodes(s) - 96, 0, 26) }, ; a space is 0, a to z are 1 to 26, anything else becomes a space
 dec: { t | CodesToString(where(t = 0, 32, t + 96)) },
-
-; --- the entire dataset is this editable string ---
 corpus: $"emma olivia ava isabella sophia charlotte mia amelia harper evelyn abigail emily elizabeth mila ella avery sofia camila aria scarlett victoria madison luna grace chloe penelope layla riley zoey nora lily eleanor hannah lillian addison aubrey ellie stella natalie zoe leah hazel violet aurora savannah audrey brooklyn bella claire skylar lucy paisley everly anna caroline nova genesis emilia kennedy samantha maya willow kinsley naomi aaliyah elena sarah ariana allison gabriella alice madelyn cora ruby eva serenity autumn adeline hailey gianna valentina isla eliana quinn ivy sadie piper lydia alexa josephine emery julia delilah arianna vivian kaylee sophie brielle madeline",
-load: { c | window(enc(c), [T + 1]) }, ; every 9-char window is an example
-D: ${ load(corpus) }, ; follows corpus edits – the weights stay
+load: { c | window(enc(c), [T + 1]) }, ; every 9 letters in a row are an example
+D: ${ load(corpus) }, ; follows the text's edits – the weights stay
+training: $1,
+editable: ${ 1 - training },
+TextEditor(corpus, editable),
 
-; --- the transformer: one pre-norm block, one head ---
-E: ~(randn([V, C]) × 0.1),
-P: ~(randn([T, C]) × 0.1),
-Wq: ~(randn([C, C]) × 0.2),
-Wk: ~(randn([C, C]) × 0.2),
-Wv: ~(randn([C, C]) × 0.2),
-Wo: ~(randn([C, C]) × 0.2),
-W1: ~(randn([C, F]) × 0.2),
-W2: ~(randn([F, C]) × 0.1),
-Wu: ~(randn([C, V]) × 0.1),
+; ## The model
+; One block of a transformer with one attention head. A letter becomes a vector of 32 numbers, and its place in the window adds another. Attention lets each letter read the letters before it, and a small network of 96 hidden units works on what it read. In all, about 12 thousand numbers learn.
 
-rms: { x | x ÷ √(mean(x × x, -1, 1) + 0.001) }, ; the 1 keeps the reduced axis
-quickGelu: { x | x × sigmoid(x × 1.702) }, ; GELU, through a sigmoid
+; **The letter embeddings**, learning – a row for each of the 27 characters:
+E: ~(randn([V, C]) * 0.1),
+P: ~(randn([T, C]) * 0.1),
+Wq: ~(randn([C, C]) * 0.2),
+Wk: ~(randn([C, C]) * 0.2),
+Wv: ~(randn([C, C]) * 0.2),
+Wo: ~(randn([C, C]) * 0.2),
+W1: ~(randn([C, F]) * 0.2),
+W2: ~(randn([F, C]) * 0.1),
+Wu: ~(randn([C, V]) * 0.1),
+rms: { x | x ÷ √(mean(x * x, -1, 1) + 0.001) }, ; the 1 keeps the reduced axis
+quickGelu: { x | x * sigmoid(x * 1.702) }, ; GELU, through a sigmoid
 nmask: where(0..<T ⊗(≥) 0..<T, fill([T, T], 0), fill([T, T], -9999)),
 att: { x |
   q: matmul(x, Wq),
@@ -39,20 +45,15 @@ model: { ids |
   x2: x1 + matmul(quickGelu(matmul(rms(x1), W1)), W2),
   matmul(rms(x2), Wu) ; [batch, T, V] logits
 },
+E,
 
-; --- what it learns from: B random windows a step; a tenth held out to score it ---
-B: 64,
-cut: { floor((#D) × 0.9) }, ; windows past the cut are held out – never trained on
-lossOn: { d | crossEntropy(slice(d, [0, 1], [-1, T]), model(slice(d, [0, 0], [-1, T]))) },
-loss: { lossOn(D_floor(⚄([B]) × cut())) },
-; a score: 256 windows spread evenly over n windows from from – steady, at a bounded cost
-score: { from, n | lossOn(D_(from + floor(linspace([0, n - 1], 256)))) },
+; ## Dreaming
+; To dream, it guesses a next letter, takes the guess as written and guesses again, 48 times over. A guess is a draw from its odds for the next letter; the temperature says how bold the draw is.
 
-; --- sampling: gumbel-max, with a temperature you can drag ---
+; **it dreams** – anew every 200 steps of the training below, or when you ask:
 τ: $0.5,
-pick: { l | argmax(l ÷ (τ × 1.5 ⌈ 0.05) - log(-log(rand([V]))), -1) },
-; the likeliest letter: no dice, so a live value can use it
-best: { l | argmax(l, -1) },
+pick: { l | argmax(l ÷ (τ * 1.5 ⌈ 0.05) - log(-log(rand([V]))), -1) }, ; the Gumbel trick: a draw from the softmax at temperature τ
+best: { l | argmax(l, -1) }, ; the likeliest letter: no dice, so a live value can use it
 grow: { choose | { s |
   ctx: slice(s, [-T]),
   l: model(ctx ⍴ [1, T]) ⍴ [T, V] _ T-1,
@@ -60,36 +61,53 @@ grow: { choose | { s |
 } },
 gen: { start, n, choose | (grow(choose) ⍣ n)(start) },
 dream: $"### …one moment, it is waking up…",
-dreamNow: { dream← StringConcat("### ", dec(slice(gen(fill([T], 0), 48, pick), T))) },
+dreamNow: { dream:= StringConcat("### ", dec(slice(gen(fill([T], 0), 48, pick), T))) },
+Grid(1)(
+  Text(dream),
+  Grid([1, 6])(Text("**temperature**"), Slider(τ)),
+  Button("dream again", dreamNow),
+),
 
-; --- training: ⟳-paced, gated by the checkbox ---
-training: $1,
-opt: adamw(0.03, 0.001), ; a little weight decay – memorize less, invent more
+; ## Training
+; A step takes 64 windows at random and moves the weights by AdamW, with a little weight decay: memorize less, invent more. The last tenth of the windows is held out – never trained on, only scored.
+
+; **loss** – on windows it trains on, and on the tenth it never sees. When held out climbs as train falls, it is memorizing:
+B: 64,
+cut: { floor((#D) * 0.9) }, ; windows past the cut are held out
+lossOn: { d | crossEntropy(slice(d, [0, 1], [-1, T]), model(slice(d, [0, 0], [-1, T]))) },
+loss: { lossOn(D_floor(⚄([B]) * cut())) },
+score: { from, n | lossOn(D_(from + floor(linspace([0, n - 1], 256)))) }, ; 256 windows spread evenly over n windows from from: steady, at a bounded cost
+opt: adamw(0.03, 0.001),
 step: $0,
-; a row each time it measures: (step, training score, held-out score)
-history: $fill([0, 3], 0),
+history: $fill([0, 3], 0), ; a row each time it measures: (step, training score, held-out score)
 stride: $20, ; steps between measurements
 {
   when(training, {
     opt(loss),
-    step← step + 1,
+    step:= step + 1,
     s: step,
     when(s % stride = 0, {
       measured: [s, score(0, cut()), score(cut(), (#D) - cut())],
-      history← concat((history, measured ⍴ [1, 3])),
+      history:= concat((history, measured ⍴ [1, 3])),
       ; the plot keeps the whole story, bounded: when it fills up,
       ; thin the history to every other row and measure half as often
       when((#history) ≥ 240, {
-        history← history_(0..<120 × 2),
-        stride← stride × 2
+        history:= history_(0..<120 * 2),
+        stride:= stride * 2
       })
     }),
     when(s % 200 = 0, dreamNow)
   })
 } ⟳ 1000000,
 curves: ${ h: transpose(history), plot(h_0, (h_1, h_2), ("train", "held out")) },
+Grid(1)(
+  Grid([1, 6])(Checkbox(training), Text("**training** – uncheck to pause, and to edit the names above")),
+  curves,
+),
 
-; type a beginning – the model finishes it, the likeliest way (works even while paused)
+; ## Finish my name
+
+; Type a beginning: it finishes the name the likeliest way, paused or not.
 prompt: $"kri",
 finish: ${
   p: prompt,
@@ -98,35 +116,17 @@ finish: ${
   ; the name ends at its first 0, the end-of-name mark
   StringConcat("## ", p, "·", dec(take(more, argmax((more ++ [0]) = 0))))
 },
+Grid(1)(
+  TextEditor(prompt),
+  Text(finish),
+),
 
-; what the head attends to while reading a name, live
+; ## Attention
+
+; What its head attends to as it reads “sophia” – a row is a letter, and its columns are the letters it reads:
 probeS: fill([T], 0) ++ enc("sophia"),
 probe: slice(probeS, [-T]),
 attn: ${
   x: rms(matmul(oneHot(probe ⍴ [1, T], V), E) + P),
   softmax(einsum("btc,bsc->bts", matmul(x, Wq), matmul(x, Wk)) ÷ (√C) + nmask) ⍴ [T, T]
-},
-
-editable: ${ 1 - training },
-(
-  Text("# 🔮 The Name Dreamer"),
-  Text("A 12k-parameter transformer learns to invent names – live, in your tab."),
-  Checkbox(training),
-  Text("**training** – uncheck to pause; pause to edit the corpus below"),
-  Text("**loss** – on windows it trains on, and on the tenth it never sees; when held out climbs as train falls, it is memorizing:"),
-  curves,
-  Text("**it dreams** – regenerated every 200 steps:"),
-  Text(dream),
-  Button("dream again", dreamNow),
-  Text("**finish my name:**"),
-  TextEditor(prompt),
-  Text(finish),
-  Text("**temperature:**"),
-  Slider(τ),
-  Text("**attention** while it reads “sophia” (row attends to column):"),
-  attn,
-  Text("**the letter embeddings**, learning:"),
-  E,
-  Text("**the training data** – uncheck training to edit; resuming keeps the weights:"),
-  TextEditor(corpus, editable),
-)
+}

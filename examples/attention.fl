@@ -1,27 +1,26 @@
 ; # Scaled dot-product attention, built by hand – the core of a transformer.
-; scores = Q·Kᵀ / √d, weights = softmax(scores). Drag the temperature knob
-; and watch every token's attention go from uniform to one-hot, live.
 
+; Every token asks every other how much they have to do with each other. Its query is dotted with each key, the scores are divided by √d, and a softmax turns each token's scores into weights that sum to one:
+; ```text
+; scores  = Q·Kᵀ ÷ √d
+; weights = softmax(scores)
+; ```
+
+; The tokens: 48 positions, a row each, every one a vector of 16 sines and cosines of its place – so tokens near each other are alike. They are the queries and the keys both.
 n: 48, ; tokens
 d: 16, ; embedding dimension
-
-; sinusoidal positional embeddings, so nearby tokens are similar (K = Q)
 pos: 0 ..< n,
 k: 0 ..< d÷2,
 freqs: 1 ÷ 10000^(k ÷ d÷2),
-angles: pos (⊗ ×) freqs,
+angles: pos (⊗ *) freqs,
 Q: concat((sin(angles), cos(angles)), 1),
 
-; every query dotted with every key, scaled
+; Every query dotted with every key, scaled – a row is the token that asks, a column the token it asks about:
 scores: matmul(Q, transpose(Q)) ÷ (√d),
 
-; temperature sharpens (or flattens) the softmax – recomputes as you drag
+; The temperature multiplies the scores before the softmax. Drag it and watch every token's attention go from uniform to one-hot:
 temp: $4,
-weights: ${ softmax(scores × temp) },
+Grid([1, 6])(Text("**temperature**"), Scrubber(temp, 0.5)),
 
-(
-  Text("# 🧠 Attention"),
-  Grid([1, 6])(Text("**temperature**"), Scrubber(temp, 0.5)),
-  Text("who attends to whom:"),
-  weights,
-)
+; Who attends to whom:
+weights: ${ softmax(scores * temp) }

@@ -1,15 +1,13 @@
 ; # 📷 Live edge detection – your camera through a Laplacian kernel.
+
 ; Allow camera access, then wave: flat areas cancel out, edges glow.
 
-cam: Camera(320, 240),
+; The kernel. A pixel's four neighbours each count once and the pixel itself minus four times, so over a flat area the sum is zero:
 k: [[0,  1, 0],
     [1, -4, 1],
     [0,  1, 0]],
 
-; every frame: grayscale the image (mean over the color axis), convolve
-edges: ${ abs(conv(mean(cam, 2), k)) },
-
-(
-  Text("# 📷 Live Edges"),
-  edges,
-)
+; The camera's picture in gray, through the kernel, every frame:
+cam: Camera(320, 240),
+edges: ${ abs(conv(mean(cam, 2), k)) }, ; gray is the mean over the color axis
+edges

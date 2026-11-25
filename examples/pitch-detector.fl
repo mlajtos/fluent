@@ -1,21 +1,22 @@
-; # Pitch detector – FFT the mic, find the loudest note. Allow mic access,
-; then whistle or hum a steady tone and watch the note lock on.
+; # Pitch detector – FFT the mic, find the loudest note.
 
+; Allow microphone access, then whistle or hum a steady tone and watch the note lock on.
+
+; The loudest note the microphone hears, its octave and its frequency – dashes while it is quiet:
 size: 8192,
 sr: SampleRate(),
 mic: Microphone(size),
 names: ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"),
-
 detect: ${
   f: fft(mic),
   mag: √(f_0^2 + f_1^2),
-  freqs: 0 ..< (#mag) × sr ÷ size,
+  freqs: 0 ..< (#mag) * sr ÷ size,
   ; only the musical range, so mic rumble and hiss don't win
-  band: mag × (freqs > 55) × (freqs < 2000),
+  band: mag * (freqs > 55) * (freqs < 2000),
   ; silence has no pitch: the loudest bin must stand out of the noise
   cond(guard(max(band) < 1, { ("–", "–", "–") }), {
     freq: freqs_argmax(band),
-    midi: round(69 + 12×log2(freq ÷ 440)),
+    midi: round(69 + 12*log2(freq ÷ 440)),
     (
       names_(midi % 12),
       floor(midi ÷ 12) - 1,
@@ -23,9 +24,8 @@ detect: ${
     )
   })
 },
-
-(
-  Text("# 🎸 Pitch Detector"),
-  Text("**note · octave · Hz**"),
-  detect,
+written: { v | cond(guard(isString(v), { v }), { String(v) }) }, ; a dash is text already, a number is written out
+Grid(3)(
+  Text("**note**"), Text("**octave**"), Text("**Hz**"),
+  Text(${ written(detect_0) }), Text(${ written(detect_1) }), Text(${ written(detect_2) }),
 )

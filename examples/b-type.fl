@@ -1,45 +1,49 @@
 ; # Turing's B-type unorganised machine (1948) – educated by gradient descent.
-; A network of soft NAND-ish gates learns XOR – which isn't in its toolbox,
-; so it must compose it (XOR = OR ∧ ¬AND). "Education" is just backprop.
 
+; A network of three soft logic gates learns XOR. XOR is not among the functions a gate can be, so the network has to compose it out of those that are. Turing called setting a machine's connections its education; here gradient descent does it.
+
+; ## The task
+
+; The four cases, a column each: the inputs a and b, and under them a XOR b, what the network is to answer.
 a: [0, 0, 1, 1],
 b: [0, 1, 0, 1],
 target: [0, 1, 1, 0],
+stack((a, b, target)),
 
-; 12 two-input boolean functions – AND, OR, NAND, NOT, … but no XOR
+; ## The gates
+
+; The 12 functions of two inputs a gate can be, a row each, answering the four cases: AND, OR, NAND, NOR, a ∧ ¬b, ¬a ∧ b, a, b, ¬a, ¬b, 0 and 1. XOR is not among them.
 basis: { p, q |
   stack((
-    p×q, p + q - p×q, 1 - p×q, 1 - (p + q - p×q),
-    p×(1 - q), (1 - p)×q, p, q, 1 - p, 1 - q, p×0, p×0 + 1
+    p*q, p + q - p*q, 1 - p*q, 1 - (p + q - p*q),
+    p*(1 - q), (1 - p)*q, p, q, 1 - p, 1 - q, p*0, p*0 + 1
   ))
 },
+basis(a, b),
 
-; each gate's connection-switch: a learnable softmax over the 12 functions
-t1: ~(randn([12]) × 0.3),
-t2: ~(randn([12]) × 0.3),
-to: ~(randn([12]) × 0.3),
+; ## The network
+; Each gate has a switch: 12 numbers that learn, whose softmax says how much of each function the gate is. Two hidden gates read the inputs, and the output gate reads the two hidden gates.
 
-; two hidden gates read the inputs; the output gate reads the hidden gates
+; The network's answer to the four cases – it is to become 0, 1, 1, 0:
+t1: ~(randn([12]) * 0.3),
+t2: ~(randn([12]) * 0.3),
+to: ~(randn([12]) * 0.3),
 fwd: {
   h1: matmul(softmax(t1), basis(a, b)),
   h2: matmul(softmax(t2), basis(a, b)),
   matmul(softmax(to), basis(h1, h2))
 },
-loss: { mean((fwd() - target)^2) },
+output: ${ fwd() },
 
+; ## Education
+; 400 steps of Adam on the mean squared difference between the answer and the target.
+
+; The loss after each step:
+loss: { mean((fwd() - target)^2) },
 opt: adam(0.15),
 losses: $[],
-{ losses← losses ++ [opt(loss)] } ⟳ 400,
+{ losses:= losses ++ [opt(loss)] } ⟳ 400,
+losses,
 
-output: ${ fwd() },
-gates: ${ stack((softmax(t1), softmax(t2), softmax(to))) },
-
-(
-  Text("# 🎓 B-type learns XOR"),
-  Text("**loss** – education in progress:"),
-  losses,
-  Text("**output** vs target (0, 1, 1, 0):"),
-  output,
-  Text("the three gates' switches, converging on OR · AND · (p ∧ ¬q):"),
-  gates,
-)
+; The three switches, a row each – the two hidden gates, then the output gate – and a column for each function. They settle on a ∧ ¬b, ¬a ∧ b and OR: one or the other, but not both.
+gates: ${ stack((softmax(t1), softmax(t2), softmax(to))) }
