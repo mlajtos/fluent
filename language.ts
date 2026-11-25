@@ -512,10 +512,16 @@ class Computed<T = Value> extends Signal<T> {
   sources: [Signal, number][] = []
   checked = -1
   running = false
+  // the places its first run drew at, and the count each stood at before: every run counts
+  // from there, so it draws the same numbers until seed changes, and no draw after it moves
+  drawn: [string, number][] | null = null
   // a definition's application that read cells: its first run, already made, is its value
-  constructor(readonly fn: () => T, first?: { value: T, sources: [Signal, number][] }) {
+  constructor(readonly fn: () => T, first?: { value: T, sources: [Signal, number][], drew: Map<string, number> }) {
     super(undefined as T)
-    if (first) { this.held = first.value; this.sources = first.sources; this.checked = this.at = instant }
+    if (first) {
+      this.held = first.value; this.sources = first.sources; this.checked = this.at = instant
+      this.drawn = [...first.drew].map(([place, n]) => [place, draws.get(place)! - n])
+    }
   }
   override peek(): T {
     if (this.checked !== instant && (this.checked < 0 || this.sources.some(([s, at]) => (s.peek(), s.at !== at)))) { this.run() }
@@ -528,6 +534,9 @@ class Computed<T = Value> extends Signal<T> {
     const outer = reader, sources: [Signal, number][] = []
     reader = { read: (s) => { try { return s.peek() } finally { sources.push([s, s.at]) } } }
     this.running = true
+    const around = tally, drew = tally = new Map<string, number>(), again = this.drawn
+    const now = again?.map(([place]) => draws.get(place))
+    again?.forEach(([place, n]) => draws.set(place, n))
     let value: T
     try {
       value = occurring(true, this.fn)
@@ -537,6 +546,13 @@ class Computed<T = Value> extends Signal<T> {
     } finally {
       reader = outer
       this.running = false
+      tally = around
+      if (again) {
+        again.forEach(([place], i) => now![i] === undefined ? draws.delete(place) : draws.set(place, now![i]!))
+      } else {
+        this.drawn = [...drew].map(([place, n]) => [place, draws.get(place)! - n])
+        if (around) { drew.forEach((n, place) => around.set(place, (around.get(place) ?? 0) + n)) }
+      }
     }
     if (value !== this.held) { this.held = value; this.at = instant }
     this.sources = sources
@@ -656,16 +672,6 @@ const watching = (run: () => Value): { value: Value, sources: [Signal, number][]
     if (around) { drew.forEach((n, place) => around.set(place, (around.get(place) ?? 0) + n)) }
   }
 }
-// A computed that drew runs again with its places counted from where its first run found
-// them: it draws the same numbers until seed changes, and no draw after it moves
-const redrawn = (again: () => Value, drew: Map<string, number>): () => Value => {
-  const first = [...drew].map(([place, n]) => [place, draws.get(place)! - n] as const)
-  return () => {
-    const now = first.map(([place]) => draws.get(place)!)
-    first.forEach(([place, n]) => draws.set(place, n))
-    try { return again() } finally { first.forEach(([place], i) => draws.set(place, now[i]!)) }
-  }
-}
 
 // The one way a function is applied. A cell applied is its value applied, and an array is
 // applied as its linear map, TensorApply. In an occurrence everything is read now. In a
@@ -692,7 +698,7 @@ function safeApply(fn: Value, args: Value[], env: CurrentScope, node?: { origin:
   const again = at === node ? now : () => appliedAt(now, [], env, at)
   const run = watching(again)
   if (run.effect || !run.sources.length) { return run.value }
-  const live = new Computed(run.drew.size ? redrawn(again, run.drew) : again, run)
+  const live = new Computed(again, run)
   return at ? located(live, at) : live
 }
 const appliedAt = (fn: Value, args: Value[], env: CurrentScope, node?: { origin: Origin }): Value => {

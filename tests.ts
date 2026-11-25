@@ -2647,6 +2647,13 @@ describe("every name in shipped Fluent source resolves", () => {
     // seed set back gives the numbers it gave: a value drawn again counts from where it first did
     expect(value("x: rand([3]), was: $x, seed← 7, seed← 0, max(abs(x - was))")).toBe(0)
     expect(value("f: { n | rand([3]) + n }, a: f(0), x: f(0), was: $x, seed← 7, seed← 0, max(abs(x - was))")).toBe(0)
+    // so does a computed written as one, ${ … }, and one that holds what it drew in a cell
+    for (const x of ["${ rand([3]) }", "${ $(rand([3]) * 2) }"]) {
+      expect([x, value(`x: ${x}, was: $x, seed← 7, max(abs(x - was)) > 0`)]).toEqual([x, 1])
+      expect([x, value(`x: ${x}, was: $x, seed← 7, x, seed← 0, max(abs(x - was))`)]).toEqual([x, 0])
+    }
+    // and a draw written after it stays where it was
+    expect(value("x: ${ rand([3]) }, y: rand([3]), was: $y, x, seed← 7, x, seed← 0, x, max(abs(y - was))")).toBe(0)
     expect(value("f: { n | rand([3]) + n }, a: f(0), x: f(0), max(abs(x - a)) > 0")).toBe(1)
   })
   test("the statement a cell ends with is read: in a whole program a blank line after it makes it so", () => {
