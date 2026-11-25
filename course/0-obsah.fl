@@ -77,3 +77,13 @@
 ; | [7.4 Regresný strom](?example=ml-7-4) | schody namiesto krivky, a čo stojí každý ďalší schod |
 ; | [7.5 Bagging](?example=ml-7-5) | veľa stromov z jednej trénovacej množiny a ich priemer |
 ; | [7.6 Náhodný les](?example=ml-7-6) | stromy hlasujú, a čím menej sa na seba podobajú, tým lepšie |
+
+; ## Týždeň 10: učenie bez učiteľa: PCA, zhlukovanie
+;
+; | Zošit | Čo ukazuje |
+; |---|---|
+; | [10.1 Analýza hlavných komponentov](?example=ml-10-1) | smer, v ktorom sa dáta menia najviac |
+; | [10.2 PCA ako kompresia](?example=ml-10-2) | obrázok z niekoľkých čísel |
+; | [10.3 K-means](?example=ml-10-3) | zhluky okolo centroidov, krok za krokom |
+; | [10.4 K-medoids](?example=ml-10-4) | stred zhluku je jeden z bodov, vzdialenosť hocijaká |
+; | [10.5 Hierarchické zhlukovanie](?example=ml-10-5) | strom zhlukov od jednotlivých bodov po celok |

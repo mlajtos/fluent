@@ -1,0 +1,137 @@
+; # 10.3 K-means – zhluky okolo centroidov, krok za krokom
+
+; Zhlukovanie je druhá úloha učenia bez učiteľa: rozdeliť body do skupín tak, aby si boli body v skupine podobné a body z rôznych skupín nie. Triedy nikto nedal; skupiny, zhluky, sa majú nájsť v dátach samých. K-means je najznámejší algoritmus na to (HTF 14.3.6, Bishop 9.1). Zhluk opisuje jedným bodom, centroidom, a počet zhlukov K treba zvoliť vopred.
+
+; ## Dáta
+; 160 bodov roviny. Vyrobil ich program ako štyri hlúčiky po štyridsať, ale z ktorého hlúčika bod je, sa k-means nedozvie.
+
+; Body bez tried. Že tvoria štyri skupiny, vidí oko hneď; algoritmus má len súradnice.
+n: 160,
+hlúčiky: [[-2, -1.5], [2, -1.5], [-2, 1.5], [2, 1.5]],
+body: randn([4, 40, 2]) * 0.6 + unsqueeze(hlúčiky, 1) ⍴ [n, 2],
+x1: transpose(body)_0,
+x2: transpose(body)_1,
+osX: ("x₁", [-4, 4]),
+osY: ("x₂", [-3.2, 3.2]),
+canvas(476, 370) . figure((mark(dots, ink, 5, x1, x2),), osX, osY),
+
+; ## Kritérium a dva kroky
+; Zhlukovanie je K centroidov m₁ až m_K a priradenie C, ktoré každému bodu xᵢ povie číslo jeho zhluku C(i). Ako je dobré, meria súčet štvorcov vzdialeností bodov od ich centroidov:
+; ```text
+; J = Σᵢ ‖xᵢ − m_C(i)‖²
+; ```
+; Nájsť najmenšie J cez všetky priradenia naraz je ťažké, lebo priradení je K na n-tú. K-means preto strieda dva ľahké kroky, každý zlepšuje jedno pri pevnom druhom:
+;
+; - **priraď**: centroidy stoja a každý bod si vyberie ten najbližší;
+; - **posuň**: priradenie stojí a každý centroid prejde do ťažiska svojich bodov, do ich priemeru. Od ťažiska majú body zhluku najmenší súčet štvorcov vzdialeností.
+;
+; Ani jeden krok J nezväčší. Začína sa z K náhodne vybraných bodov dát a končí sa, keď sa priradenie prestane meniť.
+
+; Prvých osem krokov štartu číslo 1, a J po každom z nich:
+K: 4,
+T: 12,
+štvorce: { m | Σ((unsqueeze(body, 1) - unsqueeze(m, -3))^2, -1) }, ; [.., n, K]: štvorec vzdialenosti každého bodu od každého centroidu
+J: { m | Σ(min(štvorce(m), -1), -1) },
+dvaKroky: { K | { m, t | ; priraď a posuň, pre všetky štarty naraz: m je [štart, K, 2]
+  r: oneHot(argmin(štvorce(m), -1), K), ; [štart, n, K]: jednotka pri zhluku bodu
+  bodov: unsqueeze(Σ(r, 1), -1),
+  $where(bodov > 0, permute(r, [0, 2, 1]) matmul body ÷ (bodov ⌈ 1), m) ; centroid bez bodov ostane stáť; $ drží hotový krok
+} },
+beh: { K, štartov | stack(ListScan(unstack(0 ..< T), dvaKroky(K), body_(slice(argsort(rand([štartov, n])), [0, 0], [-1, K])))) }, ; [T+1, štart, K, 2]
+cesty: ${ $beh(K, 20) }, ; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne seed
+priebeh: { s | ; jeden štart: centroidy [T+1, K, 2], priradenia [T+1, n] a J po každom kroku [2·T + 1]
+  dráha: permute(cesty, [1, 0, 2, 3])_s,
+  d: štvorce(dráha),
+  C: argmin(d, -1),
+  poPriradení: Σ(min(d, -1), -1),
+  poPosune: Σ(Σ(oneHot(slice(C, [0], [T]), K) * slice(d, [1]), -1), -1),
+  (dráha, C, concat((flat(stack((slice(poPriradení, [0], [T]), poPosune), 1)), slice(poPriradení, [T]))))
+},
+mená: ("priraď", "posuň"),
+Grid(3)(
+  Text("krok"), Text("čo urobil"), Text("J po ňom"),
+  ListConcat(unstack(0 ... 7) ' { q | (q, Text(mená_(q % 2)), priebeh(1)_2_q) }),
+),
+
+; Ktorý z dvadsiatich náhodných štartov, od 0 po 19, a ktorý krok, od 0 po 24. Ťahaj oboje; vpravo je hodnota, ktorá sa použije.
+štart: $1,
+krok: $0,
+s: clamp(round(štart), 0, 19),
+h: clamp(round(krok), 0, 2*T),
+teraz: priebeh(s),
+Grid(3)(
+  Text("štart"), Scrubber(štart), s,
+  Text("krok"), Scrubber(krok), h,
+  Text("čo tento krok urobil"), Text(mená_(h % 2)), Text(""),
+  Text("J po tomto kroku"), teraz_2_h, Text(""),
+),
+
+; Veľké body sú centroidy, čiary ich doterajšia cesta. Farba bodu je jeho zhluk; farba pozadia hovorí, ktorý centroid je odtiaľ najbližšie.
+paleta: stack((blue, orange, green, pink)),
+oblasti: { f | ([], [], { obrázok, miesto, späť, medzi | ; značka pre figure: pixel medzi osami má farbu zhluku, ktorý mu dá f
+  q: pixels(obrázok),
+  where(unsqueeze(medzi(q), -1), light(paleta_(f(späť(q)))) * 0.25, obrázok)
+}) },
+stav: { s, h |
+  p: priebeh(s),
+  kde: ceil(h ÷ 2),
+  m: transpose(p_0_kde), ; [2, K]: centroidy po tomto kroku
+  od: transpose(p_0_((0 ..< T) ⌊ kde) ⍴ [-1, 2]),
+  do: transpose(p_0_((1 ... T) ⌊ kde) ⍴ [-1, 2]),
+  canvas(476, 370) . figure((
+    oblasti({ b | argmin(Σ((unsqueeze(b, -2) - p_0_kde)^2, -1), -1) }),
+    mark(segments, ink, 1, od_0, od_1, do_0, do_1),
+    mark(dots, paleta_(p_1_(floor(h ÷ 2))), 5, x1, x2),
+    mark(dots, ink, 15, m_0, m_1),
+    mark(dots, paleta, 10, m_0, m_1),
+  ), osX, osY)
+},
+stav(s, h),
+
+; Po kroku posuň majú niektoré body inú farbu než pozadie pod nimi: majú už bližšie k inému centroidu a ďalší krok priraď ich prefarbí. Keď také body nie sú, nič sa už nezmení.
+
+; J po každom kroku zvoleného štartu. Žltý bod je zvolený krok.
+canvas(476, 220) . figure((
+  mark(line, blue, 2, 0 ... 2*T, teraz_2),
+  mark(dots, blue, 4, 0 ... 2*T, teraz_2),
+  mark(dots, yellow, 9, [h], [teraz_2_h]),
+), ("krok", [0, 2*T]), ("J", [0, max(teraz_2) * 1.05])),
+
+; J len klesá, a keďže priradení je konečne veľa, raz klesať prestane. Kde sa zastaví, tam už ani jeden z dvoch krokov nič nezlepší.
+
+; ## Štart rozhoduje
+; Minimum, v ktorom k-means skončí, nemusí byť to najmenšie. Kam dôjde, závisí od toho, odkiaľ vyšiel.
+
+; J po poslednom kroku pre každý z dvadsiatich štartov, zľava od štartu 0:
+konečné: ${ $(J(cesty_T)) },
+round(konečné),
+
+; Koľko štartov došlo do najlepšieho minima, a ktorý dopadol najhoršie:
+Grid(2)(
+  Text("najmenšie J"), min(konečné),
+  Text("štartov, ktoré pri ňom skončili"), Σ(konečné < (min(konečné) * 1.01)),
+  Text("najväčšie J"), max(konečné),
+  Text("najhorší štart"), argmax(konečné),
+),
+
+; Najhorší z dvadsiatich štartov po poslednom kroku:
+stav(argmax(konečné), 2*T),
+
+; O jeden hlúčik sa delia dva centroidy a iný centroid má dva hlúčiky naraz. Každý bod má svoj centroid najbližšie a každý centroid stojí v ťažisku svojich bodov, takže oba kroky nechajú všetko na mieste. Vyššie sa dá tento štart prejsť krok po kroku: jeho číslo je v tabuľke. Preto sa k-means púšťa z viacerých štartov a berie sa výsledok s najmenším J.
+
+; ## Koľko zhlukov
+; K sme zvolili podľa obrázka. Samo J ho nevyberie: s každým ďalším centroidom klesne, a pri K = n, keď je každý bod sám sebe centroidom, je nulové.
+
+; Najmenšie J z dvadsiatich štartov, pre K od 1 po 7:
+skúšané: 1 ... 7,
+najlepšie: ${ $(skúšané ' { K | min(J(beh(K, 20)_T)) }) },
+canvas(476, 220) . figure((
+  mark(line, blue, 2, skúšané, najlepšie),
+  mark(dots, blue, 6, skúšané, najlepšie),
+), ("počet zhlukov K", [1, 7]), ("najmenšie J", [0, max(najlepšie) * 1.05])),
+
+; Po K = 4 sa krivka láme: dovtedy každý nový centroid oddelí celý hlúčik, potom už len delí hlúčik na časti. Hľadať taký lakeť je najjednoduchší spôsob, ako K odhadnúť z dát; HTF (14.3.11) opisuje presnejší, štatistiku Gap.
+;
+; K-means potrebuje priemer bodov a štvorce vzdialeností. Čo robiť, keď dáta priemer nemajú, alebo keď jeden vzdialený bod priemer pokazí, ukáže 10.4.
+;
+; Ďalej: [10.4 K-medoids](?example=ml-10-4) · [obsah](?example=ml)

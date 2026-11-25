@@ -1,0 +1,158 @@
+; # 10.1 Analýza hlavných komponentov – smer, v ktorom sa dáta menia najviac
+
+; Doteraz mal každý príklad odpoveď y a učenie hľadalo funkciu, ktorá ju odhadne. Učenie bez učiteľa odpovede nemá: dostane len body x a hľadá, čo majú spoločné. Tento týždeň ukáže dve také úlohy. Redukcia dimenzionality nahradí veľa atribútov niekoľkými číslami tak, aby sa o bodoch stratilo čo najmenej. Zhlukovanie rozdelí body do skupín (10.3). Analýza hlavných komponentov, PCA, je najjednoduchšia redukcia dimenzionality: nové čísla sú priemety bodov na dobre zvolené smery (HTF 14.5.1, Bishop 12.1).
+
+; ## Dáta
+; Sto študentov a o každom dve čísla: koľko sa pripravoval a koľko bodov má z cvičení, oboje v desiatkach ako v 4.1. Či skúšku urobil, nevieme. Kto sa viac pripravoval, má zväčša aj viac bodov, takže mrak bodov leží šikmo.
+
+; Sto študentov. Žltý bod je ťažisko x̄: priemerná príprava a priemerné cvičenia.
+n: 100,
+usilovnosť: randn([n]),
+dáta: stack((3 + 0.9*usilovnosť, 2.5 + 0.6*usilovnosť), 1) + (randn([n, 2]) * 0.35),
+ťažisko: μ(dáta, 0),
+canvas(481, 320) . figure((
+  mark(dots, ink, 5, transpose(dáta)_0, transpose(dáta)_1),
+  mark(dots, yellow, 9, [ťažisko_0], [ťažisko_1]),
+), ("príprava, 10 h", [0, 6]), ("cvičenia, 10 bodov", [0.5, 4.5])),
+
+; ## Priemet na smer
+; Dve čísla chceme nahradiť jedným. Zvolíme smer u, vektor dĺžky 1, a cez ťažisko položíme priamku tým smerom. Študenta nahradí jeho priemet na priamku, teda jedno číslo z = u·(x − x̄): ako ďaleko od ťažiska priemet leží. Stratí sa vzdialenosť bodu od priamky. Atribúty odteraz meriame od ťažiska, ako v 4.3.
+
+; Uhol smeru u, v stupňoch od osi prípravy. Ťahaj ho.
+x: dáta - ťažisko,
+uhol: $10,
+u: [cos(deg2rad(uhol)), sin(deg2rad(uhol))],
+z: x matmul u,
+päty: unsqueeze(z, -1) * u, ; priemety ako body roviny
+Grid(2)(
+  Text("uhol smeru u, °"), Scrubber(uhol),
+  Text("rozptyl priemetov z"), μ(z^2),
+  Text("priemerný štvorec vzdialenosti od priamky"), μ(Σ((x - päty)^2, -1)),
+  Text("súčet"), μ(z^2) + μ(Σ((x - päty)^2, -1)),
+),
+
+; **Modrá** priamka má smer u. Červené úsečky vedú od študentov k ich priemetom.
+príprava: ("príprava od priemeru, 10 h", [-3, 3]),
+cvičenia: ("cvičenia od priemeru, 10 bodov", [-2, 2]),
+cezObrázok: { v | transpose([[-1], [1]] * v * ((3 ÷ abs(v_0)) ⌊ (2 ÷ abs(v_1)))) }, ; konce priamky smerom v na okrajoch obrázka
+konce: cezObrázok(u),
+od: transpose(x),
+do: transpose(päty),
+canvas(481, 320) . figure((
+  mark(segments, red, 1, od_0, od_1, do_0, do_1),
+  mark(line, blue, 2, konce_0, konce_1),
+  mark(dots, ink, 5, od_0, od_1),
+), príprava, cvičenia),
+
+; Súčet v tabuľke sa s uhlom nemení. Štvorec vzdialenosti bodu od ťažiska je podľa Pytagorovej vety štvorec priemetu plus štvorec vzdialenosti od priamky, a vzdialenosť od ťažiska od smeru nezávisí. Smer, v ktorom majú priemety najväčší rozptyl, je preto zároveň smer, ktorého priamka leží k bodom najbližšie. PCA hľadá ten.
+
+; Rozptyl priemetov pre každý uhol: **modrá**. Priemerný štvorec vzdialenosti od priamky: **červená**. Žltý bod je uhol zvolený vyššie.
+uhly: linspace([0, 180], 181),
+smery: stack((cos(deg2rad(uhly)), sin(deg2rad(uhly))), 1), ; [181, 2]
+rozptyly: μ((x matmul transpose(smery))^2, 0),
+celkový: μ(Σ(x^2, -1)),
+canvas(481, 240) . figure((
+  mark(line, red, 2, uhly, celkový - rozptyly),
+  mark(line, blue, 2, uhly, rozptyly),
+  mark(dots, yellow, 9, [uhol % 180], [μ(z^2)]),
+), ("uhol, °", [0, 180]), ("rozptyl", [0, celkový * 1.1])),
+
+; Modrá krivka má vrchol pri 35° a červená tam má dno. O 90° ďalej, pri 125°, je to naopak: priemety majú najmenší rozptyl a body sú od priamky najďalej.
+
+; ## Kovariančná matica
+; Skúšať všetky uhly sa dá v rovine, nie v priestore so stovkami atribútov. Rozptyl priemetov sa však dá napísať bez priemetov. Všetko, čo o dátach treba, je v kovariančnej matici
+; ```text
+; S = 1/n · Σᵢ (xᵢ − x̄)·(xᵢ − x̄)ᵀ
+; ```
+; Na diagonále má rozptyly atribútov, mimo nej ich kovarianciu: priemer súčinu odchýlok, ako v čitateli sklonu z 1.3. Rozptyl priemetov na smer u je potom uᵀ·S·u.
+
+; Kovariančná matica študentov, a rozptyl priemetov na zvolený smer dvoma spôsobmi:
+S: transpose(x) matmul x ÷ n,
+Grid(3)(
+  Text("S"), Text("príprava"), Text("cvičenia"),
+  Text("príprava"), unstack(S_0),
+  Text("cvičenia"), unstack(S_1),
+  Text("uᵀ·S·u"), Σ(u * (S matmul u)), Text(""),
+  Text("rozptyl priemetov z"), μ(z^2), Text(""),
+),
+
+; ## Vlastný vektor
+; Hľadáme u dĺžky 1, pre ktoré je uᵀ·S·u najväčšie. To je maximum s podmienkou uᵀ·u = 1. Gradient uᵀ·S·u je 2·S·u a gradient podmienky je 2·u (2.1); v maxime musí byť jeden násobkom druhého (6.1):
+; ```text
+; S·u = λ·u
+; ```
+; Matica S taký vektor len natiahne, neotočí: u je jej vlastný vektor a multiplikátor λ jeho vlastné číslo. Rozptyl v tom smere je uᵀ·S·u = λ·uᵀ·u = λ. Najväčší rozptyl je teda najväčšie vlastné číslo S a hľadaný smer je jeho vlastný vektor.
+;
+; Nájde ho mocninová metóda. Hocijaký vektor vynásobíme maticou S a skrátime na dĺžku 1, a znova. Každé násobenie ho pootočí k smeru, v ktorom S naťahuje najviac.
+
+; Mocninová metóda od smeru s uhlom 0°, krok po kroku:
+krok: { v | normalize(S matmul v) },
+cesta: stack(ListScan(unstack(0 ..< 5), { v, i | krok(v) }, [1, 0])), ; [6, 2]
+Grid(3)(
+  Text("krok"), Text("uhol, °"), Text("rozptyl uᵀ·S·u"),
+  ListConcat(unstack(cesta) ' { v, i | (i, rad2deg(atan2(v_1, v_0)), Σ(v * (S matmul v))) }),
+),
+
+; Po troch krokoch sa uhol mení už len v stotinách stupňa. Je to vrchol modrej krivky.
+
+; ## Hlavné komponenty
+; Vlastný vektor s najväčším vlastným číslom je prvý hlavný komponent, u₁. Druhý, u₂, má najväčší rozptyl spomedzi smerov kolmých na u₁. V rovine je taký smer jediný, u₁ otočený o 90°, a je to druhý vlastný vektor S.
+
+; Oba hlavné komponenty: ich zložky, vlastné čísla, a aký podiel celkového rozptylu každý vysvetľuje.
+u1: (krok ⍣ 30)([1, 0]),
+u2: [-(u1_1), u1_0],
+λ1: Σ(u1 * (S matmul u1)),
+λ2: Σ(u2 * (S matmul u2)),
+Grid(3)(
+  Text(""), Text("u₁"), Text("u₂"),
+  Text("zložka pri príprave"), u1_0, u2_0,
+  Text("zložka pri cvičeniach"), u1_1, u2_1,
+  Text("vlastné číslo λ"), λ1, λ2,
+  Text("vysvetlený rozptyl"), λ1 ÷ (λ1 + λ2), λ2 ÷ (λ1 + λ2),
+),
+
+; Vlastné čísla dajú spolu celkový rozptyl, súčet diagonály S. Podiel λ₁ na ňom sa volá vysvetlený rozptyl prvého komponentu.
+
+; **Modrá** os je u₁, **oranžová** u₂. Každá siaha dve smerodajné odchýlky priemetov, 2·√λ, na obe strany.
+os1: transpose([[-2], [2]] * u1 * √(λ1)),
+os2: transpose([[-2], [2]] * u2 * √(λ2)),
+canvas(481, 320) . figure((
+  mark(dots, faint, 5, od_0, od_1),
+  mark(line, blue, 3, os1_0, os1_1),
+  mark(line, orange, 3, os2_0, os2_1),
+), príprava, cvičenia),
+
+; ## Jedno číslo namiesto dvoch
+; Súradnice študenta v nových osiach sú z₁ = u₁·(x − x̄) a z₂ = u₂·(x − x̄). Redukcia dimenzionality nechá len z₁. Z neho sa dá študent zrekonštruovať ako bod x̄ + z₁·u₁ na modrej osi; chýba mu z₂, takže rekonštrukčná chyba, priemerný štvorec vzdialenosti od pôvodného bodu, je λ₂.
+
+; Čo sa stratilo, a čo ostalo:
+z1: x matmul u1,
+z2: x matmul u2,
+rekonštrukcia: unsqueeze(z1, -1) * u1,
+korelácia: { a, b | μ(a - μ(a) * (b - μ(b))) ÷ (σ(a) * σ(b)) },
+Grid(2)(
+  Text("rekonštrukčná chyba"), μ(Σ((x - rekonštrukcia)^2, -1)),
+  Text("λ₂"), λ2,
+  Text("kovariancia z₁ a z₂, na tri desatinné miesta"), round(abs(μ(z1 * z2)) * 1000) ÷ 1000,
+  Text("korelácia z₁ s usilovnosťou"), korelácia(z1, usilovnosť),
+),
+
+; Nové súradnice sú nekorelované: z₂ nehovorí nič o z₁. A posledný riadok: tieto dáta vyrobil program z jedného skrytého čísla na študenta, nazvaného usilovnosť, a zo šumu. Prvý hlavný komponent ho z dvoch atribútov z veľkej časti vrátil, s koreláciou 0.95, hoci ho nikdy nevidel.
+
+; ## Nie je to regresná priamka
+; Priamka z 1.3 by z prípravy odhadovala cvičenia a merala by odchýlky zvislo, len v jednom atribúte. Hlavný komponent meria odchýlky kolmo na priamku a s oboma atribútmi zaobchádza rovnako.
+
+; **Modrá** je priamka prvého komponentu, **oranžová** regresná priamka cvičení podľa prípravy.
+regresná: [-3, 3] * (S_0_1 ÷ S_0_0),
+prvá: cezObrázok(u1),
+canvas(481, 320) . figure((
+  mark(dots, faint, 5, od_0, od_1),
+  mark(line, orange, 2, [-3, 3], regresná),
+  mark(line, blue, 2, prvá_0, prvá_1),
+), príprava, cvičenia),
+
+; Regresná priamka nikdy nie je strmšia než priamka prvého komponentu; tu má sklon 0.60 oproti 0.70. Na jednotkách tu záleží viac než pri regresii: keby sa príprava merala v hodinách a nie v desiatkach hodín, jej rozptyl by bol stokrát väčší a prvý komponent by ukazoval takmer presne pozdĺž nej. Atribúty v rôznych jednotkách sa preto pred PCA zvyknú vydeliť ich smerodajnou odchýlkou.
+;
+; V rovine sa hlavné komponenty dajú nájsť aj otáčaním smeru rukou. 10.2 ich hľadá medzi obrázkami, kde má každý bod 144 súradníc.
+;
+; Ďalej: [10.2 PCA ako kompresia](?example=ml-10-2) · [obsah](?example=ml)

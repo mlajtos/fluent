@@ -1,0 +1,148 @@
+; # 10.5 Hierarchické zhlukovanie – strom zhlukov od jednotlivých bodov po celok
+
+; K-means a k-medoids potrebujú vopred počet zhlukov K a štart, a s iným K dajú zhluky, ktoré s predošlými nemusia mať nič spoločné. Hierarchické zhlukovanie nepotrebuje ani jedno (HTF 14.3.12). Nevráti jedno rozdelenie, ale celú postupnosť: od n zhlukov po jednom bode až po jeden zhluk so všetkými, pričom každé rozdelenie vznikne z predošlého spojením dvoch zhlukov. Potrebuje len vzdialenosti bodov, ako k-medoids, a rozhodnutie, ako merať vzdialenosť dvoch zhlukov.
+
+; ## Dáta
+; Dvanásť bodov roviny, označených písmenami, aby sa dali sledovať.
+
+; Body A až L. Sedem z nich tvorí dole reťaz, tri sú vpravo a dva hore.
+body: [[1, 1], [1.7, 1.2], [1.2, 1.9], [2.7, 1.6], [3.6, 1.5], [4.5, 1.8], [5.3, 1.6], [6.3, 3.3], [6.9, 3.1], [6.6, 4.05], [4.1, 4.3], [3.3, 4.6]],
+n: 12,
+písmená: StringSplit("ABCDEFGHIJKL", ""),
+x1: transpose(body)_0,
+x2: transpose(body)_1,
+popis: { texty, u, v, posun | (u, v, { obrázok, miesto | ; značka pre figure: text pri každom bode
+  obrázok . paint(letters(texty, miesto(u, v) + posun, 12), solid(ink))
+}) },
+osX: ("x₁", [0, 8]),
+osY: ("x₂", [0, 5.6]),
+canvas(476, 330) . figure((mark(dots, ink, 7, x1, x2), popis(písmená, x1, x2, [7, -16])), osX, osY),
+
+; ## Spájanie
+; Aglomeratívny postup ide zdola. Na začiatku je každý bod zhlukom. V každom kroku sa nájdu dva zhluky, ktoré sú si najbližšie, a spoja sa do jedného; po n − 1 krokoch ostane jediný. Vzdialenosť, pri ktorej sa dva zhluky spojili, je výška spojenia.
+;
+; Čo je vzdialenosť dvoch zhlukov G a H, určuje väzba (linkage). Tri najčastejšie:
+;
+; - **jednoduchá väzba** (single linkage): vzdialenosť najbližšej dvojice bodov, jeden z G a druhý z H;
+; - **úplná väzba** (complete linkage): vzdialenosť najvzdialenejšej takej dvojice;
+; - **priemerná väzba** (group average): priemer vzdialeností cez všetky také dvojice.
+
+; Jedenásť spojení pri jednoduchej a pri úplnej väzbe: ktoré dva zhluky sa spojili a v akej výške.
+veľa: 1e9, ; vzdialenosť k zhluku, ktorý už nie je
+D: √Σ((unsqueeze(body, 1) - body)^2, -1),
+väzby: (
+  { ra, rb, sa, sb | ra ⌊ rb }, ; jednoduchá: najbližšia dvojica
+  { ra, rb, sa, sb | ra ⌈ rb }, ; úplná: najvzdialenejšia dvojica
+  { ra, rb, sa, sb | sa*ra + (sb*rb) ÷ (sa + sb) }, ; priemerná: cez všetky dvojice
+),
+strom: memo({ väzba | ; spojenia [n-1, 3]: a, b, výška; značky [n, n]: zhluk každého bodu po každom spojení; miesto každého bodu v dendrograme
+  spoj: { stav, t |
+    M: stav_0, ; vzdialenosti zhlukov; zhluk nesie číslo svojho prvého bodu
+    značka: stav_1,
+    veľkosť: stav_2,
+    miesto: stav_3,
+    a: floor(argmin(M) ÷ n),
+    b: argmin(M) % n,
+    ea: (0 ..< n) = a,
+    eb: (0 ..< n) = b,
+    nový: where(ea ∨ eb, veľa, (väzby_väzba)(M_a, M_b, veľkosť_a, veľkosť_b)), ; vzdialenosti spojeného zhluku od ostatných
+    M1: where(unsqueeze(ea, -1), nový, where(ea, unsqueeze(nový, -1), M)),
+    vB: značka = b,
+    kľúč: where(vB, max(where(značka = a, miesto, -1)) + (miesto - min(where(vB, miesto, n)) + 1 ÷ (n + 1)), miesto), ; body zhluku b sa postavia hneď za zhluk a
+    ($where(unsqueeze(eb, -1) ∨ eb, veľa, M1), $where(vB, a, značka), $(veľkosť + (ea * veľkosť_b)), $Σ(unsqueeze(kľúč, -1) > kľúč, -1), $[a, b, min(M)]) ; $ drží hotový krok
+  },
+  kroky: ListScan(unstack(0 ..< n-1), spoj, (D + (eye(n) * veľa), 0 ..< n, fill([n], 1), 0 ..< n, [0, 0, 0])),
+  (stack(drop(kroky, 1) ' { s | s_4 }), stack(kroky ' { s | s_1 }), kroky_(-1)_3)
+}),
+meno: { maska | ListReduce(písmená ' { c, i | cond(guard(maska_i, { c }), "") }, StringConcat) },
+riadok: { v, t |
+  s: strom(v),
+  z: s_0_t,
+  (Text(StringConcat(meno(s_1_t = z_0), " + ", meno(s_1_t = z_1))), round(z_2 * 100) ÷ 100)
+},
+Grid(5)(
+  Text("krok"), Text("jednoduchá väzba"), Text("výška"), Text("úplná väzba"), Text("výška"),
+  ListConcat(unstack(0 ..< n-1) ' { t | ListConcat(((t + 1,), riadok(0, t), riadok(1, t))) }),
+),
+
+; Kým sú zhluky jednotlivé body, väzby sa nelíšia: prvé spojenie je v oboch stĺpcoch dvojica najbližších bodov. Rozchádzajú sa, keď treba merať vzdialenosť väčších zhlukov. Výšky v oboch stĺpcoch len rastú; pri úplnej väzbe na konci oveľa rýchlejšie.
+
+; ## Dendrogram
+; Spojenia sa kreslia ako strom. Dole sú body, každé spojenie je vodorovná čiara vo svojej výške a nad ňou pokračuje spojený zhluk. Strom prerezaný vodorovne v nejakej výške sa rozpadne na zhluky: sú to tie, ktoré mal postup v ruke, kým nespájal na väčšiu vzdialenosť, než je výška rezu.
+
+; Väzba: 0 je jednoduchá, 1 úplná, 2 priemerná. Rez je výška, v ktorej strom prerežeme. Ťahaj oboje.
+väzba: $0,
+rez: $1.5,
+v: clamp(round(väzba), 0, 2),
+aká: ("jednoduchá", "úplná", "priemerná"),
+výšky: { v | transpose(strom(v)_0)_2 },
+podRezom: { v, r | strom(v)_1_(Σ(výšky(v) ≤ r)) }, ; značky zhlukov, ktoré ostanú po reze vo výške r
+Grid(2)(
+  Text("väzba"), Scrubber(väzba),
+  Text(""), Text(aká_v),
+  Text("rez vo výške"), Scrubber(rez, 0.05),
+  Text("zhlukov pod rezom"), n - Σ(výšky(v) ≤ rez),
+),
+
+; Hore dendrogram a žltý rez, dole body v rovine. Farba je zhluk pod rezom, v oboch obrázkoch tá istá.
+paleta: stack((blue, orange, green, pink, purple, red, yellow, ink, faint, blue * 0.5, orange * 0.5, green * 0.5)),
+farby: { značka | ; farba zhluku: koľký je v poradí medzi zhlukmi, ktoré ešte sú
+  je: Σ((0 ..< n) (⊗ =) značka, -1) > 0,
+  paleta_(Σ(je * ((0 ..< n) < unsqueeze(značka, -1)), -1))
+},
+vetvy: memo({ v | ; [5, n-1], pre každé spojenie: x a výška ľavej vetvy, x a výška pravej, výška spojenia
+  kresli: { stav, z |
+    x: stav_0,
+    y: stav_1,
+    a: z_0,
+    b: z_1,
+    ea: (0 ..< n) = a,
+    ($where(ea, x_a + x_b ÷ 2, x), $where(ea, z_2, y), $[x_a, y_a, x_b, y_b, z_2]) ; spojený zhluk stojí v strede medzi vetvami
+  },
+  transpose(stack(drop(ListScan(unstack(strom(v)_0), kresli, (strom(v)_2, fill([n], 0), 0)), 1) ' { s | s_2 }))
+}),
+dendrogram: { v, r | ; krok z obrázka na obrázok, ako figure
+  w: vetvy(v),
+  kde: strom(v)_2,
+  vrch: ceil(max(w_4) + 0.2),
+  figure((
+    mark(segments, ink, 1.5, concat((w_0, w_2, w_0)), concat((w_1, w_3, w_4)), concat((w_0, w_2, w_2)), concat((w_4, w_4, w_4))),
+    mark(line, yellow, 1.5, [-0.5, n - 0.5], [1, 1] * clamp(r, 0, vrch)),
+    mark(dots, farby(podRezom(v, r)), 8, kde, kde * 0),
+    popis(písmená, kde, kde * 0, [-4, 8]),
+  ), ("body v poradí stromu", [-1, n]), ("výška spojenia", [vrch * -0.1, vrch]))
+},
+rovina: { značka | figure((mark(dots, farby(značka), 8, x1, x2), popis(písmená, x1, x2, [7, -16])), osX, osY) },
+Grid(1)(
+  canvas(476, 300) . dendrogram(v, rez),
+  canvas(476, 330) . rovina(podRezom(v, rez)),
+),
+
+; Počet zhlukov netreba zvoliť vopred; vyberie sa rezom, až keď je strom hotový. Dobré miesto na rez je tam, kde je medzi dvoma spojeniami veľký skok vo výške: zhluky pod ním vznikli na malé vzdialenosti a ďalej by sa spájali až na veľké. Pri jednoduchej väzbe je taký skok medzi 1.08 a 1.97, pod ním sú tri zhluky.
+
+; ## Jednoduchá a úplná väzba
+; Obe väzby dostali tie isté body a dali iné stromy.
+
+; Oba stromy prerezané tak, aby ostali tri zhluky:
+naTri: { v | h: výšky(v), h_(n - 4) + h_(n - 3) ÷ 2 }, ; výška medzi deviatym a desiatym spojením
+Grid(2)(
+  Text("jednoduchá väzba"), Text("úplná väzba"),
+  canvas(330, 300) . dendrogram(0, naTri(0)), canvas(330, 300) . dendrogram(1, naTri(1)),
+  canvas(330, 228) . rovina(podRezom(0, naTri(0))), canvas(330, 228) . rovina(podRezom(1, naTri(1))),
+),
+
+; Jednoduchej väzbe stačí jedna blízka dvojica, aby dva zhluky spojila. Reťaz A až G preto pozbiera bod po bode do jedného dlhého zhluku, hoci A a G sú od seba ďaleko. Tomuto správaniu sa hovorí reťazenie. Úplná väzba sa pýta na najvzdialenejšiu dvojicu, takže dlhý zhluk nespojí: reťaz rozdelí a jej pravú časť radšej pridá k bodom K a L. Jej zhluky sú kompaktné, ale bod v nich môže mať k cudziemu zhluku bližšie než k niektorým bodom vlastného: D má bližšie k B než ku K a L.
+
+; Najväčšia vzdialenosť dvoch bodov vnútri jedného zhluku, pri troch zhlukoch:
+najďalej: { v | po: strom(v)_1_(n - 3), max(D * (po (⊗ =) po)) },
+Grid(2)(
+  Text("jednoduchá väzba"), najďalej(0),
+  Text("úplná väzba"), najďalej(1),
+  Text("priemerná väzba"), najďalej(2),
+),
+
+; Priemerná väzba je kompromis medzi nimi a v praxi častá voľba; tu sa pri troch zhlukoch zhodla s jednoduchou. Ktorá väzba je správna, dáta nepovedia: reťaz môže byť jeden pretiahnutý zhluk, alebo dva kompaktné vedľa seba. Dendrogram treba čítať ako opis toho, čo zvolená väzba v dátach vidí, a iná väzba alebo malá zmena dát môže dať iný strom.
+;
+; Za strom sa platí pamäťou a časom: treba celú tabuľku vzdialeností, n × n čísel, a po každom spojení ju opraviť. Pre desaťtisíce bodov je to veľa; k-means si vystačí s K centroidmi.
+;
+; Koniec. [Obsah](?example=ml)

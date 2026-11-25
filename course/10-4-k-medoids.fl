@@ -1,0 +1,148 @@
+; # 10.4 K-medoids – stred zhluku je jeden z bodov, vzdialenosť hocijaká
+
+; K-means z 10.3 stojí na dvoch veciach: na štvorci euklidovskej vzdialenosti a na priemere bodov. Štvorec dáva veľkým vzdialenostiam veľkú váhu, takže pár odľahlých bodov rozhodne o celom zhlukovaní. A priemer treba vedieť spočítať, čo nejde, keď o dátach poznáme len to, ako veľmi sa dve veci líšia. K-medoids (HTF 14.3.10) mení jediné: stredom zhluku nie je priemer, ale jeden z jeho bodov, medoid. Potom stačia vzdialenosti medzi bodmi, a tie môžu byť hocijaké.
+
+; ## Dáta s odľahlými bodmi
+; Tri hlúčiky po dvadsať bodov a dva body ďaleko od všetkých: chyba merania, alebo dvaja naozaj iní.
+
+; 62 bodov. Dva hlúčiky sú vľavo nad sebou, tretí v strede, dva odľahlé body vpravo hore.
+n: 62,
+hlúčiky: [[-2, 1.6], [-2, -1.6], [2, 0]],
+body: concat((randn([3, 20, 2]) * 0.45 + unsqueeze(hlúčiky, 1) ⍴ [60, 2], [[10, 4.4], [10.6, 5]])),
+x1: transpose(body)_0,
+x2: transpose(body)_1,
+osX: ("x₁", [-4, 12]),
+osY: ("x₂", [-3.6, 6]),
+canvas(496, 302) . figure((mark(dots, ink, 5, x1, x2),), osX, osY),
+
+; ## Čo urobí k-means
+; K = 3, päťdesiat štartov, a z nich výsledok s najmenším J, ako radí 10.3.
+
+; Najlepšie zhlukovanie k-means. Veľké body sú centroidy.
+K: 3,
+štvorce: { m | Σ((unsqueeze(body, 1) - unsqueeze(m, -3))^2, -1) }, ; [.., n, K]
+dvaKroky: { m, t | ; priraď a posuň z 10.3, pre všetky štarty naraz
+  r: oneHot(argmin(štvorce(m), -1), K),
+  bodov: unsqueeze(Σ(r, 1), -1),
+  $where(bodov > 0, permute(r, [0, 2, 1]) matmul body ÷ (bodov ⌈ 1), m) ; $ drží hotový krok
+},
+štarty: slice(argsort(rand([50, n])), [0, 0], [-1, K]), ; [50, K]: K rôznych bodov pre každý štart
+centroidy: ${ $fold(0 ..< 10, dvaKroky, body_štarty) }, ; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne seed
+m: centroidy_(argmin(Σ(min(štvorce(centroidy), -1), -1))), ; [K, 2]: štart s najmenším J
+paleta: stack((blue, orange, green)),
+obrázok: { C, stredy |
+  canvas(496, 302) . figure((
+    mark(dots, paleta_C, 5, x1, x2),
+    mark(dots, ink, 15, transpose(stredy)_0, transpose(stredy)_1),
+    mark(dots, paleta, 10, transpose(stredy)_0, transpose(stredy)_1),
+  ), osX, osY)
+},
+obrázok(argmin(štvorce(m), -1), m),
+
+; Jeden centroid dostali dva odľahlé body pre seba a dva hlúčiky vľavo sa musia deliť o jeden. To nie je chyba hľadania; presne to J žiada.
+
+; J zhlukovania z obrázka, a J zhlukovania, ktoré by sme čakali: každý hlúčik má svoj centroid a odľahlé body patria k pravému.
+pôvod: concat((repeat([0, 1, 2], 20), [2, 2])), ; z ktorého hlúčika bod je
+čakané: transpose(oneHot(pôvod, K)) matmul body ÷ [[20], [20], [22]], ; ťažiská troch skupín
+Grid(2)(
+  Text("J z obrázka"), Σ(min(štvorce(m), -1)),
+  Text("J čakaného zhlukovania"), Σ(oneHot(pôvod, K) * štvorce(čakané)),
+  Text("z toho dva odľahlé body"), Σ(slice(oneHot(pôvod, K) * štvorce(čakané), [60])),
+),
+
+; Odľahlý bod je od pravého hlúčika vyše 9 ďaleko a do J vstupuje štvorcom: dva také body dajú 151 zo 192. To je viac, než stojí spojenie dvoch ľavých hlúčikov pod jeden centroid.
+
+; ## Dva kroky s medoidmi
+; K-medoids minimalizuje súčet vzdialeností bodov od medoidov ich zhlukov, pri vzdialenosti D, ktorú si zvolíme:
+; ```text
+; J = Σᵢ D(xᵢ, m_C(i))
+; ```
+; Krok priraď je ten istý: každý bod si vyberie najbližší medoid. Krok posuň sa mení. Nový medoid zhluku je ten z jeho bodov, ktorý má najmenší súčet vzdialeností k ostatným bodom zhluku. Súradnice na to netreba; stačí tabuľka vzdialeností každého bodu od každého.
+
+; Tabuľka vzdialeností bodov, 62 × 62: riadok a stĺpec je bod, tmavé políčko dva blízke body. Body sú v poradí hlúčikov, odľahlé sú posledné dva.
+vzdialenosti: { p | Σ((unsqueeze(body, 1) - body)^2, -1)^(p ÷ 2) }, ; euklidovská vzdialenosť umocnená na p
+medoidy: { D, K, štarty | ; pre každý štart K čísel bodov: medoidy po ôsmich dvojiciach krokov
+  dvaKroky: { i, t |
+    r: oneHot(argmin(permute(D_i, [0, 2, 1]), -1), K), ; [štart, n, K]: jednotka pri zhluku bodu
+    spolu: D matmul r, ; súčet vzdialeností každého bodu od bodov každého zhluku
+    $where(Σ(r, 1) > 0, argmin(where(r, spolu, 1÷0), 1), i) ; najmenší súčet spomedzi bodov zhluku
+  },
+  ceny: { i | Σ(min(permute(D_i, [0, 2, 1]), -1), -1) },
+  posledné: fold(0 ..< 8, dvaKroky, štarty),
+  posledné_(argmin(ceny(posledné))) ; štart s najmenším J
+},
+vzdialenosti(1),
+
+; Vzdialenosť tu môže byť euklidovská vzdialenosť umocnená na p. Pri p = 1 je to obyčajná vzdialenosť, pri p = 2 jej štvorec ako v k-means.
+
+; Mocnina p, od 1 po 2. Ťahaj ju; vpravo je hodnota, ktorá sa použije.
+mocnina: $1,
+p: clamp(mocnina, 1, 2),
+D: vzdialenosti(p),
+naj: ${ $medoidy(D, K, štarty) }, ; [K]: čísla bodov, ktoré sú medoidmi
+C: argmin(transpose(D_naj), -1),
+Grid(3)(
+  Text("mocnina p"), Scrubber(mocnina, 0.05), p,
+  Text("bodov v zhluku s odľahlými bodmi"), Σ(C = C_61), Text(""),
+  Text("J: súčet vzdialeností od medoidov"), Σ(min(transpose(D_naj), -1)), Text(""),
+),
+
+; Najlepšie zhlukovanie k-medoids z tých istých päťdesiatich štartov. Veľké body sú medoidy: každý je jedným z bodov dát.
+obrázok(C, body_naj),
+
+; Pri p = 1 má každý hlúčik svoj medoid a odľahlé body sa pridali k najbližšiemu zhluku. Jeho medoid ostal uprostred hlúčika: dva vzdialené body pridajú každému kandidátovi na medoid takmer rovnako veľa, takže o výbere nerozhodnú. Okolo p = 1.7 sa zhlukovanie preklopí na to, ktoré našiel k-means. Odolnosť voči odľahlým bodom teda nerobí medoid sám, ale to, že vzdialenosť netreba umocniť na druhú.
+
+; ## Dáta bez súradníc
+; Príklad z HTF (tabuľka 14.3). Študenti politológie hodnotili, ako veľmi sa líšia dvojice krajín; tabuľka je priemer ich odpovedí pre dvanásť krajín. Krajina nemá súradnice, priemer dvoch krajín neexistuje a k-means sa použiť nedá. Tabuľka vzdialeností však je, a k-medoids nič iné nepotrebuje.
+
+; Tabuľka odlišností krajín, a tá istá s krajinami zoradenými podľa zhluku, ktorý im dá k-medoids s K = 3:
+krajiny: ("Belgicko", "Brazília", "Čile", "Kuba", "Egypt", "Francúzsko", "India", "Izrael", "USA", "ZSSR", "Juhoslávia", "Zair"),
+odlišnosti: [
+  [0, 5.58, 7, 7.08, 4.83, 2.17, 6.42, 3.42, 2.5, 6.08, 5.25, 4.75],
+  [5.58, 0, 6.5, 7, 5.08, 5.75, 5, 5.5, 4.92, 6.67, 6.83, 3],
+  [7, 6.5, 0, 3.83, 8.17, 6.67, 5.58, 6.42, 6.25, 4.25, 4.5, 6.08],
+  [7.08, 7, 3.83, 0, 5.83, 6.92, 6, 6.42, 7.33, 2.67, 3.75, 6.67],
+  [4.83, 5.08, 8.17, 5.83, 0, 4.92, 4.67, 5, 4.5, 6, 5.75, 5],
+  [2.17, 5.75, 6.67, 6.92, 4.92, 0, 6.42, 3.92, 2.25, 6.17, 5.42, 5.58],
+  [6.42, 5, 5.58, 6, 4.67, 6.42, 0, 6.17, 6.33, 6.17, 6.08, 4.83],
+  [3.42, 5.5, 6.42, 6.42, 5, 3.92, 6.17, 0, 2.75, 6.92, 5.83, 6.17],
+  [2.5, 4.92, 6.25, 7.33, 4.5, 2.25, 6.33, 2.75, 0, 6.17, 6.67, 5.67],
+  [6.08, 6.67, 4.25, 2.67, 6, 6.17, 6.17, 6.92, 6.17, 0, 3.67, 6.5],
+  [5.25, 6.83, 4.5, 3.75, 5.75, 5.42, 6.08, 5.83, 6.67, 3.67, 0, 6.92],
+  [4.75, 3, 6.08, 6.67, 5, 5.58, 4.83, 6.17, 5.67, 6.5, 6.92, 0],
+],
+traja: ${ $medoidy(odlišnosti, 3, slice(argsort(rand([50, 12])), [0, 0], [-1, 3])) },
+zhluk: argmin(transpose(odlišnosti_traja), -1), ; [12]: zhluk každej krajiny
+poradie: argsort(zhluk * 12 + (0 ..< 12)),
+bezDiagonály: { A | where(eye(12), 0 ÷ 0, A) }, ; krajinu samu so sebou tabuľka neporovnáva: prázdne políčko
+Grid(2)(
+  Text("ako v knihe"), Text("zoradená podľa zhlukov"),
+  bezDiagonály(odlišnosti), bezDiagonály(transpose(transpose(odlišnosti_poradie)_poradie)),
+),
+
+; V zoradenej tabuľke sú pri diagonále tri tmavé štvorce: krajiny jedného zhluku sa od seba líšia málo.
+
+; Tri medoidy, ich zhluky, a súčet odlišností krajín od ich medoidov:
+spoj: { a, b | cond(guard(StringLength(a) * StringLength(b) > 0, { StringConcat(a, ", ", b) }), { StringConcat(a, b) }) },
+členovia: { k | ListReduce(krajiny ' { meno, j | cond(guard(zhluk_j = k, { meno }), "") }, spoj) },
+t: 0 ..< 12^3,
+trojice: stack((floor(t ÷ 144), floor(t ÷ 12) % 12, t % 12), 1), ; [1728, 3]: každá trojica krajín
+Grid(2)(
+  Text("medoid"), Text("jeho zhluk"),
+  Text(krajiny_(traja_0)), Text(členovia(0)),
+  Text(krajiny_(traja_1)), Text(členovia(1)),
+  Text(krajiny_(traja_2)), Text(členovia(2)),
+  Text("J týchto medoidov"), Σ(min(transpose(odlišnosti_traja), -1)),
+  Text("najmenšie J spomedzi všetkých trojíc"), min(Σ(min(odlišnosti_trojice, 1), -1)),
+),
+
+; Sú to tie tri zhluky, ktoré uvádza kniha (obrázok 14.10). Dvanásť krajín je tak málo, že sa dajú vyskúšať všetky trojice medoidov: menšie J nemá žiadna, striedanie dvoch krokov tu našlo najlepšie riešenie.
+
+; Odlišnosť Egypta od troch medoidov, v poradí z predošlej tabuľky:
+Grid(3)(Text(krajiny_(traja_0)), Text(krajiny_(traja_1)), Text(krajiny_(traja_2)), unstack(odlišnosti_4_traja)),
+
+; Egypt nemá blízko k žiadnemu medoidu a rozdiel medzi najbližším a druhým je malý; aj podľa knihy leží medzi dvoma zhlukmi. Zhlukovanie ho aj tak zaradí do jedného, a z výsledku sa to už nedá vyčítať.
+;
+; Cena za túto voľnosť je čas. Krok posuň v k-means spočíta priemer, jedno prejdenie bodov zhluku. Nový medoid treba hľadať medzi všetkými bodmi zhluku a pre každého kandidáta sčítať vzdialenosti k ostatným: práce pribúda so štvorcom veľkosti zhluku.
+;
+; Ďalej: [10.5 Hierarchické zhlukovanie](?example=ml-10-5) · [obsah](?example=ml)

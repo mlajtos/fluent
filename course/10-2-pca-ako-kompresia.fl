@@ -1,0 +1,135 @@
+; # 10.2 PCA ako kompresia – obrázok z niekoľkých čísel
+
+; V 10.1 mal bod dve súradnice a hlavný smer sa dal nájsť aj rukou. Tu je bod obrázok 12 × 12 pixelov, teda 144 čísel, a rukou to nejde. Postup je ten istý: ťažisko, kovariančná matica, jej vlastné vektory. Príklad je ako v knihe HTF (14.5.1), kde sú dátami ručne písané trojky.
+
+; ## Dáta
+; 150 trojok, ktoré nakreslil program. Kostra trojky je vždy tá istá; od obrázka k obrázku sa menia dve veci, sklon písma a hrúbka ťahu, a pribudne trochu šumu. Tie dve čísla na obrázok si program pamätá, ale PCA ich neuvidí: dostane len pixely.
+
+; Prvých dvanásť trojok. Každá je bod v priestore so 144 súradnicami.
+m: 150,
+sklon: randn([m]) * 0.25,
+hrúbka: rand([m]) * 0.7 + 0.5,
+kostra: [[3.4, 2.8], [5.6, 2.2], [7.8, 3.2], [7.4, 5], [5.4, 5.9], [7.8, 6.8], [8.2, 8.6], [6, 9.8], [3.4, 9]], ; lomená čiara cez 9 bodov
+ky: transpose(kostra)_1,
+kx: transpose(kostra)_0 + (unsqueeze(sklon, -1) * (6 - ky)), ; [m, 9]: sklon posúva vrch doprava a spodok doľava
+body: stack((kx, kx * 0 + ky), -1),
+a: unsqueeze(slice(body, [0, 0], [-1, 8]), 1), ; začiatky ôsmich úsečiek, [m, 1, 8, 2]
+b: unsqueeze(slice(body, [0, 1]), 1) - a, ; ich smery
+stredy: (0 ..< 12) + 0.5,
+pixely: stack((stredy tile 12, repeat(stredy, 12)), -1) ⍴ [1, 144, 1, 2], ; stred každého pixelu, po riadkoch
+pozdĺž: clamp(Σ(pixely - a * b, -1) ÷ Σ(b^2, -1), 0, 1),
+kÚsečke: min(norm(pixely - a - (unsqueeze(pozdĺž, -1) * b), -1), -1), ; [m, 144]: vzdialenosť pixelu od čiary
+trojky: exp(-((kÚsečke ÷ unsqueeze(hrúbka, -1))^2)) + (randn([m, 144]) * 0.05),
+slice(trojky, [0], [12]) ⍴ [3, 4, 12, 12],
+
+; ## Ťažisko a kovariančná matica
+; Ťažisko x̄ je priemer všetkých obrázkov, pixel po pixeli: priemerná trojka. Kovariančná matica S má riadok a stĺpec pre každý pixel, 144 × 144, a hovorí, ktoré pixely sa menia spolu. Súčet jej diagonály je celkový rozptyl: priemerný štvorec vzdialenosti obrázka od ťažiska.
+
+; Priemerná trojka, a celkový rozptyl:
+priemer: μ(trojky, 0),
+X: trojky - priemer,
+S: transpose(X) matmul X ÷ m,
+celkový: Σ(S * eye(144)),
+Grid(2)(
+  Text("ťažisko x̄ ako obrázok"), priemer ⍴ [12, 12],
+  Text("celkový rozptyl"), celkový,
+),
+
+; ## Hlavné komponenty
+; Prvý hlavný komponent u₁ nájde mocninová metóda z 10.1. Druhý má mať najväčší rozptyl spomedzi smerov kolmých na u₁. Stačí z dát odstrániť, čo u₁ už vysvetlil: od každého obrázka odčítať jeho priemet na u₁. V tom, čo ostane, je najväčší rozptyl v smere u₂, a mocninová metóda ho nájde tak isto. A tak ďalej, komponent po komponente.
+
+; Prvých osem z dvanástich hlavných komponentov, ako obrázky. Každý je smer v priestore pixelov: pri pohybe po ňom žlté pixely jasnejú a tmavé tmavnú.
+krok: { C | { v | normalize(C matmul v) } },
+štart: normalize(randn([144])),
+ďalší: { stav, j |
+  C: stav_0,
+  v: (krok(C) ⍣ 60)(štart),
+  bez: eye(144) - (v ⊗(*) v), ; odčíta priemet na v
+  ($(bez matmul C matmul bez), $v, $Σ(v * (C matmul v))) ; $ drží hotový komponent, ďalší ho nepočíta znova
+},
+nájdené: drop(ListScan(unstack(0 ..< 12), ďalší, (S, 0, 0)), 1),
+U: stack(nájdené ' { s | s_1 }), ; [12, 144]: komponent je riadok
+λ: stack(nájdené ' { s | s_2 }),
+slice(U, [0], [8]) ⍴ [2, 4, 12, 12],
+
+; Vysvetlený rozptyl každého z dvanástich komponentov, λ delené celkovým rozptylom, a pod ním spolu za prvých k:
+na3: { v | round(v * 1000) ÷ 1000 },
+Grid(1)(
+  na3(λ ÷ celkový),
+  na3(scan(λ, +) ÷ celkový),
+),
+
+; Prvé tri komponenty vysvetlia vyše 80 % rozptylu, ďalšie pridávajú čoraz menej. Na zvyšných 132 smerov ostáva asi desatina: to je najmä šum, ktorý je v každom pixeli iný a nedá sa zhrnúť do niekoľkých smerov.
+
+; ## Čo komponenty znamenajú
+; Komponent je smer, takže sa po ňom dá z ťažiska prejsť: x̄ + z·u pre záporné a kladné z.
+
+; Riadok je komponent, prvý až tretí. V strede je ťažisko, vľavo a vpravo obrázky o dve smerodajné odchýlky, 2·√λ, ďalej po komponente.
+kroky: unsqueeze([-2, 0, 2], -1),
+prvé: slice(U, [0], [3]) * unsqueeze(√(slice(λ, [0], [3])), -1),
+priemer + (kroky * unsqueeze(prvé, 1)) ⍴ [3, 3, 12, 12],
+
+; Súradnice obrázka v nových osiach sú z = U·(x − x̄), jedno číslo na komponent. Dajú sa porovnať s tým, čo si o obrázkoch pamätá program.
+
+; Ako silno súvisí každá z prvých troch súradníc so skrytým sklonom a hrúbkou: korelácia bez znamienka.
+Z: X matmul transpose(U), ; [m, 12]
+tri: transpose(slice(Z, [0, 0], [-1, 3])), ; [3, m]
+korelácia: { a, b | abs(μ(a - μ(a) * (b - μ(b)))) ÷ (σ(a) * σ(b)) },
+súvis: { skryté | unstack(na3((korelácia ⍤ 1)(tri, skryté))) },
+Grid(4)(
+  Text(""), Text("z₁"), Text("z₂"), Text("z₃"),
+  Text("sklon"), súvis(sklon),
+  Text("hrúbka"), súvis(hrúbka),
+  Text("sklon²"), súvis(sklon^2),
+),
+
+; Prvé dva komponenty sú sklon a hrúbka, s koreláciami 0.97 a 0.99: PCA našla obe skryté čísla len z pixelov. Tretí nie je nič nové. Súvisí so štvorcom sklonu a opravuje prvý komponent: naklonená trojka má ťahy inde, nie jasnejšie, a taká zmena nie je priamka v priestore pixelov.
+
+; Každá trojka ako bod. Vľavo mapa z₁ a z₂, **oranžové** sú trojky s hrubším ťahom. Vpravo z₁ a z₃: oblúk.
+paleta: stack((blue, orange)),
+Grid(2)(
+  canvas(300, 260) . figure((mark(dots, paleta_(hrúbka > 0.85), 5, tri_0, tri_1),), "z₁", "z₂"),
+  canvas(300, 260) . figure((mark(dots, ink, 5, tri_0, tri_2),), "z₁", "z₃"),
+),
+
+; ## Rekonštrukcia
+; Z prvých k súradníc sa obrázok poskladá späť:
+; ```text
+; x̂ = x̄ + z₁·u₁ + z₂·u₂ + … + zₖ·uₖ
+; ```
+; Namiesto 144 čísel na obrázok stačí k, a k tomu raz pre všetky obrázky ťažisko a k komponentov.
+
+; Počet komponentov k, od 0 po 12, a ktorá trojka, od 0 po 149. Ťahaj oboje; vpravo je hodnota, ktorá sa použije. Pod nimi štvorec vzdialenosti rekonštrukcie od zvolenej trojky, jeho priemer cez všetky trojky, a koľko čísel treba na uloženie všetkých 150 trojok namiesto 21 600.
+koľko: $2,
+ktorá: $0,
+k: clamp(round(koľko), 0, 12),
+i: clamp(round(ktorá), 0, m - 1),
+zložená: { z | priemer + (z * (0 ..< 12 < k) matmul U) }, ; z prvých k súradníc
+Grid(3)(
+  Text("počet komponentov k"), Scrubber(koľko), k,
+  Text("trojka"), Scrubber(ktorá), i,
+  Text("chyba tejto trojky"), Σ((trojky_i - zložená(Z_i))^2), Text(""),
+  Text("rekonštrukčná chyba"), μ(Σ((trojky - zložená(Z))^2, -1)), Text(""),
+  Text("čísel na uloženie"), 150*k + (144 * (k + 1)), Text(""),
+),
+
+; Zvolená trojka, jej rekonštrukcia z k komponentov, a rozdiel:
+stack((trojky_i, zložená(Z_i), trojky_i - zložená(Z_i))) ⍴ [3, 12, 12],
+
+; Pri k = 0 je rekonštrukciou ťažisko, každá trojka dostane ten istý obrázok. Dva komponenty vrátia sklon a hrúbku; ďalšie doostrujú ťahy. Šum sa nevráti ani pri dvanástich, a to je dobre: v treťom obrázku potom ostáva takmer len šum.
+
+; Rekonštrukčná chyba pre každé k: **modré** body sú zmerané na trojkách, čiara je celkový rozptyl mínus λ₁ až λₖ. Žltý bod je zvolené k.
+počty: 0 ... 12,
+zmerané: počty ' { q | μ(Σ((X - (Z * (0 ..< 12 < q) matmul U))^2, -1)) },
+zvyšok: celkový - concat(([0], scan(λ, +))),
+canvas(481, 240) . figure((
+  mark(line, faint, 1.5, počty, zvyšok),
+  mark(dots, blue, 6, počty, zmerané),
+  mark(dots, yellow, 9, [k], [zvyšok_k]),
+), ("počet komponentov k", [0, 12]), ("rekonštrukčná chyba", [0, celkový * 1.1])),
+
+; Body ležia na čiare: rekonštrukčná chyba je presne rozptyl, ktorý vynechané komponenty nevysvetlili, súčet ich vlastných čísel. To isté platilo v 10.1, kde bola chyba λ₂. A žiadnych iných k smerov nedá chybu menšiu: hlavné komponenty sú najlepšia lineárna kompresia do k čísel.
+;
+; Slovo lineárna je obmedzenie. Trojky tu majú len dva skutočné stupne voľnosti, a predsa dva komponenty nestačia, lebo sklon obrázok nemení po priamke. Metódy, ktoré vedia sledovať aj zakrivené útvary, sú témou ďalšieho týždňa.
+;
+; Ďalej: [10.3 K-means](?example=ml-10-3) · [obsah](?example=ml)
