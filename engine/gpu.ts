@@ -491,14 +491,17 @@ export class GPU {
     for (const r of plan.lowered) if (r.op === "KERNEL" && !store.has(r.id)) store.set(r.id, this.#take(this.#bytes(r)));   // the roots' buffers outlive the call
     for (const u of plan.leaves) bufOf(u);
     const kernels = plan.waves.flat();
-    let enc = dev.createCommandEncoder(), dispatched = 0;
-    const flush = () => { dev.queue.submit([enc.finish()]); enc = dev.createCommandEncoder(); dispatched = 0; };
+    // an encoder is made when there is something to encode: Safari holds one left unfinished,
+    // and loses the device at about a thousand of them in one task
+    let enc: GPUCommandEncoder | null = null, dispatched = 0;
+    const encoding = () => (enc ??= dev.createCommandEncoder());
+    const flush = () => { if (enc) dev.queue.submit([enc.finish()]); enc = null; dispatched = 0; };
     const timed = this.profile && this.#timestamps && kernels.length ? { qs: dev.createQuerySet({ type: "timestamp", count: Math.min(4096, 2 * kernels.length) }), labels: [] as string[], kernels: [] as UOp[] } : null;
     for (const ks of plan.waves) {
       const tw = (j: number) => (timed ? { timestampWrites: { querySet: timed.qs, beginningOfPassWriteIndex: 2 * (timed.labels.length + j), endOfPassWriteIndex: 2 * (timed.labels.length + j) + 1 } } : undefined);
-      let p = enc.beginComputePass(tw(0));
+      let p = encoding().beginComputePass(tw(0));
       ks.forEach((u, j) => {
-        if (timed && j) { p.end(); p = enc.beginComputePass(tw(j)); }
+        if (timed && j) { p.end(); p = encoding().beginComputePass(tw(j)); }
         const a = u.arg as { wgsl: string; dispatch: number[] }, pipe = this.#pipes.get(a.wgsl)!.pipe;
         const entries: GPUBindGroupEntry[] = [...u.src, u].map((x, i) => ({ binding: i, resource: { buffer: bufOf(x) } }));
         p.setPipeline(pipe); p.setBindGroup(0, dev.createBindGroup({ layout: pipe.getBindGroupLayout(0), entries }));
@@ -515,13 +518,13 @@ export class GPU {
       const b = r.op === "KERNEL" ? store.get(r.id)! : null;
       if (b && !given.has(b)) { given.add(b); return b; }
       const own = this.#take(this.#bytes(r));
-      enc.copyBufferToBuffer(bufOf(r), 0, own, 0, this.#bytes(r));
+      encoding().copyBufferToBuffer(bufOf(r), 0, own, 0, this.#bytes(r));
       return own;
     });
     if (timed) {
       const n = timed.labels.length, resolve = dev.createBuffer({ size: 16 * n, usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC });
       const read = dev.createBuffer({ size: 16 * n, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
-      enc.resolveQuerySet(timed.qs, 0, 2 * n, resolve, 0); enc.copyBufferToBuffer(resolve, 0, read, 0, 16 * n);
+      encoding().resolveQuerySet(timed.qs, 0, 2 * n, resolve, 0); encoding().copyBufferToBuffer(resolve, 0, read, 0, 16 * n);
       const profile = this.profile!;
       this.#pending.push((async () => {
         await dev.queue.onSubmittedWorkDone(); await read.mapAsync(GPUMapMode.READ);
