@@ -1,0 +1,133 @@
+; # 12.2 Hodnota stratégie – koľko v priemere vynesie pevné pravidlo
+
+; Stratégia (policy) je funkcia π: S → A, pre každý stav akcia, ktorú v ňom agent zvolí. Jej hodnotová funkcia V^π(s) je stredná hodnota výnosu, keď agent začne v stave s a riadi sa π:
+; ```text
+; V^π(s) = E[ R(s₀) + γ·R(s₁) + γ²·R(s₂) + … | s₀ = s, π ]
+; ```
+; Zošit ju počíta dvakrát, ako 2.8 počítal strednú hodnotu: raz z rovníc a raz ako priemer z pokusov.
+
+; ## Stratégia
+; Svet je mriežka z 12.1 a γ je 0.99. Stratégia nižšie vedie k +1 najkratšou cestou: stredom mriežky, popri políčku −1.
+
+; Stratégia: šípka v políčku je akcia, ktorú tam agent zvolí. Čísla sú odmeny R(s).
+γ: 0.99,
+bunky: 0 ..< 12,
+riadok: floor(bunky ÷ 4),
+stĺpec: bunky % 4,
+stena: bunky = 5,
+koniec: (bunky = 3) + (bunky = 7),
+hrá: 1 - koniec - stena, ; stavy, v ktorých sa rozhoduje
+R: where(bunky = 3, 1, where(bunky = 7, -1, -0.02)) * (1 - stena),
+smery: [[-1, 0], [0, 1], [1, 0], [0, -1]], ; hore, vpravo, dole, vľavo: o koľko riadkov a stĺpcov
+oRiadok: riadok + unsqueeze(transpose(smery)_0, -1), ; [akcia, stav]
+oStĺpec: stĺpec + unsqueeze(transpose(smery)_1, -1),
+dáSa: oRiadok≥0 ∧ oRiadok≤2 ∧ oStĺpec≥0 ∧ oStĺpec≤3 ∧ (oRiadok*4 + oStĺpec ≠ 5),
+rovno: oneHot(where(dáSa, oRiadok*4 + oStĺpec, bunky), 12),
+P: 0.8*rovno + (0.1 * (roll(rovno, 1, 0) + roll(rovno, -1, 0))) * unsqueeze(hrá, -1), ; [akcia, stav, nový stav]
+stratégia: [1, 1, 1, 0, 0, 0, 0, 0, 1, 1, 0, 3], ; akcia pre každé políčko
+strana: 90, ; políčko na obrázku
+stredy: stack((stĺpec, riadok), 1) + 0.5 * strana,
+svet: { hodnoty, texty | ; obrázok mriežky: oranžová je kladná hodnota, modrá záporná, sivá stena
+  i: Σ(floor(pixels(canvas(4*strana, 3*strana)) ÷ strana) * [1, 4], -1), ; číslo políčka pod každým pixelom
+  tón: light(where(unsqueeze(hodnoty > 0, -1), orange, blue)) * unsqueeze(abs(hodnoty) ⌊ 1 * 0.85 + 0.03, -1),
+  popísané: tón_i
+    . paint(letters(texty, stredy - [14, 30], 12), solid(ink))
+    . paint(letters(unstack(bunky) ' String, stredy - (0.44 * strana), 10), solid(ink)),
+  where(unsqueeze(i = 5, -1), light(faint) * 0.5, popísané)
+    . draw(segments([[90, 0], [180, 0], [270, 0], [0, 90], [0, 180]], [[90, 270], [180, 270], [270, 270], [360, 90], [360, 180]]), 0.09, 2)
+},
+šípky: { akcie | ; krok z obrázka na obrázok: šípka v každom políčku, kde sa rozhoduje
+  d: mask(reverse(smery_akcie, 1), hrá) * strana, ; smer na obrázku: x je stĺpec, y riadok
+  kolmo: reverse(d, 1) * [1, -1],
+  hrot: mask(stredy, hrá) + [0, 10] + (d * 0.2),
+  draw(segments(concat((hrot - (d * 0.4), hrot, hrot)), concat((hrot, hrot - (d * 0.12) + (kolmo * 0.08), hrot - (d * 0.12) - (kolmo * 0.08)))), ink, 2)
+},
+na2: { x | round(x * 100) ÷ 100 },
+svet(R, unstack(R) ' String) . šípky(stratégia),
+
+; ## Bellmanove rovnice
+; Výnos zo stavu s je odmena R(s) a po nej, vynásobený γ, výnos zo stavu, do ktorého svet agenta presunie. Pre stredné hodnoty z toho vychádzajú Bellmanove rovnice:
+; ```text
+; V^π(s) = R(s) + γ · Σ P_sπ(s)(s′) · V^π(s′)
+; ```
+; Súčet ide cez nové stavy s′. Je to jedna lineárna rovnica na každý stav a neznáme sú hodnoty V^π(s): 11 rovníc o 11 neznámych. Maticovo (I − γ·P_π)·V = R, kde riadok s matice P_π je rozdelenie nového stavu pre s a akciu π(s). Sústavu vyrieši eliminácia z 2.2.
+
+; V^π zo sústavy rovníc: hodnota každého stavu, a šípky stratégie.
+vynuluj: { M, k |
+  riadok: M_k ÷ M_k_k,
+  stĺpec: transpose(M)_k - eye(#M)_k,
+  M - (stĺpec (⊗ *) riadok)
+},
+vyrieš: { M, b | transpose(fold(0 ..< (#M), vynuluj, concat((M, unsqueeze(b, -1)), 1)))_(#M) },
+prechody: { akcie | (P ⍴ [48, 12])_(akcie*12 + bunky) }, ; P_π: [stav, nový stav]
+hodnota: { akcie | vyrieš(eye(12) - (γ * prechody(akcie)), R) },
+V: $hodnota(stratégia), ; $ drží hodnotu spočítanú raz
+svet(V, unstack(na2(V)) ' String) . šípky(stratégia),
+
+; Hodnota stavu klesá so vzdialenosťou od +1 a s blízkosťou −1. Najmenšiu má stav 11: jeho cesta vedie cez stavy 10 a 6, a každý krok pri −1 je riziko.
+
+; Bellmanova rovnica v stave 8: jej ľavá a pravá strana.
+Grid(2)(
+  Text("V(8)"), round(V_8 * 10000) ÷ 10000,
+  Text("R(8) + γ · Σ P(s′) · V(s′)"), round(R_8 + (γ * Σ(prechody(stratégia)_8 * V)) * 10000) ÷ 10000,
+),
+
+; ## Priemer z prechádzok
+; Druhý spôsob rovnice nepotrebuje; stačí vedieť svet spustiť. Z každého stavu vyjde N prechádzok, v ktorých agent volí podľa π, a priemer ich výnosov je odhad V^π(s).
+
+; Počet prechádzok z každého stavu, od 10 po 1000. Ťahaj ho, alebo seed. Pod nimi typický rozdiel medzi odhadom a hodnotou z rovníc: odmocnina z priemeru štvorcov rozdielov.
+T: 60,
+najviac: 1000,
+štarty: [0, 1, 2, 4, 6, 8, 9, 10, 11],
+hrany: bunky (⊗ ≤) (0 ..< 11), ; riadok P krát hrany je jeho priebežný súčet
+krok: { s, u | $where(koniec_s, s, Σ(prechody(stratégia)_s matmul hrany < unsqueeze(u, -1), -1)) }, ; po konci hry sa stojí; $ drží hotový krok
+stavy: ${ $stack(ListScan(unstack(rand([T, najviac * 9])), krok, štarty ⧉ najviac)) }, ; [T+1, prechádzka]; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne seed
+ide: concat((fill([1, najviac * 9], 1), 1 - koniec_(slice(stavy, [0], [T])))), ; 1, kým hra trvá
+výnosy: ${ $(Σ(R_stavy * ide * unsqueeze(γ^(0 ... T), -1), 0) ⍴ [najviac, 9]) }, ; riadok: jedna prechádzka z každého štartu
+počet: $200,
+N: clamp(round(počet), 10, najviac),
+odhady: { n | μ(slice(výnosy, [0], [floor(najviac ÷ n) * n]) ⍴ [-1, n, 9], 1) }, ; priemery skupín po n prechádzkach: [skupina, štart]
+typický: { n | √μ((odhady(n) - V_štarty)^2) },
+Grid(3)(
+  Text("prechádzok z každého stavu N"), Scrubber(počet, 10), N,
+  Text("iné prechádzky: seed"), Scrubber(seed, 1), Text(""),
+  Text("typický rozdiel"), round(typický(N) * 1000) ÷ 1000, Text(""),
+),
+
+; Hodnota každého stavu z rovníc a z prvých N prechádzok:
+Grid(10)(
+  Text("stav"), unstack(štarty),
+  Text("z rovníc"), unstack(na2(V_štarty)),
+  Text("z prechádzok"), unstack(na2(odhady(N)_0)),
+  Text("rozdiel"), unstack(na2(odhady(N)_0 - V_štarty)),
+),
+
+; Typický rozdiel podľa počtu prechádzok N; žltý bod je N zvolené vyššie. Sivá priamka je smerodajná odchýlka výnosu jednej prechádzky delená √N. Obe osi sú logaritmické.
+počty: [10, 20, 50, 100, 200, 500, 1000],
+rozdiely: ${ $(počty ' typický) },
+odchýlka: typický(1),
+canvas(480, 240) . figure((
+  mark(line, faint, 1, počty, odchýlka ÷ √(počty)),
+  mark(line, blue, 2, počty, rozdiely),
+  mark(dots, blue, 5, počty, rozdiely),
+  mark(dots, yellow, 9, [N], [typický(N)]),
+), ("prechádzok z každého stavu N", log10), ("typický rozdiel", [0.005, 1], log10)),
+
+; Oba spôsoby počítajú to isté číslo. Rovnice ho dajú presne, ale potrebujú poznať P a vyriešiť sústavu takú veľkú, koľko je stavov. Prechádzkam stačí svet, ktorý sa dá spustiť, a ich chyba klesá len s odmocninou z ich počtu: na desaťkrát menšiu chybu treba stokrát viac prechádzok.
+
+; ## Iná akcia v jednom stave
+; Dve stratégie sa dajú porovnať: π je aspoň taká dobrá ako π′, keď má v každom stave aspoň takú hodnotu. Tu sa stratégia zmení v jedinom stave a všade inde ostane.
+
+; Stav, v ktorom sa akcia mení. Ťahaj ho. Pod ním hodnota toho stavu pre každú zo štyroch akcií v ňom.
+ktorý: $8,
+z: štarty_(argmin(abs(štarty - ktorý))),
+sInou: { akcia | hodnota(where(bunky = z, akcia, stratégia))_z },
+Grid(5)(
+  Text("stav"), Scrubber(ktorý), z, Text(""), Text(""),
+  Text("akcia v ňom"), Text("hore"), Text("vpravo"), Text("dole"), Text("vľavo"),
+  Text("hodnota stavu"), unstack(na2(unstack(0 ..< 4) ' sInou . stack)),
+),
+
+; Stratégia z obrázka nie je najlepšia možná. V stave 8 velí ísť vpravo a stav má hodnotu 0.59; s akciou hore, cestou popri stene, by mal 0.76. V stave 9 sa jednou zmenou nezlepší nič: vľavo je stav 8, a ten agenta pošle späť. Hodnota akcie teda závisí aj od toho, čo stratégia robí inde. Skúšať zmeny stav po stave by šlo, ale 12.3 nájde hodnoty najlepšej stratégie priamo.
+;
+; Ďalej: [12.3 Value iteration](?example=ml-12-3) · [obsah](?example=ml)

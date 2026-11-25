@@ -66,6 +66,11 @@ import ml113 from "./11-3-kernel-pca.fl" with { type: "text" }
 import ml114 from "./11-4-sne-podobnosti.fl" with { type: "text" }
 import ml115 from "./11-5-t-sne.fl" with { type: "text" }
 import ml116 from "./11-6-citanie-mapy-t-sne.fl" with { type: "text" }
+import ml121 from "./12-1-markovovsky-rozhodovaci-proces.fl" with { type: "text" }
+import ml122 from "./12-2-hodnota-strategie.fl" with { type: "text" }
+import ml123 from "./12-3-value-iteration.fl" with { type: "text" }
+import ml124 from "./12-4-spojite-stavy.fl" with { type: "text" }
+import ml125 from "./12-5-fitted-value-iteration.fl" with { type: "text" }
 import kreslenie from "./x-kreslenie.fl" with { type: "text" }
 
 // a gallery example opens with a line break, as a template literal does
@@ -136,5 +141,10 @@ export const COURSE = {
   "ml-11-4": example(ml114),
   "ml-11-5": example(ml115),
   "ml-11-6": example(ml116),
+  "ml-12-1": example(ml121),
+  "ml-12-2": example(ml122),
+  "ml-12-3": example(ml123),
+  "ml-12-4": example(ml124),
+  "ml-12-5": example(ml125),
   "ml-kreslenie": example(kreslenie),
 }

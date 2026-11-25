@@ -1,0 +1,129 @@
+; # 12.1 Markovovský rozhodovací proces – svet, v ktorom sa rozhoduje krok za krokom
+
+; Pri učení s učiteľom mal každý príklad správnu odpoveď. Pri učení odmenou a trestom (posilňované učenie, reinforcement learning) ju nemá kto dať: agent koná, svet sa mení a občas príde odmena alebo trest. Robot, ktorý sa učí chodiť, sa nedozvie, ako mal v ktorej chvíli pohnúť nohou; dozvie sa len, že spadol. Taká úloha sa zapisuje ako Markovovský rozhodovací proces (MDP), pätica (S, A, {P_sa}, γ, R): stavy, akcie, prechodové pravdepodobnosti, diskontný faktor a odmena. Zošity tohto týždňa idú podľa poznámok k CS229 (A. Ng, časť o učení odmenou a trestom) a držia sa ich značenia.
+
+; ## Stavy, akcie, odmeny
+; Svet je mriežka 3 × 4 z prednášok k tým poznámkam. Stav s je políčko, na ktorom agent stojí. Políčko 5 je stena a vstúpiť sa naň nedá, takže stavov je 11. Akcie sú štyri: hore, vpravo, dole, vľavo. Odmena R(s) patrí stavu: v políčku 3 je +1, v políčku 7 je −1, a týmito dvoma sa hra končí. Každé iné políčko dáva −0.02, malý trest za to, že hra ešte trvá.
+
+; Mriežka a v nej odmeny R(s). Malé číslo v rohu je číslo stavu; agent začína v stave 8.
+bunky: 0 ..< 12,
+riadok: floor(bunky ÷ 4),
+stĺpec: bunky % 4,
+stena: bunky = 5,
+koniec: (bunky = 3) + (bunky = 7),
+R: where(bunky = 3, 1, where(bunky = 7, -1, -0.02)) * (1 - stena),
+strana: 90, ; políčko na obrázku
+stredy: stack((stĺpec, riadok), 1) + 0.5 * strana,
+čísla: unstack(bunky) ' String,
+svet: { hodnoty, texty | ; obrázok mriežky: oranžová je kladná hodnota, modrá záporná, sivá stena
+  i: Σ(floor(pixels(canvas(4*strana, 3*strana)) ÷ strana) * [1, 4], -1), ; číslo políčka pod každým pixelom
+  tón: light(where(unsqueeze(hodnoty > 0, -1), orange, blue)) * unsqueeze(abs(hodnoty) ⌊ 1 * 0.85 + 0.03, -1),
+  popísané: tón_i
+    . paint(letters(texty, stredy - [14, 8], 12), solid(ink))
+    . paint(letters(čísla, stredy - (0.44 * strana), 10), solid(ink)),
+  where(unsqueeze(i = 5, -1), light(faint) * 0.5, popísané)
+    . draw(segments([[90, 0], [180, 0], [270, 0], [0, 90], [0, 180]], [[90, 270], [180, 270], [270, 270], [360, 90], [360, 180]]), 0.09, 2)
+},
+svet(R, unstack(R) ' String),
+
+; ## Prechodové pravdepodobnosti
+; Agent si akciu vyberie, ale svet ho nemusí poslúchnuť. S pravdepodobnosťou 0.8 sa pohne smerom, ktorý zvolil, a po 0.1 pripadá na každý z dvoch smerov kolmých naň. Krok do steny alebo von z mriežky ho nechá stáť. P_sa je rozdelenie nového stavu po tom, čo agent v stave s zvolil akciu a. Pre každú dvojicu (s, a) je jedno a všetky spolu sú pole s tvarom [akcia, stav, nový stav].
+
+; Stav a akcia. Ťahaj oboje; vpravo je hodnota, ktorá sa použije.
+smery: [[-1, 0], [0, 1], [1, 0], [0, -1]], ; hore, vpravo, dole, vľavo: o koľko riadkov a stĺpcov
+mená: ("hore", "vpravo", "dole", "vľavo"),
+oRiadok: riadok + unsqueeze(transpose(smery)_0, -1), ; [akcia, stav]
+oStĺpec: stĺpec + unsqueeze(transpose(smery)_1, -1),
+dáSa: oRiadok≥0 ∧ oRiadok≤2 ∧ oStĺpec≥0 ∧ oStĺpec≤3 ∧ (oRiadok*4 + oStĺpec ≠ 5),
+kam: where(dáSa, oRiadok*4 + oStĺpec, bunky), ; kde skončí krok daným smerom
+rovno: oneHot(kam, 12),
+bokom: roll(rovno, 1, 0) + roll(rovno, -1, 0), ; dva kolmé smery
+P: 0.8*rovno + (0.1*bokom) * unsqueeze(1 - koniec - stena, -1), ; z konca hry a zo steny nevedie nič
+stav: $8,
+akcia: $0,
+s: clamp(round(stav), 0, 11),
+a: clamp(round(akcia), 0, 3),
+Grid(4)(
+  Text("stav s"), Scrubber(stav), s, Text(""),
+  Text("akcia a"), Scrubber(akcia), a, Text(mená_a),
+  Text("tvar celého P"), unstack(shape(P)),
+),
+
+; P_sa pre zvolený stav a akciu: kde a s akou pravdepodobnosťou sa agent ocitne.
+svet(P_a_s, unstack(round(P_a_s * 100) ÷ 100) ' String),
+
+; Zo stavu 8 smerom hore vedie 0.8 do stavu 4. Krok bokom vpravo vedie do stavu 9; krok bokom vľavo naráža na okraj, takže 0.1 ostáva v stave 8. V stave 4 je vľavo okraj a vpravo stena, takže akcia hore tam s pravdepodobnosťou 0.2 nepohne ničím.
+;
+; Proces je Markovovský, lebo P_sa nezávisí od toho, ako sa agent do stavu s dostal: terajší stav hovorí o budúcnosti všetko, čo sa o nej vedieť dá.
+
+; ## Prechádzka
+; Jeden beh sveta je postupnosť s₀, a₀, s₁, a₁, s₂, …: agent v stave s₀ zvolí a₀, svet vylosuje s₁ z rozdelenia P pre túto dvojicu, a tak ďalej až po koniec hry. Agent tu ešte nič nevie a akcie volí náhodne, každú s pravdepodobnosťou 1÷4.
+
+; Tisíc náhodných prechádzok zo stavu 8, každá najviac 100 krokov. Seed vylosuje iné.
+T: 100,
+N: 1000,
+hrany: bunky (⊗ ≤) (0 ..< 11), ; riadok P krát hrany je jeho priebežný súčet
+krok: { s, ťah | ; ťah: akcie a náhodné čísla všetkých prechádzok, [2, N]
+  nový: Σ((P ⍴ [48, 12])_(ťah_0 * 12 + s) matmul hrany < unsqueeze(ťah_1, -1), -1),
+  $where(koniec_s, s, nový) ; po konci hry sa stojí; $ drží hotový krok
+},
+akcie: floor(rand([T, N]) * 4),
+stavy: ${ $stack(ListScan(unstack(stack((akcie, rand([T, N])), 1)), krok, fill([N], 8))) }, ; [T+1, N]; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne seed
+ide: concat((fill([1, N], 1), 1 - koniec_(slice(stavy, [0], [T])))), ; 1, kým hra trvá
+odmeny: R_stavy * ide,
+prvá: transpose(stavy)_0,
+dĺžka: Σ(transpose(ide)_0) - 1,
+Grid(2)(
+  Text("iné prechádzky: seed"), Scrubber(seed, 1),
+  Text("krokov prechádzky číslo 0"), dĺžka,
+  Text("prechádzok, ktoré za 100 krokov neskončili"), N - Σ(koniec_(stavy_T)),
+),
+
+; Prvých osem krokov prechádzky číslo 0: kde agent stál, čo zvolil a akú odmenu za ten stav dostal.
+Grid(9)(
+  Text("krok t"), unstack(0 ..< 8),
+  Text("stav"), unstack(slice(prvá, [0], [8])),
+  Text("akcia"), unstack(0 ..< 8) ' { t | Text(cond(guard(koniec_(prvá_t), { "koniec" }), { mená_(transpose(akcie)_0_t) })) },
+  Text("odmena"), unstack(slice(transpose(odmeny)_0, [0], [8])),
+),
+
+; Cesta prechádzky 0 po mriežke, od žltého bodu. Body sú v políčku trochu posunuté, aby bolo vidieť aj návraty.
+body: stredy_(slice(prvá, [0], [dĺžka + 1])) + (stack((cos(0 ... dĺžka * 2.4), sin(0 ... dĺžka * 2.4)), 1) * 16),
+svet(R, unstack(R) ' { r | "" })
+  . draw(line(body), ink, 1.5)
+  . draw(dots(body), ink, 5)
+  . draw(dots(slice(body, [0], [1])), yellow, 11),
+
+; ## Výnos
+; Ako prechádzka dopadla, hovorí jedno číslo, jej výnos: súčet odmien, v ktorom sa každá ďalšia odmena násobí diskontným faktorom γ < 1 ešte raz.
+; ```text
+; R(s₀) + γ·R(s₁) + γ²·R(s₂) + …
+; ```
+; Odmena, ktorá príde skôr, tak váži viac, a súčet je konečný, aj keby hra trvala donekonečna. Agent chce, aby bola čo najväčšia stredná hodnota (2.8) tohto súčtu.
+
+; Diskontný faktor γ, od 0.5 po 1. Ťahaj ho. Pod ním výnos prechádzky 0 a priemer cez všetkých tisíc.
+diskont: $0.99,
+γ: clamp(diskont, 0.5, 1),
+výnosy: Σ(odmeny * unsqueeze(γ^(0 ... T), -1), 0),
+kdeSkončili: stavy_T,
+na3: { x | round(x * 1000) ÷ 1000 },
+Grid(3)(
+  Text("γ"), Scrubber(diskont, 0.01), γ,
+  Text("prechádzka 0: súčet odmien bez γ"), na3(Σ(transpose(odmeny)_0)), Text(""),
+  Text("prechádzka 0: výnos"), na3(výnosy_0), Text(""),
+  Text("priemerný výnos"), na3(μ(výnosy)), Text(""),
+  Text("skončilo v +1"), Σ(kdeSkončili = 3), Text("z 1000"),
+  Text("skončilo v −1"), Σ(kdeSkončili = 7), Text("z 1000"),
+),
+
+; Výnosy všetkých tisíc prechádzok, zoradené od najmenšieho po najväčší:
+canvas(480, 240) . figure((
+  mark(line, blue, 2, 0 ..< N, sort(výnosy)),
+  mark(line, faint, 1, [0, N], [0, 0]),
+), ("prechádzka v poradí podľa výnosu", [0, N]), ("výnos", [-2.2, 1])),
+
+; Krivka má dva schody: prechádzky, ktoré skončili v −1, a tie, ktoré došli do +1. Sklon schodu robí dĺžka cesty, lebo každý krok navyše stojí 0.02 a konečnú odmenu diskontuje. Náhodný agent končí v −1 častejšie než v +1 a jeho priemerný výnos je záporný.
+;
+; Lepšie sa dá rozhodovať podľa toho, kde agent stojí. Pravidlo, ktoré každému stavu priradí akciu, je stratégia, a koľko taká stratégia v priemere vynesie, počíta 12.2.
+;
+; Ďalej: [12.2 Hodnota stratégie](?example=ml-12-2) · [obsah](?example=ml)

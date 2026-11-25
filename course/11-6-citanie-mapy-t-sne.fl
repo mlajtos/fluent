@@ -114,4 +114,4 @@ Grid(4)(
 ;
 ; Mapa t-SNE je teda nástroj na pozeranie, nie na meranie. Ukáže, či dáta tvoria skupiny a ktoré body k sebe patria; kernel PCA a PCA dávajú súradnice, s ktorými sa dá ďalej počítať a do ktorých sa dá premietnuť nový bod.
 ;
-; Koniec. [Obsah](?example=ml)
+; Ďalej: [12.1 Markovovský rozhodovací proces](?example=ml-12-1) · [obsah](?example=ml)

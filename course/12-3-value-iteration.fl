@@ -1,0 +1,127 @@
+; # 12.3 Value iteration – hodnoty najlepšej stratégie opakovaním jedného kroku
+
+; Najlepšia hodnota, akú stav môže mať, je V\*(s): najväčšie V^π(s) cez všetky stratégie π. Aj pre ňu platia Bellmanove rovnice, len na mieste akcie π(s) je v nich tá najlepšia:
+; ```text
+; V*(s) = R(s) + max_a γ · Σ P_sa(s′) · V*(s′)
+; ```
+; Pre to maximum už rovnice nie sú lineárne a eliminácia z 12.2 ich nevyrieši. Value iteration ich rieši opakovaním: začne od V = 0 a pravú stranu rovnice dosadzuje za nové V, kým sa V neprestane meniť.
+
+; ## Svet
+; Mriežka z 12.1. Tri čísla, ktoré ju určujú, sa tu dajú meniť: diskontný faktor γ, šum, čiže pravdepodobnosť, že agent pôjde bokom namiesto zvoleným smerom, a odmena za políčko, ktorým sa hra nekončí.
+
+; Diskontný faktor, šum a odmena za políčko. Ťahaj ich; všetko nižšie sa prepočíta. Vpravo je hodnota, ktorá sa použije.
+diskont: $0.99,
+bokom: $0.2,
+zaPolíčko: $(-0.02),
+γ: clamp(diskont, 0, 1),
+šum: clamp(bokom, 0, 0.6),
+bunky: 0 ..< 12,
+riadok: floor(bunky ÷ 4),
+stĺpec: bunky % 4,
+stena: bunky = 5,
+koniec: (bunky = 3) + (bunky = 7),
+hrá: 1 - koniec - stena, ; stavy, v ktorých sa rozhoduje
+R: where(bunky = 3, 1, where(bunky = 7, -1, clamp(zaPolíčko, -2, 0))) * (1 - stena),
+smery: [[-1, 0], [0, 1], [1, 0], [0, -1]], ; hore, vpravo, dole, vľavo: o koľko riadkov a stĺpcov
+oRiadok: riadok + unsqueeze(transpose(smery)_0, -1), ; [akcia, stav]
+oStĺpec: stĺpec + unsqueeze(transpose(smery)_1, -1),
+dáSa: oRiadok≥0 ∧ oRiadok≤2 ∧ oStĺpec≥0 ∧ oStĺpec≤3 ∧ (oRiadok*4 + oStĺpec ≠ 5),
+rovno: oneHot(where(dáSa, oRiadok*4 + oStĺpec, bunky), 12),
+P: rovno * (1 - šum) + (roll(rovno, 1, 0) + roll(rovno, -1, 0) * (šum ÷ 2)) * unsqueeze(hrá, -1), ; [akcia, stav, nový stav]
+Grid(3)(
+  Text("diskontný faktor γ"), Scrubber(diskont, 0.01), γ,
+  Text("šum: pravdepodobnosť kroku bokom"), Scrubber(bokom, 0.01), šum,
+  Text("odmena za políčko"), Scrubber(zaPolíčko, 0.01), R_8,
+),
+
+; ## Jeden krok
+; Krok dostane doterajší odhad V a pre každý stav spočíta pravú stranu Bellmanovej rovnice. Súčin P · V je pre každú akciu a každý stav stredná hodnota V v novom stave; maximum cez akcie z nich vyberie tú najlepšiu. V jednom kole sa takto prepíšu všetky stavy naraz.
+
+; V po 1, 2, 5 a 50 kolách, od V = 0. Oranžová je kladná hodnota, modrá záporná.
+záloha: { V | R + (γ * max(P matmul V, 0)) },
+kolá: ${ $stack(ListScan(unstack(0 ..< 50), { V, i | $záloha(V) }, R * 0)) }, ; [51, 12]: V po každom kole; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne svet
+popis: { V | unstack(round(V * 100) ÷ 100) ' String },
+stredy: { a | stack((stĺpec, riadok), 1) + 0.5 * a },
+svet: { hodnoty, texty, a | ; obrázok mriežky s políčkom so stranou a: farba podľa hodnoty, sivá stena
+  i: Σ(floor(pixels(canvas(4*a, 3*a)) ÷ a) * [1, 4], -1), ; číslo políčka pod každým pixelom
+  tón: light(where(unsqueeze(hodnoty > 0, -1), orange, blue)) * unsqueeze(abs(hodnoty) ⌊ 1 * 0.85 + 0.03, -1),
+  where(unsqueeze(i = 5, -1), light(faint) * 0.5, tón_i . paint(letters(texty, stredy(a) - [14, a÷3], 12), solid(ink)))
+    . draw(segments([[1, 0], [2, 0], [3, 0], [0, 1], [0, 2]] * a, [[1, 3], [2, 3], [3, 3], [4, 1], [4, 2]] * a), 0.09, 2)
+},
+Grid(4)(
+  Text("po 1 kole"), Text("po 2 kolách"), Text("po 5 kolách"), Text("po 50 kolách"),
+  svet(kolá_1, popis(kolá_1), 42), svet(kolá_2, popis(kolá_2), 42), svet(kolá_5, popis(kolá_5), 42), svet(kolá_50, popis(kolá_50), 42),
+),
+
+; Po prvom kole je V samotná odmena. Každé ďalšie kolo posunie správu o +1 o políčko ďalej: stav sa o svojej hodnote dozvie od suseda, ktorý ju už má. Po piatich kolách má kladnú hodnotu každý stav okrem ľavého dolného rohu, odkiaľ je k +1 najďalej. Ďalšie kolá hodnoty už len spresňujú.
+
+; ## Stratégia z hodnôt
+; Kto má V, má aj stratégiu: v každom stave zvolí akciu, pri ktorej je stredná hodnota V v novom stave najväčšia. Pre V\* je to najlepšia stratégia π\*.
+; ```text
+; π*(s) = argmax_a Σ P_sa(s′) · V*(s′)
+; ```
+
+; Počet kôl, od 0 po 50. Ťahaj ho. Pod ním, o koľko najviac sa V v tom kole zmenilo.
+koľko: $50,
+k: clamp(round(koľko), 0, 50),
+zmeny: max(abs(slice(kolá, [1]) - slice(kolá, [0], [50])), 1), ; [50]: najväčšia zmena v každom kole
+Grid(3)(
+  Text("počet kôl"), Scrubber(koľko), k,
+  Text("najväčšia zmena V v poslednom z nich"), zmeny_(k - 1 ⌈ 0), Text(""),
+),
+
+; V po zvolenom počte kôl a stratégia, ktorá z neho vychádza. Malé číslo v rohu je číslo stavu.
+najlepšia: { V | argmax(P matmul V, 0) }, ; akcia pre každý stav
+strana: 90,
+očísluj: paint(letters(unstack(bunky) ' String, stredy(strana) - (0.44 * strana), 10), solid(ink)),
+šípky: { akcie | ; krok z obrázka na obrázok: šípka v každom políčku, kde sa rozhoduje
+  d: mask(reverse(smery_akcie, 1), hrá) * strana, ; smer na obrázku: x je stĺpec, y riadok
+  kolmo: reverse(d, 1) * [1, -1],
+  hrot: mask(stredy(strana), hrá) + [0, 10] + (d * 0.2),
+  draw(segments(concat((hrot - (d * 0.4), hrot, hrot)), concat((hrot, hrot - (d * 0.12) + (kolmo * 0.08), hrot - (d * 0.12) - (kolmo * 0.08)))), ink, 2)
+},
+svet(kolá_k, popis(kolá_k), strana) . očísluj . šípky(najlepšia(kolá_k)),
+
+; Najväčšia zmena V v každom kole. Žltý bod je zvolený počet kôl; os zmeny je logaritmická.
+canvas(480, 220) . figure((
+  mark(line, blue, 2, 1 ... 50, zmeny ⌈ 1e-8),
+  mark(dots, yellow, 9, [k ⌈ 1], [zmeny_(k - 1 ⌈ 0) ⌈ 1e-8]),
+), ("kolo", [1, 50]), ("najväčšia zmena V", [1e-8, 1], log10)),
+
+; Po prvých kolách klesá zmena v každom ďalšom približne na polovicu, takže na logaritmickej osi je to priamka. Po 32 kolách je nulová a obrázok ju kreslí na spodnom okraji: čísla majú sedem platných cifier a V sa už nemá o čo zmeniť. Stratégia je hotová oveľa skôr než hodnoty, lebo jej záleží len na tom, ktorá akcia je najlepšia, nie o koľko.
+
+; Kolo, v ktorom sa stratégia zmenila naposledy, a počet stavov, v ktorých sa stratégia po 5 kolách líši od konečnej:
+stratégie: (najlepšia ⍤ 1)(kolá), ; [51, 12]
+iná: Σ(stratégie ≠ stratégie_50 * hrá, 1), ; [51]: v koľkých stavoch sa líši od poslednej
+Grid(2)(
+  Text("posledná zmena stratégie: kolo"), Σ(iná > 0),
+  Text("stavov s inou akciou po 5 kolách"), iná_5,
+),
+
+; ## Čo stratégia hovorí
+; Čísla v tomto odseku platia pre svet, s ktorým zošit začína: γ = 0.99, šum 0.2, odmena −0.02. Najlepšia stratégia tam zo stavov 9 a 10 ide vľavo, dlhšou cestou okolo steny: kratšia cesta stredom vedie popri −1 a šum by agenta občas strčil do trestu. Po piatich kolách ešte šípky v stavoch 9 a 10 viedli stredom; že cesta okolo je o málo lepšia, sa ukázalo až v jedenástom. Stav 8 má hodnotu 0.78; stratégia z 12.2 mu dávala 0.59.
+;
+; Ťahaj tri čísla sveta zo začiatku zošita a pozeraj šípky. Bez šumu vedie zo stavov 9 a 10 cesta stredom a riziko nie je žiadne. Keď políčko stojí viac, napríklad −0.4, agent sa ponáhľa a ide stredom aj napriek šumu. Pri odmene −2 je každý ďalší krok horší než trest: stavy 6 a 11 mieria rovno do −1 a dolný riadok ide za nimi. A pri γ = 0.5 klesne hodnota stavu 8 z 0.78 na −0.02: odmena vzdialená päť krokov sa doň takmer nepremietne.
+
+; ## Policy iteration
+; Poznámky opisujú aj druhý algoritmus. Policy iteration začne od ľubovoľnej stratégie a strieda dva kroky: spočíta V^π sústavou rovníc z 12.2 a potom v každom stave zvolí akciu, ktorá je podľa tohto V^π najlepšia. Je to oprava z konca 12.2, urobená vo všetkých stavoch naraz.
+
+; Policy iteration od stratégie „všade hore“: v koľkých stavoch sa stratégia po každom kole líši od tej z value iteration.
+vynuluj: { M, j |
+  riadok: M_j ÷ M_j_j,
+  stĺpec: transpose(M)_j - eye(#M)_j,
+  M - (stĺpec (⊗ *) riadok)
+},
+vyrieš: { M, b | transpose(fold(0 ..< (#M), vynuluj, concat((M, unsqueeze(b, -1)), 1)))_(#M) },
+hodnota: { akcie | vyrieš(eye(12) - (γ * (P ⍴ [48, 12])_(akcie*12 + bunky)), R) }, ; V^π ako v 12.2
+zlepšenia: ${ $stack(ListScan(unstack(0 ..< 5), { akcie, i | $najlepšia(hodnota(akcie)) }, bunky * 0)) }, ; [6, 12]
+Grid(7)(
+  Text("kolo"), unstack(0 ... 5),
+  Text("stavov s inou akciou"), unstack(Σ(zlepšenia ≠ stratégie_50 * hrá, 1)),
+),
+
+; Tu stačili štyri kolá. Policy iteration ich potrebuje málo, ale v každom rieši sústavu takú veľkú, koľko je stavov. Kolo value iteration je lacné a treba ich viac. Pre malé svety sú dobré oba; pre veľké sa častejšie berie value iteration.
+;
+; Oba algoritmy potrebujú tabuľku s jedným číslom pre každý stav. Čo robiť, keď stav nie je políčko, ale poloha a rýchlosť, ukáže 12.4.
+;
+; Ďalej: [12.4 Spojité stavy](?example=ml-12-4) · [obsah](?example=ml)

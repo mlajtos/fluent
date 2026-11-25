@@ -1,0 +1,157 @@
+; # 12.5 Fitted value iteration – hodnotová funkcia ako regresia
+
+; Tabuľka z 12.4 držala hodnotu každej bunky zvlášť. Druhá možnosť je hodnotovú funkciu aproximovať: zvoliť črty φ(s) stavu a hľadať V v tvare
+; ```text
+; V(s) = θᵀ·φ(s)
+; ```
+; To je hypotéza lineárna v parametroch z 2.7, len sa ňou neodhaduje cena bytu, ale hodnota stavu. Fitted value iteration (poznámky CS229) ju učí tak, že strieda krok value iteration na vzorke stavov s lineárnou regresiou.
+
+; ## Vozík, vzorka stavov a črty
+; Svet je vozík z 12.4: stav s = (x, v), sily −1, 0, +1, simulátor s krokom Δ = 0.1, odmena R(s) = −x² a γ = 0.9. Črty sú všetky členy do druhého stupňa: φ(s) = (1, x, v, x², x·v, v²). Šesť parametrov θ namiesto tabuľky.
+;
+; Krok value iteration sa nedá urobiť vo všetkých stavoch, lebo ich je nekonečne veľa. Urobí sa v m náhodne vybraných.
+
+; Počet stavov vo vzorke m, od 10 po 500, a seed. Ťahaj ich. Pod nimi vzorka: každý bod je jeden stav, poloha a rýchlosť.
+Δ: 0.1,
+γ: 0.9,
+sily: [-1, 0, 1],
+krok: { s, a | ; simulátor: stav [.., 2] a sila dajú nový stav
+  p: moveaxis(s, -1, 0),
+  v: p_1 + (a * Δ),
+  stack((p_0 + (v * Δ), v), -1)
+},
+R: { s | -(moveaxis(s, -1, 0)_0^2) },
+črty: { s | ; φ(s): [.., 6]
+  p: moveaxis(s, -1, 0),
+  stack((p_0 * 0 + 1, p_0, p_1, p_0^2, p_0 * p_1, p_1^2), -1)
+},
+počet: $200,
+m: clamp(round(počet), 10, 500),
+stavy: rand([m, 2]) * 2 - 1,
+Grid(1)(
+  Grid(3)(
+    Text("stavov vo vzorke m"), Scrubber(počet, 10), m,
+    Text("iná vzorka: seed"), Scrubber(seed, 1), Text(""),
+  ),
+  canvas(480, 300) . figure((mark(dots, ink, 4, transpose(stavy)_0, transpose(stavy)_1),), ("poloha x", [-1, 1]), ("rýchlosť v", [-1, 1])),
+),
+
+; ## Jedno kolo
+; Kolo má dve časti. Najprv sa pre každý stav vzorky spočíta cieľ: pravá strana Bellmanovej rovnice s doterajším V. Kam akcia vedie, povie simulátor; keďže je deterministický, stačí jeden nový stav na akciu, pri simulátore so šumom by sa priemerovalo cez niekoľko.
+; ```text
+; y⁽ⁱ⁾ = R(s⁽ⁱ⁾) + γ · max_a V(s′),   kde s′ je stav po akcii a zo stavu s⁽ⁱ⁾
+; ```
+; Potom sa V týmto cieľom prispôsobí: θ je riešenie najmenších štvorcov pre dvojice (φ(s⁽ⁱ⁾), y⁽ⁱ⁾), normálne rovnice z 2.2. Začína sa od θ = 0 a kolá sa opakujú.
+
+; Parametre θ po 1, 2, 5, 20 a 60 kolách:
+vynuluj: { M, j |
+  riadok: M_j ÷ M_j_j,
+  stĺpec: transpose(M)_j - eye(#M)_j,
+  M - (stĺpec (⊗ *) riadok)
+},
+vyrieš: { M, b | transpose(fold(0 ..< (#M), vynuluj, concat((M, unsqueeze(b, -1)), 1)))_(#M) },
+uč: { stavy | ; šesťdesiat kôl na vzorke stavov: θ po každom z nich, [61, 6]
+  X: črty(stavy), ; [m, 6]: riadok sú črty jedného stavu, ako matica X v 2.2
+  poKroku: črty(krok(stavy, sily ⍴ [3, 1])), ; [sila, m, 6]: črty stavu po každej akcii
+  kolo: { θ, i |
+    ciele: R(stavy) + (γ * max(poKroku matmul θ, 0)),
+    $vyrieš(transpose(X) matmul X, transpose(X) matmul ciele) ; $ drží hotové kolo
+  },
+  stack(ListScan(unstack(0 ..< 60), kolo, fill([6], 0)))
+},
+priebeh: ${ $uč(stavy) }, ; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne vzorka
+na2: { x | round(x * 100) ÷ 100 },
+Grid(7)(
+  Text("po kolách"), Text("1"), Text("x"), Text("v"), Text("x²"), Text("x·v"), Text("v²"),
+  ListConcat(unstack([1, 2, 5, 20, 60]) ' { q | (q, unstack(na2(priebeh_q))) }),
+),
+
+; Po prvom kole je V presne odmena, −x²: ciele boli R(s) a tú črty vedia vyjadriť bez chyby. V ďalších kolách pribúda člen x·v so záporným znamienkom. Hovorí to isté, čo sa tabuľka v 12.4 naučila bunku po bunke: zlé je byť vľavo a ísť vľavo, alebo vpravo a ísť vpravo. Členy x a v ostávajú blízko nuly, lebo svet je súmerný.
+
+; ## Naučená funkcia
+; Stratégia sa z V dostane ako v 12.3, len namiesto súčtu cez nové stavy sa pýta simulátora: v stave s sa zvolí sila, po ktorej má nový stav najväčšie V.
+
+; Počet kôl, od 0 po 60. Ťahaj ho. Pod ním výnos jazdy, ktorú riadi V po toľkých kolách; v poslednom riadku je výnos vozíka, ktorý tlačí vždy k cieľu.
+štart: [-0.8, 0],
+T: 120,
+jazda: { stratégia | stack(ListScan(unstack(0 ..< T), { s, t | $krok(s, stratégia(s)) }, štart)) }, ; [T+1, 2]; $ drží hotový krok
+výnos: { cesta | Σ(R(cesta) * γ^(0 ... T)) },
+podľa: { θ | { s | ; stratégia z V: sila, po ktorej má nový stav najväčšiu hodnotu
+  q: črty(krok(s, sily)) matmul θ, ; hodnota nového stavu po každej z troch síl
+  Σ(sily * (q = max(q)))
+} },
+kCieľu: $jazda({ s | -sign(s_0) }),
+koľko: $60,
+kôl: clamp(round(koľko), 0, 60),
+θ: priebeh_kôl,
+cesta: ${ $jazda(podľa(θ)) },
+Grid(3)(
+  Text("počet kôl"), Scrubber(koľko), kôl,
+  Text("výnos jazdy podľa V"), na2(výnos(cesta)), Text(""),
+  Text("výnos, keď tlačí vždy k cieľu"), na2(výnos(kCieľu)), Text(""),
+),
+
+; V po zvolenom počte kôl nad rovinou stavov: žltá je najväčšia hodnota, fialová najmenšia. Body sú vzorka, čiara je jazda podľa V, od žltého bodu.
+pole: { f | ([], [], { obrázok, miesto, späť, medzi | ; značka pre figure: farba pixelu medzi osami je hodnota f v tom mieste, od 0 po 1
+  q: pixels(obrázok),
+  where(unsqueeze(medzi(q), -1), viridis(f(späť(q))), obrázok)
+}) },
+rohy: črty([[-1, -1], [-1, 1], [1, -1], [1, 1], [0, 0]]) matmul θ, ; V v rohoch štvorca a v strede
+canvas(480, 400) . figure((
+  pole({ s | črty(s) matmul θ - min(rohy) ÷ (max(rohy) - min(rohy) ⌈ 1e-6) }),
+  mark(dots, ink * 0.6, 2, transpose(stavy)_0, transpose(stavy)_1),
+  mark(line, ink, 1.5, clamp(transpose(cesta)_0, -1, 1), clamp(transpose(cesta)_1, -1, 1)),
+  mark(dots, yellow, 9, [štart_0], [štart_1]),
+), ("poloha x", [-1, 1]), ("rýchlosť v", [-1, 1])),
+
+; Poloha vozíka v čase: **modrá** podľa V, **sivá**, keď tlačí vždy k cieľu.
+čas: 0 ... T * Δ,
+canvas(480, 220) . figure((
+  mark(line, faint, 1, [0, T * Δ], [0, 0]),
+  mark(line, faint, 1.5, čas, transpose(kCieľu)_0),
+  mark(line, blue, 2, čas, clamp(transpose(cesta)_0, -1.3, 1.3)),
+), ("čas", [0, T * Δ]), ("poloha x", [-1.3, 1.3])),
+
+; Naučená V je hladká, bez schodov, a jej šesť čísel vozík k cieľu dovedie a zastaví ho tam. Výnos −3.33 je lepší než −4.06 vozíka, ktorý tlačí vždy k cieľu, a o niečo horší než −3.14 tabuľky z 12.4 so 441 bunkami.
+
+; ## Koľko kôl
+; Kolá sa opakujú, kým sa θ neprestane meniť.
+
+; Najväčšia zmena θ v každom kole; os zmeny je logaritmická.
+zmeny: max(abs(slice(priebeh, [1]) - slice(priebeh, [0], [60])), 1),
+canvas(480, 220) . figure((
+  mark(line, blue, 2, 1 ... 60, zmeny),
+  mark(dots, yellow, 9, [kôl ⌈ 1], [zmeny_(kôl - 1 ⌈ 0)]),
+), ("kolo", [1, 60]), ("najväčšia zmena θ", log10)),
+
+; Zmena je v každom kole asi o desatinu menšia: klesá podielom γ = 0.9.
+
+; Výnos jazdy, ktorú riadi V po 1, 2, 5, 20 a 60 kolách:
+vybrané: [1, 2, 5, 20, 60],
+poKolách: ${ $(vybrané ' { q | výnos(jazda(podľa(priebeh_q))) }) },
+Grid(6)(
+  Text("po kolách"), unstack(vybrané),
+  Text("výnos jazdy"), unstack(na2(poKolách)),
+),
+
+; Parametre sa ustaľujú, no výnos jazdy s kolami nerastie stále: po piatich kolách je −3.17, po šesťdesiatich −3.33. Kolá nevedú V k najlepšej jazde, ale k tomu, aby na vzorke čo najlepšie sedela s Bellmanovou rovnicou, a pri V, ktorá je len približná, to nie je to isté. Po prvom kole je V samotná odmena, o rýchlosti nevie nič a vozík sa okolo cieľa kýva.
+
+; ## Koľko stavov
+; Vzorka mala 200 stavov. Stačilo by menej?
+
+; Štyri veľkosti vzorky: výnos jazdy po 60 kolách a ako ďaleko od cieľa vozík na konci je.
+veľkosti: [10, 30, 100, 300],
+skúšky: ${ $stack(unstack(veľkosti) ' { m | c: jazda(podľa(uč(rand([m, 2]) * 2 - 1)_60)), stack((výnos(c), abs(c_T_0))) }) }, ; [4, 2]
+Grid(5)(
+  Text("stavov vo vzorke m"), unstack(veľkosti),
+  Text("výnos jazdy"), unstack(na2(transpose(skúšky)_0)),
+  Text("vzdialenosť od cieľa na konci"), unstack(na2(transpose(skúšky)_1)),
+),
+
+; Šesť parametrov sa dá naučiť už z niekoľkých desiatok stavov a ďalšie stavy veľa nepridajú. V tom je rozdiel oproti tabuľke: počet parametrov určujú črty, nie počet buniek, a s rozmerom stavu nerastie tak rýchlo.
+;
+; Platí sa inde. Črty treba zvoliť tak, aby sa nimi V\* dala vyjadriť aspoň približne. Kvadratická funkcia ju tu nevystihne celkom, a preto jazda za jemnou tabuľkou zaostáva, nech je vzorka akokoľvek veľká: je to výchylka z 3.1. A podľa poznámok sa fitted value iteration nemusí ustáliť vždy, hoci v praxi sa zväčša ustáli.
+;
+; Tým sa týždeň končí. V mriežke stačilo jedno číslo na stav; tu šesť čísel opisuje hodnotu všetkých stavov naraz. V oboch svetoch sme pritom model poznali: P v mriežke, simulátor pri vozíku. Keď ho nepoznáme, treba ho najprv odhadnúť z pozorovaných prechodov, tak ako sa v 12.4 odhadli prechody medzi bunkami.
+;
+; Koniec. [Obsah](?example=ml)

@@ -119,3 +119,13 @@
 ; | [11.4 SNE: podobnosti](?example=ml-11-4) | kto je komu susedom |
 ; | [11.5 t-SNE](?example=ml-11-5) | mapa, v ktorej ostanú susedia susedmi |
 ; | [11.6 Čítanie mapy t-SNE](?example=ml-11-6) | čo mapa hovorí a čo nie |
+
+; ## Týždeň 12: učenie odmenou a trestom
+;
+; | Zošit | Čo ukazuje |
+; |---|---|
+; | [12.1 Markovovský rozhodovací proces](?example=ml-12-1) | svet, v ktorom sa rozhoduje krok za krokom |
+; | [12.2 Hodnota stratégie](?example=ml-12-2) | koľko v priemere vynesie pevné pravidlo |
+; | [12.3 Value iteration](?example=ml-12-3) | hodnoty najlepšej stratégie opakovaním jedného kroku |
+; | [12.4 Spojité stavy](?example=ml-12-4) | keď sa stavy nedajú vypísať do tabuľky |
+; | [12.5 Fitted value iteration](?example=ml-12-5) | hodnotová funkcia ako regresia |
