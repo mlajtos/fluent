@@ -107,9 +107,9 @@ dno: 0.0003,
 osM: round(10 ^ linspace([1, 5], 161)), ; m od 10 po 100 000
 strop: 10000,
 čiara: { d, farba | ; odhad len tam, kde je medzi dnom a stropom obrázka
-  ln: lnOdhad(osM, osM * 0 + d, ε),
-  vidno: (ln > log(dno)) * (ln < log(strop)),
-  mark(line, farba, 2, mask(osM, vidno), exp(mask(ln, vidno)))
+  lnB: lnOdhad(osM, osM * 0 + d, ε),
+  vidno: (lnB > log(dno)) * (lnB < log(strop)),
+  mark(line, farba, 2, mask(osM, vidno), exp(mask(lnB, vidno)))
 },
 počty: [20, 40, 80, 160, 320],
 zmerané: ${ $stack(unstack(počty) ' { t | μ(chyby(krajné(zD([2000, t])))_2 > ε) }) }, ; [5]
