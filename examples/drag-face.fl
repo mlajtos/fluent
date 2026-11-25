@@ -1,4 +1,4 @@
-; # 🙂 A face between faces – drag the mouth's corner; the face blends three
+; # 🙂 A face between faces – drag the mouth's corner; three faces blend into one
 
 ; A face is three numbers: how much it smiles, how high its brows are raised, how far its eyes and mouth are open. Three faces are given – happy, sad and surprised – and each puts the corner of the mouth somewhere else. `blend` mixes the three by how near the pointer is to those three places.
 
