@@ -32,6 +32,12 @@ import ml52 from "./5-2-najvacsi-odstup.fl" with { type: "text" }
 import ml53 from "./5-3-podporne-vektory.fl" with { type: "text" }
 import ml54 from "./5-4-logisticka-regresia-a-najvacsi-odstup.fl" with { type: "text" }
 import ml55 from "./5-5-konvolucia.fl" with { type: "text" }
+import ml61 from "./6-1-lagrangeove-multiplikatory.fl" with { type: "text" }
+import ml62 from "./6-2-dualita.fl" with { type: "text" }
+import ml63 from "./6-3-dualna-uloha-svm.fl" with { type: "text" }
+import ml64 from "./6-4-kernelovy-trik.fl" with { type: "text" }
+import ml65 from "./6-5-jadra.fl" with { type: "text" }
+import ml66 from "./6-6-makky-odstup.fl" with { type: "text" }
 import kreslenie from "./x-kreslenie.fl" with { type: "text" }
 
 // a gallery example opens with a line break, as a template literal does
@@ -68,5 +74,11 @@ export const COURSE = {
   "ml-5-3": example(ml53),
   "ml-5-4": example(ml54),
   "ml-5-5": example(ml55),
+  "ml-6-1": example(ml61),
+  "ml-6-2": example(ml62),
+  "ml-6-3": example(ml63),
+  "ml-6-4": example(ml64),
+  "ml-6-5": example(ml65),
+  "ml-6-6": example(ml66),
   "ml-kreslenie": example(kreslenie),
 }

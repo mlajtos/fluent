@@ -1,0 +1,146 @@
+; # 6.1 Lagrangeove multiplikátory – minimum s podmienkou a cena tej podmienky
+
+; Hranica s najväčším odstupom je riešenie úlohy s podmienkami (5.2): minimalizuj ½·‖w‖², aby mal každý príklad funkčný odstup aspoň 1. V 5.2 sme ju vyriešili vymenovaním kandidátov. Tento týždeň ju vyriešime tak, ako sa rieši naozaj, a prvý krok je nástroj na úlohy s podmienkami: Lagrangeove multiplikátory. Tento zošit ich ukáže na úlohe s dvoma neznámymi a jednou podmienkou.
+
+; ## Úloha
+; ```text
+; minimalizuj  f(x)
+; aby          g(x) ≤ 0
+; ```
+; Funkcie f a g sú konvexné. Tu je x = (x₁, x₂) bod roviny. Cieľ f(x) = (x₁ − 2)² + (x₂ − 1.5)² je štvorec vzdialenosti od bodu c = (2, 1.5). Podmienka má g(x) = x₁² + x₂² − 1, takže prípustné sú len body kruhu s polomerom 1 okolo nuly. Hľadáme bod kruhu, ktorý je k c najbližšie. Bude na okraji kruhu, na kružnici g(x) = 0: z každého bodu vnútri sa dá k c ešte priblížiť.
+
+; Bod x na kružnici, daný uhlom φ. Ťahaj ho.
+c: [2, 1.5],
+f: { x | Σ((x - c)^2, -1) },
+g: { x | Σ(x^2, -1) - 1 },
+naKružnici: { φ | stack((cos(φ * π ÷ 180), sin(φ * π ÷ 180)), -1) },
+medzi: { u, v | acos(clamp(Σ(u * v) ÷ (norm(u) * norm(v)), -1, 1)) * 180 ÷ π }, ; uhol medzi dvoma vektormi, v stupňoch
+uhol: $80,
+x: naKružnici(uhol),
+Grid(2)(
+  Text("uhol φ, v stupňoch"), Scrubber(uhol, 0.1),
+  Text("f(x)"), f(x),
+  Text("uhol medzi šípkami −∇f a ∇g, v stupňoch"), medzi((∇f)(x) * -1, (∇g)(x)),
+),
+
+; **Biela** kružnica je okraj kruhu, g(x) = 0; sivé sú vrstevnice f okolo bodu c. Zo zvoleného bodu vedú dve šípky: **modrá** mieri tam, kam f najrýchlejšie klesá, −∇f, a **oranžová** tam, kam g najrýchlejšie rastie, ∇g. Obe sú nakreslené v štvrtinovej dĺžke.
+šípka: { od, vektor, farba | mark(segments, farba, 2.5, [od_0], [od_1], [od_0 + vektor_0], [od_1 + vektor_1]) },
+osX1: ("x₁", [-1.5, 3]),
+osX2: ("x₂", [-1.5, 2.5]),
+hladiny: [0.25, 1, 2.25, 4, 6.25, 9, 12.25],
+canvas(436, 370) . figure((
+  contour(f, hladiny, faint, 1),
+  contour(g, 0, ink, 2),
+  šípka(x, (∇f)(x) * -0.25, blue),
+  šípka(x, (∇g)(x) * 0.25, orange),
+  mark(dots, faint, 6, [c_0], [c_1]),
+  mark(dots, yellow, 9, [x_0], [x_1]),
+), osX1, osX2),
+
+; Oranžová šípka je kolmá na kružnicu a mieri von z kruhu. Kým modrá mieri inam, má zložku pozdĺž kružnice, a posunom po kružnici tým smerom f klesne. Zastaviť sa dá až tam, kde aj modrá mieri rovno von: uhol medzi šípkami je nula a vrstevnica f sa kružnice len dotýka.
+
+; ## Multiplikátor
+
+; Najlepší bod kružnice, hľadaný po stotine stupňa, a oba gradienty v ňom:
+uhly: (0 ..< 36000) ÷ 100,
+najlepší: naKružnici(uhly_argmin(f(naKružnici(uhly)))),
+na4: { v | round(v * 10000) ÷ 10000 }, ; na štyri desatinné miesta
+Grid(3)(
+  Text(""), Text("x₁"), Text("x₂"),
+  Text("najlepší bod x*"), unstack(na4(najlepší)),
+  Text("∇f v ňom"), unstack(na4((∇f)(najlepší))),
+  Text("∇g v ňom"), unstack(na4((∇g)(najlepší))),
+  Text("podiel −∇f ÷ ∇g"), unstack(na4((∇f)(najlepší) * -1 ÷ (∇g)(najlepší))),
+),
+
+; Obe zložky dajú ten istý podiel: v najlepšom bode je ∇f(x\*) = −λ · ∇g(x\*) pre jedno číslo λ, tu 1.5. Číslo λ sa volá Lagrangeov multiplikátor podmienky. Tú istú rovnosť dostaneme, keď f a g spojíme do jednej funkcie, Lagrangeovej,
+; ```text
+; ℓ(λ, x) = f(x) + λ · g(x)
+; ```
+; a hľadáme, kde má nulový gradient podľa x: tam je ∇f(x) + λ · ∇g(x) = 0. Lagrangeova funkcia nemá podmienku. Namiesto zákazu má cenu: každá jednotka, o ktorú je g(x) nad nulou, stojí λ, a každá jednotka pod nulou sa o λ odmení.
+
+; Cena λ, od 0 po 4. Ťahaj ju; tabuľka ukazuje, kde má ℓ(λ, x) minimum cez všetky x roviny, bez podmienky.
+ℓ: { λ | { x | f(x) + (λ * g(x)) } },
+minimá: { λ | ; minimum ℓ(λ, ·) pre každé λ zo zoznamu, gradientovou metódou z 2.4: [#λ, 2]
+  spolu: { x | Σ(f(x) + (λ * g(x))) },
+  fold(0 ..< 60, { x, i | x - (0.1 * (∇spolu)(x)) }, fill([#λ, 2], 0))
+},
+λ: $0.5,
+cena: clamp(λ, 0, 4),
+dno: ${ $minimá([cena])_0 }, ; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne λ
+Grid(2)(
+  Text("cena λ"), Scrubber(λ, 0.01),
+  Text("použitá cena"), cena,
+  Text("minimum ℓ je v bode: x₁"), na4(dno_0),
+  Text("x₂"), na4(dno_1),
+  Text("g v tom bode"), na4(g(dno)),
+  Text("f v tom bode"), na4(f(dno)),
+),
+
+; Sivé sú teraz vrstevnice ℓ(λ, x) a žltý bod je jej minimum. **Modrá** čiara sú minimá pre všetky ceny od 0 po 4.
+cesta: ${ $minimá((0 ... 40) ÷ 10) },
+canvas(436, 370) . figure((
+  contour({ x | ℓ(cena)(x) - ℓ(cena)(dno) }, hladiny, faint, 1),
+  contour(g, 0, ink, 2),
+  mark(line, blue, 1.5, transpose(cesta)_0, transpose(cesta)_1),
+  mark(dots, faint, 6, [c_0], [c_1]),
+  mark(dots, yellow, 9, [dno_0], [dno_1]),
+), osX1, osX2),
+
+; Pri cene 0 je minimum v bode c: porušiť podmienku nič nestojí a g je tam kladné. S rastúcou cenou sa minimum sťahuje ku kruhu. Pri λ = 1.5 leží presne na kružnici, v najlepšom bode x\* z tabuľky vyššie. Pri vyššej cene je už vnútri kruhu a f je väčšie, než musí byť. Správna cena je tá, pri ktorej minimum ℓ podmienku práve splní.
+
+; ## Čo multiplikátor meria
+; Povoľme podmienku o kúsok: g(x) ≤ ε namiesto g(x) ≤ 0. Kruh má potom polomer √(1 + ε) a najbližší bod k c je o trochu bližšie.
+
+; Najmenšie f na povolenom kruhu, jeho zmena oproti ε = 0, a číslo −λ · ε s λ = 1.5:
+povolené: { ε | min(f(naKružnici(uhly) * √(1 + ε))) },
+riadok: { ε | (ε, na4(povolené(ε)), na4(povolené(ε) - povolené(0)), -1.5 * ε) },
+Grid(4)(
+  Text("ε"), Text("najmenšie f"), Text("zmena"), Text("−λ · ε"),
+  riadok(-0.1),
+  riadok(0.01),
+  riadok(0.1),
+  riadok(0.5),
+),
+
+; Zmena je približne −λ · ε, tým presnejšie, čím je ε menšie. Multiplikátor je teda cena podmienky v jednotkách cieľa: o koľko by sa najmenšie f zlepšilo, keby podmienka povolila o jednotku.
+
+; ## Podmienka, ktorá netlačí
+; Bod c teraz posúvame po polpriamke z nuly: leží v smere (0.8, 0.6) vo vzdialenosti d. Doteraz bolo d = 2.5.
+
+; Vzdialenosť d bodu c od nuly, od 0 po 3. Ťahaj ju cez 1, okraj kruhu.
+vzdialenosť: $2.5,
+d: clamp(vzdialenosť, 0, 3),
+stred: [0.8, 0.6] * d,
+fd: { x | Σ((x - stred)^2, -1) },
+kandidáti: concat((naKružnici(uhly), unsqueeze(stred, 0))), ; body kružnice a bod c
+riešenie: kandidáti_argmin(where(g(kandidáti) < 1e-5, fd(kandidáti), 1e30)),
+multiplikátor: Σ((∇fd)(riešenie) * (∇g)(riešenie)) * -1 ÷ (Σ((∇g)(riešenie)^2) ⌈ 1e-9), ; λ, pre ktoré je ∇f + λ·∇g najbližšie k nule
+Grid(2)(
+  Text("vzdialenosť d"), Scrubber(vzdialenosť, 0.01),
+  Text("použitá vzdialenosť"), d,
+  Text("najlepší bod: x₁"), na4(riešenie_0),
+  Text("x₂"), na4(riešenie_1),
+  Text("g v ňom"), na4(g(riešenie)),
+  Text("multiplikátor λ"), na4(multiplikátor),
+  Text("súčin λ · g"), na4(multiplikátor * g(riešenie)),
+),
+
+; Kruh, vrstevnice f okolo posunutého bodu c a žltý najlepší bod:
+canvas(436, 370) . figure((
+  contour(fd, hladiny, faint, 1),
+  contour(g, 0, ink, 2),
+  mark(dots, faint, 6, [stred_0], [stred_1]),
+  mark(dots, yellow, 9, [riešenie_0], [riešenie_1]),
+), osX1, osX2),
+
+; Kým je c mimo kruhu, leží najlepší bod na kružnici: g je v ňom nula a λ je kladné, tým väčšie, čím ďalej je c. Keď c vojde do kruhu, je najlepším bodom c samo: podmienka je splnená s rezervou, netlačí, a jej cena je λ = 0. V oboch prípadoch je súčin λ · g(x\*) nulový. Volá sa to podmienka komplementarity. Spolu s tým, čo ukázali predošlé časti, tvorí podmienky Karusha, Kuhna a Tuckera, KKT:
+; ```text
+; ∇f(x) + λ · ∇g(x) = 0      gradient Lagrangeovej funkcie je nulový
+; g(x) ≤ 0                   x je prípustné
+; λ ≥ 0                      cena nie je záporná
+; λ · g(x) = 0               komplementarita
+; ```
+; Pre konvexné f a g, kde g je aspoň v jednom bode záporné, platia práve v riešení úlohy. Keď je podmienok viac, g₁ až gₘ, má každá svoj multiplikátor a ℓ(λ, x) = f(x) + Σ λᵢ · gᵢ(x). V SVM dá jednu podmienku každý študent. Kladný multiplikátor budú mať len tí, ktorých podmienka platí s rovnosťou: podporné vektory z 5.3.
+;
+; Ďalej: [6.2 Dualita](?example=ml-6-2) · [obsah](?example=ml)

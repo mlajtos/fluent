@@ -1,0 +1,138 @@
+; # 6.3 Duálna úloha SVM – multiplikátor pre každého študenta
+
+; Úloha z 5.2 – minimalizuj ½·‖w‖², aby yᵢ · (w·xᵢ + b) ≥ 1 pre každý príklad – je konvexná: kvadratický cieľ, lineárne podmienky. Platí pre ňu silná dualita (6.2), takže ju možno vyriešiť cez duálnu úlohu. Jej neznáme sú multiplikátory, jeden na každý príklad. Pri SVM sa značia αᵢ; s dĺžkou kroku z 2.4 majú spoločné len písmeno.
+
+; ## Z primárnej úlohy duálna
+; Podmienky zapíšeme ako v 6.1, gᵢ(w, b) = 1 − yᵢ · (w·xᵢ + b) ≤ 0, a každá dostane multiplikátor αᵢ ≥ 0:
+; ```text
+; ℓ(α, w, b) = ½·‖w‖² + Σᵢ αᵢ · (1 − yᵢ · (w·xᵢ + b))
+; ```
+; Duálna funkcia L(α) je minimum ℓ cez w a b, a tu sa dá nájsť vzorcom. Gradient ℓ podľa w je w − Σᵢ αᵢ·yᵢ·xᵢ, takže minimum je vo
+; ```text
+; w = Σᵢ αᵢ · yᵢ · xᵢ
+; ```
+; Derivácia podľa b je −Σᵢ αᵢ·yᵢ. Keby nebola nulová, dala by sa ℓ posúvaním b znižovať bez konca; duálna úloha preto pripúšťa len α, pre ktoré Σᵢ αᵢ·yᵢ = 0. Po dosadení w ostane úloha, v ktorej w ani b nie sú:
+; ```text
+; maximalizuj  L(α) = Σᵢ αᵢ − ½ · Σᵢ Σⱼ αᵢ·αⱼ·yᵢ·yⱼ·(xᵢ·xⱼ)
+; aby          αᵢ ≥ 0 pre každý príklad
+;              Σᵢ αᵢ·yᵢ = 0
+; ```
+; Aj to je kvadratický program. Neznámych má toľko, koľko je príkladov, a dáta v ňom vystupujú len v skalárnych súčinoch xᵢ·xⱼ.
+
+; Dáta z 5.1 tak, ako ich vidí duálna úloha: matica 30 × 30, v riadku i a stĺpci j je xᵢ·xⱼ. Študenti 0 až 14 skúšku neurobili, y = −1; študenti 15 až 29 ju urobili, y = +1.
+hlúčik: { stred | clamp(randn([15, 2]), -2, 2) * [0.5, 0.4] + stred }, ; šum orezaný na ±2: triedy sa dajú rozdeliť pri každom seede
+body: concat((hlúčik([1.4, 1.6]), hlúčik([3.4, 3.4]))),
+y: concat((fill([15], -1), fill([15], 1))),
+K: body matmul transpose(body),
+K,
+
+; ## Riešenie po dvojiciach
+; Gradientová metóda z 2.4 tu priamo nejde: po každom kroku musí ostať αᵢ ≥ 0 aj Σᵢ αᵢ·yᵢ = 0, a zmena jediného αᵢ tú rovnosť poruší. Najmenší možný krok mení dve α naraz. Výpočet začne v α = 0 a opakuje: vyberie dvojicu príkladov, ktorá podmienky KKT z 6.1 porušuje najviac, a jej dve α posunie tak, aby L narástla čo najviac a obe podmienky duálnej úlohy ostali splnené. Tak pracuje aj SMO, algoritmus, ktorým sa SVM učia v praxi.
+;
+; Z každého α vyjde hranica: w zo vzorca vyššie a b zo stredu medzi triedami, ako v 5.1.
+
+; Koľko krokov, od 1 po 50. Ťahaj ich.
+L: { α | Σ(α) - (Σ(α * y * (K matmul (α * y))) ÷ 2) },
+F: { α | y - (K matmul (α * y)) }, ; pre každý príklad: posun b, pri ktorom by ležal presne na okraji pásu
+hore: { α | where((y > 0) + (α > 0) > 0, F(α), -1e30) }, ; príklady, ktorých αᵢ·yᵢ smie rásť: žiadajú b aspoň také
+dole: { α | where((y < 0) + (α > 0) > 0, F(α), 1e30) }, ; príklady, ktorých αᵢ·yᵢ smie klesať: žiadajú b najviac také
+krok: { α, i |
+  d: ((0 ..< 30) = argmax(hore(α))) - ((0 ..< 30) = argmin(dole(α))), ; dvojica, ktorá sa o b nezhodne najviac
+  t: max(hore(α)) - min(dole(α)) ÷ (Σ(d * (K matmul d)) ⌈ 1e-9), ; vrchol L na priamke, po ktorej sa dvojica hýbe
+  α + (y * d * (t ⌊ min(where(y * d < 0, α, 1e30)) ⌈ 0)) ; najďalej po αᵢ = 0
+},
+cesta: ${ $stack(ListScan(unstack(0 ..< 50), krok, fill([30], 0))) }, ; [51, 30]; ${ $… } drží hodnotu spočítanú raz
+váhy: { α | α * y matmul body }, ; w = Σ αᵢ·yᵢ·xᵢ
+posun: { α | max(hore(α)) + min(dole(α)) ÷ 2 },
+funkčný: { α | y * (body matmul váhy(α) + posun(α)) },
+kroky: $50,
+k: clamp(round(kroky), 1, 50),
+poKroku: cesta_k,
+na4: { v | round(v * 10000) ÷ 10000 }, ; na štyri desatinné miesta
+Grid(2)(
+  Text("krokov"), Scrubber(kroky),
+  Text("použitý počet krokov"), k,
+  Text("duálna funkcia L(α)"), na4(L(poKroku)),
+  Text("cieľ primárnej úlohy ½·‖w‖²"), na4(Σ(váhy(poKroku)^2) ÷ 2),
+  Text("najmenší funkčný odstup"), na4(min(funkčný(poKroku))),
+  Text("kladných αᵢ"), Σ(poKroku > 1e-6),
+  Text("Σ αᵢ·yᵢ"), na4(Σ(poKroku * y)),
+  Text("w₁"), na4(váhy(poKroku)_0),
+  Text("w₂"), na4(váhy(poKroku)_1),
+  Text("b"), na4(posun(poKroku)),
+),
+
+; Multiplikátory αᵢ po zvolenom kroku, stĺpec pre každého študenta: vľavo 15 s y = −1, vpravo 15 s y = +1.
+poKroku,
+
+; **Biela** je hranica zo zvoleného kroku, sivé čiary okraje jej pásu. Žltý krúžok majú študenti s kladným αᵢ.
+farby: stack((blue, orange))_(y + 1 ÷ 2),
+x1: transpose(body)_0,
+x2: transpose(body)_1,
+príprava: ("príprava, 10 h", [0, 5]),
+cvičenia: ("cvičenia, 10 bodov", [0, 5]),
+skóre: { α | { x | Σ(x * váhy(α), -1) + posun(α) } }, ; w·x + b pre každý riadok x
+canvas(426, 400) . figure((
+  contour(skóre(poKroku), [-1, 1], faint, 1),
+  contour(skóre(poKroku), 0, ink, 2),
+  mark(dots, yellow, 13, mask(x1, poKroku > 1e-6), mask(x2, poKroku > 1e-6)),
+  mark(dots, farby, 6, x1, x2),
+), príprava, cvičenia),
+
+; Prvý krok vyberie po jednom študentovi z každej triedy a hranicu postaví do stredu medzi nich. Ďalšie kroky ju otáčajú a L(α) s každým z nich rastie. Číslo ½·‖w‖² zatiaľ nič nezaručuje: kým najmenší funkčný odstup nie je 1, w a b podmienky primárnej úlohy nespĺňajú. Po 40 krokoch sa už nič nemení. L(α) a ½·‖w‖² sú rovnaké, 0.823, a najmenší funkčný odstup je 1: w a b spĺňajú všetky podmienky primárnej úlohy a hodnota ich cieľa sa rovná hodnote duálnej funkcie. Podľa slabej duality z 6.2 preto lepšie w neexistuje.
+
+; ## Riešenie
+
+; Hranica z duálnej úlohy a hranica, ktorú sme v 5.2 našli vymenovaním kandidátov:
+α: cesta_50,
+w: váhy(α),
+b: posun(α),
+Grid(3)(
+  Text(""), Text("z duálnej úlohy"), Text("v 5.2"),
+  Text("w₁"), na4(w_0), 0.6078,
+  Text("w₂"), na4(w_1), 1.1298,
+  Text("b"), na4(b), -4.4126,
+  Text("cieľ ½·‖w‖²"), na4(Σ(w^2) ÷ 2), 0.823,
+  Text("odstup 1 ÷ ‖w‖"), na4(1 ÷ norm(w)), 0.7795,
+),
+
+; Je to tá istá hranica. Vymenovanie kandidátov v 5.2 prešlo 4285 hraníc; tu stačilo 40 krokov, a postup ostane rovnaký, aj keď bude atribútov sto.
+
+; ## Podporné vektory
+; Podmienka komplementarity z 6.1 hovorí o každom príklade: αᵢ · gᵢ = 0. Buď má príklad funkčný odstup presne 1 a leží na okraji pásu, alebo je jeho αᵢ nulové.
+
+; Šesť študentov najbližších k hranici: ich αᵢ, funkčný odstup a súčin αᵢ · (1 − funkčný odstup).
+odstupy: funkčný(α),
+blízki: argsort(odstupy),
+riadok: { i | j: blízki_i, (j, y_j, na4(α_j), na4(odstupy_j), na4(α_j * (1 - odstupy_j))) },
+Grid(5)(
+  Text("študent"), Text("trieda y"), Text("αᵢ"), Text("funkčný odstup"), Text("αᵢ · gᵢ"),
+  riadok(0),
+  riadok(1),
+  riadok(2),
+  riadok(3),
+  riadok(4),
+  riadok(5),
+),
+
+; Kladné α majú traja študenti, tí s funkčným odstupom 1: sú to podporné vektory z 5.3, tie isté tri body so žltým krúžkom. Ostatných 27 má α = 0 a vo w = Σᵢ αᵢ·yᵢ·xᵢ nevystupuje vôbec. Preto sa hranica v 5.3 nepohla, keď sme ich vynechali.
+
+; ## Klasifikátor bez w
+; Keď do w·x + b dosadíme w = Σᵢ αᵢ·yᵢ·xᵢ, rozhoduje klasifikátor o novom študentovi x podľa znamienka
+; ```text
+; Σᵢ αᵢ · yᵢ · (xᵢ·x) + b
+; ```
+; Sčítať stačí cez podporné vektory, a nový študent sa v ňom stretne s dátami zase len v skalárnych súčinoch.
+
+; Nový študent s prípravou 2.5 a cvičeniami 3, oboma spôsobmi:
+nový: [2.5, 3],
+podporné: mask(0 ..< 30, α > 1e-6),
+Grid(2)(
+  Text("podporných vektorov"), #podporné,
+  Text("w·x + b"), na4(Σ(w * nový) + b),
+  Text("Σ αᵢ·yᵢ·(xᵢ·x) + b cez podporné vektory"), na4(Σ((α * y)_podporné * (body_podporné matmul nový)) + b),
+),
+
+; Duálna úloha teda dáta ani nového študenta nepotrebuje poznať inak než cez skalárne súčiny. 6.4 to využije: skalárny súčin vymení za inú funkciu a ten istý výpočet oddelí triedy, ktoré priamka nerozdelí.
+;
+; Ďalej: [6.4 Kernelový trik](?example=ml-6-4) · [obsah](?example=ml)

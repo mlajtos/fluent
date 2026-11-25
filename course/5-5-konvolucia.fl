@@ -125,4 +125,4 @@ Grid(2)(
 
 ; Gradientová metóda našla hľadač zvislých hrán sama, len z toho, čo má z obrázka vyjsť. V sieti na obrázky nikto nepovie ani to: filtre prvej vrstvy sa učia z chyby na konci siete, a hľadače hrán medzi nimi vznikajú aj tak, ako na slajde s filtrami siete naučenej na fotografiách.
 ;
-; Koniec. [Obsah](?example=ml)
+; Ďalej: [6.1 Lagrangeove multiplikátory](?example=ml-6-1) · [obsah](?example=ml)

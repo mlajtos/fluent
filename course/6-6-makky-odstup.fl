@@ -1,0 +1,106 @@
+; # 6.6 Mäkký odstup – keď sa triedy rozdeliť nedajú
+
+; Úloha z 5.2 žiada, aby každý príklad ležal na správnej strane hranice a mimo jej pásu. Keď sa triedy prekrývajú, také w a b neexistujú a úloha nemá riešenie. Gaussovské jadro by triedy rozdelilo aj tak, ale za cenu preučenia (6.4). Mäkký odstup, po anglicky soft margin, ide inou cestou: podmienky dovolí porušiť, a každé porušenie niečo stojí.
+
+; ## Dáta, ktoré sa prekrývajú
+
+; 30 študentov ako v 5.1, len hlúčiky sú bližšie pri sebe. **Oranžoví** skúšku urobili, y = +1, **modrí** nie, y = −1.
+hlúčik: { stred | clamp(randn([15, 2]), -2, 2) * [0.5, 0.4] + stred },
+body: concat((hlúčik([2.1, 2.2]), hlúčik([2.7, 2.8]))),
+y: concat((fill([15], -1), fill([15], 1))),
+farby: stack((blue, orange))_(y + 1 ÷ 2),
+x1: transpose(body)_0,
+x2: transpose(body)_1,
+príprava: ("príprava, 10 h", [0, 5]),
+cvičenia: ("cvičenia, 10 bodov", [0, 5]),
+canvas(426, 400) . figure((mark(dots, farby, 6, x1, x2),), príprava, cvičenia),
+
+; Hlúčiky sa prekrývajú: nech priamka leží hocikde, niekoho zaradí zle. Hranica, ktorá sa mýli už na trénovacích dátach, je nekonzistentný diskriminant, a lepšiu tu lineárny klasifikátor nemá.
+
+; ## Voľnostné premenné
+; Každý príklad dostane číslo ξᵢ ≥ 0, voľnostnú premennú, po anglicky slack variable: o koľko smie jeho funkčný odstup zaostať za 1. Za voľnosť sa platí v cieli:
+; ```text
+; minimalizuj  ½·‖w‖² + C · Σᵢ ξᵢ
+; aby          yᵢ · (w·xᵢ + b) ≥ 1 − ξᵢ
+;              ξᵢ ≥ 0
+; ```
+; Príklad s ξᵢ = 0 je mimo pásu ako doteraz. S ξᵢ medzi 0 a 1 je v páse, no ešte na správnej strane hranice; s ξᵢ nad 1 je na zlej strane. Pre dané w a b je najlacnejšie ξᵢ = max(0, 1 − yᵢ · (w·xᵢ + b)). Číslo C > 0 je cena za jednotku voľnosti a volíme ho my.
+
+; ## Duálna úloha
+; Lagrangeova funkcia má teraz multiplikátor αᵢ pre každú prvú podmienku a ďalší, μᵢ, pre každé ξᵢ ≥ 0. Jej derivácia podľa ξᵢ je C − αᵢ − μᵢ a v minime je nulová; keďže μᵢ ≥ 0, je αᵢ ≤ C. Všetko ostatné vyjde ako v 6.3, takže duálna úloha sa líši jediným: multiplikátory majú strop.
+; ```text
+; maximalizuj  L(α) = Σᵢ αᵢ − ½ · Σᵢ Σⱼ αᵢ·αⱼ·yᵢ·yⱼ·(xᵢ·xⱼ)
+; aby          0 ≤ αᵢ ≤ C
+;              Σᵢ αᵢ·yᵢ = 0
+; ```
+; Žiadny príklad teda nemôže hranicu ťahať silou väčšou než C. Podmienky komplementarity delia príklady na tri skupiny: s αᵢ = 0 sú mimo pásu, s αᵢ medzi 0 a C ležia presne na jeho okraji, a s αᵢ = C sú v páse alebo na zlej strane. Podporné vektory sú všetky s αᵢ > 0.
+
+; Cena C, od 0.03 po 10, zadaná mocninou desiatky. Ťahaj ju; riešenie je po 200 krokoch výpočtu z 6.3.
+K: body matmul transpose(body),
+F: { α | y - (K matmul (α * y)) }, ; pre každý príklad: posun b, pri ktorom by ležal presne na okraji pásu
+hore: { α, C | where(where(y > 0, α < (C * 0.99999), α > (C * 0.00001)), F(α), -1e30) }, ; príklady, ktorých αᵢ·yᵢ smie rásť
+dole: { α, C | where(where(y > 0, α > (C * 0.00001), α < (C * 0.99999)), F(α), 1e30) }, ; príklady, ktorých αᵢ·yᵢ smie klesať
+uč: { C | fold(0 ..< 200, { α, i | ; krok z 6.3 so stropom: αᵢ ostáva medzi 0 a C
+  h: hore(α, C),
+  l: dole(α, C),
+  d: ((0 ..< 30) = argmax(h)) - ((0 ..< 30) = argmin(l)),
+  t: max(h) - min(l) ÷ (Σ(d * (K matmul d)) ⌈ 1e-9),
+  clamp(α + (y * d * (t ⌊ min(where(d = 0, 1e30, where(y * d > 0, C - α, α))) ⌈ 0)), 0, C)
+}, fill([30], 0)) },
+mocnina: $0,
+C: 10^clamp(mocnina, -1.5, 1),
+α: ${ $uč(C) }, ; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne C
+w: α * y matmul body,
+b: max(hore(α, C)) + min(dole(α, C)) ÷ 2,
+ξ: 1 - (y * (body matmul w + b)) ⌈ 0,
+na4: { v | round(v * 10000) ÷ 10000 }, ; na štyri desatinné miesta
+Grid(2)(
+  Text("mocnina: C je 10 umocnené na ňu"), Scrubber(mocnina, 0.05),
+  Text("cena C"), na4(C),
+  Text("odstup 1 ÷ ‖w‖"), na4(1 ÷ norm(w)),
+  Text("podporných vektorov: αᵢ > 0"), Σ(α > (C * 0.00001)),
+  Text("z nich na strope: αᵢ = C"), Σ(α > (C * 0.99999)),
+  Text("súčet voľností Σ ξᵢ"), na4(Σ(ξ)),
+  Text("zle zaradených: ξᵢ > 1"), Σ(ξ > 1),
+  Text("cieľ primárnej úlohy: ½·‖w‖² + C·Σ ξᵢ"), round(Σ(w^2) ÷ 2 + (C * Σ(ξ)) * 100) ÷ 100,
+  Text("duálna funkcia L(α)"), round(Σ(α) - (Σ(w^2) ÷ 2) * 100) ÷ 100,
+),
+
+; **Biela** je hranica, sivé čiary sú okraje pásu, kde je w·x + b rovné −1 a +1. Podporné vektory majú žltý krúžok. **Červená** úsečka vedie od príkladu k okraju pásu, za ktorým mal ostať; jej dĺžka je ξᵢ ÷ ‖w‖.
+skóre: { x | Σ(x * w, -1) + b },
+späť: y * ξ ÷ Σ(w^2), ; koľko násobkov w chýba príkladu k okraju jeho pásu
+canvas(426, 400) . figure((
+  contour(skóre, [-1, 1], faint, 1),
+  contour(skóre, 0, ink, 2),
+  mark(segments, red, 1.5, x1, x2, x1 + (späť * w_0), x2 + (späť * w_1)),
+  mark(dots, yellow, 13, mask(x1, α > (C * 0.00001)), mask(x2, α > (C * 0.00001))),
+  mark(dots, farby, 6, x1, x2),
+), príprava, cvičenia),
+
+; Multiplikátory αᵢ, stĺpec pre každého študenta: vľavo 15 s y = −1, vpravo 15 s y = +1. Najvyššie stĺpce sú na strope C.
+α,
+
+; Pri C = 1 má pás odstup 0.40 a opiera sa o troch študentov na svojom okraji; ďalších desať je v ňom alebo za ním, každý so silou presne C, a dvaja sú zaradení zle. Pri C = 0.1 je voľnosť lacná: odstup je 0.88, podporným vektorom je 28 študentov z 30 a zle zaradení sú traja. Pri C = 10 je odstup 0.27 a podporných vektorov sedem. Cieľ primárnej úlohy a duálna funkcia sa pritom vždy stretnú, ako v 6.3: aj táto úloha je konvexná.
+;
+; S rastúcim C sa pás zužuje a hranicu určuje čoraz menej študentov, tých najbližších k nej. S malým C ju určujú skoro všetci, a ojedinelý študent medzi cudzími ňou pohne len málo. Akú cenu zvoliť, dáta, na ktorých sa učí, nepovedia: C sa vyberá ako λ v 3.3, na dátach, ktoré učenie nevidelo (3.5).
+
+; ## Bez podmienok
+; Keď do cieľa dosadíme najlacnejšie ξᵢ, ostane úloha bez podmienok. S funkčným odstupom mᵢ = yᵢ · (w·xᵢ + b) je to
+; ```text
+; minimalizuj  ½·‖w‖² + C · Σᵢ max(0, 1 − mᵢ)
+; ```
+; To je tvar z 3.3: chyba na dátach plus pokuta za veľké váhy, a C hrá úlohu 1 ÷ λ. Chyba príkladu max(0, 1 − m) sa po anglicky volá hinge loss.
+
+; **Oranžová** je chyba príkladu pri mäkkom odstupe, max(0, 1 − m), **modrá** chyba logistickej regresie z 5.4, log(1 + e⁻ᵐ). Zvislá čiara je m = 1, okraj pásu.
+os: linspace([-2, 4], 121),
+canvas(480, 240) . figure((
+  mark(segments, faint, 1, [1], [0], [1], [3]),
+  mark(line, blue, 2, os, log(1 + exp(-os))),
+  mark(line, orange, 2, os, 1 - os ⌈ 0),
+), ("funkčný odstup m", [-2, 4]), ("chyba príkladu", [0, 3])),
+
+; Naľavo, kde je príklad na zlej strane hranice, rastú obe chyby približne rovnako rýchlo. Líšia sa napravo: chyba logistickej regresie nie je nulová nikdy, kým chyba mäkkého odstupu je od m = 1 presne nula. Preto má SVM podporné vektory a logistická regresia nie: študent za okrajom pásu neprispieva ničím (5.4).
+;
+; Mäkký odstup a jadro sa dajú spojiť: v duálnej úlohe sa xᵢ·xⱼ nahradí číslom K(xᵢ, xⱼ) a strop C ostane. V tejto podobe, s jadrom a s cenou C, sa SVM používajú v praxi.
+;
+; Koniec. [Obsah](?example=ml)

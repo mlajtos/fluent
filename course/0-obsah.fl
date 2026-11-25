@@ -55,3 +55,14 @@
 ; | [5.3 Podporné vektory](?example=ml-5-3) | body, o ktoré sa hranica opiera |
 ; | [5.4 Logistická regresia a najväčší odstup](?example=ml-5-4) | dve hranice na tých istých dátach |
 ; | [5.5 Konvolúcia](?example=ml-5-5) | malý filter posúvaný po obrázku |
+
+; ## Týždeň 6: SVM: dualita, kernelový trik, mäkký odstup
+;
+; | Zošit | Čo ukazuje |
+; |---|---|
+; | [6.1 Lagrangeove multiplikátory](?example=ml-6-1) | minimum s podmienkou a cena tej podmienky |
+; | [6.2 Dualita](?example=ml-6-2) | úloha o multiplikátoroch, ktorá má to isté riešenie |
+; | [6.3 Duálna úloha SVM](?example=ml-6-3) | multiplikátor pre každého študenta |
+; | [6.4 Kernelový trik](?example=ml-6-4) | skalárny súčin v priestore, do ktorého nevstúpime |
+; | [6.5 Jadrá](?example=ml-6-5) | ktorá funkcia je skalárnym súčinom |
+; | [6.6 Mäkký odstup](?example=ml-6-6) | keď sa triedy rozdeliť nedajú |

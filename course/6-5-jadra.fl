@@ -1,0 +1,127 @@
+; # 6.5 Jadrá – ktorá funkcia je skalárnym súčinom
+
+; Kernelový trik z 6.4 stojí na tom, že K(x, z) je skalárny súčin v nejakých atribútoch: K(x, z) = φ(x)·φ(z). Gaussovskému jadru sme to uverili, hoci jeho φ nevieme vypísať. Tento zošit ukáže, ako sa to o funkcii dá zistiť bez φ, ako sa z jadier skladajú nové, a jednu rozumne vyzerajúcu funkciu, ktorá jadrom nie je.
+
+; ## Gramova matica
+; Pre n bodov x₁ až xₙ dá funkcia K tabuľku n × n čísel K(xᵢ, xⱼ). Volá sa Gramova matica. Je to všetko, čo sa duálna úloha o dátach dozvie: v 6.3 to bola matica skalárnych súčinov.
+
+; Šesť bodov roviny a Gramova matica gaussovského jadra so šírkou σ = 0.5. Body 0 až 5 sú po poradí modrý, oranžový, zelený, žltý, ružový a fialový. Ťahaj seed: každý je iných šesť bodov.
+body: randn([6, 2]),
+lineárne: { a, b | a matmul transpose(b) }, ; x·z pre každý riadok a s každým riadkom b
+štvorec: { a, b | (a matmul transpose(b))^2 }, ; (x·z)² z 6.4
+gauss: { a, b | exp(Σ((unsqueeze(a, -2) - b)^2, -1) ÷ -0.5) }, ; exp(−‖x − z‖² / (2·σ²)) pre σ = 0.5
+paleta: stack((blue, orange, green, yellow, pink, purple)),
+Grid(2)(
+  Text("iné body: seed"), Scrubber(seed, 1),
+  canvas(300, 274) . figure((mark(dots, paleta, 9, transpose(body)_0, transpose(body)_1),), ("x₁", [-3, 3]), ("x₂", [-3, 3])), gauss(body, body),
+),
+
+; Na diagonále sú jednotky, lebo každý bod je sám sebe najpodobnejší. Mimo nej je políčko tým svetlejšie, čím bližšie sú dva body pri sebe. Matica je symetrická: K(x, z) = K(z, x).
+
+; ## Kladná semidefinitnosť
+; Vezmime hocijaké čísla c₁ až cₙ, jedno ku každému bodu, a spočítajme Σᵢ Σⱼ cᵢ·cⱼ·K(xᵢ, xⱼ). Keď je K skalárny súčin, dá sa ten súčet poskladať späť:
+; ```text
+; Σᵢ Σⱼ cᵢ·cⱼ·φ(xᵢ)·φ(xⱼ) = ‖Σᵢ cᵢ·φ(xᵢ)‖²
+; ```
+; Je to štvorec dĺžky vektora, a ten záporný nebýva. Matica, ktorá dá nezáporný súčet pri každej voľbe c, sa volá kladne semidefinitná. Gramova matica jadra taká musí byť, nech sú body hocikde.
+
+; Tri náhodné voľby c. Pre lineárne jadro K(x, z) = x·z, kde φ(x) = x, sa dá súčet spočítať oboma spôsobmi; pre gaussovské len prvým.
+c: randn([3, 6]),
+súčet: { K, c | Σ(c * (c matmul K), -1) }, ; Σᵢ Σⱼ cᵢ·cⱼ·Kᵢⱼ pre každý riadok c
+Grid(4)(
+  Text(""), Text("prvé c"), Text("druhé c"), Text("tretie c"),
+  Text("lineárne: Σᵢ Σⱼ cᵢ·cⱼ·(xᵢ·xⱼ)"), unstack(súčet(lineárne(body, body), c)),
+  Text("lineárne: ‖Σᵢ cᵢ·xᵢ‖²"), unstack(Σ((c matmul body)^2, -1)),
+  Text("gaussovské: Σᵢ Σⱼ cᵢ·cⱼ·K(xᵢ, xⱼ)"), unstack(súčet(gauss(body, body), c)),
+),
+
+; ## Vlastné čísla
+; Vyskúšať všetky c nejde, a netreba. Symetrická matica má n vlastných čísel, a najmenšie z nich je najmenšia hodnota súčtu Σᵢ Σⱼ cᵢ·cⱼ·Kᵢⱼ cez všetky c dĺžky 1. Matica je teda kladne semidefinitná práve vtedy, keď žiadne jej vlastné číslo nie je záporné.
+;
+; Vlastné čísla sa dajú nájsť otáčaním. Keď otočíme súradnice, v ktorých je c zapísané, zmení sa matica, ale hodnoty súčtu cez všetky c dĺžky 1 ostanú tie isté. Jacobiho metóda otáča dovtedy, kým mimo diagonály neostanú nuly. Na diagonále sú potom vlastné čísla.
+
+; Gramova matica gaussovského jadra z prvého obrázka po šiestich kolách otáčania:
+E: eye(6),
+páry: mask(0 ..< 36, floor((0 ..< 36) ÷ 6) < ((0 ..< 36) % 6)), ; 15 dvojíc p < q, zapísaných ako 6·p + q
+otoč: { A, i | ; Jacobiho rotácia: vynuluje prvok p, q každej matice z A, [m, 6, 6], a jej vlastné čísla nezmení
+  u: E_(floor(páry_(i % 15) ÷ 6)),
+  v: E_(páry_(i % 15) % 6),
+  prvok: { a, b | Σ(Σ(A * (a ⊗(*) b), -1), -1) },
+  φ: atan2(2 * prvok(u, v), prvok(v, v) - prvok(u, u)) ÷ 2,
+  G: E + ((cos(φ) - 1) ⍴ [-1, 1, 1] * ((u ⊗(*) u) + (v ⊗(*) v))) + (sin(φ) ⍴ [-1, 1, 1] * ((u ⊗(*) v) - (v ⊗(*) u))),
+  permute(G, [0, 2, 1]) matmul A matmul G
+},
+na3: { v | round(v * 1000) ÷ 1000 }, ; na tri desatinné miesta
+K2: gauss(body, body),
+otočená: ${ $(fold(0 ..< 90, otoč, stack((K2,)))_0) }, ; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne seed
+na3(otočená),
+
+; Vlastné čísla Gramových matíc troch jadier na našich šiestich bodoch, od najväčšieho, na tri desatinné miesta:
+vlastné: { A | sort(Σ(fold(0 ..< 90, otoč, A) * E, -1) * -1) * -1 }, ; diagonály otočených matíc: [m, 6]
+K1: lineárne(body, body),
+tri: ${ $vlastné(stack((K1, štvorec(body, body), K2))) },
+Grid(7)(
+  Text("lineárne x·z"), unstack(na3(tri_0)),
+  Text("štvorec (x·z)²"), unstack(na3(tri_1)),
+  Text("gaussovské"), unstack(na3(tri_2)),
+),
+
+; Záporné nie je žiadne. Lineárne jadro má len dve nenulové vlastné čísla, lebo jeho φ(x) = x má dve zložky; (x·z)² má tri, toľko, koľko zložiek má φ z 6.4. Gaussovské ich má kladných všetkých šesť, a pri n rôznych bodoch by ich malo kladných n: jeho φ má zložiek nekonečne veľa.
+;
+; Platí to aj naopak, a to je Mercerova veta: symetrická funkcia K je jadro práve vtedy, keď je jej Gramova matica kladne semidefinitná pre každú konečnú množinu bodov. Funkciu φ pritom netreba poznať.
+
+; ## Nové jadrá zo starých
+; Jadrá sa dajú skladať. Ak sú K₁ a K₂ jadrá, potom jadrom je aj
+;
+; - c · K₁ pre kladné číslo c;
+; - K₁ + K₂: jeho φ má zložky φ₁ a za nimi zložky φ₂;
+; - K₁ · K₂: zložky jeho φ sú všetky súčiny zložky φ₁ so zložkou φ₂;
+; - f(x) · K₁(x, z) · f(z) pre hocijakú funkciu f;
+; - exp(K₁), a každý polynóm z K₁ s nezápornými koeficientmi.
+;
+; Konštanta 1 je tiež jadro, s φ(x) = 1. Z lineárneho jadra tak súčtom a súčinom vznikne polynomiálne jadro (1 + x·z)ᵈ. Gaussovské sa dá poskladať tiež: exp(−‖x − z‖² / (2·σ²)) je súčin exp(−‖x‖² / (2·σ²)) · exp(x·z / σ²) · exp(−‖z‖² / (2·σ²)), teda exp z násobku lineárneho jadra, z oboch strán vynásobené funkciou f.
+
+; Najmenšie a najväčšie vlastné číslo Gramovej matice piatich zložených jadier; K₁ je lineárne a K₂ gaussovské z predošlej tabuľky.
+zložené: ${ $na3(vlastné(stack((3 * K1, K1 + K2, K1 * K2, (1 + K1)^2, exp(K1 ÷ 2))))) }, ; [5, 6]
+Grid(3)(
+  Text("jadro"), Text("najmenšie vlastné číslo"), Text("najväčšie"),
+  Text("3 · K₁"), zložené_0_5, zložené_0_0,
+  Text("K₁ + K₂"), zložené_1_5, zložené_1_0,
+  Text("K₁ · K₂"), zložené_2_5, zložené_2_0,
+  Text("(1 + K₁)²"), zložené_3_5, zložené_3_0,
+  Text("exp(½ · K₁)"), zložené_4_5, zložené_4_0,
+),
+
+; Ani jedno najmenšie vlastné číslo nie je záporné; skús iné body. Súčin K₁ · K₂ je tu súčin po prvkoch: políčko krát políčko, nie súčin matíc.
+
+; ## Funkcia, ktorá jadrom nie je
+; Gaussovské jadro meria podobnosť bodov. Podobnosť by sa dala merať aj priamočiarejšie: čím sú body ďalej od seba, tým menšie číslo, napríklad
+; ```text
+; K(x, z) = −‖x − z‖²
+; ```
+; Je symetrická, najväčšia je pre dva rovnaké body a so vzdialenosťou klesá.
+
+; Vlastné čísla Gramovej matice tejto funkcie na tých istých šiestich bodoch; pod nimi pre porovnanie gaussovské jadro.
+vzdialenosť: { a, b | Σ((unsqueeze(a, -2) - b)^2, -1) * -1 }, ; −‖x − z‖²
+N: vzdialenosť(body, body),
+nejadro: ${ $vlastné(stack((N, K2))) },
+Grid(7)(
+  Text("−‖x − z‖²"), unstack(na3(nejadro_0)),
+  Text("gaussovské"), unstack(na3(nejadro_1)),
+),
+
+; Posledné vlastné číslo je záporné: táto funkcia nie je skalárnym súčinom v žiadnych atribútoch. Vidno to aj bez vlastných čísel, na dvoch bodoch.
+
+; Diagonála matice, a súčet Σᵢ Σⱼ cᵢ·cⱼ·K(xᵢ, xⱼ) pre c = (1, 1, 0, 0, 0, 0), ktoré vyberie prvé dva body:
+Grid(2)(
+  Text("súčet diagonály"), Σ(N * E),
+  Text("súčet vlastných čísel"), na3(Σ(nejadro_0)),
+  Text("Σᵢ Σⱼ cᵢ·cⱼ·K(xᵢ, xⱼ)"), Σ(súčet(N, [[1, 1, 0, 0, 0, 0]])),
+  Text("−2 · ‖x₁ − x₂‖²"), -2 * Σ((body_0 - body_1)^2),
+),
+
+; Bod je od seba vzdialený nula, takže diagonála je nulová a súčet pre c = (1, 1, 0, …) je len dvakrát K(x₁, x₂): záporné číslo. Štvorec dĺžky záporný byť nemôže, nech by φ bolo hocijaké. Súčet vlastných čísel sa rovná súčtu diagonály, teda nule; keďže niektoré sú kladné, iné musia byť záporné, pri každej voľbe bodov.
+;
+; Na tom, či je K jadro, stojí viac než kernelový trik. S kladne semidefinitnou Gramovou maticou je duálna funkcia L(α) z 6.3 konkávna: nemá vedľajšie vrcholy a kroky po dvojiciach dôjdu k jej najväčšej hodnote. Pre funkciu, ktorá jadrom nie je, táto záruka neplatí.
+;
+; Ďalej: [6.6 Mäkký odstup](?example=ml-6-6) · [obsah](?example=ml)

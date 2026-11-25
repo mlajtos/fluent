@@ -1,0 +1,146 @@
+; # 6.2 Dualita – úloha o multiplikátoroch, ktorá má to isté riešenie
+
+; V 6.1 mala správna cena λ zvláštnu vlastnosť: minimum Lagrangeovej funkcie bez podmienky padlo presne do riešenia úlohy s podmienkou. Tento zošit z toho urobí metódu. Ku každej úlohe s podmienkami, primárnej, patrí druhá úloha, duálna: jej neznáme sú multiplikátory. Pri konvexných úlohách majú obe tú istú hodnotu riešenia. SVM sa rieši cez duálnu.
+
+; ## Primárna úloha
+; ```text
+; minimalizuj  f(x) = (x − 1)²
+; aby          g(x) = 2·x − 1 ≤ 0
+;              x ∈ X = [−2, 2]
+; ```
+; Je to príklad z textu k prednáške (De Doná, Lagrangian Duality), len s nerovnosťou namiesto rovnosti. Neznáma je jedna. Bez podmienky by minimum bolo v x = 1; podmienka dovolí len x ≤ ½. Riešenie je na jej okraji: x\* = ½ a f(x\*) = ¼. Lagrangeova funkcia je ako v 6.1 ℓ(λ, x) = f(x) + λ · g(x), s multiplikátorom λ ≥ 0.
+
+; Multiplikátor λ, od 0 po 2. Ťahaj ho; tabuľka hľadá minimum ℓ(λ, x) cez všetky x z X, bez podmienky.
+f: { x | (x - 1)^2 },
+g: { x | 2 * x - 1 },
+ℓ: { λ, x | f(x) + (λ * g(x)) },
+interval: (-200 ... 200) ÷ 100, ; X = [−2, 2] po stotine
+λ: $1,
+cena: clamp(λ, 0, 2),
+Grid(2)(
+  Text("multiplikátor λ"), Scrubber(λ, 0.01),
+  Text("použitý multiplikátor"), cena,
+  Text("ℓ(λ, x) je najmenšia v x"), interval_argmin(ℓ(cena, interval)),
+  Text("jej minimum"), min(ℓ(cena, interval)),
+),
+
+; **Biela** je f, zvislá čiara je okraj podmienky: prípustné sú x naľavo od nej. **Modrá** je Lagrangeova funkcia ℓ(λ, x) pre zvolené λ a žltý bod jej minimum.
+krivka: { hodnoty, farba | mark(line, farba, 2, mask(interval, hodnoty < 4.5), mask(hodnoty, hodnoty < 4.5)) },
+canvas(480, 300) . figure((
+  mark(segments, faint, 1, [0.5], [-2.5], [0.5], [4.5]),
+  krivka(f(interval), ink),
+  krivka(ℓ(cena, interval), blue),
+  mark(dots, yellow, 9, [interval_argmin(ℓ(cena, interval))], [min(ℓ(cena, interval))]),
+), ("x", [-2, 2]), ("f a ℓ", [-2.5, 4.5])),
+
+; Naľavo od zvislej čiary je g(x) ≤ 0, takže λ · g(x) nie je kladné a modrá krivka leží pod bielou alebo na nej. Žltý bod je najnižšie miesto modrej krivky. Je teda nižšie než f v hociktorom prípustnom bode, alebo rovnako vysoko.
+
+; ## Duálna funkcia
+; Výška žltého bodu závisí len od λ. Volá sa duálna funkcia:
+; ```text
+; L(λ) = min ℓ(λ, x)   cez x ∈ X
+; ```
+; Z obrázka: pre každé λ ≥ 0 a každé prípustné x je L(λ) ≤ f(x). To je slabá dualita. Každá hodnota duálnej funkcie je dolný odhad riešenia primárnej úlohy.
+
+; **Modrá** je duálna funkcia L(λ) spočítaná na mriežke 201 multiplikátorov, **žltá** čiara je riešenie primárnej úlohy, f(x\*) = ¼. Bod je zvolené λ.
+mriežka: (0 ... 200) ÷ 100, ; multiplikátory od 0 po 2 po stotine
+duálna: { X | min(ℓ(unsqueeze(mriežka, 1), X), 1) }, ; L(λ) pre každé λ z mriežky: minimum cez x z X
+primárna: { X | min(where(g(X) ≤ 0, f(X), 1e30)) }, ; najmenšie f(x) cez prípustné x z X
+L: duálna(interval),
+canvas(480, 260) . figure((
+  mark(line, yellow, 1.5, [0, 2], [1, 1] * primárna(interval)),
+  mark(line, blue, 2, mriežka, L),
+  mark(dots, yellow, 9, [cena], [min(ℓ(cena, interval))]),
+), ("multiplikátor λ", [0, 2]), ("L(λ)", [-2, 0.5])),
+
+; Slabá dualita v číslach. Horný riadok je f(x) v štyroch prípustných bodoch, ľavý stĺpec L(λ) pre päť multiplikátorov; vnútri tabuľky je rozdiel f(x) − L(λ).
+body: [-1, 0, 0.25, 0.5],
+ceny: [0, 0.25, 0.5, 1, 2],
+odhady: min(ℓ(unsqueeze(ceny, 1), interval), 1), ; L(λ) pre päť multiplikátorov
+rozdiely: f(body) - unsqueeze(odhady, 1), ; [5, 4]
+Grid(6)(
+  Text(""), Text("L(λ)"), Text("x = −1"), Text("x = 0"), Text("x = 0.25"), Text("x = 0.5"),
+  Text(""), Text("f(x)"), unstack(f(body)),
+  Text("λ = 0"), odhady_0, unstack(rozdiely_0),
+  Text("λ = 0.25"), odhady_1, unstack(rozdiely_1),
+  Text("λ = 0.5"), odhady_2, unstack(rozdiely_2),
+  Text("λ = 1"), odhady_3, unstack(rozdiely_3),
+  Text("λ = 2"), odhady_4, unstack(rozdiely_4),
+),
+
+; Žiadny rozdiel nie je záporný. Nulový je jediný, pri λ = ½ a x = ½: tam sa dolný odhad stretol s hodnotou, ktorú odhaduje.
+
+; ## Duálna úloha
+; Dolných odhadov je veľa; duálna úloha hľadá najlepší z nich:
+; ```text
+; maximalizuj  L(λ)
+; aby          λ ≥ 0
+; ```
+
+; Riešenia oboch úloh, hľadané na mriežkach:
+Grid(3)(
+  Text(""), Text("kde"), Text("hodnota"),
+  Text("primárna: najmenšie f(x), x prípustné"), interval_argmin(where(g(interval) ≤ 0, f(interval), 1e30)), primárna(interval),
+  Text("duálna: najväčšie L(λ), λ ≥ 0"), mriežka_argmax(L), max(L),
+),
+
+; Najlepší dolný odhad je rovný riešeniu primárnej úlohy: f(x\*) = L(λ\*). To je silná dualita. Riešenie duálnej úlohy, λ\* = ½, je pritom Lagrangeov multiplikátor podmienky, ako ho zaviedla 6.1: cena, pri ktorej minimum ℓ podmienku práve splní.
+
+; ## Obrázok duality
+; Každému x z X patrí bod roviny so súradnicami (g(x), f(x)). Všetky spolu tvoria množinu G. Primárna úloha v nej hľadá najnižší bod, ktorý nie je napravo od zvislej osi. Duálna funkcia má v tom istom obrázku tiež miesto: ℓ(λ, x) = f(x) + λ · g(x) je stála na priamkach so sklonom −λ. Najnižšia taká priamka, ktorá sa ešte dotýka G, pretne zvislú os vo výške L(λ).
+;
+; Vľavo je G našej úlohy. Vpravo tá istá úloha s jednou zmenou: x smie byť len celé číslo, takže X má päť prvkov a G päť bodov. Táto množina X konvexná nie je.
+
+; Množina G je **biela**. **Modrá** priamka má sklon −λ a opiera sa o G zdola; žltý bod na osi je L(λ). **Oranžový** bod je riešenie primárnej úlohy. Ťahaj λ a hľadaj, kedy je žltý bod najvyššie.
+celé: [-2, -1, 0, 1, 2],
+obrázok: { X, značka |
+  výška: min(ℓ(cena, X)),
+  os: linspace([-5, 3], 161),
+  priamka: výška - (cena * os),
+  najlepšie: [argmin(where(g(X) ≤ 0, f(X), 1e30))],
+  canvas(330, 300) . figure((
+    mark(segments, faint, 1, [0], [-3], [0], [9]),
+    značka(g(X), f(X)),
+    mark(line, blue, 1.5, mask(os, priamka > -3), mask(priamka, priamka > -3)),
+    mark(dots, orange, 9, g(X)_najlepšie, f(X)_najlepšie),
+    mark(dots, yellow, 7, [0], [výška]),
+  ), ("g(x)", [-5, 3]), ("f(x)", [-3, 9]))
+},
+Grid(2)(
+  Text("multiplikátor λ, ten istý ako hore"), Scrubber(λ, 0.01),
+  Text("X = [−2, 2]; pod obrázkom L(λ)"), Text("X = {−2, −1, 0, 1, 2}; pod obrázkom L(λ)"),
+  obrázok(interval, { u, v | mark(line, ink, 2, u, v) }), obrázok(celé, { u, v | mark(dots, ink, 7, u, v) }),
+  min(ℓ(cena, interval)), min(ℓ(cena, celé)),
+),
+
+; Vľavo sa priamka pri λ = ½ dotkne G presne v oranžovom bode a žltý bod s ním splynie. Vpravo sa pri λ = ½ oprie o dva body G, jeden z každej strany osi, a os pretne medzi nimi: nižšie než oranžový bod, ktorý je riešením.
+
+; Riešenia primárnej a duálnej úlohy pre obe množiny X:
+Grid(3)(
+  Text(""), Text("X = [−2, 2]"), Text("X = {−2, −1, 0, 1, 2}"),
+  Text("primárna: najmenšie f(x), x prípustné"), primárna(interval), primárna(celé),
+  Text("duálna: najväčšie L(λ), λ ≥ 0"), max(duálna(interval)), max(duálna(celé)),
+  Text("duálna medzera: ich rozdiel"), primárna(interval) - max(duálna(interval)), primárna(celé) - max(duálna(celé)),
+),
+
+; Slabá dualita platí v oboch stĺpcoch, lebo platí vždy. Silná dualita potrebuje konvexnosť. Veta z prednášky: ak sú f a g konvexné funkcie, X je uzavretá konvexná množina a v niektorom jej bode je g záporné, potom f(x\*) = L(λ\*). Pri celých číslach je medzi úlohami medzera ½ a z duálnej úlohy sa riešenie primárnej vyčítať nedá.
+
+; ## Úloha z 6.1
+; Úloha z 6.1 je konvexná: najbližší bod kruhu k bodu c = (2, 1.5). Má dve neznáme a jeden multiplikátor, takže L(λ) sa dá spočítať rovnako: mriežkou cez x aj cez λ.
+
+; Obe úlohy z 6.1, hľadané na mriežke 201 × 201 bodov roviny a 81 multiplikátorov:
+osi: (-50 ... 150) ÷ 50, ; od −1 po 3 po 0.02
+rovina: stack(meshgrid(osi, osi), -1) ⍴ [-1, 2],
+cieľ: Σ((rovina - [2, 1.5])^2, -1),
+podmienka: Σ(rovina^2, -1) - 1,
+multiplikátory: (0 ... 80) ÷ 20, ; od 0 po 4 po 0.05
+L2: ${ $min(cieľ + (unsqueeze(multiplikátory, 1) * podmienka), 1) }, ; ${ $… } drží hodnotu spočítanú raz
+Grid(2)(
+  Text("primárna: najmenšie f(x) na kruhu"), min(where(podmienka < 1e-6, cieľ, 1e30)),
+  Text("duálna: najväčšie L(λ)"), max(L2),
+  Text("pri multiplikátore λ"), multiplikátory_argmax(L2),
+),
+
+; Duálna úloha našla tú istú hodnotu ako primárna, a jej riešenie λ = 1.5 je multiplikátor, ktorý sme v 6.1 vyčítali z gradientov. Úloha SVM z 5.2 je tiež konvexná: kvadratický cieľ, lineárne podmienky. 6.3 zostaví jej duálnu úlohu a vyrieši ju.
+;
+; Ďalej: [6.3 Duálna úloha SVM](?example=ml-6-3) · [obsah](?example=ml)

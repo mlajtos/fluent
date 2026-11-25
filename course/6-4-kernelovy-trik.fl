@@ -1,0 +1,135 @@
+; # 6.4 Kernelový trik – skalárny súčin v priestore, do ktorého nevstúpime
+
+; Duálna úloha z 6.3 pozná dáta len cez skalárne súčiny xᵢ·xⱼ, a naučený klasifikátor tiež. Keď skalárny súčin vymeníme za inú funkciu K(x, z), učí sa ten istý výpočet lineárny klasifikátor v iných atribútoch, a tie atribúty pritom nikdy nevypočíta. Tomu sa hovorí kernelový trik. Funkcia K sa volá jadro, po anglicky kernel.
+
+; ## Dáta, ktoré priamka nerozdelí
+
+; 40 príkladov s atribútmi x₁ a x₂: **modré** majú y = −1, **oranžové** y = +1.
+vnútri: clamp(randn([20, 2]), -2, 2) * 0.35,
+uhly: rand([20]) * 2 * π,
+polomery: clamp(randn([20]), -2, 2) * 0.15 + 1.7,
+vonku: stack((cos(uhly), sin(uhly)), 1) * unsqueeze(polomery, 1),
+body: concat((vnútri, vonku)),
+y: concat((fill([20], -1), fill([20], 1))),
+farby: stack((blue, orange))_(y + 1 ÷ 2),
+x1: transpose(body)_0,
+x2: transpose(body)_1,
+osX1: ("x₁", [-2.5, 2.5]),
+osX2: ("x₂", [-2.5, 2.5]),
+canvas(426, 400) . figure((mark(dots, farby, 6, x1, x2),), osX1, osX2),
+
+; Oranžové príklady obkolesujú modré. Nech priamka leží hocikde, oranžové ostanú na oboch jej stranách. Je to tá istá ťažkosť ako pri XOR v 4.3.
+
+; ## Nové atribúty
+; V 2.7 sme priamku zmenili na krivku tak, že sme k atribútu pridali jeho mocniny, a model ostal lineárny v parametroch. To isté ide aj tu. Z x = (x₁, x₂) urobíme tri nové atribúty:
+; ```text
+; φ(x) = (x₁², √2·x₁·x₂, x₂²)
+; ```
+; Lineárny klasifikátor nad nimi, w·φ(x) + b, je v pôvodnej rovine kvadratická funkcia a jeho hranica je elipsa alebo iná kužeľosečka.
+
+; Tie isté príklady v dvoch z troch nových atribútov, x₁² a x₂². Sivá priamka je jedna z tých, ktoré triedy delia.
+φ: { x | u: transpose(x)_0, v: transpose(x)_1, stack((u^2, √(2) * u * v, v^2), -1) },
+medzi: max(Σ(vnútri^2, -1)) + min(Σ(vonku^2, -1)) ÷ 2, ; stred medzi najvzdialenejším modrým a najbližším oranžovým, v štvorcoch vzdialenosti od nuly
+canvas(426, 400) . figure((
+  mark(line, faint, 1.5, [0, medzi], [medzi, 0]),
+  mark(dots, farby, 6, x1^2, x2^2),
+), ("x₁²", [0, 4.5]), ("x₂²", [0, 4.5])),
+
+; V nových atribútoch je súčet x₁² + x₂² štvorec vzdialenosti od nuly, a ten majú modré príklady malý a oranžové veľký. Triedy sa dajú rozdeliť priamkou a SVM z 6.3 by tu našla hranicu s najväčším odstupom.
+
+; ## Skalárny súčin bez φ
+; Duálna úloha by z nových atribútov potrebovala len skalárne súčiny φ(xᵢ)·φ(xⱼ). Pre dva body x a z vyjde
+; ```text
+; φ(x)·φ(z) = x₁²·z₁² + 2·x₁·x₂·z₁·z₂ + x₂²·z₂² = (x₁·z₁ + x₂·z₂)² = (x·z)²
+; ```
+; Stačí teda spočítať skalárny súčin v pôvodných atribútoch a umocniť ho. Práve preto je v φ odmocnina z 2.
+
+; Tri dvojice príkladov: skalárny súčin, skalárny súčin po φ, a K(x, z) = (x·z)². Posledný riadok je najväčší rozdiel posledných dvoch stĺpcov cez všetkých 1600 dvojíc.
+štvorec: { a, b | (a matmul transpose(b))^2 }, ; jadro (x·z)² pre každý riadok a s každým riadkom b
+dvojica: { i, j | (Text("príklady " StringConcat String(i) StringConcat " a " StringConcat String(j)), Σ(body_i * body_j), Σ(φ(body)_i * φ(body)_j), štvorec(body, body)_i_j) },
+Grid(4)(
+  Text(""), Text("x·z"), Text("φ(x)·φ(z)"), Text("(x·z)²"),
+  dvojica(0, 1),
+  dvojica(7, 25),
+  dvojica(30, 31),
+  Text("najväčší rozdiel"), Text(""), Text(""), max(abs(φ(body) matmul transpose(φ(body)) - štvorec(body, body))),
+),
+
+; Čísla sa zhodujú až na zaokrúhľovanie. Pri dvoch atribútoch sa veľa neušetrí. Pri sto atribútoch a jadre (x·z)³ by však φ malo 171 700 zložiek, jednu za každý súčin troch atribútov, kým K stojí stále jeden skalárny súčin a jedno umocnenie.
+
+; ## Učenie s jadrom
+; V duálnej úlohe z 6.3 sa xᵢ·xⱼ nahradí číslom K(xᵢ, xⱼ), inak sa nezmení nič:
+; ```text
+; maximalizuj  L(α) = Σᵢ αᵢ − ½ · Σᵢ Σⱼ αᵢ·αⱼ·yᵢ·yⱼ·K(xᵢ, xⱼ)
+; aby          αᵢ ≥ 0,   Σᵢ αᵢ·yᵢ = 0
+; ```
+; Naučený klasifikátor rozhoduje podľa znamienka Σᵢ αᵢ·yᵢ·K(xᵢ, x) + b, zase len cez podporné vektory.
+
+; Riešenie s jadrom (x·z)², tým istým výpočtom ako v 6.3, po 200 krokoch. Váhy w = Σᵢ αᵢ·yᵢ·φ(xᵢ) sú tu len na ukážku; výpočet ich nepotreboval.
+hore: { K, α | where((y > 0) + (α > 0) > 0, y - (K matmul (α * y)), -1e30) },
+dole: { K, α | where((y < 0) + (α > 0) > 0, y - (K matmul (α * y)), 1e30) },
+uč: { K | fold(0 ..< 200, { α, i | ; krok z 6.3, v ktorom je namiesto xᵢ·xⱼ matica K
+  h: hore(K, α),
+  l: dole(K, α),
+  d: ((0 ..< 40) = argmax(h)) - ((0 ..< 40) = argmin(l)),
+  t: max(h) - min(l) ÷ (Σ(d * (K matmul d)) ⌈ 1e-9),
+  α + (y * d * (t ⌊ min(where(y * d < 0, α, 1e30)) ⌈ 0))
+}, fill([40], 0)) },
+posun: { K, α | max(hore(K, α)) + min(dole(K, α)) ÷ 2 },
+na4: { v | round(v * 10000) ÷ 10000 }, ; na štyri desatinné miesta
+K2: štvorec(body, body),
+α2: ${ $uč(K2) }, ; ${ $… } drží hodnotu spočítanú raz
+b2: posun(K2, α2),
+w2: α2 * y matmul φ(body),
+Grid(2)(
+  Text("podporných vektorov"), Σ(α2 > 1e-6),
+  Text("najmenší funkčný odstup"), na4(min(y * (K2 matmul (α2 * y) + b2))),
+  Text("w₁, pri x₁²"), na4(w2_0),
+  Text("w₂, pri √2·x₁·x₂"), na4(w2_1),
+  Text("w₃, pri x₂²"), na4(w2_2),
+  Text("b"), na4(b2),
+),
+
+; **Biela** je hranica, na sivých čiarach je rozhodovacia funkcia −1 a +1. Podporné vektory majú žltý krúžok.
+rozhodni: { jadro, α, b | { x | jadro(x, body) matmul (α * y) + b } },
+obrázok: { h, α |
+  canvas(426, 400) . figure((
+    contour(h, [-1, 1], faint, 1),
+    contour(h, 0, ink, 2),
+    mark(dots, yellow, 13, mask(x1, α > 1e-6), mask(x2, α > 1e-6)),
+    mark(dots, farby, 6, x1, x2),
+  ), osX1, osX2)
+},
+obrázok(rozhodni(štvorec, α2, b2), α2),
+
+; Hranica je elipsa okolo modrých príkladov. V atribútoch φ je to rovina s najväčším odstupom; tu, v pôvodnej rovine, ju vidíme ako krivku.
+
+; ## Gaussovské jadro
+; Jadro nemusí vzniknúť z φ, ktoré vieme vypísať. Najpoužívanejšie je gaussovské:
+; ```text
+; K(x, z) = exp(−‖x − z‖² / (2·σ²))
+; ```
+; Meria podobnosť: pre dva rovnaké body je 1 a so vzdialenosťou klesá k nule; šírka σ určuje, ako rýchlo. Jeho φ má nekonečne veľa zložiek, takže vypočítať sa nedá. Duálnej úlohe to neprekáža: potrebuje len čísla K(xᵢ, xⱼ).
+
+; Šírka σ, od 0.2 po 1.5. Ťahaj ju.
+šírka: $0.5,
+použitá: clamp(šírka, 0.2, 1.5),
+gauss: { a, b | exp(Σ((unsqueeze(a, -2) - b)^2, -1) ÷ (-2 * použitá^2)) },
+Kg: gauss(body, body),
+αg: ${ $uč(Kg) }, ; spočíta sa znova, keď sa pohne σ
+bg: posun(Kg, αg),
+Grid(2)(
+  Text("šírka σ"), Scrubber(šírka, 0.01),
+  Text("použitá šírka"), použitá,
+  Text("podporných vektorov zo 40"), Σ(αg > 1e-6),
+  Text("najmenší funkčný odstup"), na4(min(y * (Kg matmul (αg * y) + bg))),
+),
+
+; Hranica s gaussovským jadrom zvolenej šírky, kreslená ako predošlá:
+obrázok(rozhodni(gauss, αg, bg), αg),
+
+; Rozhodovacia funkcia je súčet kopčekov šírky σ okolo podporných vektorov: kladných okolo oranžových, záporných okolo modrých. Úzke kopčeky dosiahnu len na najbližšie okolie. Pri σ = 0.2 je preto podporným vektorom 31 príkladov zo 40, hranica tesne obopína modré príklady a čiara +1 sa rozpadne na ostrovčeky okolo oranžových: to je preučenie z 3.2, množina hypotéz je príliš bohatá. So širším jadrom stačí podporných vektorov menej, pri σ = 1.5 sedem, a hranica je hladšia. Šírku σ treba zvoliť, napríklad na dátach, ktoré učenie nevidelo, ako v 3.5.
+;
+; Nie každá funkcia dvoch bodov je jadro. Ktoré sú a ako sa z nich skladajú nové, ukáže 6.5.
+;
+; Ďalej: [6.5 Jadrá](?example=ml-6-5) · [obsah](?example=ml)
