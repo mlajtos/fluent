@@ -128,10 +128,11 @@ test("a cell that defines a function draws nothing, and a cell's Error marks its
   await values.nth(0).locator("li").hover()
   await expect(source.locator(".ast-hover-highlight")).toBeVisible()
   const top = (of: Locator) => of.evaluate((e) => Math.round(e.getBoundingClientRect().top))
-  expect(await top(source.locator(".ast-hover-highlight"))).toBe(await top(source.locator(".view-line", { hasText: "nope" })))
+  // the editor draws its overlays anew when a mark changes: measured until both stand
+  await expect.poll(async () => await top(source.locator(".ast-hover-highlight")) - await top(source.locator(".view-line", { hasText: "nope" }))).toBe(0)
 })
 
-test("the picker opens any example, and prose shows Python in an editor's colors", async ({ page }) => {
+test("the examples' side opens any example, and prose shows Python in an editor's colors", async ({ page }) => {
   await open(page, "; A text cell\n; ```python\n; for i in range(3): np.sum(a)\n; ```\n\n1 + 1")
   const drawn = page.getByTestId("split-drawn")
   // a keyword, a called name and a variable each in its own color, whichever theme an editor has set
@@ -139,12 +140,46 @@ test("the picker opens any example, and prose shows Python in an editor's colors
   await expect.poll(colored).toContainEqual(["for", "rgb(197, 134, 192)"])
   await expect.poll(colored).toContainEqual(["range", "rgb(220, 220, 170)"])
   await expect.poll(colored).toContainEqual(["np", "rgb(156, 220, 254)"])
-  // the picker opens an example, and back returns
-  await page.getByTestId("examples").selectOption("REPL")
+  // the examples' side opens an example and marks it, and back returns
+  const examples = page.getByTestId("examples"), toggle = page.getByTestId("examples-toggle")
+  await expect(examples).toHaveCount(0)
+  await toggle.click()
+  expect(await examples.locator("[data-example]").count()).toBeGreaterThan(100)
+  await examples.locator('[data-example="REPL"]').click()
   await expect(page).toHaveURL(/\?example=REPL$/)
   await expect(drawn.locator("[data-cell]").first()).toContainText("Multi-cell REPL")
+  await expect(examples.locator("[aria-current]")).toHaveAttribute("data-example", "REPL")
+  // beside the page it takes its width from both sides alike, and the source wraps to what is left
+  const widths = () => page.evaluate(() => ["examples", "split-drawn", "split-source"].map((id) => Math.round(document.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect().width)))
+  const [side, left, right] = await widths()
+  expect(side).toBe(240)
+  expect(left).toBe(right)
+  expect(side! + left! + right!).toBe(page.viewportSize()!.width)
+  await expect.poll(() => page.getByTestId("split-source").locator(".monaco-editor").first().evaluate((e) => Math.round(e.getBoundingClientRect().width))).toBe(right)
+  // its button stays in the corner when the page is scrolled
+  await drawn.evaluate((pane) => { pane.scrollTop = 300 })
+  const corner = (await toggle.boundingBox())!
+  expect(corner.x).toBeLessThan(16)
+  expect(corner.y).toBeLessThan(16)
+  // it stays open over a reload, and closes by its button
+  await page.reload()
+  await expect(examples.locator("[aria-current]")).toHaveAttribute("data-example", "REPL")
+  await toggle.click()
+  await expect(examples).toHaveCount(0)
   await page.goBack()
   await expect(drawn.locator("[data-cell]").first()).toContainText("A text cell")
+})
+
+test("on a narrow screen the examples' side lies over the page, and closes when an example is chosen", async ({ page }) => {
+  await page.setViewportSize({ width: 400, height: 700 })
+  await open(page, "1 + 1")
+  await page.getByTestId("examples-toggle").click()
+  const examples = page.getByTestId("examples")
+  await expect(examples).toBeVisible()
+  expect(await page.getByTestId("split-drawn").evaluate((e) => Math.round(e.getBoundingClientRect().width))).toBe(400)
+  await examples.locator('[data-example="REPL"]').click()
+  await expect(page).toHaveURL(/\?example=REPL$/)
+  await expect(examples).toHaveCount(0)
 })
 
 test("the page shows a program's prose and values beside its source, row by row, and the source is what is edited", async ({ page }) => {
@@ -202,8 +237,11 @@ test("the row under the pointer is tinted on both sides, from either side", asyn
   await expect.poll(tinted).toEqual(["1"])
   // off the page's rows nothing is tinted
   await page.mouse.move(0, 0)
-  await page.getByTestId("examples").hover()
+  await page.getByTestId("examples-toggle").hover()
   await expect.poll(tinted).toEqual([])
+  // the line the cursor is in has no frame around it: its row has the bar
+  await source.locator(".view-line", { hasText: "2 + 2" }).click()
+  expect(await source.locator(".current-line").evaluateAll((lines) => lines.filter((l) => parseFloat(getComputedStyle(l).borderTopWidth) > 0).length)).toBe(0)
 })
 
 test("a narrow screen shows one side at a time, and turns the page over at the row on top", async ({ page }) => {
@@ -637,7 +675,7 @@ test("a link saved before ?v= is migrated as it loads: the editor shows today's 
 
 test("?example= with an unknown name spells 404 in a binary tensor", async ({ page }) => {
   await page.goto("/?example=no-such-bird")
-  await expect(page.getByText('example "no-such-bird" not found')).toBeVisible()
+  await expect(panel(page).getByText('example "no-such-bird" not found')).toBeVisible()
   // the 5×11 bit matrix renders as a heatmap in the output panel
   await expect(panel(page).locator("canvas").first()).toBeVisible()
 })

@@ -81,6 +81,7 @@ import {
   type Desc, type Doc, type SourceKind, type ToPage, type ToWorker, type Tree as SyntaxTree, type Where,
 } from "./protocol"
 import { EXAMPLES } from "./examples"
+import { COURSE } from "./course/index"
 import { blocksOf, notesOf, sourcesOf, type NotebookCell } from "./notebook"
 import { useSignals } from "@preact/signals-react/runtime"
 import { ErrorBoundary } from "react-error-boundary"
@@ -1316,8 +1317,9 @@ function CodeView({ value, onChange }: { value: string, onChange?: (code: string
 type EditorProps = {
   value: string, onChange: (code: string) => void, auto: boolean,
   limit?: number, options?: editor.IStandaloneEditorConstructionOptions, mounted?: (editor: editor.IStandaloneCodeEditor) => void,
+  frame?: string,
 }
-function CodeEditorView({ value, onChange, auto, limit = 320, options = EDITOR_OPTIONS, mounted }: EditorProps) {
+function CodeEditorView({ value, onChange, auto, limit = 320, options = EDITOR_OPTIONS, mounted, frame = frameStyle }: EditorProps) {
   const [height, setHeight] = useState(auto ? "38px" : "100%")
   const shownHeight = useRef(height)
   const changed = useRef(onChange)
@@ -1357,7 +1359,7 @@ function CodeEditorView({ value, onChange, auto, limit = 320, options = EDITOR_O
       onMount={onMount}
       height={height}
       defaultLanguage="fluent"
-      className={`${frameStyle} !p-0 overflow-hidden`}
+      className={`${frame} !p-0 overflow-hidden`}
       theme="fluentTheme"
       value={value}
       onChange={(next) => {
@@ -1756,7 +1758,48 @@ const migrated = (source: string) => {
 }
 
 // the source scrolls past its last line, as the drawn side scrolls past its last cell
-const SOURCE_OPTIONS: editor.IStandaloneEditorConstructionOptions = { ...EDITOR_OPTIONS, scrollBeyondLastLine: true }
+// the page's source: the cursor's row is marked by its bar, not by a frame around its line
+const SOURCE_OPTIONS: editor.IStandaloneEditorConstructionOptions = { ...EDITOR_OPTIONS, scrollBeyondLastLine: true, renderLineHighlight: "none" }
+
+// Every example by the head of its first line, the gallery's and then the course's
+const LISTED = Object.entries(EXAMPLES).map(([name, code]) => {
+  const first = code.trim().split("\n")[0] ?? "", title = first.startsWith(";") ? first.replace(/^;\s*(?:# )?/, "") : name
+  return { name, title, head: title.split(" – ")[0]! }
+})
+const SHELVES = [["Gallery", LISTED.filter(({ name }) => !(name in COURSE))], ["Course", LISTED.filter(({ name }) => name in COURSE)]] as const
+// whether the examples' side was left open, kept by the browser where it keeps anything
+const LISTED_KEY = "fluent:examples"
+const wasListed = (): boolean => { try { return localStorage.getItem(LISTED_KEY) === "open" } catch { return false } }
+
+// The examples' side: every example, the one open marked. It stands beside a wide page and
+// over a narrow one, where choosing an example closes it.
+function Examples({ current, over, close }: { current: string, over: boolean, close: () => void }): JSX.Element {
+  const list = useRef<HTMLElement>(null)
+  useEffect(() => { list.current?.querySelector("[aria-current]")?.scrollIntoView({ block: "center" }) }, [])
+  return (
+    <>
+      {over && <div className="fixed inset-0 z-20 bg-black/50" onClick={close} />}
+      {/* the list scrolls under a head as tall as the button in the corner, which stays clear */}
+      <nav ref={list} className={`flex flex-col min-h-0 bg-neutral-950 text-[13px] pt-10 ${over ? "fixed inset-y-0 left-0 z-30 w-72 max-w-[85vw] shadow-lg" : ""}`} data-testid="examples">
+        <div className="overflow-y-auto min-h-0 pb-8">{SHELVES.map(([shelf, examples]) => (
+          <div key={shelf}>
+            <div className="px-3 pt-3 pb-1 text-[11px] font-mono uppercase tracking-wider text-neutral-500">{shelf}</div>
+            {examples.map(({ name, title, head }) => (
+              <button
+                key={name}
+                className={`block w-full text-left px-3 py-1 truncate cursor-pointer hover:bg-neutral-800 hover:text-neutral-100 ${name === current ? "text-neutral-100 bg-neutral-800" : "text-neutral-400"}`}
+                title={`${title} (${name})`}
+                aria-current={name === current ? "page" : undefined}
+                data-example={name}
+                onClick={() => { openExample(name); if (over) { close() } }}
+              >{head}</button>
+            ))}
+          </div>
+        ))}</div>
+      </nav>
+    </>
+  )
+}
 
 type Side = "drawn" | "source"
 
@@ -1804,7 +1847,8 @@ function Page(): JSX.Element {
   const text = program.value, cells = blocks.value
   // the row the cursor is in, and the row under the pointer
   const [active, setActive] = useState(-1), [pointed, setPointed] = useState(-1)
-  const narrow = useNarrow(), [shown, setShown] = useState<Side>("drawn")
+  const narrow = useNarrow(), [shown, setShown] = useState<Side>("drawn"), [listed, setListed] = useState(wasListed)
+  const list = (open: boolean) => { setListed(open); try { localStorage.setItem(LISTED_KEY, open ? "open" : "closed") } catch { /* nowhere to keep it */ } }
   const drawn = useRef<HTMLDivElement>(null), lead = useRef<HTMLDivElement>(null), source = useRef<editor.IStandaloneCodeEditor | null>(null)
   const gaps = useRef<Gap[]>([]), marks = useRef<editor.IEditorDecorationsCollection | null>(null), queued = useRef(false)
   // the side scrolled last, and where this put each side: a side's scroll to there is its echo
@@ -1844,7 +1888,7 @@ function Page(): JSX.Element {
       ...(cells[pointed] ? [{ range: lines(pointed), options: { isWholeLine: true, className: "row-pointed", marginClassName: "row-pointed" } }] : []),
       ...(cells[active] ? [{ range: lines(active), options: { isWholeLine: true, linesDecorationsClassName: "row-active" } }] : []),
     ])
-    for (const { zone, row } of gaps.current) { zone.domNode.className = zone.marginDomNode.className = row === pointed ? "row-pointed" : "" }
+    for (const { zone, row } of gaps.current) { zone.domNode.className = zone.marginDomNode.className = row >= 0 && row === pointed ? "row-pointed" : "" }
   }
 
   // Each row as tall as its taller side. A line's top without the gaps this put in is its
@@ -1943,22 +1987,20 @@ function Page(): JSX.Element {
 
   let n = 0
   return (
-    <div className="absolute inset-0 z-50 bg-neutral-900 text-white grid" style={{ gridTemplateColumns: narrow ? "minmax(0, 1fr)" : "minmax(0, 1fr) minmax(0, 1fr)" }} data-split>
+    <div className="absolute inset-0 z-50 bg-neutral-900 text-white grid" style={{ gridTemplateColumns: narrow ? "minmax(0, 1fr)" : `${listed ? "15rem " : ""}minmax(0, 1fr) minmax(0, 1fr)` }} data-split>
+      {/* in the corner, whatever is scrolled: every example, by name – the editor's ⌘O for a pointer, and for a phone */}
+      <button className="fixed left-2 top-2 z-40 w-7 h-7 rounded bg-neutral-900/80 text-neutral-400 hover:bg-neutral-800 hover:text-neutral-100 cursor-pointer" onClick={() => list(!listed)} aria-label="examples" aria-expanded={listed} data-testid="examples-toggle">☰</button>
+      {listed && <Examples current={example} over={narrow} close={() => list(false)} />}
       <div ref={drawn} className={`relative overflow-auto min-h-0 ${hidden("drawn")}`} onScroll={() => follow("drawn")} onPointerLeave={() => setPointed(-1)} data-testid="split-drawn">
         <div className="pb-[100vh]">
-          <div ref={lead} className="flex justify-end items-center gap-1 px-1 sm:px-4 pt-3 pb-2 text-xs font-mono text-neutral-500">
-            {/* every example, by name: the editor's ⌘O for a pointer, and for a phone */}
-            <select className="px-1 py-0.5 rounded bg-transparent hover:bg-neutral-800 hover:text-neutral-100 cursor-pointer max-w-[12rem]" value={example in EXAMPLES ? example : ""} onChange={(e) => openExample(e.target.value)} data-testid="examples">
-              <option value="" disabled>open an example</option>
-              {Object.keys(EXAMPLES).map((name) => <option key={name} value={name}>{name}</option>)}
-            </select>
-          </div>
-          {failed?.k === "error" && <div className="px-1 sm:px-4"><ErrorView d={failed} /></div>}
+          {/* the room the examples' button stands over while the page is at its top; scrolled, a wide page's left margin is under it */}
+          <div ref={lead} className="h-10" />
+          {failed?.k === "error" && <div className="px-1 sm:pl-10 sm:pr-4"><ErrorView d={failed} /></div>}
           <div data-testid="split-cells">{cells.map((cell, i) => (
             <div
               key={`${i}${cell.kind}`}
               data-cell={i}
-              className={`border-l-2 pl-1 pr-1 sm:pl-4 sm:pr-4 ${i === active ? "border-[#3987e5]" : "border-transparent"} ${i === pointed ? "row-pointed" : ""}`}
+              className={`border-l-2 pl-1 pr-1 sm:pl-10 sm:pr-4 ${i === active ? "border-[#3987e5]" : "border-transparent"} ${i === pointed ? "row-pointed" : ""}`}
               onPointerEnter={() => setPointed(i)}
             >
               <div className="flow-root"><DrawnCell kind={cell.kind} source={cell.source} n={cell.kind === "code" ? ++n : 0} /></div>
@@ -1966,12 +2008,13 @@ function Page(): JSX.Element {
           ))}</div>
         </div>
       </div>
-      <div className={`min-h-0 grid ${hidden("source")}`} data-testid="split-source">
+      <div className={`min-h-0 grid grid-cols-[minmax(0,1fr)] ${hidden("source")}`} data-testid="split-source">
         <CodeEditorView
           value={text}
           onChange={(next) => { program.value = next }}
           auto={false}
           options={SOURCE_OPTIONS}
+          frame=""
           mounted={(ed) => {
             source.current = ed
             ed.onDidScrollChange((e) => { if (e.scrollTopChanged) { follow("source") } })
