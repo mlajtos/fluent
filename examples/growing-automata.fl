@@ -1,47 +1,52 @@
 ; # 🌱 Morphogenesis – a learned local rule grows a global shape from one lit cell
 
-H: 16, W: 16, S: H × W, ; grid
-C: 8, ; channels
-Hd: 24, ; hidden
-N: 20, ; rule steps
+; A single lit cell, and one **local** update rule applied 20 times. The rule is a small network that every cell runs on what it sees of its own neighbourhood. Gradient descent changes the rule until the colony grows into the target: a global form from a rule that never sees the whole.
 
+; Where the colony starts – one lit cell on a 16 × 16 grid – and what it is to grow into, a filled disk:
+H: 16, W: 16, S: H * W, ; grid
+C: 8, ; channels
 cx: 7.5, cy: 7.5, rad: 4.5, ; the target: a filled disk
 rr: 0..<H ⊗(+) fill([W], 0), ; row of each cell [H, W]
 xs: fill([H], 0) ⊗(+) 0..<W, ; column of each cell [H, W]
 dxc: xs - cx, dyc: rr - cy,
 targetG: dxc^2 + dyc^2 < rad^2, ; the disk as an [H, W] mask
+lit: oneHot(H*cy + cx, S), ; one lit cell …
+germ: lit ⊗(*) fill([C], 1) ⍴ [H, W, C], ; … all channels on [H, W, C]
+Grid(2)(
+  Text("**the seed**"), Text("**the target**"),
+  lit ⍴ [H, W], targetG,
+),
 
-lit: oneHot(H×cy + cx, S), ; one lit cell in the middle …
-germ: lit ⊗(×) fill([C], 1) ⍴ [H, W, C], ; … all channels on [H, W, C]
+; ## The rule
+; A cell holds 8 numbers; the first is the one shown. In one tick, every cell looks at itself and at how its numbers change across its four neighbours, runs that through a small network – the same one in every cell – and nudges its numbers by what comes out.
 
-W1: ~(randn([4 × C, Hd]) × 0.5), ; the rule – a tiny per-cell MLP
-W2: ~(randn([Hd, C]) × 0.01), ; near-zero out ⇒ still self at start
-
-; one synchronous CA tick, [H, W, C] → [H, W, C]
-step: { s |
+; The colony after 20 ticks of the rule, over a faint ghost of the target:
+Hd: 24, ; hidden
+N: 20, ; rule steps
+W1: ~(randn([4 * C, Hd]) * 0.5), ; the rule – a tiny per-cell MLP
+W2: ~(randn([Hd, C]) * 0.01), ; near-zero out ⇒ still self at start
+step: { s | ; one synchronous CA tick, [H, W, C] → [H, W, C]
   l: roll(s, 1, 0), r: roll(s, -1, 0), u: roll(s, 1, 1), d: roll(s, -1, 1), ; toroidal shifts
-  lap: l + r + u + d - 4×s, ; a Laplacian stencil, per channel
+  lap: l + r + u + d - 4*s, ; a Laplacian stencil, per channel
   gx: r - l, gy: d - u, ; Sobel-ish gradients
   per: concat((s ⍴ [S, C], gx ⍴ [S, C], gy ⍴ [S, C], lap ⍴ [S, C]), 1), ; perceive: [S, 4C]
   h: relu(matmul(per, W1)), ; hidden layer
   delta: matmul(h, W2), ; per-cell state delta
-  s + (0.2×delta ⍴ [H, W, C]) ; residual update – the cell nudges itself
+  s + (0.2*delta ⍴ [H, W, C]) ; residual update – the cell nudges itself
 },
-
 grow: { transpose((step ⍣ N)(germ) ⍴ [S, C])_0 ⍴ [H, W] }, ; run N ticks, read the visible channel
-𝓛: { Σ((grow() - targetG)^2) }, ; how far the grown shape is from the disk
-
-opt: adam(0.03), ; optimise the local rule …
-grid: ${ grow() }, ; live grown state for the heatmap
-{ opt(𝓛) } ⟳ 100000, ; … one step
-
-view: [[-1, 1], [-1, 1]], gres: 192, ; heatmap resolution
-idx: ⌊(0..<gres × H ÷ gres), ; nearest-neighbour upsample indices
+grid: ${ grow() }, ; the grown state now
+gres: 192, ; heatmap resolution
+idx: ⌊(0..<gres * H ÷ gres), ; nearest-neighbour upsample indices
 up: { g | transpose(transpose(g_idx)_idx) }, ; [H, W] → [gres, gres]
-field: ${ up(grid) + 0.18×up(targetG) }, ; grown shape over a faint target ghost
+field: ${ up(grid) + 0.18*up(targetG) }, ; grown shape over a faint target ghost
+Layers(field),
 
-(
-  Text("# 🌱 Growing automata"),
-  Text("A single lit cell, one **local** update rule, applied 20 times. The rule — a per-cell MLP that sees only its own neighbourhood — gradient-descends until the colony **grows into the target disk** (the faint ghost). Morphogenesis by ∇: a global form emerges from a rule that never sees the whole. FRP × AD in one graph."),
-  Layers(field),
-)
+; ## Learning the rule
+; The loss asks only for the end: the squared difference between the grown shape and the disk, summed over the cells. ∇ goes back through all 20 ticks to the rule's weights.
+
+; How far the grown shape is from the disk:
+𝓛: { Σ((grow() - targetG)^2) },
+opt: adam(0.03),
+{ opt(𝓛) } ⟳ 100000, ; a step of the optimizer, again and again
+${ Σ((grid - targetG)^2) }

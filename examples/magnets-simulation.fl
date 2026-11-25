@@ -1,58 +1,44 @@
 ; # Animated Magnetic Field – spinning, pulsing magnets and their field lines
 
-(≻): { t, v | v_0 × (1 - t) + v_1×t },
-(≺): { v, t | t - v_0 / (v_1 - v_0) },
-rescale: { x | [min(x), max(x)] ≺ x },
+; Three magnets, each a north and a south pole a little apart. Every magnet spins at its own speed, and the strength of all of them pulses. Nothing here is told to animate: the picture is computed from the clock, and follows it.
 
+; The clock, in seconds, and the strength of the poles, which pulses with it:
+t: Time(),
+k: sin(t * 2) * 0.2 + 0.5,
+Grid(2)(
+  Text("time"), t,
+  Text("strength"), k,
+),
+
+; The potential of the six poles at 700 × 700 places – each north pole adds its strength over its distance, each south pole takes as much away – striped, so that its level lines show:
+(≻): { t, v | v_0 * (1 - t) + v_1*t }, ; t of the way from v_0 to v_1
 numMagnets: 3,
 n: 700,
-
-; Grid
 xs: linspace([-2, 2], n),
 ys: linspace([-1.5, 1.5], n),
 X: xs ⍴ [n, 1] tile [1, n],
 Y: ys ⍴ [1, n] tile [n, 1],
-
-; Magnet positions using lerp
-rawPos: rand([numMagnets, 2]),
+rawPos: rand([numMagnets, 2]), ; where the magnets stand
 posT: transpose(rawPos),
 magX: posT_0 ≻ [-1.5, 1.5],
 magY: posT_1 ≻ [-1, 1],
-
-; Animated angles
-t: Time(),
-baseAngles: rand([numMagnets]) × 2×π,
+baseAngles: rand([numMagnets]) * 2*π, ; how each is turned, and how fast it spins
 speeds: rand([numMagnets]) ≻ [0.1, 0.5],
-angles: baseAngles + t×speeds,
-
-; Pole positions
-d: 0.12,
-nPoleX: magX + d×cos(angles),
-nPoleY: magY + d×sin(angles),
-sPoleX: magX - d×cos(angles),
-sPoleY: magY - d×sin(angles),
-
-; Reshape for broadcasting
-X3: X ⍴ [n, n, 1],
+angles: baseAngles + t*speeds,
+d: 0.12, ; from a magnet's middle to each of its poles
+nPoleX: magX + d*cos(angles),
+nPoleY: magY + d*sin(angles),
+sPoleX: magX - d*cos(angles),
+sPoleY: magY - d*sin(angles),
+X3: X ⍴ [n, n, 1], ; shaped to broadcast: places × poles
 Y3: Y ⍴ [n, n, 1],
 nX3: nPoleX ⍴ [1, 1, numMagnets],
 nY3: nPoleY ⍴ [1, 1, numMagnets],
 sX3: sPoleX ⍴ [1, 1, numMagnets],
 sY3: sPoleY ⍴ [1, 1, numMagnets],
-
-; Distances
 ε: 0.0001,
-rN: √((X3 - nX3)^2 + (Y3 - nY3)^2) + ε,
+rN: √((X3 - nX3)^2 + (Y3 - nY3)^2) + ε, ; from every place to every north pole
 rS: √((X3 - sX3)^2 + (Y3 - sY3)^2) + ε,
-
-; Potential, with a pulsing strength
-k: sin(t × 2) × 0.2 + 0.5,
 potential: sum(k/rN - k/rS, 2),
-
-; Visualization
-lines: abs(sin(potential × 25))^0.25,
-
-(
-  Text("# 🧲 Spinning Magnets"),
-  lines,
-)
+lines: abs(sin(potential * 25))^0.25,
+lines

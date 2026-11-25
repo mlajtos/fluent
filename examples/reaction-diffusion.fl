@@ -1,33 +1,36 @@
 ; # Gray–Scott reaction–diffusion – two chemicals paint Turing patterns.
-; v eats u and reproduces (u × v²); both diffuse; explicit Euler.
 
-n: 200,
-edges: { x, ax | roll(x, 1, ax) + roll(x, -1, ax) }, ; both neighbours along an axis
-Δ: { x | edges(x, 0) + edges(x, 1) - 4×x }, ; the Laplacian
+; Two chemicals, u and v, on a square that wraps around. v eats u and makes more of itself, at the rate u·v². u is fed in, v decays, and both spread to their neighbours. Each step:
+; ```text
+; u := u + 0.16·Δu − u·v² + feed·(1 − u)
+; v := v + 0.08·Δv + u·v² − (feed + kill)·v
+; ```
+; From a sprinkle of v in a sea of u, the pattern organises itself.
 
-; sprinkle v into a sea of u, then let it self-organise
-u: $1,
-v: $0,
-reseed: { s: rand([n, n]) < 0.08 × 0.5, u← 1 - s, v← s },
-
-; drag feed and kill – the whole zoo of patterns hides in a tiny window
+; Drag feed and kill – the whole zoo of patterns hides in a tiny window – or sprinkle v anew:
 F: $0.055,
 K: $0.062,
+n: 200,
+u: $1,
+v: $0,
+reseed: { s: rand([n, n]) < 0.08 * 0.5, u:= 1 - s, v:= s },
+Grid(1)(
+  Grid([1, 6])(
+    Text("**feed**"), Scrubber(F, 0.002),
+    Text("**kill**"), Scrubber(K, 0.002),
+  ),
+  Button("reseed", reseed),
+),
 
-tick: {
+; How much v there is in each of 200 × 200 cells:
+edges: { x, ax | roll(x, 1, ax) + roll(x, -1, ax) }, ; both neighbours along an axis
+Δ: { x | edges(x, 0) + edges(x, 1) - 4*x }, ; the Laplacian
+tick: { ; explicit Euler
   a: u, b: v, f: F, k: K,
-  r: a × b^2,
-  u← a + 0.16×Δ(a) - r + f - f×a,
-  v← b + 0.08×Δ(b) + r - f×b - k×b,
+  r: a * b^2,
+  u:= a + 0.16*Δ(a) - r + f - f*a,
+  v:= b + 0.08*Δ(b) + r - f*b - k*b,
 },
-
 reseed(),
 tick ⟳ 100000,
-
-(
-  Text("# 🌸 Reaction–Diffusion"),
-  Grid([1, 6])(Text("**feed**"), Scrubber(F, 0.002)),
-  Grid([1, 6])(Text("**kill**"), Scrubber(K, 0.002)),
-  Button("reseed", reseed),
-  v,
-)
+v

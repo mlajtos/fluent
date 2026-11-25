@@ -1,44 +1,46 @@
 ; # 🦾 Differentiable reach – gradient descent bends an arm to the target and away from the obstacle
+
+; An arm of 16 segments, held at its base. All that learns is the angle at each joint. Gradient descent turns those angles, 60 steps a second, until the hand is on the target and no joint is near the obstacle.
+
+; Drag the **orange** target – the arm reaches for it. Drag the **red** obstacle – the arm bends away from it:
 n: 16, ; joints
 len: 0.85 ÷ n, ; segment length
-θ: ~fill([n], 0.15), ; the only trainable thing
-
+θ: ~fill([n], 0.15), ; the angle at each joint – the only trainable thing
 tril: 0..<n ⊗(≥) 0..<n, ; prefix-sum matrix
 cumsum: { v | matmul(tril, v ⍴ [n, 1]) ⍴ [n] }, ; scan
 fk: { a | ; forward kinematics
   ang: cumsum(a), ; cumulative angle
-  step: len × stack((cos(ang), sin(ang)), 1), ; xy step
+  step: len * stack((cos(ang), sin(ang)), 1), ; xy step
   matmul(tril, step) - [0.45, 0] ; joint positions
 },
-
-target: $[0.55, 0.35], ; drag me (orange)
-obstacle: $[-0.1, -0.3], ; drag me (red)
-last: oneHot(n - 1, n) ⍴ [n, 1], ; picks the tip
-
-𝓛: { ; loss
-  P: fk(θ), ; joint positions
-  tip: Σ(P × last, 0), ; the hand
-  reach: Σ((tip - target)^2), ; hand → target
-  avoid: Σ(1 ÷ (Σ((P - obstacle)^2, 1) + 0.02)), ; repel
-  reach + 0.005×avoid
-},
-
-opt: OptimizerMuon(0.03), ; optimiser
-joints: ${ fk(θ) }, ; live pose for the picture
-{ opt(𝓛) } ⟳ Time()×60, ; 60 steps a second
-
+target: $[0.55, 0.35],
+obstacle: $[-0.1, -0.3],
+joints: ${ fk(θ) }, ; the pose now, for the picture
 view: [[-1, 1], [-1, 1]],
 S: 300, ; the picture is S × S units, the view's -1 … 1 across it
 arm: ${ ; the arm as a lit line from its base, a bead at every joint
-  P: concat(([[-0.45, 0]], joints)) + 1 × S÷2,
+  P: concat(([[-0.45, 0]], joints)) + 1 * S÷2,
   canvas(S, S)
-    . paint(line(P), stroke([0.55, 0.8, 1], 4) above halo([0.05, 0.4, 0.9] × 0.8, 14))
+    . paint(line(P), stroke([0.55, 0.8, 1], 4) above halo([0.05, 0.4, 0.9] * 0.8, 14))
     . draw(dots(P), [0.92, 0.96, 1], 5)
     . draw(dots(P_[0]), [0.92, 0.96, 1], 14)
 },
+Layers(arm, Point2D(target, view, "orange"), Point2D(obstacle, view, "red")),
 
-(
-  Text("# 🦾 Differentiable reach"),
-  Text("Drag the **orange** target — the arm gradient-descends to it. Drag the **red** obstacle — it bends away. FRP × AD, one graph."),
-  Layers(arm, Point2D(target, view, "orange"), Point2D(obstacle, view, "red")),
+; The loss is the squared distance from the hand to the target, plus a little for every joint near the obstacle – the nearer, the more.
+
+; How far the hand is from the target, and the loss:
+last: oneHot(n - 1, n) ⍴ [n, 1], ; picks the tip
+𝓛: {
+  P: fk(θ), ; joint positions
+  tip: Σ(P * last, 0), ; the hand
+  reach: Σ((tip - target)^2), ; hand → target
+  avoid: Σ(1 ÷ (Σ((P - obstacle)^2, 1) + 0.02)), ; repel
+  reach + 0.005*avoid
+},
+opt: OptimizerMuon(0.03),
+{ opt(𝓛) } ⟳ Time()*60, ; 60 steps a second
+Grid(2)(
+  Text("hand to target"), ${ norm(joints_(-1) - target) },
+  Text("loss"), ${ 𝓛() },
 )

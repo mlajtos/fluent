@@ -1,30 +1,33 @@
 ; # 🎯 Aim by calculus – ∇ through a physics simulation finds the launch that lands on the target
+
+; A shot leaves the muzzle at the bottom left and flies under gravity for 48 steps of time. All that learns is the velocity it is launched with. Where the shot lands is a function of that velocity through the whole flight, so ∇ of the miss says how to correct the launch – 60 times a second, with no ballistics formula solved.
+
+; Drag the **orange** target – the launch changes until the shot lands on it:
 T: 48, dt: 0.04, g: [0, 4.2], ; steps · timestep · gravity (down is +y on screen)
 p0: [-0.78, 0.55], ; the muzzle at the bottom-left (fixed)
 vel: ~[1.7, -2.3], ; launch velocity (up-and-right) – the only trainable thing
-
-t: 0..<T × dt, ; sample times [T]
-fly: { u | p0 + (t ⊗(×) u) + (0.5 × (t^2 ⊗(×) g)) }, ; the ballistic path, [T, 2]
-
-target: $[0.72, -0.12], ; drag me (orange)
-𝓛: { Σ((fly(vel)_(T - 1) - target)^2) }, ; squared miss of where the shot lands
-
-opt: adam(0.06), ; optimiser
-path: ${ fly(vel) }, ; live trajectory for the picture
-{ opt(𝓛) } ⟳ Time()×60, ; descend the miss, 60 steps a second
-
+t: 0..<T * dt, ; sample times [T]
+fly: { u | p0 + (t ⊗(*) u) + (0.5 * (t^2 ⊗(*) g)) }, ; the ballistic path, [T, 2]
+target: $[0.72, -0.12],
+path: ${ fly(vel) }, ; the trajectory now, for the picture
 view: [[-1, 1], [-1, 1]],
 S: 280, ; the picture is S × S units, the view's -1 … 1 across it
 shot: ${ ; the trajectory as a lit trail, a bead at every step, the muzzle at its start
-  P: path + 1 × S÷2,
+  P: path + 1 * S÷2,
   canvas(S, S)
-    . paint(line(P), stroke([0.6, 1, 0.75], 1.5) above halo([0.1, 0.8, 0.5] × 0.6, 10))
+    . paint(line(P), stroke([0.6, 1, 0.75], 1.5) above halo([0.1, 0.8, 0.5] * 0.6, 10))
     . draw(dots(P), [0.85, 1, 0.9], 4)
     . draw(dots(P_[0]), [0.85, 1, 0.9], 10)
 },
+Layers(shot, Point2D(target, view, "orange")),
 
-(
-  Text("# 🎯 Aim by calculus"),
-  Text("Drag the **orange** target. The launch velocity gradient-descends *through a physics simulation* until the shot lands on it — no ballistics algebra, just ∇ of the miss. FRP × AD in one graph."),
-  Layers(shot, Point2D(target, view, "orange")),
+; The loss is the squared miss: how far the last point of the flight is from the target.
+
+; The launch velocity, across and up the screen, and how far the shot lands from the target:
+𝓛: { Σ((fly(vel)_(T - 1) - target)^2) }, ; squared miss of where the shot lands
+opt: adam(0.06),
+{ opt(𝓛) } ⟳ Time()*60, ; descend the miss, 60 steps a second
+Grid(2)(
+  Text("launch velocity"), vel,
+  Text("miss"), ${ √(𝓛()) },
 )

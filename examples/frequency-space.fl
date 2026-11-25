@@ -1,54 +1,52 @@
 ; # 🌊 Learning in frequencies – one picture rebuilt from its edges, by pixels and by waves
-; Both learners are given the same thing: the picture's edges – how much each cell differs
-; from its neighbor to the right and below – and its average brightness. Both learn by
-; gradient descent with Adam, step for step, each at the learning rate that suits it best.
+
+; Two learners rebuild one picture from its edges alone. For one, the numbers that learn are the pixels; for the other, they are waves across the whole picture. Same optimizer, same steps, each at the learning rate that suits it best.
+
+; ## The picture
+; A sunset over mountains – big shapes, and fine crags in the rock. Both learners are given the same thing: the picture's edges – how much each cell differs from its neighbor to the right and below – and its average brightness.
+
+; **What both are given** – the edges – and **the picture they never see**:
 N: 128,
 x: 0..<N + 0.5 ⍴ [1, N], y: 0..<N + 0.5 ⍴ [N, 1],
-; the picture: a sunset over mountains – big shapes, and fine crags in the rock
-ridge: N×0.62 + (N×0.12 × fbm(stack((flat(x) ÷ N × 4, flat(x) × 0 + 0.3), -1), 5)),
-sun: √((x - N×0.68)^2 + (y - N×0.34)^2) < N×0.13,
+ridge: N*0.62 + (N*0.12 * fbm(stack((flat(x) ÷ N * 4, flat(x) * 0 + 0.3), -1), 5)),
+sun: √((x - N*0.68)^2 + (y - N*0.34)^2) < N*0.13,
 rock: fbm(stack(meshgrid(flat(x), flat(y)), -1) ÷ 6, 3),
-truth: where(y > ridge, 0.12 + (0.08 × rock), where(sun, 1, 0.15 + (0.55 × y ÷ N))),
-
+truth: where(y > ridge, 0.12 + (0.08 * rock), where(sun, 1, 0.15 + (0.55 * y ÷ N))),
 edges: { p | stack((roll(p, -1, 1) - p, roll(p, -1, 0) - p)) },
 given: edges(truth),
+dusk: ramp([[0.05, 0.03, 0.15], [0.45, 0.12, 0.35], [0.95, 0.45, 0.25], [1, 0.9, 0.6]]), ; the colors of a sunset
+view: { pic, s | canvas(s*N, s*N) . paint({ p | q: floor(moveaxis(p, -1, 0) ÷ s) ⌊ (N-1), flat(pic)_(q_1 * N + q_0) }, dusk) }, ; a picture, each cell s units wide
+Grid([1, 1])(view(norm(given, 0) * 2, 2), view(truth, 2)),
+
+; ## Two learners
+; On the left, the numbers that learn are the pixels – and a pixel hears only from its neighbors, so news of a big shape crawls across the picture a cell at a time. On the right, they are waves across the whole picture – its spectrum, which `ifft2` turns into the picture. A wave that crosses the picture k times counts 1 ÷ k as much, so the wide waves weigh more. **Big shapes first, details later.**
+
+; The two pictures as they learn:
 miss: { p | mean((edges(p) - given)^2) + (μ(p) - μ(truth))^2 },
-
-; left, the numbers it learns are the pixels
-byPixel: ~(randn([N, N]) × 0.1),
-; right, they are waves across the whole picture – its spectrum, which ifft2 turns into
-; the picture. A wave that crosses the picture k times counts 1 ÷ k as much
+byPixel: ~(randn([N, N]) * 0.1),
 k: √((0..<N ⌊ (N - 0..<N))^2 ⊗(+) (0..<(N÷2 + 1))^2) ⌈ 1,
-waves: ~(randn([2, N, N÷2 + 1]) × 0.1),
-byWave: { ifft2(waves ÷ k, N) × N },
+waves: ~(randn([2, N, N÷2 + 1]) * 0.1),
+byWave: { ifft2(waves ÷ k, N) * N },
+asPixels: ${ view(byPixel, 2) },
+asWaves: ${ view(byWave(), 2) },
+Grid([1, 1])(
+  Text("**pixels**"), Text("**waves**"),
+  asPixels, asWaves,
+),
 
-; each at its best rate: the lowest loss after 300 steps, over three starts
-optL: adam(0.1), optR: adam(3),
-; the race: T steps, 60 a second. Each step's two losses are kept in one place of fixed
-; size, so the plot of them keeps its plan as it grows
+; ## The race
+; 900 steps of Adam, 60 a second. Each learner has the rate that gave it the lowest loss after 300 steps, over three starts.
+
+; **The loss** of both, as a power of ten: -4 is 0.0001.
+optL: adam(0.1),
+optR: adam(3),
 T: 900,
-losses: $fill([2, T], 1), done: $0,
+losses: $fill([2, T], 1), ; each step's two losses, kept in one place of fixed size, so the plot of them keeps its plan as it grows
+done: $0,
 { i |
   a: optL({ miss(byPixel) }), b: optR({ miss(byWave()) }),
   losses:= where(0..<T = i, [a, b] ⍴ [2, 1], losses),
-  done← i + 1
-} ⟳ (Time()×60 ⌊ T),
-
-; how they look: each cell s units wide, in the colors of a sunset
-dusk: ramp([[0.05, 0.03, 0.15], [0.45, 0.12, 0.35], [0.95, 0.45, 0.25], [1, 0.9, 0.6]]),
-view: { pic, s | canvas(s×N, s×N) . paint({ p | q: floor(moveaxis(p, -1, 0) ÷ s) ⌊ (N-1), flat(pic)_(q_1 × N + q_0) }, dusk) },
-asPixels: ${ view(byPixel, 2) },
-asWaves: ${ view(byWave(), 2) },
-; a step not taken yet sits on the last one taken, so the lines end there
-curves: ${ s: 0..<T ⌊ (done - 1 ⌈ 0), plot(s + 1, log10(transpose(transpose(losses)_s)), ("pixels", "waves")) },
-
-(
-  Text("# 🌊 Learning in frequencies"),
-  Text("Two learners rebuild one picture from its edges alone: how much each cell differs from its neighbors. On the left, the numbers that learn are the pixels – and a pixel hears only from its neighbors, so news of a big shape crawls across the picture a cell at a time. On the right, the numbers are waves across the whole picture – its spectrum, which ifft2 turns into the picture, the wide waves weighted more. Same optimizer, same steps, each at its best learning rate. **Big shapes first, details later.**"),
-  Grid([1, 1])(Text("**pixels**"), Text("**waves**")),
-  Grid([1, 1])(asPixels, asWaves),
-  Text("**the loss**, as a power of ten: -4 is 0.0001"),
-  curves,
-  Text("**what both are given** – the edges – and **the picture they never see**:"),
-  Grid([1, 1])(view(norm(given, 0) × 2, 1), view(truth, 1)),
-)
+  done:= i + 1
+} ⟳ (Time()*60 ⌊ T),
+curves: ${ s: 0..<T ⌊ (done - 1 ⌈ 0), plot(s + 1, log10(transpose(transpose(losses)_s)), ("pixels", "waves")) }, ; a step not taken yet sits on the last one taken, so the lines end there
+curves

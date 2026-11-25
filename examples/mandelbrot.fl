@@ -1,33 +1,28 @@
 ; # Mandelbrot set – z ← z² + c until |z| escapes
-; complex numbers as (re, im) pairs, ⍣ iterates the whole plane at once
-; scrub the depth and watch the set sharpen
 
+; Every pixel is a complex number c. For each, z starts at 0 and takes the step z² + c again and again, until it is further than 2 from 0 – from there it only runs away. The picture counts the steps each pixel lasts; the set is the pixels that never leave. Complex numbers are (re, im) pairs here, and `⍣` iterates the whole plane at once.
+
+; Scrub the depth – how many steps are taken – and watch the set sharpen:
+depth: $40,
+Grid([1, 9])(Text("**depth**"), Scrubber(depth)),
+
+; How many of the steps each pixel lasted, brightest where it never left:
 w: 350, h: 250, ; resolution, 7:5 like the view
-depth: $40, ; iterations – drag me
-
 re: linspace([-2.5, 1], w) ⍴ [1, w] tile [h, 1],
 im: linspace([-1.25, 1.25], h) ⍴ [h, 1] tile [1, w],
-
-; one step for every pixel: state is (zx, zy, escape count)
-step: { s |
+step: { s | ; one step for every pixel: state is (zx, zy, escape count)
   zx: s_0, zy: s_1, k: s_2,
   alive: zx^2 + zy^2 ≤ 4,
   (
     where(alive, zx^2 - zy^2 + re, zx),
-    where(alive, 2×zx×zy + im, zy),
+    where(alive, 2*zx*zy + im, zy),
     k + alive,
   )
 },
-
 zero: zerosLike(re),
 render: { d |
   n: 1 ⌈ d,
   counts: (step ⍣ n)((zero, zero, zero))_2,
   √(counts ÷ n)
 },
-
-(
-  Text("# 🌀 Mandelbrot"),
-  Grid([1, 9])(Text("**depth:**"), Scrubber(depth)),
-  render(depth),
-)
+render(depth)

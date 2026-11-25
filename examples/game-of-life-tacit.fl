@@ -1,9 +1,9 @@
 ; # Game of Life, tacitly – the whole rule as one point-free function
 
+; The rule of [Conway's Game of Life](?example=game-of-life) with no name for the board it works on. `⊛` with a 3 × 3 block of ones counts every cell together with its 8 neighbours. `Φ` asks that count two questions and joins the answers with `∨`: is it 3, or is it 3 more than the cell itself? The first is a cell with 2 live neighbours that is alive, or a dead one with 3; the second a live cell with 3.
+
+; A board of 256 × 256 cells, started as a random soup:
 next: ⊛ ⟜ (1 ⧉ [3, 3]) ⊸ Φ(= ⟜ 3, ∨, = ⟜ (3 ⊸ +)),
 board: $(⚄([256, 256]) < 0.3),
-{ board← next(board) } ⟳ 100000,
-(
-  Text("# 🐦 Game of Life, tacitly"),
-  board,
-)
+{ board:= next(board) } ⟳ 100000,
+board
