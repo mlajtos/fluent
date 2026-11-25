@@ -26,8 +26,8 @@ canvas(480, 340) . figure((mark(dots, paleta_trieda, 6, x1, x2),), príprava, cv
 ; Vzorec a ∇ v θ = (0, 0, 0) dajú to isté:
 g: { z | 1 ÷ (1 + exp(-z)) },
 X: concat((fill([80, 1], 1), x), 1),
-J: { θ | z: X matmul θ, -μ(trieda * log(g(z)) + (1 - trieda * log(g(-z)))) }, ; 1 - g(z) je g(-z)
-vzorec: { θ | transpose(X) matmul (g(X matmul θ) - trieda) ÷ 80 },
+J: { θ | z: X · θ, -μ(trieda * log(g(z)) + (1 - trieda * log(g(-z)))) }, ; 1 - g(z) je g(-z)
+vzorec: { θ | transpose(X) · (g(X · θ) - trieda) ÷ 80 },
 Grid(4)(
   Text(""), Text("∂J/∂θ₀"), Text("∂J/∂θ₁"), Text("∂J/∂θ₂"),
   Text("1÷n × Xᵀ·(g(X·θ) - y)"), unstack(vzorec([0, 0, 0])),
@@ -42,7 +42,7 @@ Grid(4)(
 krok: $60,
 k: clamp(round(krok), 0, 60),
 cesta: ${ $stack(ListScan(unstack(0 ..< 60), { θ, i | θ - (clamp(α, 0.1, 20) * (∇J)(θ)) }, [0, 0, 0])) }, ; [61, 3], spočítaná raz na každé α
-správne: { θ | Σ((X matmul θ ≥ 0) = trieda) },
+správne: { θ | Σ((X · θ ≥ 0) = trieda) },
 Grid(2)(
   Text("dĺžka kroku α"), Scrubber(α, 0.1),
   Text("krok"), Scrubber(krok),
@@ -92,7 +92,7 @@ Grid(4)(
 rohy: [[-1, -1], [1, 1], [-1, 1], [1, -1]],
 štyri: randn([4, 20, 2]) * 0.4 + unsqueeze(rohy, 1) ⍴ [80, 2],
 X4: concat((fill([80, 1], 1), štyri), 1),
-J4: { θ | z: X4 matmul θ, -μ(trieda * log(g(z)) + (1 - trieda * log(g(-z)))) },
+J4: { θ | z: X4 · θ, -μ(trieda * log(g(z)) + (1 - trieda * log(g(-z)))) },
 θ4: ${ $fold(0 ..< 60, { θ, i | θ - (∇J4)(θ) }, [0, 0, 0]) },
 canvas(480, 340) . figure((
   contour(h(θ4), 0.5, ink, 2),
@@ -103,7 +103,7 @@ canvas(480, 340) . figure((
 Grid(2)(
   Text("J(θ) na začiatku: log 2"), J4([0, 0, 0]),
   Text("J(θ) po 60 krokoch"), J4(θ4),
-  Text("správne zaradených z 80"), Σ((X4 matmul θ4 ≥ 0) = trieda),
+  Text("správne zaradených z 80"), Σ((X4 · θ4 ≥ 0) = trieda),
 ),
 
 ; Chyba sa takmer nepohla a správne je zaradená asi polovica bodov: toľko by trafilo aj hádzanie mincou. Nech priamka leží hocikde, na každej jej strane ostanú obe triedy. Nepomôže viac krokov ani viac dát; treba bohatšiu množinu hypotéz. 4.4 ju poskladá z niekoľkých logistických regresií.

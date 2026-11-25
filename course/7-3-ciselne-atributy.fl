@@ -106,8 +106,8 @@ pestuj: { x, y | ; úrovne stromu: [úroveň, (atribút, prah, podiel triedy 1),
     M: 0 ..< 2^D (⊗ =) kde, ; [vrchol, príklad]
     všetky: Σ(M, 1, 1),
     jednotky: Σ(M * y, 1, 1),
-    vš: M matmul vľavo, ; [2, vrchol, prah]: koľko príkladov vrcholu by šlo vľavo
-    je: M * y matmul vľavo,
+    vš: M · vľavo, ; [2, vrchol, prah]: koľko príkladov vrcholu by šlo vľavo
+    je: M * y · vľavo,
     potom: vš * H2(je, vš) + (všetky - vš * H2(jednotky - je, všetky - vš)) ÷ (všetky ⌈ 1),
     zisky: H2(jednotky, všetky) - potom,
     naj: max(zisky, -1), ; [2, vrchol]

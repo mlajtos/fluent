@@ -46,8 +46,8 @@ pestuj: { w, náhodne | ; váhy w: [strom, n]; úrovne lesa: (atribút, prah, po
     M: (unsqueeze(kde, -2) = unsqueeze(0 ..< 2^l, -1)) * unsqueeze(w, -2), ; [strom, vrchol, príklad]: váha príkladu vo vrchole
     všetky: Σ(M, -1, 1),
     jednotky: Σ(M * y, -1, 1),
-    vš: M matmul vľavo, ; [2, strom, vrchol, prah]
-    je: M * y matmul vľavo,
+    vš: M · vľavo, ; [2, strom, vrchol, prah]
+    je: M * y · vľavo,
     potom: vš * H2(je, vš) + (všetky - vš * H2(jednotky - je, všetky - vš)) ÷ (všetky ⌈ 1),
     zisky: $(H2(jednotky, všetky) - potom), ; $ drží hodnotu spočítanú, ďalšie riadky ju nepočítajú znova
     naj: max(zisky, -1), ; [2, strom, vrchol]

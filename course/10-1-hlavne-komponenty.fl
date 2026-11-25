@@ -22,7 +22,7 @@ canvas(481, 320) . figure((
 x: dáta - ťažisko,
 uhol: $10,
 u: [cos(deg2rad(uhol)), sin(deg2rad(uhol))],
-z: x matmul u,
+z: x · u,
 päty: unsqueeze(z, -1) * u, ; priemety ako body roviny
 Grid(2)(
   Text("uhol smeru u, °"), Scrubber(uhol),
@@ -49,7 +49,7 @@ canvas(481, 320) . figure((
 ; Rozptyl priemetov pre každý uhol: **modrá**. Priemerný štvorec vzdialenosti od priamky: **červená**. Žltý bod je uhol zvolený vyššie.
 uhly: linspace([0, 180], 181),
 smery: stack((cos(deg2rad(uhly)), sin(deg2rad(uhly))), 1), ; [181, 2]
-rozptyly: μ((x matmul transpose(smery))^2, 0),
+rozptyly: μ((x · transpose(smery))^2, 0),
 celkový: μ(Σ(x^2, -1)),
 canvas(481, 240) . figure((
   mark(line, red, 2, uhly, celkový - rozptyly),
@@ -67,12 +67,12 @@ canvas(481, 240) . figure((
 ; Na diagonále má rozptyly atribútov, mimo nej ich kovarianciu: priemer súčinu odchýlok, ako v čitateli sklonu z 1.3. Rozptyl priemetov na smer u je potom uᵀ·S·u.
 
 ; Kovariančná matica študentov, a rozptyl priemetov na zvolený smer dvoma spôsobmi:
-S: transpose(x) matmul x ÷ n,
+S: transpose(x) · x ÷ n,
 Grid(3)(
   Text("S"), Text("príprava"), Text("cvičenia"),
   Text("príprava"), unstack(S_0),
   Text("cvičenia"), unstack(S_1),
-  Text("uᵀ·S·u"), Σ(u * (S matmul u)), Text(""),
+  Text("uᵀ·S·u"), Σ(u * (S · u)), Text(""),
   Text("rozptyl priemetov z"), μ(z^2), Text(""),
 ),
 
@@ -86,11 +86,11 @@ Grid(3)(
 ; Nájde ho mocninová metóda. Hocijaký vektor vynásobíme maticou S a skrátime na dĺžku 1, a znova. Každé násobenie ho pootočí k smeru, v ktorom S naťahuje najviac.
 
 ; Mocninová metóda od smeru s uhlom 0°, krok po kroku:
-krok: { v | normalize(S matmul v) },
+krok: { v | normalize(S · v) },
 cesta: stack(ListScan(unstack(0 ..< 5), { v, i | krok(v) }, [1, 0])), ; [6, 2]
 Grid(3)(
   Text("krok"), Text("uhol, °"), Text("rozptyl uᵀ·S·u"),
-  ListConcat(unstack(cesta) ' { v, i | (i, rad2deg(atan2(v_1, v_0)), Σ(v * (S matmul v))) }),
+  ListConcat(unstack(cesta) ' { v, i | (i, rad2deg(atan2(v_1, v_0)), Σ(v * (S · v))) }),
 ),
 
 ; Po troch krokoch sa uhol mení už len v stotinách stupňa. Je to vrchol modrej krivky.
@@ -101,8 +101,8 @@ Grid(3)(
 ; Oba hlavné komponenty: ich zložky, vlastné čísla, a aký podiel celkového rozptylu každý vysvetľuje.
 u1: (krok ⍣ 30)([1, 0]),
 u2: [-(u1_1), u1_0],
-λ1: Σ(u1 * (S matmul u1)),
-λ2: Σ(u2 * (S matmul u2)),
+λ1: Σ(u1 * (S · u1)),
+λ2: Σ(u2 * (S · u2)),
 Grid(3)(
   Text(""), Text("u₁"), Text("u₂"),
   Text("zložka pri príprave"), u1_0, u2_0,
@@ -126,8 +126,8 @@ canvas(481, 320) . figure((
 ; Súradnice študenta v nových osiach sú z₁ = u₁·(x − x̄) a z₂ = u₂·(x − x̄). Redukcia dimenzionality nechá len z₁. Z neho sa dá študent zrekonštruovať ako bod x̄ + z₁·u₁ na modrej osi; chýba mu z₂, takže rekonštrukčná chyba, priemerný štvorec vzdialenosti od pôvodného bodu, je λ₂.
 
 ; Čo sa stratilo, a čo ostalo:
-z1: x matmul u1,
-z2: x matmul u2,
+z1: x · u1,
+z2: x · u2,
 rekonštrukcia: unsqueeze(z1, -1) * u1,
 korelácia: { a, b | μ(a - μ(a) * (b - μ(b))) ÷ (σ(a) * σ(b)) },
 Grid(2)(

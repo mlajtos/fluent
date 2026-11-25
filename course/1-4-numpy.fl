@@ -79,7 +79,7 @@ ako("A * B", `A * B`),
 ako("A.dot(B.T)", `B(A)`),
 
 ; Ten istý súčin má aj meno, `matmul`, a píše sa medzi matice.
-ako("A @ B.T", `A matmul transpose(B)`),
+ako("A @ B.T", `A · transpose(B)`),
 
 ; ## Tvar a osi
 

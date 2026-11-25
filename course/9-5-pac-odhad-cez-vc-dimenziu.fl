@@ -64,7 +64,7 @@ canvas(480, 300) . figure((
 lnOdhad: { m, d, ε | ; logaritmus odhadu 2 · J(2m, d) · 2^(−ε·m/2); m a d: [..]
   i: 0 ..< max(d),
   člen: log(unsqueeze(2 * m, -1) - i ⌈ 1e-30) - log(i + 1), ; ln C(2m, i + 1) − ln C(2m, i)
-  lnC: where(i < unsqueeze(d, -1), člen, -1e4) matmul (unsqueeze(i, 1) ≤ i), ; [.., d]: ln C(2m, i) pre i od 1 po d
+  lnC: where(i < unsqueeze(d, -1), člen, -1e4) · (unsqueeze(i, 1) ≤ i), ; [.., d]: ln C(2m, i) pre i od 1 po d
   vrch: max(lnC, -1),
   vrch + log(exp(-vrch) + Σ(exp(lnC - unsqueeze(vrch, -1)), -1)) + (1 - (ε * m ÷ 2) * log(2))
 },

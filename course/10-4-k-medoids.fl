@@ -24,7 +24,7 @@ K: 3,
 dvaKroky: { m, t | ; priraď a posuň z 10.3, pre všetky štarty naraz
   r: oneHot(argmin(štvorce(m), -1), K),
   bodov: unsqueeze(Σ(r, 1), -1),
-  $where(bodov > 0, permute(r, [0, 2, 1]) matmul body ÷ (bodov ⌈ 1), m) ; $ drží hotový krok
+  $where(bodov > 0, permute(r, [0, 2, 1]) · body ÷ (bodov ⌈ 1), m) ; $ drží hotový krok
 },
 štarty: slice(argsort(rand([50, n])), [0, 0], [-1, K]), ; [50, K]: K rôznych bodov pre každý štart
 centroidy: ${ $fold(0 ..< 10, dvaKroky, body_štarty) }, ; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne seed
@@ -43,7 +43,7 @@ obrázok(argmin(štvorce(m), -1), m),
 
 ; J zhlukovania z obrázka, a J zhlukovania, ktoré by sme čakali: každý hlúčik má svoj centroid a odľahlé body patria k pravému.
 pôvod: concat((repeat([0, 1, 2], 20), [2, 2])), ; z ktorého hlúčika bod je
-čakané: transpose(oneHot(pôvod, K)) matmul body ÷ [[20], [20], [22]], ; ťažiská troch skupín
+čakané: transpose(oneHot(pôvod, K)) · body ÷ [[20], [20], [22]], ; ťažiská troch skupín
 Grid(2)(
   Text("J z obrázka"), Σ(min(štvorce(m), -1)),
   Text("J čakaného zhlukovania"), Σ(oneHot(pôvod, K) * štvorce(čakané)),
@@ -64,7 +64,7 @@ vzdialenosti: { p | Σ((unsqueeze(body, 1) - body)^2, -1)^(p ÷ 2) }, ; euklidov
 medoidy: { D, K, štarty | ; pre každý štart K čísel bodov: medoidy po ôsmich dvojiciach krokov
   dvaKroky: { i, t |
     r: oneHot(argmin(permute(D_i, [0, 2, 1]), -1), K), ; [štart, n, K]: jednotka pri zhluku bodu
-    spolu: D matmul r, ; súčet vzdialeností každého bodu od bodov každého zhluku
+    spolu: D · r, ; súčet vzdialeností každého bodu od bodov každého zhluku
     $where(Σ(r, 1) > 0, argmin(where(r, spolu, 1÷0), 1), i) ; najmenší súčet spomedzi bodov zhluku
   },
   ceny: { i | Σ(min(permute(D_i, [0, 2, 1]), -1), -1) },

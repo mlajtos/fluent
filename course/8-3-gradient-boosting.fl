@@ -42,7 +42,7 @@ prahy: slice(zoradené, [0], [n - 1]) + slice(zoradené, [1]) ÷ 2, ; [29]: stre
 vľavo: x < unsqueeze(prahy, 1), ; [29, n]: či je byt pod prahom
 nĽ: Σ(vľavo, 1),
 peň: { r | ; najlepší peň pre ciele r: prah, odpoveď pod ním a odpoveď nad ním
-  sĽ: vľavo matmul r,
+  sĽ: vľavo · r,
   a: sĽ ÷ nĽ,
   b: Σ(r) - sĽ ÷ (n - nĽ),
   víťaz: (0 ..< (n - 1)) = argmax(sĽ * a + (Σ(r) - sĽ * b)), ; najväčšie zníženie rozptylu
@@ -83,7 +83,7 @@ boost: { cieľ, ν | ; [100, 3]: prah a dve odpovede každého stromu, už vyná
 },
 rezíduá: { F | y - F },
 odpovede: { stromy, v | s: transpose(stromy), where(v < unsqueeze(s_0, 1), unsqueeze(s_1, 1), unsqueeze(s_2, 1)) }, ; [100, bodov]: čo každý strom pridá v bodoch v
-odhad: { stromy, v, M | F0 + ((0 ..< najviac) < M matmul odpovede(stromy, v)) }, ; F_M v bodoch v
+odhad: { stromy, v, M | F0 + ((0 ..< najviac) < M · odpovede(stromy, v)) }, ; F_M v bodoch v
 naTri: { v | round(v * 1000) ÷ 1000 },
 prvé: transpose(naTri(boost(rezíduá, 1)_(0 ... 3))), ; [3, 4]
 Grid(5)(
@@ -140,7 +140,7 @@ Grid(4)(
 doteraz: (0 ..< najviac) (⊗ ≥) (0 ..< najviac), ; [100, 100]: v riadku M−1 jednotky pre prvých M stromov
 chyby: { ν | ; [2, 100]: trénovacia chyba a chyba vo svete po každom strome
   s: boost(rezíduá, ν),
-  stack((μ((F0 + (doteraz matmul odpovede(s, x)) - y)^2, -1), Err(F0 + (doteraz matmul odpovede(s, os)))))
+  stack((μ((F0 + (doteraz · odpovede(s, x)) - y)^2, -1), Err(F0 + (doteraz · odpovede(s, os)))))
 },
 rýchlo: ${ $chyby(1) },
 pomaly: ${ $chyby(0.1) },

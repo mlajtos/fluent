@@ -26,9 +26,9 @@ X: stack((fill([n], 1), plocha, vek), 1),
 
 ; Vzorec a ∇ v skúšobnom bode [1, 2, 3] dajú to isté:
 T: transpose,
-chyba: { X | { θ | μ((X matmul θ - y)^2) } },
+chyba: { X | { θ | μ((X · θ - y)^2) } },
 J: chyba(X),
-vzorec: { θ | 2÷n * (T(X) matmul (X matmul θ - y)) },
+vzorec: { θ | 2÷n * (T(X) · (X · θ - y)) },
 skúška: [1, 2, 3],
 Grid(4)(
   Text("2÷n × Xᵀ·(X·θ - y)"), unstack(vzorec(skúška)),
@@ -51,7 +51,7 @@ vyrieš: { M, b |
   sústava: concat((M, unsqueeze(b, -1)), 1),
   T(fold(0 ..< n, vynuluj, sústava))_n
 },
-normálne: { X | vyrieš(T(X) matmul X, T(X) matmul y) },
+normálne: { X | vyrieš(T(X) · X, T(X) · y) },
 θ: normálne(X),
 Grid(4)(
   Text(""), Text("posun, tis. €"), Text("za 100 m²"), Text("za 10 rokov"),

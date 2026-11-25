@@ -45,7 +45,7 @@ canvas(480, 220) . figure((
 ; Test atribútu rozdelí množinu S na časti, jednu pre každú vetvu. Dobrý test je taký, po ktorom sú časti čo najčistejšie.
 
 ; Koľko ľudí každej triedy pôjde do ktorej vetvy, a entropia vetvy:
-vetvy: { atribút, trieda | transpose(oneHot(atribút, 3)) matmul oneHot(trieda, 2) }, ; [vetva, trieda]: počty
+vetvy: { atribút, trieda | transpose(oneHot(atribút, 3)) · oneHot(trieda, 2) }, ; [vetva, trieda]: počty
 VŠ: vetvy(transpose(x)_0, y),
 auto: vetvy(transpose(x)_1, y),
 Grid(5)(

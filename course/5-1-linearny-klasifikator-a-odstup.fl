@@ -124,7 +124,7 @@ canvas(426, 400) . figure((
 
 ; **Modrá** krivka je odstup najlepšej hranice s uhlom φ; pod nulou sú smery, ktorými sa triedy rozdeliť nedajú. **Žltý** bod je hranica nastavená vyššie.
 uhly: (-200 ... 1200) ÷ 10, ; od -20° po 120° po desatine stupňa
-priemety: body matmul transpose(smer(uhly)), ; [30, 1401]: w·x pre každý bod a každý uhol
+priemety: body · transpose(smer(uhly)), ; [30, 1401]: w·x pre každý bod a každý uhol
 polovice: min(slice(priemety, [15]), 0) - max(slice(priemety, [0], [15]), 0) ÷ 2,
 canvas(480, 260) . figure((
   mark(line, faint, 1, [-20, 120], [0, 0]),

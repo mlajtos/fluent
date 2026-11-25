@@ -25,7 +25,7 @@ Grid(3)(
 ; Prvých osem kôl: príklad, koľko hypotéz je pred kolom konzistentných, koľké z nich hlasujú za triedu 1, odhad, pravda, a či to bola chyba. Pri rovnosti hlasov algoritmus hovorí 0.
 predtým: (0 ..< T) (⊗ >) (0 ..< T), ; [T, T]: 1 tam, kde je kolo v stĺpci pred kolom v riadku
 h: { x | unsqueeze(x, -1) ≥ prahy }, ; odhady všetkých hypotéz: [.., T, k + 1]
-dovtedy: { x, y | predtým matmul (h(x) ≠ unsqueeze(y, -1)) }, ; koľkokrát sa hypotéza pomýlila pred daným kolom
+dovtedy: { x, y | predtým · (h(x) ≠ unsqueeze(y, -1)) }, ; koľkokrát sa hypotéza pomýlila pred daným kolom
 halving: { x, y | ; x, y: [.., T]; v každom kole počet konzistentných hypotéz, počet ich hlasov za 1, a či sa väčšina pomýlila
   živé: dovtedy(x, y) = 0,
   n: Σ(živé, -1),
@@ -52,7 +52,7 @@ obrázok: { x, y, θ | ; θ: prah, pri ktorom je biela čiara
   b: halving(x, y),
   najmenší: min(where(živé, prahy, 2), -1),
   najväčší: max(where(živé, prahy, -1), -1),
-  rozhodne: min(where(živé matmul hrany * 2 > unsqueeze(b_0, -1), prahy, 2), -1), ; prah, pri ktorom má trieda 1 prvý raz viac než polovicu hlasov
+  rozhodne: min(where(živé · hrany * 2 > unsqueeze(b_0, -1), prahy, 2), -1), ; prah, pri ktorom má trieda 1 prvý raz viac než polovicu hlasov
   canvas(480, 300) . figure((
     mark(line, ink, 1, [0, T + 1], [θ, θ]),
     mark(segments, green, 1.5, kolá - 0.5, najmenší, kolá + 0.5, najmenší),
@@ -71,7 +71,7 @@ obrázok(x, y, c),
 ; Konzistentné hypotézy ubúdajú aj bez chyby: každý príklad vyradí tie, ktoré o ňom hovoria inak než pravda. Po chybe ale ubudne aspoň polovica, lebo zle hlasovala väčšina. Cieľ sa nepomýli nikdy, takže jedna hypotéza ostane vždy.
 
 ; log₂ počtu konzistentných hypotéz pred každým kolom, **modrá**, a log₂|H| mínus počet dovtedajších chýb, **červená**. Biele body sú kolá s chybou.
-chybyPred: predtým matmul beh_2, ; [T]: chyby pred daným kolom
+chybyPred: predtým · beh_2, ; [T]: chyby pred daným kolom
 canvas(480, 240) . figure((
   mark(segments, red, 2, kolá - 0.5, log2(k + 1) - chybyPred, kolá + 0.5, log2(k + 1) - chybyPred),
   mark(segments, blue, 2, kolá - 0.5, log2(beh_0), kolá + 0.5, log2(beh_0)),
@@ -113,7 +113,7 @@ kandidáti: (0 ..< k) + 0.5 ÷ k, ; [k]: príklady medzi susednými prahmi
 náhoda: rand([k]) * 0.5, ; z rovnako dobrých príkladov vyberie protivník náhodne
 ťah: { živé | ; živé: [.., k + 1], ktoré hypotézy sú konzistentné; čo protivník pošle a vyhlási: (príklad, hlasov za 1, odhad halvingu, pravda)
   n: Σ(živé, -1),
-  hlasy: živé matmul transpose(kandidáti (⊗ ≥) prahy), ; [.., k]: hlasy za 1 pri každom kandidátovi
+  hlasy: živé · transpose(kandidáti (⊗ ≥) prahy), ; [.., k]: hlasy za 1 pri každom kandidátovi
   najtesnejší: oneHot(argmin(abs(hlasy * 2 - unsqueeze(n, -1)) + náhoda, -1), k),
   za: Σ(hlasy * najtesnejší, -1),
   odhad: za * 2 > n,

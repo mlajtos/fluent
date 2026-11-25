@@ -102,7 +102,7 @@ spätne: { θ |
   A: tanh(W(štyri) + b), ; [80, 2]
   δv: g(v(A) + c) - trieda, ; δ₂ pre každý príklad: [80]
   δs: unsqueeze(δv, -1) * v * (1 - A^2), ; δ₁ pre každý príklad: [80, 2]
-  concat((flat(transpose(δs) matmul štyri), Σ(δs, 0), transpose(A) matmul δv, [Σ(δv)])) ÷ 80
+  concat((flat(transpose(δs) · štyri), Σ(δs, 0), transpose(A) · δv, [Σ(δv)])) ÷ 80
 },
 štarty: randn([10, 9]),
 štart: štarty_0, ; štart 0 zo 4.4

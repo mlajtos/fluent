@@ -25,7 +25,7 @@ canvas(400, 380) . figure((mark(dots, paleta_prstenec, 5, x1, x2),), osX1, osX2)
 ; Uhol smeru u, v stupňoch. Ťahaj ho.
 uhol: $30,
 u: [cos(deg2rad(uhol)), sin(deg2rad(uhol))],
-z: x matmul u,
+z: x · u,
 medzi: { z | hlúčik: mask(z, ¬prstenec), Σ(prstenec * (z > min(hlúčik)) * (z < max(hlúčik))) }, ; koľko bodov prstenca má priemet medzi priemetmi hlúčika
 Grid(2)(
   Text("uhol smeru u, °"), Scrubber(uhol),
@@ -48,19 +48,19 @@ Grid(1)(
 ; Počet bodov prstenca medzi priemetmi hlúčika pre každý uhol. Žltý bod je uhol zvolený vyššie.
 stupne: 0 ..< 180,
 smery: stack((cos(deg2rad(stupne)), sin(deg2rad(stupne))), 1), ; [180, 2]
-zmiešané: (medzi ⍤ 1)(transpose(x matmul transpose(smery))),
+zmiešané: (medzi ⍤ 1)(transpose(x · transpose(smery))),
 canvas(400, 200) . figure((
   mark(line, blue, 2, stupne, zmiešané),
   mark(dots, yellow, 9, [uhol % 180], [medzi(z)]),
 ), ("uhol, °", [0, 180]), ("bodov prstenca medzi", [0, 30])),
 
 ; Hlavné komponenty týchto bodov a to, čo o nich PCA povie:
-S: transpose(x) matmul x ÷ n,
+S: transpose(x) · x ÷ n,
 hlavný: atan2(2 * S_0_1, S_0_0 - S_1_1) ÷ 2, ; uhol prvého komponentu: v rovine naň stačí vzorec
 u1: [cos(hlavný), sin(hlavný)],
 u2: [-(u1_1), u1_0],
-λ1: Σ(u1 * (S matmul u1)),
-λ2: Σ(u2 * (S matmul u2)),
+λ1: Σ(u1 * (S · u1)),
+λ2: Σ(u2 * (S · u2)),
 Grid(3)(
   Text(""), Text("u₁"), Text("u₂"),
   Text("vlastné číslo λ"), λ1, λ2,
@@ -118,18 +118,18 @@ obrázky_((0 ..< 8) ⊗(+) (0 ..< 6 * 20)) ⍴ [8, 6, 12, 12],
 
 ; Mapa z PCA: súradnice z₁ a z₂ každého obrázka, farba je číslica.
 X: obrázky - μ(obrázky, 0),
-C: transpose(X) matmul X ÷ m,
-krok: { C | { v | normalize(C matmul v) } },
+C: transpose(X) · X ÷ m,
+krok: { C | { v | normalize(C · v) } },
 štart: normalize(randn([144])),
 v1: (krok(C) ⍣ 60)(štart),
 bez: eye(144) - (v1 ⊗(*) v1), ; odčíta priemet na v₁, ako v 10.2
-v2: (krok(bez matmul C matmul bez) ⍣ 60)(štart),
-Z: X matmul transpose(stack((v1, v2))), ; [m, 2]
+v2: (krok(bez · C · bez) ⍣ 60)(štart),
+Z: X · transpose(stack((v1, v2))), ; [m, 2]
 šesť: stack((blue, orange, green, yellow, pink, purple)),
 canvas(400, 380) . figure((mark(dots, šesť_číslica, 6, transpose(Z)_0, transpose(Z)_1),), "z₁", "z₂"),
 
 ; Koľko rozptylu mapa zachovala, a pre koľko obrázkov je najbližší sused inou číslicou: v mape a v pôvodnom priestore.
-štvorce: { A | s: Σ(A^2, -1), unsqueeze(s, -1) + s - (2 * (A matmul transpose(A))) }, ; štvorec vzdialenosti každého riadku A od každého
+štvorce: { A | s: Σ(A^2, -1), unsqueeze(s, -1) + s - (2 * (A · transpose(A))) }, ; štvorec vzdialenosti každého riadku A od každého
 cudzíSused: { A | Σ(číslica_(argmin(štvorce(A) + (eye(m) * 1e9), -1)) ≠ číslica) },
 Grid(2)(
   Text("vysvetlený rozptyl, z₁ a z₂ spolu"), Σ(Z^2) ÷ Σ(X^2),

@@ -13,15 +13,15 @@ podmienky: { x, y | concat((x, fill([#x, 1], 1)), 1) * unsqueeze(y, 1) }, ; mati
 logistická: { x | ; cesta gradientovej metódy: riadok je (w₁, w₂, b) po jednom kroku, [151, 3]
   stred: μ(x, 0),
   M: podmienky(x - stred, y),
-  chyba: { θ | μ(log(1 + exp(-(M matmul θ)))) },
+  chyba: { θ | μ(log(1 + exp(-(M · θ)))) },
   cesta: stack(ListScan(unstack(0 ..< 150), { θ, i | θ - (2 * (∇chyba)(θ)) }, [0, 0, 0])),
   w: slice(cesta, [0, 0], [-1, 2]),
-  concat((w, unsqueeze(transpose(cesta)_2 - (w matmul stred), 1)), 1) ; b späť v pôvodných súradniciach
+  concat((w, unsqueeze(transpose(cesta)_2 - (w · stred), 1)), 1) ; b späť v pôvodných súradniciach
 },
 A: podmienky(body, y),
-J: { z | μ(log(1 + exp(-(A matmul z)))) },
+J: { z | μ(log(1 + exp(-(A · z)))) },
 dĺžka: { z | norm(z_[0, 1]) },
-odstup: { z, x | min(podmienky(x, y) matmul z) ÷ dĺžka(z) }, ; najmenší geometrický odstup, ako v 5.1
+odstup: { z, x | min(podmienky(x, y) · z) ÷ dĺžka(z) }, ; najmenší geometrický odstup, ako v 5.1
 cesta: ${ $logistická(body) }, ; ${ $… } drží hodnotu spočítanú raz
 kroky: $20,
 k: clamp(round(kroky), 1, 150),
@@ -45,7 +45,7 @@ nauč: { x, y | ; riešenie úlohy z 5.2 prejdením kandidátov: z = (w₁, w₂
   wpq: 2 * pq ÷ Σ(pq^2, -1, 1),
   dvojice: concat((wpq, 1 - Σ(wpq * unsqueeze(x, 1), -1, 1)), -1) ⍴ [-1, 3],
   Z: concat((trojice, dvojice)),
-  prípustný: min(Z matmul transpose(P), 1) > 0.9999,
+  prípustný: min(Z · transpose(P), 1) > 0.9999,
   Z_argmin(where(prípustný, Σ(slice(Z, [0, 0], [-1, 2])^2, -1), 1e30))
 },
 z: ${ $nauč(body, y) },
@@ -68,7 +68,7 @@ canvas(426, 400) . figure((
 ; Na dátach, ktoré sa dajú rozdeliť, krížová entropia minimum nemá. Keď hranica delí triedy bez chyby, sú všetky funkčné odstupy kladné; dvojnásobné w a b ich zdvojnásobia a každá chyba log(1 + e⁻ᵐ) klesne. Hranica sa pritom nepohne.
 
 ; **Modrá** je odstup hranice logistickej regresie po každom kroku, **žltá** čiara najväčší odstup. Bod je zvolený krok.
-odstupy: ${ $(min(cesta matmul transpose(A), 1) ÷ norm(slice(cesta, [0, 0], [-1, 2]), -1)) }, ; [151]
+odstupy: ${ $(min(cesta · transpose(A), 1) ÷ norm(slice(cesta, [0, 0], [-1, 2]), -1)) }, ; [151]
 canvas(480, 240) . figure((
   mark(line, yellow, 1.5, [1, 150], [1, 1] * odstup(z, body)),
   mark(line, blue, 2, 1 ... 150, slice(odstupy, [1])),
@@ -93,9 +93,9 @@ Grid(7)(
 ; Koľkým najbližším študentom pohnúť a o koľko ho posunúť k hranici; záporné číslo ho vzdiali. Ťahaj oboje.
 ktorý: $12,
 bližšie: $0.5,
-blízkosť: ${ $argsort(A matmul z) },
+blízkosť: ${ $argsort(A · z) },
 j: blízkosť_clamp(round(ktorý), 0, 29),
-vzdialenosť: (A matmul z)_j ÷ dĺžka(z), ; študenta j od hranice
+vzdialenosť: (A · z)_j ÷ dĺžka(z), ; študenta j od hranice
 o: clamp(bližšie, -1, vzdialenosť),
 posunuté: body + (unsqueeze((0 ..< 30) = j, 1) * (o * (-y_j) * z_[0, 1] ÷ dĺžka(z))),
 zPo: ${ $nauč(posunuté, y) },

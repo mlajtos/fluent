@@ -28,7 +28,7 @@ slice(trojky, [0], [12]) ⍴ [3, 4, 12, 12],
 ; Priemerná trojka, a celkový rozptyl:
 priemer: μ(trojky, 0),
 X: trojky - priemer,
-S: transpose(X) matmul X ÷ m,
+S: transpose(X) · X ÷ m,
 celkový: Σ(S * eye(144)),
 Grid(2)(
   Text("ťažisko x̄ ako obrázok"), priemer ⍴ [12, 12],
@@ -39,13 +39,13 @@ Grid(2)(
 ; Prvý hlavný komponent u₁ nájde mocninová metóda z 10.1. Druhý má mať najväčší rozptyl spomedzi smerov kolmých na u₁. Stačí z dát odstrániť, čo u₁ už vysvetlil: od každého obrázka odčítať jeho priemet na u₁. V tom, čo ostane, je najväčší rozptyl v smere u₂, a mocninová metóda ho nájde tak isto. A tak ďalej, komponent po komponente.
 
 ; Prvých osem z dvanástich hlavných komponentov, ako obrázky. Každý je smer v priestore pixelov: pri pohybe po ňom žlté pixely jasnejú a tmavé tmavnú.
-krok: { C | { v | normalize(C matmul v) } },
+krok: { C | { v | normalize(C · v) } },
 štart: normalize(randn([144])),
 ďalší: { stav, j |
   C: stav_0,
   v: (krok(C) ⍣ 60)(štart),
   bez: eye(144) - (v ⊗(*) v), ; odčíta priemet na v
-  ($(bez matmul C matmul bez), $v, $Σ(v * (C matmul v))) ; $ drží hotový komponent, ďalší ho nepočíta znova
+  ($(bez · C · bez), $v, $Σ(v * (C · v))) ; $ drží hotový komponent, ďalší ho nepočíta znova
 },
 nájdené: drop(ListScan(unstack(0 ..< 12), ďalší, (S, 0, 0)), 1),
 U: stack(nájdené ' { s | s_1 }), ; [12, 144]: komponent je riadok
@@ -72,7 +72,7 @@ priemer + (kroky * unsqueeze(prvé, 1)) ⍴ [3, 3, 12, 12],
 ; Súradnice obrázka v nových osiach sú z = U·(x − x̄), jedno číslo na komponent. Dajú sa porovnať s tým, čo si o obrázkoch pamätá program.
 
 ; Ako silno súvisí každá z prvých troch súradníc so skrytým sklonom a hrúbkou: korelácia bez znamienka.
-Z: X matmul transpose(U), ; [m, 12]
+Z: X · transpose(U), ; [m, 12]
 tri: transpose(slice(Z, [0, 0], [-1, 3])), ; [3, m]
 korelácia: { a, b | abs(μ(a - μ(a) * (b - μ(b)))) ÷ (σ(a) * σ(b)) },
 súvis: { skryté | unstack(na3((korelácia ⍤ 1)(tri, skryté))) },
@@ -104,7 +104,7 @@ koľko: $2,
 ktorá: $0,
 k: clamp(round(koľko), 0, 12),
 i: clamp(round(ktorá), 0, m - 1),
-zložená: { z | priemer + (z * (0 ..< 12 < k) matmul U) }, ; z prvých k súradníc
+zložená: { z | priemer + (z * (0 ..< 12 < k) · U) }, ; z prvých k súradníc
 Grid(3)(
   Text("počet komponentov k"), Scrubber(koľko), k,
   Text("trojka"), Scrubber(ktorá), i,
@@ -120,7 +120,7 @@ stack((trojky_i, zložená(Z_i), trojky_i - zložená(Z_i))) ⍴ [3, 12, 12],
 
 ; Rekonštrukčná chyba pre každé k: **modré** body sú zmerané na trojkách, čiara je celkový rozptyl mínus λ₁ až λₖ. Žltý bod je zvolené k.
 počty: 0 ... 12,
-zmerané: počty ' { q | μ(Σ((X - (Z * (0 ..< 12 < q) matmul U))^2, -1)) },
+zmerané: počty ' { q | μ(Σ((X - (Z * (0 ..< 12 < q) · U))^2, -1)) },
 zvyšok: celkový - concat(([0], scan(λ, +))),
 canvas(481, 240) . figure((
   mark(line, faint, 1.5, počty, zvyšok),

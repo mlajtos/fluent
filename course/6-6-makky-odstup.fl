@@ -36,23 +36,23 @@ canvas(426, 400) . figure((mark(dots, farby, 6, x1, x2),), príprava, cvičenia)
 ; Žiadny príklad teda nemôže hranicu ťahať silou väčšou než C. Podmienky komplementarity delia príklady na tri skupiny: s αᵢ = 0 sú mimo pásu, s αᵢ medzi 0 a C ležia presne na jeho okraji, a s αᵢ = C sú v páse alebo na zlej strane. Podporné vektory sú všetky s αᵢ > 0.
 
 ; Cena C, od 0.03 po 10, zadaná mocninou desiatky. Ťahaj ju; riešenie je po 200 krokoch výpočtu z 6.3.
-K: body matmul transpose(body),
-F: { α | y - (K matmul (α * y)) }, ; pre každý príklad: posun b, pri ktorom by ležal presne na okraji pásu
+K: body · transpose(body),
+F: { α | y - (K · (α * y)) }, ; pre každý príklad: posun b, pri ktorom by ležal presne na okraji pásu
 hore: { α, C | where(where(y > 0, α < (C * 0.99999), α > (C * 0.00001)), F(α), -1e30) }, ; príklady, ktorých αᵢ·yᵢ smie rásť
 dole: { α, C | where(where(y > 0, α > (C * 0.00001), α < (C * 0.99999)), F(α), 1e30) }, ; príklady, ktorých αᵢ·yᵢ smie klesať
 uč: { C | fold(0 ..< 200, { α, i | ; krok z 6.3 so stropom: αᵢ ostáva medzi 0 a C
   h: hore(α, C),
   l: dole(α, C),
   d: ((0 ..< 30) = argmax(h)) - ((0 ..< 30) = argmin(l)),
-  t: max(h) - min(l) ÷ (Σ(d * (K matmul d)) ⌈ 1e-9),
+  t: max(h) - min(l) ÷ (Σ(d * (K · d)) ⌈ 1e-9),
   clamp(α + (y * d * (t ⌊ min(where(d = 0, 1e30, where(y * d > 0, C - α, α))) ⌈ 0)), 0, C)
 }, fill([30], 0)) },
 mocnina: $0,
 C: 10^clamp(mocnina, -1.5, 1),
 α: ${ $uč(C) }, ; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne C
-w: α * y matmul body,
+w: α * y · body,
 b: max(hore(α, C)) + min(dole(α, C)) ÷ 2,
-ξ: 1 - (y * (body matmul w + b)) ⌈ 0,
+ξ: 1 - (y * (body · w + b)) ⌈ 0,
 na4: { v | round(v * 10000) ÷ 10000 }, ; na štyri desatinné miesta
 Grid(2)(
   Text("mocnina: C je 10 umocnené na ňu"), Scrubber(mocnina, 0.05),

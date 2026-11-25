@@ -35,7 +35,7 @@ J: { m | Σ(min(štvorce(m), -1), -1) },
 dvaKroky: { K | { m, t | ; priraď a posuň, pre všetky štarty naraz: m je [štart, K, 2]
   r: oneHot(argmin(štvorce(m), -1), K), ; [štart, n, K]: jednotka pri zhluku bodu
   bodov: unsqueeze(Σ(r, 1), -1),
-  $where(bodov > 0, permute(r, [0, 2, 1]) matmul body ÷ (bodov ⌈ 1), m) ; centroid bez bodov ostane stáť; $ drží hotový krok
+  $where(bodov > 0, permute(r, [0, 2, 1]) · body ÷ (bodov ⌈ 1), m) ; centroid bez bodov ostane stáť; $ drží hotový krok
 } },
 beh: { K, štartov | stack(ListScan(unstack(0 ..< T), dvaKroky(K), body_(slice(argsort(rand([štartov, n])), [0, 0], [-1, K])))) }, ; [T+1, štart, K, 2]
 cesty: ${ $beh(K, 20) }, ; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne seed

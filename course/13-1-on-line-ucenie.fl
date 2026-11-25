@@ -33,7 +33,7 @@ Grid(3)(
 ; Prvých osem kôl: príklad, prah, ktorým algoritmus odhaduje, jeho odhad, pravda, a koľko hypotéz bolo pred kolom konzistentných.
 predtým: (0 ..< T) (⊗ >) (0 ..< T), ; [T, T]: 1 tam, kde je kolo v stĺpci pred kolom v riadku
 h: { x | unsqueeze(x, -1) ≥ prahy }, ; odhady všetkých hypotéz: [.., T, 21]
-dovtedy: { x, y | predtým matmul (h(x) ≠ unsqueeze(y, -1)) }, ; [.., T, 21]: koľkokrát sa hypotéza pomýlila pred daným kolom
+dovtedy: { x, y | predtým · (h(x) ≠ unsqueeze(y, -1)) }, ; [.., T, 21]: koľkokrát sa hypotéza pomýlila pred daným kolom
 konzistentný: { x, y | ; x, y: [.., T]; v každom kole prah algoritmu a či sa pomýlil
   θ: prahy_(argmax(dovtedy(x, y) = 0, -1)), ; prvá hypotéza bez chyby
   (θ, (x ≥ θ) ≠ y)
@@ -100,7 +100,7 @@ Grid(3)(
 ),
 
 ; Počet chýb po každom kole: **modrá** v poradí, ako príklady prišli, **červená** od najmenšieho, **zelená** od najväčšieho. Zvislá os končí pri |H| − 1.
-doteraz: { x | (predtým + eye(T)) matmul konzistentný(x, x ≥ c)_1 }, ; [T]: chyby do daného kola vrátane
+doteraz: { x | (predtým + eye(T)) · konzistentný(x, x ≥ c)_1 }, ; [T]: chyby do daného kola vrátane
 canvas(480, 220) . figure((
   mark(line, red, 2, kolá, doteraz(sort(x))),
   mark(line, green, 2, kolá, doteraz(-sort(-x))),

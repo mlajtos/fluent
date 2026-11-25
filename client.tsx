@@ -1558,7 +1558,7 @@ const SYMBOL_TABLE: [string, string, string, string][] = [
   ["∓", "minus-plus", "Minus-plus", "minus plus mp minusplus"],
   ["√", "sqrt", "Square root", "sqrt square root"],
   ["∛", "cbrt", "Cube root", "cbrt cube root"],
-  ["·", "dot", "Dot product / Multiplication", "dot cdot multiply"],
+  ["·", "dot", "Matrix product / Dot product", "dot cdot matmul matrix product"],
   ["∘", "compose", "Function composition", "compose circ circle"],
   // Comparison & Relations
   ["≠", "not equal", "Not equal", "not equal neq !="],

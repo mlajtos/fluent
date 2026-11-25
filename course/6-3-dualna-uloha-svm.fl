@@ -23,7 +23,7 @@
 hlúčik: { stred | clamp(randn([15, 2]), -2, 2) * [0.5, 0.4] + stred }, ; šum orezaný na ±2: triedy sa dajú rozdeliť pri každom seede
 body: concat((hlúčik([1.4, 1.6]), hlúčik([3.4, 3.4]))),
 y: concat((fill([15], -1), fill([15], 1))),
-K: body matmul transpose(body),
+K: body · transpose(body),
 K,
 
 ; ## Riešenie po dvojiciach
@@ -32,19 +32,19 @@ K,
 ; Z každého α vyjde hranica: w zo vzorca vyššie a b zo stredu medzi triedami, ako v 5.1.
 
 ; Koľko krokov, od 1 po 50. Ťahaj ich.
-L: { α | Σ(α) - (Σ(α * y * (K matmul (α * y))) ÷ 2) },
-F: { α | y - (K matmul (α * y)) }, ; pre každý príklad: posun b, pri ktorom by ležal presne na okraji pásu
+L: { α | Σ(α) - (Σ(α * y * (K · (α * y))) ÷ 2) },
+F: { α | y - (K · (α * y)) }, ; pre každý príklad: posun b, pri ktorom by ležal presne na okraji pásu
 hore: { α | where((y > 0) + (α > 0) > 0, F(α), -1e30) }, ; príklady, ktorých αᵢ·yᵢ smie rásť: žiadajú b aspoň také
 dole: { α | where((y < 0) + (α > 0) > 0, F(α), 1e30) }, ; príklady, ktorých αᵢ·yᵢ smie klesať: žiadajú b najviac také
 krok: { α, i |
   d: ((0 ..< 30) = argmax(hore(α))) - ((0 ..< 30) = argmin(dole(α))), ; dvojica, ktorá sa o b nezhodne najviac
-  t: max(hore(α)) - min(dole(α)) ÷ (Σ(d * (K matmul d)) ⌈ 1e-9), ; vrchol L na priamke, po ktorej sa dvojica hýbe
+  t: max(hore(α)) - min(dole(α)) ÷ (Σ(d * (K · d)) ⌈ 1e-9), ; vrchol L na priamke, po ktorej sa dvojica hýbe
   α + (y * d * (t ⌊ min(where(y * d < 0, α, 1e30)) ⌈ 0)) ; najďalej po αᵢ = 0
 },
 cesta: ${ $stack(ListScan(unstack(0 ..< 50), krok, fill([30], 0))) }, ; [51, 30]; ${ $… } drží hodnotu spočítanú raz
-váhy: { α | α * y matmul body }, ; w = Σ αᵢ·yᵢ·xᵢ
+váhy: { α | α * y · body }, ; w = Σ αᵢ·yᵢ·xᵢ
 posun: { α | max(hore(α)) + min(dole(α)) ÷ 2 },
-funkčný: { α | y * (body matmul váhy(α) + posun(α)) },
+funkčný: { α | y * (body · váhy(α) + posun(α)) },
 kroky: $50,
 k: clamp(round(kroky), 1, 50),
 poKroku: cesta_k,
@@ -130,7 +130,7 @@ podporné: mask(0 ..< 30, α > 1e-6),
 Grid(2)(
   Text("podporných vektorov"), #podporné,
   Text("w·x + b"), na4(Σ(w * nový) + b),
-  Text("Σ αᵢ·yᵢ·(xᵢ·x) + b cez podporné vektory"), na4(Σ((α * y)_podporné * (body_podporné matmul nový)) + b),
+  Text("Σ αᵢ·yᵢ·(xᵢ·x) + b cez podporné vektory"), na4(Σ((α * y)_podporné * (body_podporné · nový)) + b),
 ),
 
 ; Duálna úloha teda dáta ani nového študenta nepotrebuje poznať inak než cez skalárne súčiny. 6.4 to využije: skalárny súčin vymení za inú funkciu a ten istý výpočet oddelí triedy, ktoré priamka nerozdelí.

@@ -11,11 +11,11 @@ usilovnosť: randn([n]),
 dáta: stack((3 + 0.9*usilovnosť, 2.5 + 0.6*usilovnosť), 1) + (randn([n, 2]) * 0.35),
 ťažisko: μ(dáta, 0),
 X: dáta - ťažisko,
-S: transpose(X) matmul X ÷ n,
-u1: ({ v | normalize(S matmul v) } ⍣ 30)([1, 0]),
+S: transpose(X) · X ÷ n,
+u1: ({ v | normalize(S · v) } ⍣ 30)([1, 0]),
 u2: [-(u1_1), u1_0],
-λ1: Σ(u1 * (S matmul u1)),
-λ2: Σ(u2 * (S matmul u2)),
+λ1: Σ(u1 * (S · u1)),
+λ2: Σ(u2 * (S · u2)),
 os1: transpose([[-2], [2]] * u1 * √(λ1)),
 príprava: ("príprava od priemeru, 10 h", [-3, 3]),
 cvičenia: ("cvičenia od priemeru, 10 bodov", [-2, 2]),
@@ -28,7 +28,7 @@ canvas(481, 320) . figure((
 ; Kovariančná matica S = 1/n · Xᵀ·X má riadok a stĺpec za každý atribút a hovorí, ktoré atribúty sa menia spolu. Z tých istých dát sa dá zložiť aj druhá matica, K = X·Xᵀ. Tá má riadok a stĺpec za každého študenta a na mieste (i, j) skalárny súčin xᵢ·xⱼ. Je to Gramova matica zo 6.5, pre lineárne jadro.
 
 ; Obe matice. S má 2 × 2 čísla, K ich má 100 × 100. V obrázku K sú študenti zoradení od najmenšej prípravy po najväčšiu a políčko je tým svetlejšie, čím väčší je súčin xᵢ·xⱼ.
-K: X matmul transpose(X),
+K: X · transpose(X),
 poradie: argsort(transpose(dáta)_0),
 zoradená: { M | transpose(M_poradie)_poradie }, ; riadky aj stĺpce v poradí podľa prípravy
 Grid(2)(
@@ -46,13 +46,13 @@ Grid(2)(
 ; Vektor z = X·u poznáme: sú to súradnice všetkých študentov na komponente u, jedno číslo za študenta. Rovnica hovorí, že je to vlastný vektor matice K a jeho vlastné číslo je n·λ. Súradnice sa teda dajú nájsť priamo z K, bez S a bez smeru u.
 
 ; Mocninová metóda na matici K nájde dva vlastné vektory, e₁ a e₂ dĺžky 1. Ich vlastné čísla κ, vydelené n, vedľa vlastných čísel λ matice S:
-krok: { A | { v | normalize(A matmul v) } },
+krok: { A | { v | normalize(A · v) } },
 štart: transpose(X)_0, ; príprava každého študenta: vektor dĺžky n
 e1: (krok(K) ⍣ 30)(štart),
-κ1: Σ(e1 * (K matmul e1)),
+κ1: Σ(e1 * (K · e1)),
 zvyšok: K - (κ1 * (e1 ⊗(*) e1)), ; K bez prvého komponentu
 e2: (krok(zvyšok) ⍣ 30)(transpose(X)_1),
-κ2: Σ(e2 * (K matmul e2)),
+κ2: Σ(e2 * (K · e2)),
 Grid(3)(
   Text(""), Text("prvý komponent"), Text("druhý komponent"),
   Text("λ: vlastné číslo S"), λ1, λ2,
@@ -62,7 +62,7 @@ Grid(3)(
 ; Vlastný vektor e₁ má dĺžku 1, kým súradnice z₁ majú rozptyl λ₁, takže súčet ich štvorcov je n·λ₁ = κ₁. Stačí teda e₁ natiahnuť: z₁ = √κ₁ · e₁.
 
 ; Súradnice prvých piatich študentov na prvom komponente, oboma cestami, a najväčší rozdiel cez všetkých sto:
-z1: X matmul u1, ; ako v 10.1: priemet na smer u₁
+z1: X · u1, ; ako v 10.1: priemet na smer u₁
 zK: e1 * √(κ1), ; z Gramovej matice
 Grid(1)(
   Grid(6)(
@@ -85,7 +85,7 @@ Grid(1)(
   canvas(481, 200) . figure((mark(dots, blue, 4, transpose(X)_0, váhy),), príprava, "váha aᵢ"),
   Grid(3)(
     Text(""), Text("zložka pri príprave"), Text("zložka pri cvičeniach"),
-    Text("Σᵢ aᵢ·xᵢ"), unstack(váhy matmul X),
+    Text("Σᵢ aᵢ·xᵢ"), unstack(váhy · X),
     Text("u₁ z matice S"), unstack(u1),
   ),
 ),
@@ -100,7 +100,7 @@ Grid(1)(
 ; kde 1ₙ je matica n × n, ktorá má všade 1/n. Slovami: od každého políčka sa odčíta priemer jeho riadku a priemer jeho stĺpca a pripočíta sa priemer celej matice.
 
 ; Gramova matica necentrovaných bodov, tá istá po centrovaní vzorcom, a najväčší rozdiel oproti K = X·Xᵀ. Študenti sú zoradení ako vyššie.
-G: dáta matmul transpose(dáta),
+G: dáta · transpose(dáta),
 centruj: { G | G - μ(G, 0) - μ(G, 1, 1) + μ(G) }, ; mínus priemery stĺpcov a riadkov, plus priemer všetkého
 Grid(2)(
   Text("G: súčiny pôvodných bodov"), Text("G po centrovaní"),
@@ -117,7 +117,7 @@ Grid(2)(
 nováPríprava: $4.5,
 novéCvičenia: $3,
 nový: [nováPríprava, novéCvičenia],
-k: dáta matmul nový, ; súčiny nového bodu s bodmi dát
+k: dáta · nový, ; súčiny nového bodu s bodmi dát
 kCentrované: k - μ(k) - μ(G, 0) + μ(G),
 Grid(2)(
   Text("príprava, 10 h"), Scrubber(nováPríprava, 0.1),

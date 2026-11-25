@@ -26,7 +26,7 @@ Grid(9)(
 ; Váhovaná väčšina v pasci po 100 kolách, pri β = 1/2:
 predtým: (0 ..< T) (⊗ >) (0 ..< T), ; [T, T]: 1 tam, kde je kolo v stĺpci pred kolom v riadku
 doteraz: predtým + eye(T), ; kolá do daného kola vrátane
-váhy: { chyby, β | d: predtým matmul chyby, β ^ (d - min(d, -1, 1)) }, ; váhy pred každým kolom, delené najväčšou z nich
+váhy: { chyby, β | d: predtým · chyby, β ^ (d - min(d, -1, 1)) }, ; váhy pred každým kolom, delené najväčšou z nich
 väčšina: { rady, y, β | ; chyby váhovanej väčšiny z 13.3 v každom kole: [T]
   w: váhy(rady ≠ unsqueeze(y, -1), β),
   (Σ(w * rady, -1) ÷ Σ(w, -1) > 0.5) ≠ y
@@ -87,7 +87,7 @@ chyby: rady ≠ unsqueeze(y, -1),
 hrany: (0 ... k) (⊗ ≤) (0 ... k), ; riadok krát hrany je jeho priebežný súčet
 losuj: { β, losy | ; losy: [behov, T] čísel medzi 0 a 1; či sa beh v danom kole pomýlil: [behov, T]
   w: váhy(chyby, β),
-  hranice: w ÷ Σ(w, -1, 1) matmul hrany, ; [T, 21]: priebežné súčty podielov váh
+  hranice: w ÷ Σ(w, -1, 1) · hrany, ; [T, 21]: priebežné súčty podielov váh
   ktorý: Σ(unsqueeze(losy, -1) > hranice, -1) ⌊ k, ; vylosovaný expert
   flat(chyby)_((0 ..< T) * (k + 1) + ktorý)
 },
@@ -119,16 +119,16 @@ canvas(480, 260) . figure((
 
 ; Počet chýb po každom kole: **modrá** stredná hodnota náhodnej váhovanej väčšiny, tenké sivé tri z jej behov, **zelená** váhovaná väčšina, biela najlepší expert dovtedy, **červená** ohraničenie E[M].
 kolá: 1 ... T,
-najlepší: min(doteraz matmul chyby, -1),
-tri: doteraz matmul transpose(slice(behy, [0], [3])), ; [T, 3]
+najlepší: min(doteraz · chyby, -1),
+tri: doteraz · transpose(slice(behy, [0], [3])), ; [T, 3]
 canvas(480, 300) . figure((
   mark(line, faint, 1, kolá, transpose(tri)_0),
   mark(line, faint, 1, kolá, transpose(tri)_1),
   mark(line, faint, 1, kolá, transpose(tri)_2),
   mark(line, red, 2, kolá, ohraničenieNáhodnej(najlepší, k + 1, β)),
   mark(line, ink, 1.5, kolá, najlepší),
-  mark(line, green, 2, kolá, doteraz matmul väčšina(rady, y, β)),
-  mark(line, blue, 2, kolá, doteraz matmul riziko(rady, y, β)),
+  mark(line, green, 2, kolá, doteraz · väčšina(rady, y, β)),
+  mark(line, blue, 2, kolá, doteraz · riziko(rady, y, β)),
 ), ("kolo t", [0, T]), "chýb doteraz"),
 
 ; ## Voľba β a ľútosť
