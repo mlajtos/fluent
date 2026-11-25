@@ -1,0 +1,167 @@
+; # 9.4 Rastová funkcia a Sauerova lema – nad VC dimenziou pribúdajú označenia už len polynomiálne
+
+; VC dimenzia d hovorí, pokiaľ hypotézy vedia všetky označenia: do d bodov. Tento zošit sa pýta, čo je za ňou. Koľko označení m bodov vie množina hypotéz, keď je m väčšie než d? Odpoveď je Sauerova lema: najviac toľko, koľko je podmnožín m bodov veľkosti najviac d. To je polynóm v m, nie 2ᵐ (poznámky Y. Mansoura, prednáška 7, tvrdenie 7.4).
+
+; ## Rastová funkcia
+; Počet označení závisí od toho, kde body ležia (9.3). Rastová funkcia berie najlepší prípad:
+; ```text
+; Π_H(m) = max |Π_H(S)|        cez všetky množiny S s m bodmi
+; ```
+; VC dimenzia je najväčšie m, pre ktoré je Π_H(m) = 2ᵐ.
+
+; Počet označení m bodov, spočítaný hrubou silou ako v 9.2 a 9.3:
+označenia: { n | floor(unsqueeze(0 ..< 2^n, 1) ÷ 2^(0 ..< n)) % 2 }, ; [2ⁿ, n]: každý riadok je jedno označenie
+obdĺžnikmi: { P | ; P: (x, y), každé [N, n]; ktoré označenia vie niektorý obdĺžnik: [N, 2ⁿ]
+  Y: označenia(#(P_0, -1)),
+  x: unsqueeze(P_0, -2),
+  y: unsqueeze(P_1, -2),
+  od: stack((min(where(Y, x, 9), -1), min(where(Y, y, 9), -1))), ; najmenší obdĺžnik okolo bodov triedy 1
+  do: stack((max(where(Y, x, -9), -1), max(where(Y, y, -9), -1))),
+  v: (x ≥ unsqueeze(od_0, -1)) * (x ≤ unsqueeze(do_0, -1)) * (y ≥ unsqueeze(od_1, -1)) * (y ≤ unsqueeze(do_1, -1)),
+  Σ(v * (1 - Y), -1) = 0
+},
+polrovinami: { P | ; P: (x, y), každé [N, n]; ktoré označenia vie niektorá polrovina: [N, 2ⁿ]
+  n: #(P_0, -1),
+  i: 0 ..< n,
+  dvojice: flat(unsqueeze(i, 1) < i),
+  prvý: mask(flat(unsqueeze(i, 1) + (i * 0)), dvojice),
+  druhý: mask(flat(i + unsqueeze(i * 0, 1)), dvojice),
+  X: transpose(P_0),
+  Y: transpose(P_1),
+  zlomy: sort(transpose(atan2(Y_druhý - Y_prvý, X_druhý - X_prvý) + (π ÷ 2) % π)), ; smery, v ktorých majú dva body rovnaký priemet
+  dvojíc: #prvý,
+  medzi: zlomy + roll(zlomy, -1, -1) + ((0 ..< dvojíc) = (dvojíc - 1) * π) ÷ 2, ; smer uprostred medzi dvoma susednými zlomami
+  uhly: concat((medzi, medzi + π), -1),
+  priemety: unsqueeze(cos(uhly), -1) * unsqueeze(P_0, 1) + (unsqueeze(sin(uhly), -1) * unsqueeze(P_1, 1)),
+  poradie: Σ(unsqueeze(priemety, -1) > unsqueeze(priemety, -2), -1),
+  kódy: Σ((unsqueeze(poradie, -2) ≥ unsqueeze(0 ... n, -1)) * 2^i, -1) ⍴ [#(P_0), -1], ; trieda 1 má k bodov s najväčším priemetom; označenie ako číslo
+  max(unsqueeze(kódy, -1) = (0 ..< 2^n), -2)
+},
+naKružnici: { m | uhol: (0 ..< m) ÷ m * 2 * π + 0.1, (unsqueeze(cos(uhol), 0), unsqueeze(sin(uhol), 0)) }, ; m bodov na kružnici
+spočítaj: { m |
+  náhodné: (rand([200, m]), rand([200, m])),
+  stack((m, 2^m, m + 1, m * (m + 1) ÷ 2 + 1, max(Σ(polrovinami(náhodné), -1)), Σ(obdĺžnikmi(naKružnici(m))) ⌈ max(Σ(obdĺžnikmi(náhodné), -1))))
+},
+počty: ${ $concat(([[1], [2], [2], [2], [2], [2]], transpose(2 ... 8 ' spočítaj)), 1) }, ; [6, 8]; jeden bod vie každá množina hypotéz označiť oboma spôsobmi; ${ $… } drží hodnotu spočítanú raz
+Grid(9)(
+  Text("bodov m"), unstack(počty_0),
+  Text("všetkých označení, 2ᵐ"), unstack(počty_1),
+  Text("prahy, d = 1"), unstack(počty_2),
+  Text("intervaly, d = 2"), unstack(počty_3),
+  Text("polroviny, d = 3"), unstack(počty_4),
+  Text("obdĺžniky, d = 4"), unstack(počty_5),
+),
+
+; Prahy a intervaly vedia na každých m rôznych bodoch rovnako veľa: m + 1 a m·(m + 1)/2 + 1 (9.2). Pri polrovinách je v riadku najviac z 200 náhodných množín; všetky dali to isté číslo. Pri obdĺžnikoch na polohe záleží a rastovú funkciu hrubá sila nenájde, lebo prejde len množiny, ktoré dostane: v riadku je najviac, čo našla v 200 náhodných množinách a na m bodoch na kružnici. Π_H(m) je aspoň toľko.
+;
+; Každý riadok drží krok s 2ᵐ po svoju VC dimenziu d a potom zaostáva.
+
+; ## Funkcia J
+; Poznámky definujú funkciu J(m, d) rekurziou:
+; ```text
+; J(m, d) = J(m − 1, d) + J(m − 1, d − 1)        J(m, 0) = 1,  J(0, d) = 1
+; ```
+; Jej riešenie je počet podmnožín m-prvkovej množiny, ktoré majú najviac d prvkov:
+; ```text
+; J(m, d) = C(m, 0) + C(m, 1) + … + C(m, d)
+; ```
+; kde C(m, i) je počet spôsobov, ako z m prvkov vybrať i.
+
+; J(m, d) z rekurzie, riadok po riadku: každé číslo je súčet čísla nad ním a čísla vľavo nad ním. Posledný riadok je to isté zo súčtu, pre m = 8.
+najviac: 40,
+J: stack(ListScan(unstack(1 ... najviac), { r, m | $(r + concat(([0], r_(0 ..< 10)))) }, fill([11], 1))), ; [41, 11]: J(m, d) pre m od 0 po 40 a d od 0 po 10; $(…) drží riadok spočítaný raz
+súčtom: { m, d | 1 + Σ(scan(m - (0 ..< d) ÷ (1 ... d), *)) }, ; C(m, i) je C(m, i − 1) · (m − i + 1) / i
+Grid(6)(
+  Text("m"), Text("d = 0"), Text("d = 1"), Text("d = 2"), Text("d = 3"), Text("d = 4"),
+  unstack(flat(concat((unsqueeze(0 ... 8, 1), slice(J, [0, 0], [9, 5])), 1))),
+  Text("8, súčtom"), 1, súčtom(8, 1), súčtom(8, 2), súčtom(8, 3), súčtom(8, 4),
+),
+
+; Stĺpec d = 1 je m + 1 a stĺpec d = 2 je m·(m + 1)/2 + 1: presne počty prahov a intervalov. Kým je m najviac d, je J(m, d) = 2ᵐ, lebo podmnožín s najviac d prvkami sú vtedy všetky.
+
+; ## Sauerova lema
+; Ak má H VC dimenziu d, potom pre každú množinu S s m bodmi
+; ```text
+; |Π_H(S)| ≤ J(m, d)
+; ```
+; a teda aj Π_H(m) ≤ J(m, d).
+
+; Spočítané označenia, body, a J(m, d) pre d od 1 po 4, čiary: prahy **modré**, intervaly **zelené**, polroviny **oranžové**, obdĺžniky **fialové**. Sivá čiara je 2ᵐ. Zvislá os je logaritmická.
+os8: 1 ... 8,
+strop: { d, farba | mark(line, farba, 1.5, os8, transpose(J)_d_os8) },
+spočítané: { riadok, farba | mark(dots, farba, 7, os8, počty_riadok) },
+canvas(480, 320) . figure((
+  mark(line, faint, 1, os8, 2^os8),
+  strop(1, blue),
+  strop(2, green),
+  strop(3, orange),
+  strop(4, purple),
+  spočítané(2, blue),
+  spočítané(3, green),
+  spočítané(4, orange),
+  spočítané(5, purple),
+), ("bodov m", [1, 8]), ("označení", [1, 300], log10)),
+
+; Žiadny bod neleží nad svojou čiarou. Prahy a intervaly ležia presne na nej: pre ne je Sauerova lema tesná. Polroviny a obdĺžniky ostávajú od m = d + 1 pod ňou.
+
+; ## Dva režimy
+; Funkcia J sa správa dvoma spôsobmi a nič medzi tým. Kým je m najviac d, rastie ako 2ᵐ. Nad d rastie už len ako polynóm stupňa d: J(m, d) ≤ mᵈ + 1.
+
+; VC dimenzia d, od 1 po 10. Ťahaj ju. Koľko zo všetkých označení štyridsiatich bodov najviac ostane:
+rozmer: $3,
+d: clamp(round(rozmer), 1, 10),
+os: 1 ... najviac,
+Jd: transpose(J)_d_os,
+Grid(2)(
+  Text("VC dimenzia d"), Scrubber(rozmer),
+  Text("J(40, d)"), Jd_39,
+  Text("40ᵈ + 1"), 40^d + 1,
+  Text("2⁴⁰"), 2^40,
+),
+
+; J(m, d) je **žltá**, 2ᵐ sivá, mᵈ + 1 **modrá**. Zvislá os je logaritmická, takže 2ᵐ je priamka.
+canvas(480, 300) . figure((
+  mark(line, faint, 1.5, os, 2^os),
+  mark(line, blue, 1.5, os, os^d + 1 ⌊ 2^40),
+  mark(line, yellow, 2.5, os, Jd),
+), ("bodov m", [0, najviac]), ("označení", [1, 2^40], log10)),
+
+; Žltá čiara ide po sivej presne po m = d a tam sa od nej odlepí. Štyridsať bodov má vyše bilióna označení; množina hypotéz s malou VC dimenziou z nich vie nepatrný zlomok.
+
+; ## Prečo to platí
+; Dôkaz v poznámkach ide indukciou a uberá z S po jednom bode. Nech T je S bez posledného bodu. Každé označenie S vznikne z niektorého označenia T doplnením triedy posledného bodu. Niektoré označenia T sa dajú doplniť len jedným spôsobom, niektoré oboma; tie druhé poznámky volajú C∗. Preto
+; ```text
+; |Π_H(S)| = |Π_H(T)| + |C∗|
+; ```
+; Množina T má m − 1 bodov, takže |Π_H(T)| ≤ J(m − 1, d). A označenia v C∗ nerozbijú d bodov z T: keby áno, H by spolu s posledným bodom rozbila d + 1 bodov. Preto |C∗| ≤ J(m − 1, d − 1). Súčet je J(m, d).
+
+; Počet bodov m, od 3 po 9. Ťahaj ho. Obdĺžniky, d = 4, na m náhodných bodoch: počty z dôkazu a ich stropy.
+bodov: $7,
+m: clamp(round(bodov), 3, 9),
+S: (rand([1, m]), rand([1, m])),
+vie: ${ $(obdĺžnikmi(S) ⍴ [2, -1]) }, ; [2, 2ᵐ⁻¹]: riadok je trieda posledného bodu, stĺpec označenie ostatných
+Grid(3)(
+  Text("bodov m"), Scrubber(bodov), Text("strop"),
+  Text("|Π(S)|: označenia S"), Σ(vie), J_m_4,
+  Text("|Π(T)|: označenia T"), Σ(max(vie, 0)), J_(m - 1)_4,
+  Text("|C∗|: označenia T, ktoré sa dajú doplniť oboma spôsobmi"), Σ(min(vie, 0)), J_(m - 1)_3,
+),
+
+; Prvý riadok je vždy súčet druhého a tretieho, v oboch stĺpcoch, a každý počet je najviac svoj strop.
+
+; ## Čo z toho má učenie
+; Množina hypotéz s VC dimenziou d sa na m príkladoch správa najviac ako J(m, d) rôznych hypotéz. V odhade z 8.5 stál ln |H|; ln J(m, d) je najviac d · ln m plus čosi malé.
+
+; ln J(m, d), a pre porovnanie m · ln 2, logaritmus počtu všetkých označení:
+naJednu: { v | round(v * 10) ÷ 10 },
+lnJ: { m | (naJednu(log(súčtom(m, 1))), naJednu(log(súčtom(m, 3))), naJednu(log(súčtom(m, 4))), naJednu(log(súčtom(m, 10))), naJednu(m * log(2))) },
+Grid(6)(
+  Text("m"), Text("d = 1"), Text("d = 3"), Text("d = 4"), Text("d = 10"), Text("m · ln 2"),
+  Text("20"), lnJ(20),
+  Text("200"), lnJ(200),
+  Text("2000"), lnJ(2000),
+),
+
+; Desaťkrát viac príkladov pridá k ln J len d · ln 10, teda asi 2.3 · d, kým logaritmus počtu všetkých označení sa zdesaťnásobí. Nekonečná množina hypotéz s konečnou VC dimenziou je pre učenie podobná konečnej množine, ktorej veľkosť rastie s počtom príkladov len pomaly. Odhad, ktorý z toho vyjde, je v 9.5.
+;
+; Ďalej: [9.5 PAC odhad cez VC dimenziu](?example=ml-9-5) · [obsah](?example=ml)

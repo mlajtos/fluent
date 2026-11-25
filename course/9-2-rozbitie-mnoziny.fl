@@ -1,0 +1,134 @@
+; # 9.2 Rozbitie množiny – koľkými spôsobmi vedia hypotézy označiť konečne veľa bodov
+
+; Odhad z 8.5 potrebuje počet hypotéz |H|. Prahov na priamke, obdĺžnikov alebo polrovín je nekonečne veľa a odhad pre ne nehovorí nič. Učenie však hypotézy nevidí celé: vidí len to, ako označia príklady, ktoré má pred sebou. Dve hypotézy, ktoré označia všetky príklady rovnako, od seba nerozozná. Zošit počíta, koľko rôznych označení konečnej množiny bodov vie množina hypotéz vyrobiť (poznámky Y. Mansoura, prednáška 7, časť 7.3).
+
+; ## Označenia
+; S je množina m bodov x₁, …, x_m. Označenie S je vektor núl a jednotiek, jedna trieda pre každý bod; je ich 2ᵐ. Hypotéza h dá bodom označenie (h(x₁), …, h(x_m)). Všetky označenia, ktoré vedia vyrobiť hypotézy z H, tvoria projekciu H na S:
+; ```text
+; Π_H(S) = { (h(x₁), …, h(x_m)) : h je z H }        |Π_H(S)| ≤ 2ᵐ
+; ```
+; Poznámky píšu Π_C(S), pre triedu konceptov C; tu je H to isté ako C. Nech má H hypotéz koľkokoľvek, na S ich je vidno najviac 2ᵐ.
+
+; ## Prahy
+; Hypotéza je prah θ ako v 8.5: h(x) je 1, keď je x aspoň θ. Prahom teraz môže byť každé reálne číslo.
+
+; Počet bodov m, od 1 po 5. Ťahaj ho. Koľko z 2ᵐ označení vie vyrobiť niektorý prah:
+bodov: $3,
+m: clamp(round(bodov), 1, 5),
+miesta: { m | (1 ... m) ÷ (m + 1) }, ; m bodov na priamke, rovnomerne medzi 0 a 1
+označenia: { m | floor(unsqueeze(0 ..< 2^m, 1) ÷ 2^(0 ..< m)) % 2 }, ; [2ᵐ, m]: každý riadok je jedno označenie
+prahom: { x, Y | ; (ktoré označenia vie niektorý prah, a kde taký prah leží)
+  najväčšíZáporný: max(where(Y, 0, x), -1),
+  najmenšíKladný: min(where(Y, x, 1), -1),
+  (najväčšíZáporný < najmenšíKladný, najväčšíZáporný + najmenšíKladný ÷ 2)
+},
+x: miesta(m),
+Y: označenia(m),
+prahy: prahom(x, Y),
+Grid(2)(
+  Text("bodov m"), Scrubber(bodov),
+  Text("označení 2ᵐ"), 2^m,
+  Text("z nich vie niektorý prah"), Σ(prahy_0),
+),
+
+; Každý riadok je jedno označenie tých istých bodov: **modrý** bod má triedu 1, **červený** 0. Žltá čiarka je prah, ktorý riadok vyrobí; riadky bez nej nevie žiadny.
+riadok: 2^m - (0 ..< 2^m), ; [2ᵐ]: prvé označenie je hore
+bodyX: flat(x + (Y * 0)),
+bodyY: flat(unsqueeze(riadok, 1) + (Y * 0)),
+bodky: (
+  mark(segments, faint * 0.5, 1, riadok * 0, riadok, riadok * 0 + 1, riadok),
+  mark(dots, red, 6, mask(bodyX, 1 - flat(Y)), mask(bodyY, 1 - flat(Y))),
+  mark(dots, blue, 6, mask(bodyX, flat(Y)), mask(bodyY, flat(Y))),
+),
+canvas(480, 320) . figure(ListConcat((
+  bodky,
+  (mark(segments, yellow, 2.5, mask(prahy_1, prahy_0), mask(riadok, prahy_0) - 0.4, mask(prahy_1, prahy_0), mask(riadok, prahy_0) + 0.4),),
+)), ("x", [0, 1]), ("označenie", [0, 2^m])),
+
+; Prah vie len označenia, v ktorých je každý červený bod naľavo od každého modrého. Keď sa prah posúva zľava doprava, označenie sa zmení len vtedy, keď prejde cez bod: m bodov ho zmení m-krát, a rôznych označení je m + 1. Nekonečne veľa prahov sa na m bodoch správa ako m + 1 hypotéz.
+
+; ## Intervaly
+; Bohatšia množina hypotéz: h(x) je 1, keď x leží v intervale od a po b. Hypotéza má dva parametre.
+
+; Tie isté body a označenia. Žltá úsečka je interval, ktorý riadok vyrobí: najkratší okolo modrých bodov.
+intervalom: { x, Y | ; (ktoré označenia vie niektorý interval, začiatok a koniec najkratšieho takého)
+  od: min(where(Y, x, 2), -1),
+  do: max(where(Y, x, -1), -1),
+  medzi: (x ≥ unsqueeze(od, -1)) * (x ≤ unsqueeze(do, -1)),
+  (Σ(medzi * (1 - Y), -1) = 0, od, do)
+},
+intervaly: intervalom(x, Y),
+ukáž: intervaly_0 * (intervaly_1 ≤ 1), ; označenie zo samých núl vyrobí interval, v ktorom žiadny bod neleží; ten sa nekreslí
+canvas(480, 320) . figure(ListConcat((
+  (mark(segments, yellow, 5, mask(intervaly_1, ukáž) - 0.03, mask(riadok, ukáž), mask(intervaly_2, ukáž) + 0.03, mask(riadok, ukáž)),),
+  bodky,
+)), ("x", [0, 1]), ("označenie", [0, 2^m])),
+
+; Interval nevie označenia, v ktorých medzi dvoma modrými bodmi leží červený. Koľko ich vie, spočíta program pre každé m zvlášť: prejde všetkých 2ᵐ označení a pri každom sa pozrie, či ho niektorá hypotéza vyrobí.
+
+; Počet označení m bodov na priamke:
+spočítaj: { m |
+  Y: označenia(m),
+  stack((m, 2^m, Σ(prahom(miesta(m), Y)_0), Σ(intervalom(miesta(m), Y)_0)))
+},
+počty: ${ $transpose(1 ... 8 ' spočítaj) }, ; [4, 8]; ${ $… } drží hodnotu spočítanú raz
+Grid(9)(
+  Text("bodov m"), unstack(počty_0),
+  Text("všetkých označení, 2ᵐ"), unstack(počty_1),
+  Text("vedia prahy"), unstack(počty_2),
+  Text("vedia intervaly"), unstack(počty_3),
+),
+
+; Prahy vedia m + 1 označení, intervaly m·(m + 1)/2 + 1: jedno prázdne a jedno pre každú súvislú skupinu bodov. Oba počty rastú len ako polynóm, kým 2ᵐ rastie exponenciálne.
+
+; ## Rozbitie a VC dimenzia
+; H **rozbije** množinu S, ak vie všetky jej označenia: |Π_H(S)| = 2ᵐ. Na rozbitej množine hypotézy nič neprezrádzajú: nech sú triedy príkladov akékoľvek, niektorá hypotéza s nimi súhlasí.
+;
+; **Vapnikova–Červonenkisova dimenzia**, VC dimenzia, je veľkosť najväčšej množiny, ktorú H rozbije:
+; ```text
+; VCdim(H) = max { d : existuje S s d bodmi a |Π_H(S)| = 2ᵈ }
+; ```
+; Ak H rozbije ľubovoľne veľké množiny, jej VC dimenzia je nekonečná. Stačí jedna rozbitá množina veľkosti d; nemusí sa dať rozbiť každá. Aby bola VC dimenzia menšia než d, nesmie sa dať rozbiť žiadna množina veľkosti d.
+;
+; Z tabuľky: prahy rozbijú jeden bod, dva už nie, lebo označenie „ľavý 1, pravý 0“ nevedia. Ich VC dimenzia je 1. Intervaly rozbijú dva body, tri nie: chýba im „1, 0, 1“. Ich VC dimenzia je 2. Na priamke záleží len na poradí bodov, takže to, čo platí pre tieto body, platí pre každé.
+
+; ## Nekonečne veľa hypotéz, konečne veľa označení
+; Svet z 8.5: príklady sú čísla medzi 0 a 1, hypotézy prahy. Tam bolo prahov 21. Čo sa zmení, keď ich pribudne?
+
+; Počet príkladov, od 5 po 100. Ťahaj ho. Koľko rôznych označení tých istých príkladov vyrobí čoraz hustejšia mriežka prahov:
+príkladov: $30,
+t: clamp(round(príkladov), 5, 100),
+príklady: rand([t]),
+rôznych: { k | ; k + 1 prahov: 0, 1/k, …, 1
+  pod: Σ(príklady < unsqueeze((0 ... k) ÷ k, 1), -1), ; [k + 1]: koľko príkladov leží pod každým prahom; prahy s rovnakým počtom dajú to isté označenie
+  Σ(pod_(1 ... k) ≠ pod_(0 ..< k)) + 1
+},
+Grid(2)(
+  Text("príkladov"), Scrubber(príkladov),
+  Text("21 prahov"), rôznych(20),
+  Text("201 prahov"), rôznych(200),
+  Text("2001 prahov"), rôznych(2000),
+  Text("20 001 prahov"), rôznych(20000),
+  Text("všetky reálne prahy: príkladov + 1"), t + 1,
+),
+
+; Od istej hustoty ďalšie prahy nové označenia nepridávajú. Pre učenie, ktoré vidí len tieto príklady, je nekonečná množina prahov rovnako bohatá ako niekoľko desiatok hypotéz. To je dôvod, prečo sa dá ln |H| v odhade nahradiť niečím konečným; ako presne, ukáže 9.5.
+
+; ## Konečné množiny hypotéz
+; Na rozbitie d bodov treba aspoň 2ᵈ rôznych hypotéz, jednu pre každé označenie. Pre konečnú H preto platí
+; ```text
+; VCdim(H) ≤ log₂ |H|
+; ```
+
+; Horný odhad VC dimenzie pre množiny hypotéz z 8.5:
+naDve: { v | round(v * 100) ÷ 100 },
+Grid(3)(
+  Text("množina hypotéz"), Text("|H|"), Text("log₂ |H|"),
+  Text("21 prahov"), Text("21"), naDve(log2(21)),
+  Text("disjunkcie, n = 10"), Text("3¹⁰"), naDve(10 * log2(3)),
+  Text("parity, n = 50"), Text("2⁵⁰"), naDve(50 * log2(2)),
+),
+
+; Odhad nemusí byť tesný: 21 prahov má VC dimenziu 1, nie 4. VC dimenzia meria bohatosť množiny hypotéz inak než ich počet: tým, koľko bodov vedia označiť všetkými spôsobmi. V rovine je to zaujímavejšie než na priamke, lebo tam záleží aj na tom, kde body ležia: 9.3.
+;
+; Ďalej: [9.3 VC dimenzia v rovine](?example=ml-9-3) · [obsah](?example=ml)

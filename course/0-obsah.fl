@@ -89,6 +89,16 @@
 ; | [8.5 Konečná množina hypotéz](?example=ml-8-5) | záruka, ktorej stačí vedieť, koľko hypotéz je |
 ; | [8.6 Keď cieľ nie je medzi hypotézami](?example=ml-8-6) | trénovacia chyba klame, ale nie o veľa |
 
+; ## Týždeň 9: VC dimenzia
+;
+; | Zošit | Čo ukazuje |
+; |---|---|
+; | [9.1 Obdĺžniky pre každé rozdelenie](?example=ml-9-1) | keď sa pás s váhou ε/4 odrezať nedá |
+; | [9.2 Rozbitie množiny](?example=ml-9-2) | koľkými spôsobmi vedia hypotézy označiť konečne veľa bodov |
+; | [9.3 VC dimenzia v rovine](?example=ml-9-3) | čo rozbijú obdĺžniky a čo polroviny |
+; | [9.4 Rastová funkcia a Sauerova lema](?example=ml-9-4) | nad VC dimenziou pribúdajú označenia už len polynomiálne |
+; | [9.5 PAC odhad cez VC dimenziu](?example=ml-9-5) | záruka pre nekonečne veľa hypotéz |
+
 ; ## Týždeň 10: učenie bez učiteľa: PCA, zhlukovanie
 ;
 ; | Zošit | Čo ukazuje |

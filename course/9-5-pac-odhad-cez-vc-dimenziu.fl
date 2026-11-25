@@ -1,0 +1,159 @@
+; # 9.5 PAC odhad cez VC dimenziu – záruka pre nekonečne veľa hypotéz
+
+; Odhad z 8.5, m ≥ 1/ε · ln(|H|/δ), platí len pre konečnú množinu hypotéz. Sauerova lema (9.4) hovorí, že H s VC dimenziou d sa na m bodoch správa najviac ako J(m, d) hypotéz. Tento zošit z toho robí záruku (poznámky Y. Mansoura, prednáška 7, časť 7.5): koľko príkladov stačí každému učeniu, ktoré vráti konzistentnú hypotézu, nech je D akékoľvek.
+
+; ## Svet
+; Hra z 8.4 v jednom rozmere: typický je človek s výškou od 170 do 180 cm. Výšky sú z D: okolo 175 cm, so smerodajnou odchýlkou 8 cm. Hypotézy sú všetky intervaly na priamke; ich VC dimenzia je 2 (9.2). Cieľ je jedným z nich, takže konzistentné hypotézy existujú, a je ich nekonečne veľa.
+
+; Počet príkladov m, od 20 po 500, a presnosť ε, od 0.05 po 0.4. Ťahaj oboje. Jedna trénovacia množina a jej konzistentné hypotézy:
+cieľ: [170, 180],
+zD: { tvar | randn(tvar) * 8 + 175 }, ; výšky z D
+F: { x | erf(x - 175 ÷ 8 ÷ √(2)) + 1 ÷ 2 }, ; váha, ktorú D dáva výškam pod x
+krajné: { x | ; x: [.., m]; konce najužšieho konzistentného intervalu a konce najširšieho: [4, ..]
+  kladné: (x ≥ cieľ_0) * (x ≤ cieľ_1),
+  stack((min(where(kladné, x, 1e9), -1), max(where(kladné, x, -1e9), -1), max(where(x < cieľ_0, x, -1e9), -1), min(where(x > cieľ_1, x, 1e9), -1)))
+},
+chyby: { k | ; k: krajné; (error najužšieho, error najširšieho, najväčšia error konzistentného intervalu)
+  vľavo: stack((F(k_0) - F(cieľ_0), F(cieľ_0) - F(k_2))), ; váha medzi ľavým koncom cieľa a ľavým koncom najužšieho, najširšieho
+  vpravo: stack((F(cieľ_1) - F(k_1), F(k_3) - F(cieľ_1))),
+  (vľavo_0 + vpravo_0, vľavo_1 + vpravo_1, max(vľavo, 0) + max(vpravo, 0))
+},
+počet: $40,
+presnosť: $0.1,
+m: clamp(round(počet), 20, 500),
+ε: clamp(presnosť, 0.05, 0.4),
+x: zD([m]),
+k: krajné(x),
+ch: chyby(k),
+naTri: { v | round(v * 1000) ÷ 1000 },
+Grid(2)(
+  Text("príkladov m"), Scrubber(počet),
+  Text("presnosť ε"), Scrubber(presnosť, 0.005),
+  Text("kladných príkladov"), Σ((x ≥ cieľ_0) * (x ≤ cieľ_1)),
+  Text("error najužšieho konzistentného intervalu"), naTri(ch_0),
+  Text("error najširšieho"), naTri(ch_1),
+  Text("najväčšia error konzistentnej hypotézy"), naTri(ch_2),
+),
+
+; Sivá krivka je hustota D, biela úsečka cieľ. Príklady sú **modré**, +, a **červené**, −. **Žltý** je najužší konzistentný interval, **zelený** najširší; každý iný konzistentný má konce medzi ich koncami.
+os: linspace([150, 200], 101),
+hustota: exp(-((os - 175 ÷ 8)^2) ÷ 2) ÷ (8 * √(2 * π)),
+kladné: (x ≥ cieľ_0) * (x ≤ cieľ_1),
+vOkne: (x > 150) * (x < 200),
+canvas(480, 300) . figure((
+  mark(line, faint, 1.5, os, hustota),
+  mark(segments, ink, 3, [cieľ_0], [0], [cieľ_1], [0]),
+  mark(dots, red, 5, mask(x, vOkne - kladné), mask(x, vOkne - kladné) * 0),
+  mark(dots, blue, 5, mask(x, kladné), mask(x, kladné) * 0),
+  mark(segments, yellow, 3, k_0, [-0.005], k_1, [-0.005]),
+  mark(segments, green, 3, k_2 ⌈ 150, [-0.01], k_3 ⌊ 200, [-0.01]),
+), ("výška, cm", [150, 200]), ("hustota D", [-0.015, 0.055])),
+
+; Chyba intervalu je váha, ktorú D dáva miestam medzi jeho koncami a koncami cieľa: plocha pod sivou krivkou nad nimi. Učenie si smie vybrať ktorýkoľvek konzistentný interval, takže záruka musí platiť pre najhorší: ten má na každej strane ten z dvoch koncov, ktorý je od konca cieľa pod D ďalej.
+
+; ## ε-sieť
+; Hypotéza je ε-zlá, ak má error väčšiu než ε (8.5). Trénovacia množina S je **ε-sieť**, ak každú ε-zlú hypotézu usvedčí: obsahuje príklad, ktorý tá hypotéza zaradí inak než cieľ. Na ε-sieti nie je žiadna ε-zlá hypotéza konzistentná a učenie sa pomýliť nemôže, nech vyberie ktorúkoľvek konzistentnú. Stačí teda odhadnúť, ako často S ε-sieťou nie je.
+;
+; Pri konečnej H (8.5) sme sčítali pravdepodobnosti cez všetky ε-zlé hypotézy. Tu ich je nekonečne veľa a súčet nič nedá. Dôkaz v poznámkach si pomôže druhou vzorkou: k S₁, na ktorej sa učí, si primyslí rovnako veľkú S₂. Ak je niektorá ε-zlá hypotéza s S₁ konzistentná, na S₂ urobí s pravdepodobnosťou aspoň 1/2 aspoň ε·m/2 chýb. Na 2m bodoch S₁ ∪ S₂ sa H správa najviac ako J(2m, d) hypotéz, a to je konečne veľa. Pre jednu z nich je pravdepodobnosť, že všetky jej chyby padnú do S₂ a žiadna do S₁, najviac 2^(−ε·m/2): body sa medzi dve vzorky delia náhodne a každá chyba má na výber dve polovice. Spolu
+; ```text
+; Pr[S nie je ε-sieť] ≤ 2 · J(2m, d) · 2^(−ε·m/2)
+; ```
+; Na mieste |H| z 8.5 stojí J(2m, d), na mieste e^(−ε·m) pomalšie 2^(−ε·m/2).
+
+; 2000 trénovacích množín veľkosti m. Ako často nie sú ε-sieťou, ako často zlyhá učenie, ktoré vracia najužší interval, a čo hovoria odhady:
+lnOdhad: { m, d, ε | ; logaritmus odhadu 2 · J(2m, d) · 2^(−ε·m/2); m a d: [..]
+  i: 0 ..< max(d),
+  člen: log(unsqueeze(2 * m, -1) - i ⌈ 1e-30) - log(i + 1), ; ln C(2m, i + 1) − ln C(2m, i)
+  lnC: where(i < unsqueeze(d, -1), člen, -1e4) matmul (unsqueeze(i, 1) ≤ i), ; [.., d]: ln C(2m, i) pre i od 1 po d
+  vrch: max(lnC, -1),
+  vrch + log(exp(-vrch) + Σ(exp(lnC - unsqueeze(vrch, -1)), -1)) + (1 - (ε * m ÷ 2) * log(2))
+},
+množiny: ${ $stack(chyby(krajné(zD([2000, m])))) }, ; [3, 2000]; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne m alebo seed
+naŠtyri: { v | round(v * 10000) ÷ 10000 },
+Grid(2)(
+  Text("podiel množín, ktoré nie sú ε-sieť"), μ(množiny_2 > ε),
+  Text("podiel množín, kde má najužší interval error > ε"), μ(množiny_0 > ε),
+  Text("2 · (1 − ε/2)ᵐ: odhad pre najužší interval, ako v 8.4"), naŠtyri(2 * (1 - (ε ÷ 2) ^ m)),
+  Text("2 · J(2m, 2) · 2^(−ε·m/2): odhad pre každý konzistentný"), naŠtyri(Σ(exp(lnOdhad([m], [2], ε) ⌊ 20))),
+),
+
+; Najužší interval nezlyhá častejšie než najhorší konzistentný, a jeho odhad šitý na mieru, s dvoma pásmi namiesto štyroch, je od zmeraného čísla len niekoľkonásobok. Odhad cez VC dimenziu o učení nevie nič, len že vracia konzistentnú hypotézu z množiny s d = 2; kým je nad 1, nehovorí nič.
+
+; ## Odhad podľa m
+; S rastúcim m najprv rastie J(2m, d), potom preváži 2^(−ε·m/2) a odhad padá.
+
+; VC dimenzia d, od 1 po 50, a spoľahlivosť δ, od 0.01 po 0.5. Ťahaj oboje. Pri akom m odhad klesne pod δ:
+rozmer: $10,
+istota: $0.05,
+d: clamp(round(rozmer), 1, 50),
+δ: clamp(istota, 0.01, 0.5),
+stačí: { d, ε, δ | ; najmenšie m, pri ktorom je odhad najviac δ, pre každé d: polením intervalu
+  fold(0 ..< 21, { s, j |
+    stred: floor(s_0 + s_1 ÷ 2),
+    veľa: lnOdhad(stred, d, ε) > log(δ),
+    $(stack((where(veľa, stred, s_0), where(veľa, s_1, stred)))) ; $(…) drží krok spočítaný raz
+  }, stack((d * 0 + 1, d * 0 + 2^21)))_1
+},
+Grid(2)(
+  Text("VC dimenzia d"), Scrubber(rozmer),
+  Text("spoľahlivosť δ"), Scrubber(istota, 0.005),
+  Text("presnosť ε, zvolená vyššie"), ε,
+  Text("najmenšie m s odhadom pod δ, pre d = 2"), Σ(stačí([2], ε, δ)),
+  Text("najmenšie m s odhadom pod δ, pre zvolené d"), Σ(stačí([d], ε, δ)),
+),
+
+; Odhad pre intervaly, d = 2, **modrá** čiara, a pre zvolené d, **žltá**. Modré body sú zmerané: podiel z 2000 množín, ktoré nie sú ε-sieť. Sivé čiary sú 1 a δ. Obe osi sú logaritmické. Podiel pod 1/2000 sa zmerať nedá a také body ležia na dne; čiara odhadu je nakreslená len tam, kde sa na obrázok zmestí.
+dno: 0.0003,
+osM: round(10 ^ linspace([1, 5], 161)), ; m od 10 po 100 000
+strop: 10000,
+čiara: { d, farba | ; odhad len tam, kde je medzi dnom a stropom obrázka
+  ln: lnOdhad(osM, osM * 0 + d, ε),
+  vidno: (ln > log(dno)) * (ln < log(strop)),
+  mark(line, farba, 2, mask(osM, vidno), exp(mask(ln, vidno)))
+},
+počty: [20, 40, 80, 160, 320],
+zmerané: ${ $stack(unstack(počty) ' { t | μ(chyby(krajné(zD([2000, t])))_2 > ε) }) }, ; [5]
+canvas(480, 300) . figure((
+  mark(line, faint, 1, [10, 100000], [1, 1]),
+  mark(line, faint, 1, [10, 100000], [δ, δ]),
+  čiara(d, yellow),
+  čiara(2, blue),
+  mark(dots, blue, 7, počty, zmerané ⌈ dno),
+), ("príkladov m", [10, 100000], log10), ("pravdepodobnosť zlyhania", [dno, strop], log10)),
+
+; Zmerané body padnú na dno dávno predtým, než odhad vôbec klesne pod 1. Odhad je opatrný z viacerých dôvodov naraz: ráta s najhorším D a najhorším cieľom, J(2m, d) je strop pre každú množinu hypotéz s danou d, a druhá vzorka stojí polovicu exponentu. Zato jediné, čo o H potrebuje vedieť, je jedno číslo.
+
+; ## Vzorková zložitosť
+; Poznámky odhad upravia na počet príkladov, ktorý stačí; C je konštanta:
+; ```text
+; m ≥ C · ( 1/ε · ln(1/δ) + d/ε · ln(d/ε) )
+; ```
+; Najmenšie m, pri ktorom je odhad pod δ, sa dá nájsť aj priamo.
+
+; Pre zvolené ε a δ: koľko príkladov stačí, teda najmenšie m, pri ktorom je odhad pod δ; to isté na jednotku d/ε; a koľko príkladov treba aspoň, (d − 1)/(16 · ε).
+rozmery: [1, 2, 3, 4, 10, 100],
+treba: ${ $stačí(rozmery, ε, δ) }, ; [6]
+Grid(7)(
+  Text("d"), unstack(rozmery),
+  Text("stačí"), unstack(treba),
+  Text("m · ε / d"), unstack(round(treba * ε ÷ rozmery)),
+  Text("treba"), unstack(ceil(rozmery - 1 ÷ (16 * ε))),
+),
+
+; Od VC dimenzie závisí m takmer lineárne: počet príkladov na jednotku d/ε sa s d mení len pomaly. Od ε závisí o niečo horšie než 1/ε, od δ len logaritmicky, ako v 8.4.
+;
+; Posledný riadok je odhad z druhej strany (poznámky, časť 7.4): množine hypotéz s VC dimenziou d + 1 nestačí menej než d/(16 · ε) príkladov, nech sa učí akokoľvek. Dôkaz postaví D na rozbitej množine; kým učenie väčšinu jej bodov nevidelo, vie o ich triedach len hádať, lebo na rozbitej množine je každé označenie možné. Z toho istého dôvodu sa množina hypotéz s nekonečnou VC dimenziou nedá naučiť zo žiadneho vopred daného počtu príkladov. Medzi „treba aspoň“ a „stačí“ je veľká konštanta a logaritmus, ale oba rastú ako d/ε: VC dimenzia je tá správna miera.
+
+; Všeobecný odhad vedľa odhadov z 8.4 a 8.5, pre ε = 0.1 a δ = 0.05:
+všeobecne: ${ $stačí([1, 4], 0.1, 0.05) },
+Grid(3)(
+  Text("množina hypotéz"), Text("odhad šitý na mieru"), Text("cez VC dimenziu"),
+  Text("21 prahov, 8.5; všetky prahy, d = 1"), ceil(log(21 ÷ 0.05) ÷ 0.1), všeobecne_0,
+  Text("najmenší obdĺžnik, 8.4; obdĺžniky, d = 4"), ceil(4 ÷ 0.1 * log(4 ÷ 0.05)), všeobecne_1,
+),
+
+; Všeobecný odhad žiada niekoľkonásobne viac. Platí však pre každú množinu hypotéz s danou VC dimenziou a pre každé učenie, ktoré vráti konzistentnú hypotézu; odhady z 8.4 a 8.5 sa opierali o tvar obdĺžnika a o to, že prahov je 21.
+;
+; Tým sa teória učenia z týždňov 2, 3, 8 a 9 uzatvára. Trénovacej chybe sa dá veriť tým viac, čím viac je príkladov a čím chudobnejšia je množina hypotéz; jej bohatosť meria počet hypotéz, a keď je nekonečný, VC dimenzia.
+;
+; Ďalej: [10.1 Analýza hlavných komponentov](?example=ml-10-1) · [obsah](?example=ml)

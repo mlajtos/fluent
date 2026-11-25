@@ -50,6 +50,11 @@ import ml83 from "./8-3-gradient-boosting.fl" with { type: "text" }
 import ml84 from "./8-4-pac-ucenie.fl" with { type: "text" }
 import ml85 from "./8-5-konecna-mnozina-hypotez.fl" with { type: "text" }
 import ml86 from "./8-6-ked-ciel-nie-je-medzi-hypotezami.fl" with { type: "text" }
+import ml91 from "./9-1-obdlzniky-pre-kazde-rozdelenie.fl" with { type: "text" }
+import ml92 from "./9-2-rozbitie-mnoziny.fl" with { type: "text" }
+import ml93 from "./9-3-vc-dimenzia-v-rovine.fl" with { type: "text" }
+import ml94 from "./9-4-rastova-funkcia-a-sauerova-lema.fl" with { type: "text" }
+import ml95 from "./9-5-pac-odhad-cez-vc-dimenziu.fl" with { type: "text" }
 import ml101 from "./10-1-hlavne-komponenty.fl" with { type: "text" }
 import ml102 from "./10-2-pca-ako-kompresia.fl" with { type: "text" }
 import ml103 from "./10-3-k-means.fl" with { type: "text" }
@@ -109,6 +114,11 @@ export const COURSE = {
   "ml-8-4": example(ml84),
   "ml-8-5": example(ml85),
   "ml-8-6": example(ml86),
+  "ml-9-1": example(ml91),
+  "ml-9-2": example(ml92),
+  "ml-9-3": example(ml93),
+  "ml-9-4": example(ml94),
+  "ml-9-5": example(ml95),
   "ml-10-1": example(ml101),
   "ml-10-2": example(ml102),
   "ml-10-3": example(ml103),

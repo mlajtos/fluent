@@ -152,4 +152,4 @@ Grid(5)(
 ;
 ; Počet hypotéz vstupuje zase len logaritmom. V odhade je vidno hľadanie rovnováhy z 3.2: bohatšia H má menšiu vlastnú chybu error(h\*), ale väčšie ln |H|, takže pri tom istom m sa jej chybám na dátach dá veriť menej. Pre nekonečné množiny hypotéz, akými sú priamky alebo obdĺžniky, nahradí ln |H| VC dimenzia.
 ;
-; Ďalej: [10.1 Analýza hlavných komponentov](?example=ml-10-1) · [obsah](?example=ml)
+; Ďalej: [9.1 Obdĺžniky pre každé rozdelenie](?example=ml-9-1) · [obsah](?example=ml)

@@ -1,0 +1,168 @@
+; # 9.1 Obdĺžniky pre každé rozdelenie – keď sa pás s váhou ε/4 odrezať nedá
+
+; V hre s obdĺžnikom (8.4) bola hypotéza R′ najmenší obdĺžnik okolo kladných príkladov a jej chyba sa zmestila do štyroch pásov pri stranách cieľového obdĺžnika R. Každý pás mal pod D váhu ε/4, a odtiaľ vyšlo Pr[error(R′) > ε] ≤ 4 · (1 − ε/4)ᵐ. Pás s váhou presne ε/4 sa ale dá odrezať, len keď je D spojité: keď žiadna úsečka nemá sama kladnú váhu. PAC záruka má platiť pre každé D. Text k prednáške, oprava dôkazu z učebnice Mohriho, Rostamizadeha a Talwalkara, ukazuje, ako sa dôkaz bez toho predpokladu dokončí. Zošit ide po ňom.
+
+; ## Svet na mriežke
+; Ľudí meriame na celé centimetre a celé kilogramy. Svet je inak ten z 8.4: výšky okolo 175 cm, vyšší ľudia bývajú ťažší, R je výška od 170 do 180 cm a váha od 70 do 90 kg. Rozdelenie D teraz nie je spojité: celú váhu má na miestach mriežky. Koľko ktorému miestu dáva, vieme presne, lebo svet sme si vymysleli.
+
+; Váha miest mriežky pod D: čím väčší bod, tým viac ľudí má práve túto výšku a váhu. Biely obdĺžnik je R; jeho strany ležia na mriežke a patria k nemu.
+výšky: 160 ... 190, ; [31]
+váhy: 60 ... 100, ; [41]
+pod: { z | erf(z ÷ √(2)) + 1 ÷ 2 }, ; podiel normálneho rozdelenia pod z
+okoloVýšky: výšky - 175 ÷ 8,
+pVýška: pod(okoloVýšky + 0.0625) - pod(okoloVýšky - 0.0625), ; [31]: výška sa zaokrúhli na celé cm, pol cm je 0.0625 odchýlky
+okoloVáhy: váhy - unsqueeze(výšky - 175 * 0.7 + 78, 1) ÷ 8,
+D: unsqueeze(pVýška, 1) * (pod(okoloVáhy + 0.0625) - pod(okoloVáhy - 0.0625)), ; [31, 41]: váha každého miesta
+R: [170, 180, 70, 90], ; výška od, do, váha od, do
+obvod: { r, farba, hrúbka | mark(line, farba, hrúbka, r_[0, 1, 1, 0, 0], r_[2, 2, 3, 3, 2]) },
+miestaX: flat(unsqueeze(výšky, 1) + (váhy * 0)),
+miestaY: flat(váhy + unsqueeze(výšky * 0, 1)),
+veľké: { od, do, hrúbka | ; miesta s váhou od–do ako body danej hrúbky
+  tieto: (flat(D) > od) * (flat(D) ≤ do),
+  mark(dots, blue, hrúbka, mask(miestaX, tieto), mask(miestaY, tieto))
+},
+canvas(480, 320) . figure((
+  veľké(0.0001, 0.0006, 1.5),
+  veľké(0.0006, 0.0012, 3),
+  veľké(0.0012, 0.0018, 4.5),
+  veľké(0.0018, 1, 6),
+  obvod(R, ink, 1.5),
+), ("výška, cm", [159, 191]), ("váha, kg", [59, 101])),
+
+; ## Pás, ktorý má aspoň ε/4
+; Dolný pás R₁ rastie od dolnej strany R nahor. Na mriežke jeho váha neplynie, ale skáče: s každým ďalším kilogramom pribudne celý riadok miest. Hodnotu ε/4 preto zvyčajne preskočí. Oprava berie najnižší pás, ktorý má váhu **aspoň** ε/4.
+
+; Presnosť ε, od 0.02 po 0.5. Ťahaj ju. Dolný pás R₁: najnižší, ktorý má váhu aspoň ε/4.
+vR: slice(D, [10, 10], [11, 21]), ; [11, 21]: miesta v R
+DR: Σ(vR), ; váha R pod D
+riadky: Σ(vR, 0), ; [21]: váha miest R s váhou 70, 71, …, 90 kg
+stĺpce: Σ(vR, 1), ; [11]: váha miest R s výškou 170, …, 180 cm
+pás: { čiary, ε | ; čiary: váhy čiar mriežky od strany R dovnútra; ε: [.., 1]; (koľko čiar pás má, jeho váha, jeho váha bez vnútornej hrany)
+  počet: Σ(scan(čiary, +) < (ε ÷ 4), -1) + 1,
+  poradie: 0 ..< (#čiary),
+  (počet, Σ(čiary * (poradie < unsqueeze(počet, -1)), -1), Σ(čiary * (poradie < unsqueeze(počet - 1, -1)), -1))
+},
+naŠtyri: { v | round(Σ(v) * 10000) ÷ 10000 },
+presnosť: $0.2,
+ε: clamp(presnosť, 0.02, 0.5),
+dolný: pás(riadky, [ε]),
+poVáhu: 69 + dolný_0,
+Grid(2)(
+  Text("presnosť ε"), Scrubber(presnosť, 0.005),
+  Text("ε/4"), ε ÷ 4,
+  Text("R₁ siaha od 70 kg po váhu, kg"), Σ(poVáhu),
+  Text("váha R₁ pod D"), naŠtyri(dolný_1),
+  Text("váha R₁ bez najvyššieho riadku"), naŠtyri(dolný_2),
+),
+
+; Váha dolného pásu podľa toho, pokiaľ siaha, **modrá**. Sivá čiara je ε/4, žltý bod je pás R₁.
+schody: scan(riadky, +)_(0 ..< 9), ; [9]: váha pásu, ktorý siaha po 70, 71, …, 78 kg
+canvas(480, 240) . figure((
+  mark(line, faint, 1, [70, 79], ε ÷ 4 * [1, 1]),
+  mark(segments, blue, 2, 70 ... 78, schody, 71 ... 79, schody),
+  mark(dots, blue, 5, 70 ... 78, schody),
+  mark(dots, yellow, 9, poVáhu, dolný_1),
+), ("pás siaha po váhu, kg", [69.5, 79]), ("váha pásu pod D", [0, 0.2])),
+
+; To isté pre všetky štyri strany. Vnútorná hrana pásu je tá jeho čiara mriežky, ktorá je najhlbšie v R: pri dolnom páse jeho najvyšší riadok.
+ľavý: pás(stĺpce, [ε]),
+horný: pás(reverse(riadky), [ε]),
+pravý: pás(reverse(stĺpce), [ε]),
+Grid(4)(
+  Text("pás"), Text("čiar mriežky"), Text("váha pásu"), Text("váha bez vnútornej hrany"),
+  Text("R₁ dolný"), Σ(dolný_0), naŠtyri(dolný_1), naŠtyri(dolný_2),
+  Text("R₂ ľavý"), Σ(ľavý_0), naŠtyri(ľavý_1), naŠtyri(ľavý_2),
+  Text("R₃ horný"), Σ(horný_0), naŠtyri(horný_1), naŠtyri(horný_2),
+  Text("R₄ pravý"), Σ(pravý_0), naŠtyri(pravý_1), naŠtyri(pravý_2),
+  Text("spolu"), Text(""), naŠtyri(dolný_1 + ľavý_1 + horný_1 + pravý_1), naŠtyri(dolný_2 + ľavý_2 + horný_2 + pravý_2),
+  Text("ε"), Text(""), ε, ε,
+),
+
+; Každý pás má váhu aspoň ε/4, a spolu preto majú viac než ε. Bez vnútornej hrany má každý menej než ε/4: keby nie, pás by sa dal skrátiť. To je lema, ktorou oprava začína. Na mriežke je zrejmá; pre ľubovoľné D ju text dokazuje limitou, a váha pásu bez vnútornej hrany tam vyjde najviac ε/4.
+
+; ## Dve úlohy, dva pásy
+; V 8.4 robil pás s váhou ε/4 dve veci naraz. Tu ich robia dve rôzne množiny.
+;
+; - **Trafiť pás je ľahké.** Jeden príklad padne do Rᵢ s pravdepodobnosťou aspoň ε/4, takže všetkých m ho minie s pravdepodobnosťou najviac (1 − ε/4)ᵐ. Na to treba pás s vnútornou hranou.
+; - **Kto trafí všetky štyri, má malú chybu.** Ak má R′ v každom páse aspoň jeden kladný príklad, siaha aspoň po jeho vnútornú hranu. To, čo z R nechal vonku, leží v pásoch bez vnútorných hrán, a tie majú spolu najviac ε.
+
+; Počet príkladov m, od 5 po 500. Ťahaj ho. Jedna trénovacia množina a jej R′:
+ľudia: { tvar |
+  výška: round(randn(tvar) * 8 + 175),
+  váha: round(výška - 175 * 0.7 + 78 + (randn(tvar) * 8)),
+  (výška, váha)
+},
+vnútri: { r, body | (body_0 ≥ r_0) * (body_0 ≤ r_1) * (body_1 ≥ r_2) * (body_1 ≤ r_3) },
+tesný: { S | ; S: (výšky, váhy), každé [.., m]; najmenší obdĺžnik okolo kladných príkladov: [4, ..]
+  kladné: vnútri(R, S),
+  stack((min(where(kladné, S_0, 1e9), -1), max(where(kladné, S_0, -1e9), -1), min(where(kladné, S_1, 1e9), -1), max(where(kladné, S_1, -1e9), -1)))
+},
+chyba: { r | ; r: [4, ..]; error obdĺžnika, ktorý leží v R: váha miest R mimo neho
+  vo: (170 ... 180 ≥ unsqueeze(r_0, -1)) * (170 ... 180 ≤ unsqueeze(r_1, -1)),
+  na: (70 ... 90 ≥ unsqueeze(r_2, -1)) * (70 ... 90 ≤ unsqueeze(r_3, -1)),
+  DR - Σ(Σ(unsqueeze(vo, -1) * vR * unsqueeze(na, -2), -1), -1)
+},
+hrany: stack((R_0 + ľavý_0 - 1, R_1 - pravý_0 + 1, R_2 + dolný_0 - 1, R_3 - horný_0 + 1)), ; [4, 1]: vnútorné hrany pásov, ako obdĺžnik
+trafil: { r | (r_0 ≤ hrany_0) * (r_1 ≥ hrany_1) * (r_2 ≤ hrany_2) * (r_3 ≥ hrany_3) }, ; siaha R′ do všetkých štyroch pásov?
+počet: $60,
+m: clamp(round(počet), 5, 500),
+S: ľudia([m]),
+R1: tesný(S),
+kladné: vnútri(R, S),
+Grid(2)(
+  Text("príkladov m"), Scrubber(počet),
+  Text("kladných príkladov"), Σ(kladné),
+  Text("R′ siaha do všetkých štyroch pásov"), Σ(trafil(R1)),
+  Text("error(R′)"), naŠtyri(chyba(R1)),
+  Text("presnosť ε, zvolená vyššie"), ε,
+),
+
+; **Žltý** obdĺžnik je R′, biely R, sivé čiary sú vnútorné hrany pásov. Príklady sú **modré**, +, a **červené**, −; kde ich na jednom mieste mriežky leží viac, je vidno jeden.
+okno: vnútri([160, 190, 60, 100], S),
+h: flat(hrany),
+canvas(480, 320) . figure((
+  mark(segments, faint, 1, stack((h_0, h_1, R_0, R_0)), stack((R_2, R_2, h_2, h_3)), stack((h_0, h_1, R_1, R_1)), stack((R_3, R_3, h_2, h_3))),
+  mark(dots, red, 5, mask(S_0, okno - kladné), mask(S_1, okno - kladné)),
+  mark(dots, blue, 5, mask(S_0, kladné), mask(S_1, kladné)),
+  obvod(R, ink, 1.5),
+  obvod(R1, yellow, 2),
+), ("výška, cm", [160, 190]), ("váha, kg", [60, 100])),
+
+; ## Odhad
+; Zlá trénovacia množina niektorý pás minie. Pásy sú štyri, takže
+; ```text
+; Pr[error(R′) > ε] ≤ Σ (1 − D(Rᵢ))ᵐ ≤ 4 · (1 − ε/4)ᵐ ≤ 4 · e^(−ε·m/4)
+; ```
+; To je odhad z 8.4, a s ním aj tá istá vzorková zložitosť m ≥ 4/ε · ln(4/δ). O D sme nepredpokladali nič.
+
+; 2000 trénovacích množín veľkosti m, každá so svojím R′:
+množiny: ${ $tesný(ľudia([2000, m])) }, ; [4, 2000]; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne m alebo seed
+chyby: chyba(množiny), ; [2000]
+všetky: trafil(množiny), ; [2000]
+Grid(2)(
+  Text("podiel množín s error(R′) > ε"), μ(chyby > ε),
+  Text("podiel množín, ktoré niektorý pás minuli"), naŠtyri(1 - μ(všetky)),
+  Text("Σ (1 − D(Rᵢ))ᵐ"), naŠtyri(1 - dolný_1 ^ m + (1 - ľavý_1 ^ m) + (1 - horný_1 ^ m) + (1 - pravý_1 ^ m)),
+  Text("4 · (1 − ε/4)ᵐ"), naŠtyri(4 * (1 - (ε ÷ 4) ^ m)),
+  Text("najväčšia error(R′) tých, čo trafili všetky štyri"), naŠtyri(max(chyby * všetky)),
+),
+
+; Množiny, ktoré trafili všetky štyri pásy, majú chybu najviac ε: posledný riadok. Tie, čo niektorý minuli, ju väčšiu mať môžu, ale nemusia, a preto je prvé číslo najviac také ako druhé. Tretie je súčet štyroch pravdepodobností a množinu, ktorá minula dva pásy, ráta dvakrát; zmerané druhé číslo ho preto prekročí nanajvýš o chlp, náhodou merania.
+
+; ## Medzi dvoma súčtami
+; Pri spojitom D majú pásy s hranou aj bez nej tú istú váhu a oba súčty z tabuľky sa rovnajú ε. Na mriežke ε leží medzi nimi.
+
+; Súčet váh štyroch pásov, **modrá**, a súčet bez vnútorných hrán, **zelená**, pre každé ε. Biela priamka je ε samo.
+osE: unsqueeze(linspace([0.02, 0.5], 241), 1), ; [241, 1]
+štyri: (pás(riadky, osE), pás(stĺpce, osE), pás(reverse(riadky), osE), pás(reverse(stĺpce), osE)),
+canvas(480, 300) . figure((
+  mark(line, blue, 2, flat(osE), štyri_0_1 + štyri_1_1 + štyri_2_1 + štyri_3_1),
+  mark(line, green, 2, flat(osE), štyri_0_2 + štyri_1_2 + štyri_2_2 + štyri_3_2),
+  mark(line, ink, 1.5, [0.02, 0.5], [0.02, 0.5]),
+), ("presnosť ε", [0, 0.5]), ("súčet váh", [0, 0.7])),
+
+; Modrá čiara nikdy neklesne pod bielu a zelená nad ňu nevystúpi. Prvé stačí na to, aby sa pásy dali ľahko trafiť, druhé na to, aby chyba po trafení bola malá. Čím hrubšia mriežka, tým ďalej sú od seba; pri spojitom D splynú.
+;
+; Dôkaz sa stále opiera o tvar obdĺžnika: o to, že má štyri strany a najmenší obdĺžnik sa dá opísať štyrmi pásmi. Odhad z 8.5 tvar nepotreboval, ale potreboval počet hypotéz |H|, a obdĺžnikov je nekonečne veľa. Čím sa dá |H| nahradiť, začína 9.2.
+;
+; Ďalej: [9.2 Rozbitie množiny](?example=ml-9-2) · [obsah](?example=ml)

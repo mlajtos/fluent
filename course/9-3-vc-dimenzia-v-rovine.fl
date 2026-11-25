@@ -1,0 +1,173 @@
+; # 9.3 VC dimenzia v rovine – čo rozbijú obdĺžniky a čo polroviny
+
+; Na priamke (9.2) stačilo poznať poradie bodov. V rovine záleží na tom, kde body ležia: tá istá množina hypotéz jednu štvoricu bodov rozbije a druhú nie. VC dimenzia sa pýta na najlepší prípad: či existuje aspoň jedna množina d bodov, ktorú hypotézy rozbijú. Zošit to pre obdĺžniky a pre polroviny zisťuje hrubou silou: prejde všetky označenia a pri každom overí, či ho niektorá hypotéza vie.
+
+; ## Obdĺžniky a štyri body
+; Hypotéza je osovo rovnobežný obdĺžnik z 8.4: trieda 1 je vnútri aj na jeho stranách. Označenie vie niektorý obdĺžnik práve vtedy, keď ho vie najmenší obdĺžnik okolo bodov triedy 1: ak ten obsahuje aj bod triedy 0, obsahuje ho každý väčší.
+
+; Štyri body; tri sú pevné a štvrtý sa hýbe vodorovne, od 0.2 po 0.9. Ťahaj ho. Koľko zo 16 označení vie niektorý obdĺžnik:
+označenia: { n | floor(unsqueeze(0 ..< 2^n, 1) ÷ 2^(0 ..< n)) % 2 }, ; [2ⁿ, n]: každý riadok je jedno označenie
+obdĺžnikmi: { P | ; P: (x, y), každé [.., n]; (ktoré označenia vie niektorý obdĺžnik: [.., 2ⁿ], najmenší obdĺžnik okolo bodov triedy 1: [4, .., 2ⁿ])
+  Y: označenia(#(P_0, -1)),
+  x: unsqueeze(P_0, -2),
+  y: unsqueeze(P_1, -2),
+  r: stack((min(where(Y, x, 9), -1), max(where(Y, x, -9), -1), min(where(Y, y, 9), -1), max(where(Y, y, -9), -1))),
+  v: (x ≥ unsqueeze(r_0, -1)) * (x ≤ unsqueeze(r_1, -1)) * (y ≥ unsqueeze(r_2, -1)) * (y ≤ unsqueeze(r_3, -1)), ; [.., 2ⁿ, n]: ktoré body v ňom ležia
+  (Σ(v * (1 - Y), -1) = 0, r)
+},
+štvrtý: $0.75,
+u: clamp(štvrtý, 0.2, 0.9),
+P: (stack((0.45, 0.55, 0.15, u)), [0.85, 0.15, 0.55, 0.45]),
+obdĺžniky: obdĺžnikmi(P),
+Grid(2)(
+  Text("štvrtý bod, vodorovne"), Scrubber(štvrtý, 0.01),
+  Text("označení"), 16,
+  Text("z nich vie niektorý obdĺžnik"), Σ(obdĺžniky_0),
+),
+
+; Každá dlaždica je jedno označenie tých istých štyroch bodov: **modrý** bod má triedu 1, **červený** 0. Žltý je najmenší obdĺžnik okolo modrých bodov. Kde je červený, leží v ňom červený bod a označenie nevie žiadny obdĺžnik.
+dlaždice: { n | ; ľavý horný roh každej dlaždice na obrázku, štyri v riadku: (x, y), každé [2ⁿ]
+  k: 0 ..< 2^n,
+  (k % 4 * 120 + 10, floor(k ÷ 4) * 120 + 10)
+},
+naObrázku: { rohy, x, y | stack((unsqueeze(rohy_0, -1) + (x * 100), unsqueeze(rohy_1, -1) + (1 - y * 100)), -1) }, ; miesto bodu (x, y) v každej dlaždici: [2ⁿ, .., 2]
+okraje: { rohy | ; sivý rám každej dlaždice
+  a: naObrázku(rohy, [0, 1, 1, 0], [0, 0, 1, 1]) ⍴ [-1, 2],
+  b: naObrázku(rohy, [1, 1, 0, 0], [0, 1, 1, 0]) ⍴ [-1, 2],
+  draw(segments(a, b), faint * 0.5, 1)
+},
+body: { rohy, P, Y, trieda, farba | ; body danej triedy vo všetkých dlaždiciach
+  miesta: naObrázku(rohy, P_0, P_1) ⍴ [-1, 2],
+  draw(dots(mask(miesta, flat(Y) = trieda)), farba, 8)
+},
+rámy: { rohy, r, ktoré, farba | ; obdĺžniky r: [4, 2ⁿ] v dlaždiciach, kde je ktoré 1; ostatné mimo obrázka
+  a: naObrázku(rohy, stack((r_0, r_1, r_1, r_0), -1) + [-0.08, 0.08, 0.08, -0.08], stack((r_2, r_2, r_3, r_3), -1) + [-0.08, -0.08, 0.08, 0.08]),
+  b: naObrázku(rohy, stack((r_1, r_1, r_0, r_0), -1) + [0.08, 0.08, -0.08, -0.08], stack((r_2, r_3, r_3, r_2), -1) + [-0.08, 0.08, 0.08, -0.08]),
+  kde: unsqueeze(unsqueeze(ktoré, -1), -1),
+  draw(segments(where(kde, a, -50) ⍴ [-1, 2], where(kde, b, -50) ⍴ [-1, 2]), farba, 2)
+},
+rohy4: dlaždice(4),
+Y4: označenia(4),
+neprázdne: obdĺžniky_1_0 ≤ obdĺžniky_1_1, ; označenie zo samých núl nemá okolo čoho obdĺžnik kresliť
+canvas(480, 480)
+  . okraje(rohy4)
+  . rámy(rohy4, obdĺžniky_1, obdĺžniky_0 * neprázdne, yellow)
+  . rámy(rohy4, obdĺžniky_1, 1 - obdĺžniky_0, red)
+  . body(rohy4, P, Y4, 0, red)
+  . body(rohy4, P, Y4, 1, blue),
+
+; Kým je štvrtý bod napravo od ostatných, každý zo štyroch bodov je jediný najkrajnejší v jednom smere: jeden najvyššie, jeden najnižšie, jeden najviac vľavo, jeden najviac vpravo. Vynechať sa dá hociktorý a obdĺžniky vedia všetkých 16 označení: množinu rozbijú. Keď štvrtý bod vojde medzi ostatné, obdĺžnik okolo niektorých z nich ho obsahuje a niekoľko označení zmizne.
+;
+; Na VC dimenziu stačí jedna rozbitá štvorica: VC dimenzia obdĺžnikov je aspoň 4.
+
+; ## Päť bodov
+; Aby bola VC dimenzia presne 4, nesmie sa dať rozbiť žiadna pätica. To sa hrubou silou overiť nedá, pätíc je nekonečne veľa. Dá sa ich ale veľa vyskúšať.
+
+; 1000 náhodných štvoríc a 1000 náhodných pätíc bodov:
+štvorice: (rand([1000, 4]), rand([1000, 4])),
+pätice: (rand([1000, 5]), rand([1000, 5])),
+vieŠtyri: ${ $Σ(obdĺžnikmi(štvorice)_0, -1) }, ; [1000]: koľko označení každej štvorice vedia obdĺžniky; ${ $… } drží hodnotu spočítanú raz
+viePäť: ${ $Σ(obdĺžnikmi(pätice)_0, -1) },
+Grid(3)(
+  Text(""), Text("štvorice"), Text("pätice"),
+  Text("všetkých označení"), 16, 32,
+  Text("najviac, čo obdĺžniky vedia"), max(vieŠtyri), max(viePäť),
+  Text("najmenej"), min(vieŠtyri), min(viePäť),
+  Text("rozbitých množín z 1000"), Σ(vieŠtyri = 16), Σ(viePäť = 32),
+),
+
+; Ktorá z 1000 pätíc. Ťahaj ju. Body, ktoré sú najviac vľavo, vpravo, hore a dolu, sú **modré**, ostatné **červené**; obdĺžnik je najmenší okolo modrých.
+ktorá: $0,
+j: clamp(round(ktorá), 0, 999),
+px: pätice_0_j,
+py: pätice_1_j,
+krajné: ((0 ..< 5) = argmin(px)) ⌈ ((0 ..< 5) = argmax(px)) ⌈ ((0 ..< 5) = argmin(py)) ⌈ ((0 ..< 5) = argmax(py)),
+okolo: [min(px), max(px), min(py), max(py)],
+Grid(2)(
+  Text("pätica, 0 až 999"), Scrubber(ktorá),
+  Text(""), canvas(300, 300) . figure((
+    mark(line, red, 2, okolo_[0, 1, 1, 0, 0], okolo_[2, 2, 3, 3, 2]),
+    mark(dots, red, 9, mask(px, 1 - krajné), mask(py, 1 - krajné)),
+    mark(dots, blue, 9, mask(px, krajné), mask(py, krajné)),
+  ), ("x₁", [0, 1]), ("x₂", [0, 1])),
+  Text("krajných bodov"), Σ(krajné),
+),
+
+; V tabuľke obdĺžniky rozbili asi šestinu náhodných štvoríc a ani jednu päticu. Dôvod je na obrázku. Krajné body sú najviac štyri, lebo smery sú štyri. Obdĺžnik, ktorý ich obsahuje, obsahuje všetky body množiny. Označenie „krajné 1, ostatné 0“ preto nevie žiadny obdĺžnik, a v pätici vždy aspoň jeden bod ostane. To platí pre každých päť bodov: VC dimenzia osovo rovnobežných obdĺžnikov je 4.
+
+; ## Polroviny
+; Hypotéza je lineárny klasifikátor z 5.1: trieda 1 je na jednej strane priamky a na nej, trieda 0 na druhej. Priamka má smer aj posun ľubovoľný.
+
+; Počet bodov, 3 alebo 4. Ťahaj ho; štvrtý bod je ten z prvého obrázka. Koľko označení vie niektorá polrovina:
+polrovinami: { P | ; P: (x, y), každé [N, n]; pre každý smer, v ktorom sa poradie bodov nemení, všetky spôsoby, ako ich priamka kolmá na ten smer rozdelí
+  n: #(P_0, -1),
+  i: 0 ..< n,
+  dvojice: flat(unsqueeze(i, 1) < i),
+  prvý: mask(flat(unsqueeze(i, 1) + (i * 0)), dvojice),
+  druhý: mask(flat(i + unsqueeze(i * 0, 1)), dvojice),
+  X: transpose(P_0),
+  Y: transpose(P_1),
+  zlomy: sort(transpose(atan2(Y_druhý - Y_prvý, X_druhý - X_prvý) + (π ÷ 2) % π)), ; [N, dvojíc]: smery, v ktorých majú dva body rovnaký priemet; len tam sa poradie mení
+  dvojíc: #prvý,
+  medzi: zlomy + roll(zlomy, -1, -1) + ((0 ..< dvojíc) = (dvojíc - 1) * π) ÷ 2, ; smer uprostred medzi dvoma susednými zlomami; za posledným nasleduje prvý, o π ďalej
+  uhly: concat((medzi, medzi + π), -1), ; [N, smerov]
+  priemety: unsqueeze(cos(uhly), -1) * unsqueeze(P_0, 1) + (unsqueeze(sin(uhly), -1) * unsqueeze(P_1, 1)), ; [N, smerov, n]
+  poradie: Σ(unsqueeze(priemety, -1) > unsqueeze(priemety, -2), -1), ; koľko bodov má menší priemet
+  kódy: Σ((unsqueeze(poradie, -2) ≥ unsqueeze(0 ... n, -1)) * 2^i, -1) ⍴ [#(P_0), -1], ; trieda 1 má k bodov s najväčším priemetom, k od 0 po n; označenie ako číslo
+  zoradené: sort(priemety),
+  prahy: concat((slice(zoradené, [0, 0, 0], [-1, -1, 1]) - 0.3, zoradené), -1) + concat((zoradené, slice(zoradené, [0, 0, n - 1]) + 0.3), -1) ÷ 2, ; [N, smerov, n + 1]: posun priamky pre každé k
+  (max(unsqueeze(kódy, -1) = (0 ..< 2^n), -2), kódy, uhly, prahy)
+},
+bodov: $3,
+n: clamp(round(bodov), 3, 4),
+Q: (unsqueeze(P_0_(0 ..< n), 0), unsqueeze(P_1_(0 ..< n), 0)),
+polroviny: polrovinami(Q),
+Grid(2)(
+  Text("bodov"), Scrubber(bodov),
+  Text("štvrtý bod, vodorovne"), Scrubber(štvrtý, 0.01),
+  Text("označení"), 2^n,
+  Text("z nich vie niektorá polrovina"), Σ(polroviny_0),
+),
+
+; Žltá čiara je hranica polroviny, ktorá označenie vyrobí. Dlaždice bez čiary nevie žiadna.
+rohy: dlaždice(n),
+ktorý: argmax(unsqueeze(polroviny_1_0, -1) = (0 ..< 2^n), 0), ; [2ⁿ]: pre každé označenie jedna z priamok, ktoré ho vyrobia
+uhol: repeat(polroviny_2_0, n + 1)_ktorý,
+posun: flat(polroviny_3_0)_ktorý - (cos(uhol) + sin(uhol) * 0.5), ; vzdialenosť priamky od stredu dlaždice
+pol: √(0.3 - posun^2 ⌈ 0), ; polovica dĺžky tej časti priamky, ktorá leží v kruhu okolo stredu dlaždice
+koniec: { smer | naObrázku(rohy, unsqueeze(posun * cos(uhol) - (smer * pol * sin(uhol)) + 0.5, -1), unsqueeze(posun * sin(uhol) + (smer * pol * cos(uhol)) + 0.5, -1)) ⍴ [-1, 2] },
+vie: unsqueeze(polroviny_0_0, -1),
+canvas(480, 2^n ÷ 4 * 120)
+  . okraje(rohy)
+  . draw(segments(where(vie, koniec(1), -50), where(vie, koniec(-1), -50)), yellow, 2)
+  . body(rohy, (Q_0_0, Q_1_0), označenia(n), 0, red)
+  . body(rohy, (Q_0_0, Q_1_0), označenia(n), 1, blue),
+
+; Tri body, ktoré neležia na jednej priamke, polroviny rozbijú: vedia všetkých 8 označení. Pri štyroch bodoch dve označenia vždy chýbajú. Keď je štvrtý bod napravo, body tvoria štvoruholník a polrovina nevie oddeliť jednu uhlopriečku od druhej: to je XOR z 4.3. Keď je vnútri trojuholníka ostatných, nevie oddeliť vnútorný bod od troch vonkajších.
+
+; To isté na 1000 náhodných trojiciach a 1000 náhodných štvoriciach:
+trojice: (rand([1000, 3]), rand([1000, 3])),
+polTri: ${ $Σ(polrovinami(trojice)_0, -1) }, ; [1000]
+polŠtyri: ${ $Σ(polrovinami(štvorice)_0, -1) },
+Grid(3)(
+  Text(""), Text("trojice"), Text("štvorice"),
+  Text("všetkých označení"), 8, 16,
+  Text("najviac, čo polroviny vedia"), max(polTri), max(polŠtyri),
+  Text("najmenej"), min(polTri), min(polŠtyri),
+  Text("rozbitých množín z 1000"), Σ(polTri = 8), Σ(polŠtyri = 16),
+),
+
+; Náhodné tri body na priamke neležia, takže každú trojicu polroviny rozbijú; žiadnu štvoricu nie. VC dimenzia polrovín je 3. Všeobecne majú lineárne klasifikátory v priestore s n atribútmi VC dimenziu n + 1.
+
+; ## Štyri množiny hypotéz
+; | množina hypotéz | parametre | VC dimenzia |
+; |---|---|---|
+; | prahy na priamke | θ | 1 |
+; | intervaly na priamke | začiatok, koniec | 2 |
+; | polroviny | smer priamky, posun | 3 |
+; | osovo rovnobežné obdĺžniky | štyri strany | 4 |
+; | lineárne klasifikátory, n atribútov | n váh a posun | n + 1 |
+;
+; V týchto príkladoch je VC dimenzia rovná počtu parametrov; pravidlo to nie je. Do VC dimenzie vedia hypotézy všetko, nad ňou im niektoré označenia chýbajú. Koľko ich najviac ostane, hovorí Sauerova lema v 9.4.
+;
+; Ďalej: [9.4 Rastová funkcia a Sauerova lema](?example=ml-9-4) · [obsah](?example=ml)
