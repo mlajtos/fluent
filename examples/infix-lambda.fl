@@ -1,0 +1,2 @@
+; # Infix lambda – using a lambda as an infix operator
+1 { x, y | x + y } 2

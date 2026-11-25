@@ -1,0 +1,31 @@
+; # TODO App – reactive task management
+
+; Helper operators
+(++=): { a, b | a← a ++ List(b) },
+
+; Task factory – creates an editable task with a toggle
+taskCreate: { name |
+  text: $name,
+  done: $"🔴",
+  Grid([1, 9])(
+    Button(done, { done← "✅" }),
+    TextEditor(text),
+  )
+},
+
+; App state
+taskName: $"",
+tasks: $List(),
+
+; UI
+(
+  Text("# TODO App"),
+  Grid([5, 1])(
+    TextEditor(taskName),
+    Button("Add Task", {
+      tasks ++= taskCreate(taskName),
+      taskName← "",
+    }),
+  ),
+  tasks,
+)

@@ -1,0 +1,28 @@
+; # Conway's Game of Life – each cell lives or dies by counting its 8 neighbours
+
+; grid size
+n: 256,
+
+; a cell plus its two neighbours along one axis
+box: { g, ax | roll(g, 1, ax) + g + roll(g, -1, ax) },
+
+; the 3×3 sum, minus the cell = its 8 neighbours
+neighbours: { g | box(box(g, 0), 1) - g },
+
+; random soup
+board: $(rand([n, n]) < 0.3),
+
+step: {
+  c: board,
+  a: neighbours(c),
+
+  ; alive next if 3 neighbours, or 2 and already alive
+  board← a=3 ∨ (a=2 ∧ c),
+},
+
+step ⟳ 100000,
+
+(
+  Text("# 🦠 Game of Life"),
+  board,
+)

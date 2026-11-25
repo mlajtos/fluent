@@ -1,0 +1,10 @@
+; # Interactive sine wave – adjust the resolution with the slider
+
+resolution: $0.5,
+points: resolution × 90 + 10,
+x: linspace([-π, π], points),
+
+(
+  Slider(resolution),
+  sin(x),
+)

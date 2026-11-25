@@ -1,0 +1,33 @@
+; # Mandelbrot set – z ← z² + c until |z| escapes
+; complex numbers as (re, im) pairs, ⍣ iterates the whole plane at once
+; scrub the depth and watch the set sharpen
+
+w: 350, h: 250, ; resolution, 7:5 like the view
+depth: $40, ; iterations – drag me
+
+re: linspace([-2.5, 1], w) ⍴ [1, w] tile [h, 1],
+im: linspace([-1.25, 1.25], h) ⍴ [h, 1] tile [1, w],
+
+; one step for every pixel: state is (zx, zy, escape count)
+step: { s |
+  zx: s_0, zy: s_1, k: s_2,
+  alive: zx^2 + zy^2 ≤ 4,
+  (
+    where(alive, zx^2 - zy^2 + re, zx),
+    where(alive, 2×zx×zy + im, zy),
+    k + alive,
+  )
+},
+
+zero: zerosLike(re),
+render: { d |
+  n: 1 ⌈ d,
+  counts: (step ⍣ n)((zero, zero, zero))_2,
+  √(counts ÷ n)
+},
+
+(
+  Text("# 🌀 Mandelbrot"),
+  Grid([1, 9])(Text("**depth:**"), Scrubber(depth)),
+  render(depth),
+)

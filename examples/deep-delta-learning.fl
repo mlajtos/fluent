@@ -1,0 +1,51 @@
+; # Deep Delta Learning – a stack of delta blocks learns sin(x) from 24 points.
+; A delta block edits its state x along one direction k, by the delta rule:
+;   x' = x + β·k·(v − k·x)
+; It reads from x where to write (k, a unit vector), what to write (v), and how
+; hard (β, from 0 to 2): β = 0 keeps x, 1 replaces its k-part with v, 2 reflects it.
+
+d: 16, depth: 3,
+
+; Learnable parameters: an embedding, Wk, wv and wβ for each block, a readout
+E: ~(randn([d]) × 1.5),
+e: ~randn([d]),
+Wk: ~(randn([depth, d, d]) ÷ √(d)),
+wv: ~(randn([depth, d]) ÷ √(d)),
+wβ: ~(randn([depth, d]) ÷ √(d)),
+u: ~(randn([d]) ÷ √(d)),
+
+; Delta block i, on a batch of states x [n, d]
+Δ: { x, i |
+  q: matmul(x, Wk_i), k: q ÷ (norm(q, -1, 1) + 1e-6),
+  v: Σ(x × wv_i, -1, 1),
+  β: 2 × sigmoid(Σ(x × wβ_i, -1, 1)),
+  x + (β × (v - Σ(k × x, -1, 1)) × k)
+},
+
+; The model: one number in, d features, the blocks in turn, one number out
+f: { t | h: tanh(unsqueeze(t, -1) × E + e), Σ(fold(0..<depth, Δ, h) × u, -1) },
+
+; Data: 24 points to learn from, and 200 in between that it never sees
+xs: ⚄([24]) × 2×π,
+grid: linspace([0, 2×π], 200),
+
+; Training
+𝓛: { mean((f(xs) - sin(xs))^2) },
+unseen: { mean((f(grid) - sin(grid))^2) },
+opt: adam(0.01),
+losses: $[],
+tests: $[],
+pred: ${ f(grid) },
+; a step at a time; every 10th, the errors are logged
+{ i |
+  l: opt(𝓛),
+  when(i % 10 = 0, { losses← losses ++ [l], tests← tests ++ [unseen()] })
+} ⟳ 600,
+
+; Results
+(
+  Text("**sin(x) and the model**, on the 200 points it never trained on:"),
+  plot(grid, (sin(grid), pred), ("sin(x)", "model")),
+  Text("**How far off it is** (root-mean-square), on the 24 training points and on the 200 unseen ones:"),
+  ${ plot(0..<(#losses) × 10, (√(losses), √(tests)), ("train", "unseen")) },
+)

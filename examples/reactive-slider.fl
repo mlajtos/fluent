@@ -1,0 +1,6 @@
+; # Reactive slider – with a computed value
+(
+  x: $0.5,
+  Slider(x),
+  x^2,
+)

@@ -1,0 +1,9 @@
+; # Game of Life, tacitly – the whole rule as one point-free function
+
+next: ⊛ ⟜ (1 ⧉ [3, 3]) ⊸ Φ(= ⟜ 3, ∨, = ⟜ (3 ⊸ +)),
+board: $(⚄([256, 256]) < 0.3),
+{ board← next(board) } ⟳ 100000,
+(
+  Text("# 🐦 Game of Life, tacitly"),
+  board,
+)

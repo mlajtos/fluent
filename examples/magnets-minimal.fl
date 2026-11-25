@@ -1,0 +1,27 @@
+; # Animated Magnetic Field – minimal
+; a magnet is two opposite charges; ⊗ is the meshgrid
+
+(≻): { t, v | v_0 × (1 - t) + v_1×t }, ; lerp
+
+m: 3, ; magnets
+n: 600, ; resolution
+t: Time(),
+
+angles: rand([m]) × 2×π + t×(rand([m]) ≻ [0.1, 0.5]),
+dir: stack(cos(angles), sin(angles)) × 0.12, ; [2, m] headings
+pos: rand([2, m]) ≻ [-1.4, 1.4], ; [2, m] centers
+pole: concat((pos + dir, pos - dir), 1), ; [2, 2m] all six poles
+q: concat(fill([m], 1), fill([m], -1)), ; charge of each pole
+
+grid: linspace([-2, 2], n),
+dx: grid (⊗ -) pole_0, ; [n, 2m]
+dy: grid (⊗ -) pole_1, ; [n, 2m]
+r: √(dx^2 (+ ⊗ 1) dy^2) + 1e-4, ; [n, n, 2m] – frames cross, poles zip
+
+k: sin(t × 2) × 0.2 + 0.5, ; pulsing strength
+potential: sum(q×k / r, 2),
+
+(
+  Text("# 🧲 Spinning & Pulsating Magnets"),
+  abs(sin(potential × 25))^0.25,
+)

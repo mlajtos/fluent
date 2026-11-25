@@ -1,0 +1,21 @@
+; # 📈 Box–Cox – one dial λ reshapes the data, and ln sits at its center.
+; p_λ(x) = (x^λ − 1) / λ. Scrub λ: 0 → ln, ½ → √, 1 → linear, 2 → parabola.
+; It's a family of powers (x^λ). exp is not in it – exp lives in the inverse
+; transform, whose own λ→0 center is exp. So p₂(x) = (x²−1)/2 is a parabola, not eˣ.
+
+x: linspace([0.05, 4], 240), ; Box–Cox is defined for x > 0
+λ: $0, ; the dial – scrub me: try 0, 1, 2, −1
+
+; the transform. at λ = 0 the 0/0 limit is exactly ln(x), so branch there.
+; (x × 0 broadcasts the scalar test across the 240 sample points)
+p: { l | where(abs(l)<0.001 + x×0, log(x), x^l - 1 ÷ l) },
+
+; wrap the plot in a computed so it re-draws as you scrub λ (like Scrubber does)
+curve: ${ plot(x, p(λ)) },
+
+(
+  Text("# 📈 Box–Cox transform"),
+  Text("One dial **λ** reshapes data toward a bell curve. **λ→0 is ln** (the smooth center), 1 is linear, 2 is a parabola. A power family — **exp is not in it**."),
+  Grid([1, 6])(Text("**λ =**"), Scrubber(λ, 0.02)),
+  curve,
+)

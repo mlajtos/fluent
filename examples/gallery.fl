@@ -1,0 +1,24 @@
+; # 🗂 Gallery – every example, a row each, linked
+; Examples holds every example as (name, source). An example's first
+; line names it: "; title – what it shows", or as a heading, "; # title – …".
+
+newline: CodesToString([10]),
+; the title and what it shows, from the first line under the newline
+; a source opens with, past its "; "
+heading: { source |
+  first: StringDrop(StringSplit(source, newline)_1, 2),
+  text: cond(guard(StringTake(first, 2) ≡ "# ", { StringDrop(first, 2) }), { first }),
+  at: StringFind(text, " – "),
+  (StringTake(text, at), StringDrop(text, at + 3))
+},
+row: { e |
+  h: heading(e_1),
+  StringConcat("| [", h_0, "](?example=", e_0, ") | ", h_1, " |", newline)
+},
+Text(StringConcat(
+  "# Gallery", newline, newline,
+  "Every example in the playground. Open one, and come back with ?example=gallery.", newline, newline,
+  "| Example | What it shows |", newline,
+  "|---|---|", newline,
+  StringConcat(Examples ¨ row)
+))

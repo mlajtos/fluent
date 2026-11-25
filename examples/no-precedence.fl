@@ -1,0 +1,2 @@
+; # Left-to-right evaluation – no operator precedence
+1 + 2 * 3 - 4 / 5 ^ sin(2)

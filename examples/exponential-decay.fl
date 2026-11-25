@@ -1,0 +1,16 @@
+; # Exponential decay – f(t) = b + c·e^(-k·t)
+; Interactive visualization with slider
+
+b: 0.1, ; baseline
+c: 1, ; amplitude
+k: 5, ; decay rate
+
+f: { t | b + c×exp((-k) × t) },
+
+; Interactive plot
+t: $0,
+(
+  Slider(t),
+  f(t),
+  f(0..<100 / 100),
+)

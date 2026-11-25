@@ -1,0 +1,52 @@
+; # 🧵 Differentiable cloth – a mass-spring sheet hangs from two corners and swings when you
+; drag one; ∇ descends its elastic energy, with momentum
+nx: 6, ny: 6,
+xs: linspace([-0.45, 0.45], nx),
+ys: linspace([-0.4, 0.4], ny), ; row 0 is the top edge (+y is downward on screen)
+θ: ~stack(meshgrid(xs, ys), 2), ; node positions [ny, nx, 2] – the only trainable thing
+
+restH: 0.9 ÷ (nx - 1), ; horizontal spring rest length
+restV: 0.8 ÷ (ny - 1), ; vertical rest length
+restD: √(restH^2 + restV^2), ; shear-diagonal rest length
+rest: [restH, restV, restD, restD] ⍴ [4, 1, 1], ; one per neighbour, ready to broadcast
+grav: 0.06,
+pinW: 40,
+
+z: fill([ny, nx], 1), ; broadcaster / node weights
+inCol: 0..<nx < (nx - 1) ⍴ [1, nx], ; drop the last column
+inRow: 0..<ny < (ny - 1) ⍴ [ny, 1], ; drop the last row
+inColL: 0..<nx > 0 ⍴ [1, nx], ; drop the first column – mask off roll's wrap-around
+
+pinL: $[-0.55, -0.4], ; drag me (orange) – the top-left corner
+pinR: $[0.55, -0.4], ; drag me (cyan) – the top-right corner
+
+𝓛: {
+  D: roll(θ, -1, 0), ; the row below
+  nbr: stack((roll(θ, -1, 1), D, roll(D, -1, 1), roll(D, 1, 1)), 0), ; four neighbours → ↓ ↘ ↙ [4, ny, nx, 2]
+  keep: stack((inCol × z, inRow × z, inRow × inCol, inRow × inColL), 0), ; which of those neighbours are real edges
+  stretch: norm(nbr - θ, 3) - rest, ; how far each spring is from its rest length
+  springs: Σ(keep × stretch^2), ; every spring, all four families at once
+  gravity: grav × Σ(θ × [0, -1]), ; every node pulled down (screen +y)
+  pins: Σ((θ_0_0 - pinL)^2) + Σ((θ_0_(nx - 1) - pinR)^2), ; the two top corners follow the dots
+  springs + gravity + pinW×pins
+},
+
+opt: sgd(0.02, 0.975), ; momentum is the sheet's inertia, 1 - 0.975 its friction
+{ opt(𝓛) } ⟳ Time()×240, ; 240 steps a second
+
+view: [[-1, 1], [-1, 1]],
+S: 480, ; the picture is S × S units, the view's -1 … 1 across it
+mesh: ${ ; every spring across and down a lit thread, every node a bead
+  P: θ + 1 × S÷2,
+  a: concat((slice(P, [0, 0], [ny, nx - 1]) ⍴ [-1, 2], slice(P, [0, 0], [ny - 1, nx]) ⍴ [-1, 2])),
+  b: concat((slice(P, [0, 1], [ny, nx - 1]) ⍴ [-1, 2], slice(P, [1, 0], [ny - 1, nx]) ⍴ [-1, 2])),
+  canvas(S, S)
+    . paint(segments(a, b), stroke([1, 0.72, 0.45], 2) above halo([0.85, 0.35, 0.1] × 0.45, 7))
+    . draw(dots(P ⍴ [-1, 2]), [1, 0.93, 0.8], 6)
+},
+
+(
+  Text("# 🧵 Differentiable cloth"),
+  Text("Drag either **corner** — the elastic sheet swings and settles. Springs on every edge, shear diagonals to keep it from folding flat, and gravity add up to one energy. Gradient descent with momentum rolls the node positions down it like a heavy ball: the momentum is the sheet's inertia, so it sways before it comes to rest."),
+  Layers(mesh, Point2D(pinL, view, "orange"), Point2D(pinR, view, "cyan")),
+)

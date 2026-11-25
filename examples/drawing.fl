@@ -1,0 +1,23 @@
+; # Drawing as values – a picture is colors, a shape is a distance, an ink makes it light
+W: 640, H: 400,
+t: Time(),
+
+; the playground's own colors
+magenta: [242, 56, 227] ÷ 255,
+gray: [68, 68, 68] ÷ 255,
+dark: [23, 23, 23] ÷ 255,
+
+; y = sin(x + t) over a full turn, in pixels (the screen's y runs down)
+x: linspace([0, 2×π], 128),
+y: sin(x + t),
+curve: stack((x×W ÷ 2×π, H÷2 - y×H÷2.4), -1),
+axis: [[0, H÷2], [W, H÷2]],
+marks: curve_(0..<8 × 18),
+
+(
+  Text("# ✏️ Drawing as values"),
+  canvas(W, H)
+    . draw(line(axis), gray, 1)
+    . paint(line(curve), stroke(blue, 2.5) above halo(blue × 0.5, 8))
+    . paint(dots(marks), stroke(magenta, 7) above stroke(dark, 11)),
+)

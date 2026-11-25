@@ -1,0 +1,8 @@
+; # Gradient – automatic differentiation with ∇
+f: { x | x^2 },
+g: ∇f,
+x: 1 ..< 10,
+(
+  f(x),
+  g(x),
+)

@@ -1,0 +1,9 @@
+x: 0 ..< 10,
+y: x×0.23 + 0.47,
+θ: ~[0, 0],
+f: { x | x × θ_0 + θ_1 },
+𝓛: { μ((y - f(x))^2) },
+minimize: adam(0.03),
+losses: $[],
+{ losses← losses concat [minimize(𝓛)] } ⟳ 400,
+(losses, θ)

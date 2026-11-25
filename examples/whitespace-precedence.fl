@@ -1,0 +1,8 @@
+; # Whitespace is precedence – a glued operator binds before a spaced one
+(
+  1 + 2 * 3, ; spaced: left-to-right = 9
+  1 + 2*3, ; glued * binds first = 7
+  a: 1 + 2, ; glued ':' takes the whole right side
+  θ: [3, 4],
+  √(θ_0^2 + θ_1^2), ; tight chains: (θ_0)^2 + (θ_1)^2
+)

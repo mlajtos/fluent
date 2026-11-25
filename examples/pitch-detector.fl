@@ -1,0 +1,31 @@
+; # Pitch detector – FFT the mic, find the loudest note. Allow mic access,
+; then whistle or hum a steady tone and watch the note lock on.
+
+size: 8192,
+sr: SampleRate(),
+mic: Microphone(size),
+names: ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"),
+
+detect: ${
+  f: fft(mic),
+  mag: √(f_0^2 + f_1^2),
+  freqs: 0 ..< (#mag) × sr ÷ size,
+  ; only the musical range, so mic rumble and hiss don't win
+  band: mag × (freqs > 55) × (freqs < 2000),
+  ; silence has no pitch: the loudest bin must stand out of the noise
+  cond(guard(max(band) < 1, { ("–", "–", "–") }), {
+    freq: freqs_argmax(band),
+    midi: round(69 + 12×log2(freq ÷ 440)),
+    (
+      names_(midi % 12),
+      floor(midi ÷ 12) - 1,
+      round(freq),
+    )
+  })
+},
+
+(
+  Text("# 🎸 Pitch Detector"),
+  Text("**note · octave · Hz**"),
+  detect,
+)

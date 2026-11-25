@@ -1,0 +1,27 @@
+; # Scaled dot-product attention, built by hand – the core of a transformer.
+; scores = Q·Kᵀ / √d, weights = softmax(scores). Drag the temperature knob
+; and watch every token's attention go from uniform to one-hot, live.
+
+n: 48, ; tokens
+d: 16, ; embedding dimension
+
+; sinusoidal positional embeddings, so nearby tokens are similar (K = Q)
+pos: 0 ..< n,
+k: 0 ..< d÷2,
+freqs: 1 ÷ 10000^(k ÷ d÷2),
+angles: pos (⊗ ×) freqs,
+Q: concat((sin(angles), cos(angles)), 1),
+
+; every query dotted with every key, scaled
+scores: matmul(Q, transpose(Q)) ÷ (√d),
+
+; temperature sharpens (or flattens) the softmax – recomputes as you drag
+temp: $4,
+weights: ${ softmax(scores × temp) },
+
+(
+  Text("# 🧠 Attention"),
+  Grid([1, 6])(Text("**temperature**"), Scrubber(temp, 0.5)),
+  Text("who attends to whom:"),
+  weights,
+)

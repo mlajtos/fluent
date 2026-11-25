@@ -1,0 +1,12 @@
+; # Minimal TODO app – type a task, add it to the list
+n: $"",
+tasks: $List(),
+(
+  TextEditor(n),
+  Button("Add", {
+    ; $n is a new cell holding the text n holds now; n itself would go on following the box
+    tasks:= tasks ++ List($n),
+    n:= ""
+  }),
+  tasks,
+)

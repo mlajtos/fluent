@@ -1,0 +1,9 @@
+; # Calling conventions – multiple ways to call functions
+(
+  1 + 2,
+  1 add 2,
+  add(1, 2),
+  +(1, 2),
+  (1, 2) . +,
+  (1, 2) pipe add,
+)

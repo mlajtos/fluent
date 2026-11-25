@@ -1,0 +1,28 @@
+; # 🧩 Tiles and a shelf – drag tiles anywhere; near the shelf they snap in
+
+W: 320,
+H: 200,
+dim: [0.35, 0.35, 0.35],
+gold: [1, 0.8, 0.2],
+
+slots: [[70, 50], [130, 50], [190, 50], [250, 50]],
+
+; a tile's shape: a square with round corners around c
+box: { c | { p |
+  d: abs(p - c) - 12,
+  norm(d ⌈ 0, -1) + (max(d, -1) ⌊ 0) - 6
+} },
+
+; the model: where each tile sits
+tiles: $[[130, 50], [180, 140], [80, 150]],
+
+; draw a state: the shelf's slots, then the tiles
+outline: { picture, c | picture . draw(box(c), dim, 2) },
+piece: { picture, c | picture . paint(box(c), solid(gold)) },
+shelf: fold(unstack(slots), outline, canvas(W, H)),
+view: { s | fold(unstack(s), piece, shelf) },
+(
+  Text("# 🧩 Tiles and a shelf"),
+  Text("Drag a tile anywhere; near the shelf it snaps into a slot – the move is vary, then snap."),
+  drag(tiles, { s | s }, vary . snap(slots, 20), view),
+)

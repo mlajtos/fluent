@@ -1,0 +1,2 @@
+; # Tensor broadcasting – scalar added to vector
+[1, 2, 3] + 1

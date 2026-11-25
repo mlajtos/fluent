@@ -1,0 +1,36 @@
+; # Lenia – continuous cellular automata (Bert Chan). A ring kernel convolves the
+; world; a bell-curve growth rule nudges each cell. Smooth, life-like blobs emerge.
+
+n: 128,
+R: 13,
+
+; a Gaussian ring kernel, normalised to sum 1
+ks: 2×R + 1,
+gx: 0..<ks ⍴ [ks, 1] tile [1, ks],
+gy: 0..<ks ⍴ [1, ks] tile [ks, 1],
+dist: hypot(gx - R, gy - R) ÷ R,
+ring: exp(-((dist - 0.5)^2) ÷ (2 × 0.15^2)) × (dist < 1),
+K: ring ÷ Σ(ring),
+
+; growth: a bell centred at m, width s, mapped to [-1, 1]
+m: 0.15,
+s: 0.017,
+growth: { u | 2 × exp(-((u - m)^2) ÷ (2 × s^2)) - 1 },
+
+world: $0,
+reseed: { world← rand([n, n]) },
+
+; convolve, grow, and keep the world in [0, 1]
+tick: {
+  w: world,
+  world← clamp(w + 0.1×growth(conv(w, K)), 0, 1),
+},
+
+reseed(),
+tick ⟳ 100000,
+
+(
+  Text("# 🔬 Lenia"),
+  Button("reseed", reseed),
+  world,
+)

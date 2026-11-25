@@ -1,0 +1,13 @@
+; # Multi-cell REPL – each cell evaluates independently
+
+cell: {
+  code: $"1 + 1",
+  result: CodeEvaluate(code),
+  Grid(1)(Print(result), CodeEditor(code, "auto"))
+},
+
+(
+  cell(),
+  cell(),
+  cell(),
+)

@@ -1,0 +1,75 @@
+; # 🔢 A differentiable logic-gate network learns MNIST – the B-type machine,
+; scaled up. 512 → 200 soft boolean gates wired at random over 196 pixels;
+; each gate's identity (which of the 16 two-input truth tables it computes) is
+; a learnable softmax, educated by gradient descent. No neurons, just logic.
+
+; --- data: 14×14 binarised MNIST (6000 train, 1000 test) as safetensors ---
+; the signal is an empty list until the fetch resolves to [Xtrain, Ytrain, Xtest, Ytest]
+mnist: LoadSafeTensorFromURL("mnist.safetensors"),
+loaded: { (#mnist) > 0 },
+; train on 3000 of the 6000, score on 500 of the 1000 – keeps each frame light
+; so the whole thing trains live and smoothly in the browser (pixels × examples)
+Xtr: { transpose(slice(mnist_0_1, 0, 3000)) }, ; [196, 3000]
+Ytr: { transpose(slice(mnist_1_1, 0, 3000)) }, ; [10, 3000]
+Xte: { transpose(slice(mnist_2_1, 0, 500)) }, ; [196, 500]
+Yte: { transpose(slice(mnist_3_1, 0, 500)) }, ; [10, 500]
+
+; --- fixed random wiring: two source signals per gate ---
+G1: 512, G2: 200,
+; layer 1 reads pixels
+IA1: floor(rand([G1]) × 196),
+IB1: floor(rand([G1]) × 196),
+; layer 2 reads layer 1
+IA2: floor(rand([G2]) × G1),
+IB2: floor(rand([G2]) × G1),
+
+; the 16 two-input truth tables: row i is i in binary, [f00, f01, f10, f11]
+TT: floor(0..<16 (⊗ ÷) [8, 4, 2, 1]) % 2,
+; pool 20 gates per class: GROUP[c, g] = 1 where gate g belongs to class c
+GROUP: 0..<10 ⊗(=) floor(0..<G2 ÷ (G2 ÷ 10)),
+
+; a soft gate: expected truth table softmax(θ)·TT, blended over the 4 input corners
+gate: { A, B, W |
+  Wt: transpose(W),
+  reshape(Wt_0, [#A, 1])×((1 - A)×(1 - B))
+    + reshape(Wt_1, [#A, 1])×((1 - A)×B)
+    + reshape(Wt_2, [#A, 1])×(A×(1 - B))
+    + reshape(Wt_3, [#A, 1])×(A×B)
+},
+sm: { th | matmul(softmax(th), TT) },
+
+; the learnable parameters: each gate's softmax logits over the 16 functions
+t1: ~(randn([G1, 16]) × 0.1),
+t2: ~(randn([G2, 16]) × 0.1),
+
+model: { X |
+  h1: gate(gather(X, IA1), gather(X, IB1), sm(t1)),
+  h2: gate(gather(h1, IA2), gather(h1, IB2), sm(t2)),
+  matmul(GROUP, h2) ; [10, examples] logits
+},
+
+; cross-entropy over the 10 classes (numerically-stable log-softmax on axis 0)
+loss: { -mean(Σ(Ytr() × logSoftmax(model(Xtr()), 0), 0)) },
+
+; train 1500 steps once the data has loaded – the budget is 0 until then
+opt: adam(0.05),
+losses: $[],
+budget: ${ loaded() × 1500 },
+{ losses← losses ++ [opt(loss)] } ⟳ budget,
+
+; live accuracy on the held-out test set
+accuracy: ${
+  cond(guard(loaded(), {
+    hits: argmax(model(Xte()), 0) = argmax(Yte(), 0),
+    round(mean(hits) × 1000) ÷ 10
+  }), 0)
+},
+
+(
+  Text("# 🔢 Logic gates learn MNIST"),
+  Text("A network of soft boolean gates – no neurons – reads handwritten digits."),
+  Text("**test accuracy** (%), on digits it never trained on:"),
+  accuracy,
+  Text("**training loss**:"),
+  losses,
+)

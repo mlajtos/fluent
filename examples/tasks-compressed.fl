@@ -1,0 +1,1 @@
+taskName: $"",taskCreate:{name|s: $name,f: $"🔴",Grid([1,10])(Button(f,{f← "✅"}),TextEditor(s))},tasks: $(()),(Text("# TODO"),Grid([5,1])(TextEditor(taskName),Button("Add",{tasks← tasks++List(taskCreate(taskName)),taskName← ""})),tasks)

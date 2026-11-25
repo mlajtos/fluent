@@ -1,0 +1,29 @@
+; # Linear regression – with gradient descent
+; Find θ that minimizes (f(x) - y)²
+
+; Data: y = 0.23x + 0.47
+x: 0 ..< 10,
+y: x×0.23 + 0.47,
+
+; Model: f(x) = θ₀·x + θ₁
+θ: ~[0, 0],
+f: { x | x × θ_0 + θ_1 },
+
+; Loss: mean squared error
+𝓛: { mean((f(x) - y)^2) },
+
+; Training
+opt: adam(0.03),
+losses: $[],
+
+{ losses← losses ++ [opt(𝓛)] } ⟳ 200,
+
+; Results
+(
+  Text("**Loss:**"),
+  losses,
+  Text("**θ (learned):**"),
+  θ,
+  Text("**θ (target):**"),
+  [0.23, 0.47],
+)
