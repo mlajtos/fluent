@@ -45,3 +45,13 @@
 ; | [4.4 Neurónová sieť](?example=ml-4-4) | skrytá vrstva oddelí, čo priamka nevie |
 ; | [4.5 Spätná propagácia](?example=ml-4-5) | gradient siete reťazovým pravidlom |
 ; | [4.6 Automatické derivovanie](?example=ml-4-6) | čo robí ∇ |
+
+; ## Týždeň 5: SVM: klasifikátor s najväčším odstupom
+;
+; | Zošit | Čo ukazuje |
+; |---|---|
+; | [5.1 Lineárny klasifikátor a odstup](?example=ml-5-1) | ako ďaleko je priamka od najbližšieho bodu |
+; | [5.2 Najväčší odstup](?example=ml-5-2) | hranica ako riešenie úlohy s podmienkami |
+; | [5.3 Podporné vektory](?example=ml-5-3) | body, o ktoré sa hranica opiera |
+; | [5.4 Logistická regresia a najväčší odstup](?example=ml-5-4) | dve hranice na tých istých dátach |
+; | [5.5 Konvolúcia](?example=ml-5-5) | malý filter posúvaný po obrázku |

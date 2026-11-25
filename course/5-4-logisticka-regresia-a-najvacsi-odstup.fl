@@ -1,0 +1,138 @@
+; # 5.4 Logistická regresia a najväčší odstup – dve hranice na tých istých dátach
+
+; Logistická regresia zo 4.3 a klasifikátor s najväčším odstupom z 5.2 hľadajú hranicu medzi tými istými triedami, každý inak. Tu sa učia na tých istých študentoch: čím sa ich hranice líšia a čo ktorou hýbe.
+
+; ## Dve hranice
+; Krížová entropia zo 4.2 sa dá zapísať cez funkčný odstup m = y · (w·x + b): chyba príkladu je log(1 + e⁻ᵐ) a J je priemer týchto chýb. Logistická regresia sa učí ako v 4.3: gradientovou metódou z nuly, s α = 2 a atribútmi meranými od ich priemeru. Hranica s najväčším odstupom je riešenie úlohy z 5.2.
+
+; Koľko krokov gradientovej metódy, od 1 po 150. Ťahaj ich.
+hlúčik: { stred | clamp(randn([15, 2]), -2, 2) * [0.5, 0.4] + stred }, ; šum orezaný na ±2: triedy sa dajú rozdeliť pri každom seede
+body: concat((hlúčik([1.4, 1.6]), hlúčik([3.4, 3.4]))),
+y: concat((fill([15], -1), fill([15], 1))),
+podmienky: { x, y | concat((x, fill([#x, 1], 1)), 1) * unsqueeze(y, 1) }, ; matica A z 5.2: riadok yᵢ·(xᵢ₁, xᵢ₂, 1)
+logistická: { x | ; cesta gradientovej metódy: riadok je (w₁, w₂, b) po jednom kroku, [151, 3]
+  stred: μ(x, 0),
+  M: podmienky(x - stred, y),
+  chyba: { θ | μ(log(1 + exp(-(M matmul θ)))) },
+  cesta: stack(ListScan(unstack(0 ..< 150), { θ, i | θ - (2 * (∇chyba)(θ)) }, [0, 0, 0])),
+  w: slice(cesta, [0, 0], [-1, 2]),
+  concat((w, unsqueeze(transpose(cesta)_2 - (w matmul stred), 1)), 1) ; b späť v pôvodných súradniciach
+},
+A: podmienky(body, y),
+J: { z | μ(log(1 + exp(-(A matmul z)))) },
+dĺžka: { z | norm(z_[0, 1]) },
+odstup: { z, x | min(podmienky(x, y) matmul z) ÷ dĺžka(z) }, ; najmenší geometrický odstup, ako v 5.1
+cesta: ${ $logistická(body) }, ; ${ $… } drží hodnotu spočítanú raz
+kroky: $20,
+k: clamp(round(kroky), 1, 150),
+Grid(2)(
+  Text("krokov"), Scrubber(kroky),
+  Text("J po tomto kroku"), J(cesta_k),
+  Text("dĺžka w"), dĺžka(cesta_k),
+  Text("odstup hranice"), odstup(cesta_k, body),
+),
+
+; **Modrá** je hranica logistickej regresie po zvolenom počte krokov. **Biela** je hranica s najväčším odstupom a sivé čiary sú okraje jej pásu.
+vektorovo: { u, v | roll(u, -1, -1)*roll(v, 1, -1) - (roll(u, 1, -1)*roll(v, -1, -1)) },
+nauč: { x, y | ; riešenie úlohy z 5.2 prejdením kandidátov: z = (w₁, w₂, b)
+  n: #x,
+  P: podmienky(x, y),
+  u: P ⍴ [n, 1, 1, 3],
+  v: P ⍴ [1, n, 1, 3],
+  t: P ⍴ [1, 1, n, 3],
+  trojice: (v vektorovo t) + (t vektorovo u) + (u vektorovo v) ÷ Σ(u * (v vektorovo t), -1, 1) ⍴ [-1, 3],
+  pq: unsqueeze(x, 1) - x,
+  wpq: 2 * pq ÷ Σ(pq^2, -1, 1),
+  dvojice: concat((wpq, 1 - Σ(wpq * unsqueeze(x, 1), -1, 1)), -1) ⍴ [-1, 3],
+  Z: concat((trojice, dvojice)),
+  prípustný: min(Z matmul transpose(P), 1) > 0.9999,
+  Z_argmin(where(prípustný, Σ(slice(Z, [0, 0], [-1, 2])^2, -1), 1e30))
+},
+z: ${ $nauč(body, y) },
+farby: stack((blue, orange))_(y + 1 ÷ 2),
+skóre: { z | { x | Σ(x * z_[0, 1], -1) + z_2 } }, ; w·x + b pre každý riadok x
+príprava: ("príprava, 10 h", [0, 5]),
+cvičenia: ("cvičenia, 10 bodov", [0, 5]),
+hranica: { z, farba | contour(skóre(z), 0, farba, 2) },
+bodky: { x | mark(dots, farby, 6, transpose(x)_0, transpose(x)_1) },
+canvas(426, 400) . figure((
+  contour(skóre(z), [-1, 1], faint, 1),
+  hranica(z, ink),
+  hranica(cesta_k, blue),
+  bodky(body),
+), príprava, cvičenia),
+
+; Obe hranice delia triedy bez chyby. Hranica logistickej regresie má menší odstup; odkiaľ sa ten rozdiel berie, ukážu ďalšie dve časti.
+
+; ## Chyba bez minima
+; Na dátach, ktoré sa dajú rozdeliť, krížová entropia minimum nemá. Keď hranica delí triedy bez chyby, sú všetky funkčné odstupy kladné; dvojnásobné w a b ich zdvojnásobia a každá chyba log(1 + e⁻ᵐ) klesne. Hranica sa pritom nepohne.
+
+; **Modrá** je odstup hranice logistickej regresie po každom kroku, **žltá** čiara najväčší odstup. Bod je zvolený krok.
+odstupy: ${ $(min(cesta matmul transpose(A), 1) ÷ norm(slice(cesta, [0, 0], [-1, 2]), -1)) }, ; [151]
+canvas(480, 240) . figure((
+  mark(line, yellow, 1.5, [1, 150], [1, 1] * odstup(z, body)),
+  mark(line, blue, 2, 1 ... 150, slice(odstupy, [1])),
+  mark(dots, blue, 9, [k], [odstupy_k]),
+), ("krok", [0, 150]), ("odstup hranice", [0, 1])),
+
+; Niekoľko krokov cesty: J klesá a w rastie stále ďalej.
+vybrané: [1, 5, 20, 50, 100, 150],
+na3: { v | unstack(round(v * 1000) ÷ 1000) },
+Grid(7)(
+  Text("krok"), unstack(vybrané),
+  Text("J"), na3((J ⍤ 1)(cesta_vybrané)),
+  Text("dĺžka w"), na3(norm(slice(cesta_vybrané, [0, 0], [-1, 2]), -1)),
+  Text("odstup"), na3(odstupy_vybrané),
+),
+
+; Minimum, v ktorom by sa gradientová metóda zastavila, tu nie je: J klesá, kým w rastie. Odstup hranice pritom pomaly rastie; po 150 krokoch je 0.632 a pod najväčším odstupom 0.779 ostáva, lebo väčší byť nemôže.
+
+; ## Čo hýbe hranicou
+; Jedného študenta posunieme kolmo k hranici s najväčším odstupom, ako v 5.3, a obe hranice naučíme znova; logistickú regresiu rovnakým počtom krokov ako hore. Študenti sú zoradení podľa vzdialenosti od hranice: 0 je najbližší, 29 najvzdialenejší.
+
+; Koľkým najbližším študentom pohnúť a o koľko ho posunúť k hranici; záporné číslo ho vzdiali. Ťahaj oboje.
+ktorý: $12,
+bližšie: $0.5,
+blízkosť: ${ $argsort(A matmul z) },
+j: blízkosť_clamp(round(ktorý), 0, 29),
+vzdialenosť: (A matmul z)_j ÷ dĺžka(z), ; študenta j od hranice
+o: clamp(bližšie, -1, vzdialenosť),
+posunuté: body + (unsqueeze((0 ..< 30) = j, 1) * (o * (-y_j) * z_[0, 1] ÷ dĺžka(z))),
+zPo: ${ $nauč(posunuté, y) },
+cestaPo: ${ $logistická(posunuté) },
+otočenie: { z, z2 | abs(atan2(z2_1, z2_0) - atan2(z_1, z_0)) * 180 ÷ π },
+Grid(3)(
+  Text("posunutý: koľký najbližší k hranici"), Scrubber(ktorý), Text(""),
+  Text("o koľko bližšie k hranici"), Scrubber(bližšie, 0.01), Text(""),
+  Text(""), Text("najväčší odstup"), Text("logistická regresia"),
+  Text("odstup pred posunutím"), odstup(z, body), odstup(cesta_k, body),
+  Text("odstup po posunutí"), odstup(zPo, posunuté), odstup(cestaPo_k, posunuté),
+  Text("otočenie hranice, v stupňoch"), otočenie(z, zPo), otočenie(cesta_k, cestaPo_k),
+),
+
+; Obe hranice po posunutí: **biela** s najväčším odstupom, **modrá** logistickej regresie. Tenké čiary sú tie isté dve hranice pred posunutím. Posunutý študent má biely krúžok.
+canvas(426, 400) . figure((
+  contour(skóre(z), 0, faint, 1),
+  contour(skóre(cesta_k), 0, blue * 0.6, 1),
+  hranica(zPo, ink),
+  hranica(cestaPo_k, blue),
+  mark(dots, ink, 13, [posunuté_j_0], [posunuté_j_1]),
+  bodky(posunuté),
+), príprava, cvičenia),
+
+; Študent, ktorý ostal mimo pásu, hranicou s najväčším odstupom nepohne vôbec: jej otočenie je presne 0. Hranica logistickej regresie sa pohne po každom posunutí, hoci aj málo.
+
+; ## Sila jedného príkladu
+; Gradient krížovej entropie je priemer príspevkov všetkých príkladov. Príklad s funkčným odstupom m doň prispieva silou g(−m), kde g je sigmoida zo 4.1: to je sklon jeho chyby log(1 + e⁻ᵐ).
+
+; **Modrá** je chyba príkladu podľa jeho funkčného odstupu m, **zelená** sila g(−m), ktorou ťahá hranicu. Zvislá čiara je m = 1, podmienka z 5.2.
+os: linspace([-2, 6], 161),
+canvas(480, 240) . figure((
+  mark(segments, faint, 1, [1], [0], [1], [2.2]),
+  mark(line, blue, 2, os, log(1 + exp(-os))),
+  mark(line, green, 2, os, 1 ÷ (1 + exp(os))),
+), ("funkčný odstup m", [-2, 6]), ("chyba a sila", [0, 2.2])),
+
+; Sila s rastúcim odstupom slabne, ale nulová nie je nikdy: logistickú regresiu ťahá každý študent, aj ten najvzdialenejší. Úloha z 5.2 sa na študenta pýta len to, či je jeho funkčný odstup aspoň 1. Kým áno, je jedno, o koľko.
+;
+; Ďalej: [5.5 Konvolúcia](?example=ml-5-5) · [obsah](?example=ml)

@@ -1,0 +1,139 @@
+; # 5.3 Podporné vektory – body, o ktoré sa hranica opiera
+
+; Pás okolo hranice s najväčším odstupom sa opiera o niekoľko bodov (5.2). Volajú sa podporné vektory. Tento zošit mení dáta a sleduje hranicu: čo sa stane, keď jedného študenta vynecháme, a čo, keď ním pohneme.
+
+; ## Hranica a jej podporné vektory
+; Podporný vektor je príklad, ktorého podmienka z úlohy v 5.2 platí s rovnosťou: yᵢ · (w·xᵢ + b) = 1. Leží na okraji pásu, od hranice presne tak ďaleko, aký je jej odstup.
+
+; Každý seed je iných 30 študentov. Ťahaj ho; všetko v zošite sa prepočíta. Pod ním riešenie úlohy z 5.2.
+hlúčik: { stred | clamp(randn([15, 2]), -2, 2) * [0.5, 0.4] + stred }, ; šum orezaný na ±2: triedy sa dajú rozdeliť pri každom seede
+body: concat((hlúčik([1.4, 1.6]), hlúčik([3.4, 3.4]))),
+y: concat((fill([15], -1), fill([15], 1))),
+podmienky: { x, y | concat((x, fill([#x, 1], 1)), 1) * unsqueeze(y, 1) }, ; matica A z 5.2: riadok yᵢ·(xᵢ₁, xᵢ₂, 1)
+vektorovo: { u, v | roll(u, -1, -1)*roll(v, 1, -1) - (roll(u, 1, -1)*roll(v, -1, -1)) },
+nauč: { x, y | ; kandidáti z 5.2 pre hocijaké body: vráti najlepšie prípustné z = (w₁, w₂, b)
+  n: #x,
+  A: podmienky(x, y),
+  u: A ⍴ [n, 1, 1, 3],
+  v: A ⍴ [1, n, 1, 3],
+  t: A ⍴ [1, 1, n, 3],
+  trojice: (v vektorovo t) + (t vektorovo u) + (u vektorovo v) ÷ Σ(u * (v vektorovo t), -1, 1) ⍴ [-1, 3],
+  pq: unsqueeze(x, 1) - x,
+  wpq: 2 * pq ÷ Σ(pq^2, -1, 1),
+  dvojice: concat((wpq, 1 - Σ(wpq * unsqueeze(x, 1), -1, 1)), -1) ⍴ [-1, 3],
+  Z: concat((trojice, dvojice)),
+  prípustný: min(Z matmul transpose(A), 1) > 0.9999,
+  Z_argmin(where(prípustný, Σ(slice(Z, [0, 0], [-1, 2])^2, -1), 1e30))
+},
+odstup: { z | 1 ÷ norm(z_[0, 1]) },
+A: podmienky(body, y),
+z: ${ $nauč(body, y) }, ; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne seed
+tesné: A matmul z < 1.0001,
+Grid(2)(
+  Text("iná vzorka dát: seed"), Scrubber(seed, 1),
+  Text("w₁"), z_0,
+  Text("w₂"), z_1,
+  Text("b"), z_2,
+  Text("odstup hranice: 1 ÷ ‖w‖"), odstup(z),
+  Text("podporných vektorov"), Σ(tesné),
+),
+
+; **Biela** je hranica, sivé čiary sú okraje jej pásu. Podporné vektory majú žltý krúžok.
+farby: stack((blue, orange))_(y + 1 ÷ 2),
+skóre: { z | { x | Σ(x * z_[0, 1], -1) + z_2 } }, ; w·x + b pre každý riadok x
+príprava: ("príprava, 10 h", [0, 5]),
+cvičenia: ("cvičenia, 10 bodov", [0, 5]),
+hranica: { z, farba | contour(skóre(z), 0, farba, 2) },
+pás: { z, farba | contour(skóre(z), [-1, 1], farba, 1) },
+krúžky: { x, ktoré, farba | mark(dots, farba, 13, mask(transpose(x)_0, ktoré), mask(transpose(x)_1, ktoré)) },
+bodky: { x | mark(dots, farby, 6, transpose(x)_0, transpose(x)_1) },
+canvas(426, 400) . figure((
+  pás(z, faint),
+  hranica(z, ink),
+  krúžky(body, tesné, yellow),
+  bodky(body),
+), príprava, cvičenia),
+
+; V rovine sú podporné vektory spravidla dva alebo tri, nech je študentov koľkokoľvek.
+
+; ## Bez jedného študenta
+; Jedného študenta z dát vynecháme a hranicu naučíme znova, z ostatných 29. Študenti sú tu zoradení podľa vzdialenosti od hranice: 0 je najbližší.
+
+; Koľký najbližší študent sa vynechá, od 0 po 29. Ťahaj ho.
+blízkosť: ${ $argsort(A matmul z) }, ; čísla študentov od najbližšieho k hranici
+koľký: $3,
+k: blízkosť_clamp(round(koľký), 0, 29),
+ostatní: mask(0 ..< 30, (0 ..< 30) ≠ k),
+zBez: ${ $nauč(body_ostatní, y_ostatní) },
+otočenie: { z, z2 | abs(atan2(z2_1, z2_0) - atan2(z_1, z_0)) * 180 ÷ π },
+Grid(2)(
+  Text("vynechaný: koľký najbližší k hranici"), Scrubber(koľký),
+  Text("jeho vzdialenosť od hranice"), (A matmul z)_k * odstup(z),
+  Text("odstup hranice so všetkými"), odstup(z),
+  Text("odstup hranice bez neho"), odstup(zBez),
+  Text("o koľko stupňov sa hranica otočila"), otočenie(z, zBez),
+),
+
+; **Modrá** je hranica naučená bez študenta v bielom krúžku a jej pás, **biela** hranica zo všetkých 30. Kde bielu nevidno, leží pod modrou.
+canvas(426, 400) . figure((
+  pás(zBez, blue * 0.6),
+  hranica(z, ink),
+  hranica(zBez, blue),
+  krúžky(body, (0 ..< 30) = k, ink),
+  bodky(body),
+), príprava, cvičenia),
+
+; Bez študenta, ktorý nie je podporným vektorom, vyjde tá istá hranica: jeho podmienka bola splnená s rezervou a úloha bez nej má to isté riešenie. Bez podporného vektora sa pás rozšíri, kým sa neoprie o ďalší bod.
+
+; ## Stačia podporné vektory
+; Ak nezáleží na žiadnom z ostatných študentov, dajú sa vynechať všetci naraz.
+
+; Hranica naučená z rôznych častí dát:
+podporné: mask(0 ..< 30, tesné),
+nepodporné: mask(0 ..< 30, 1 - tesné),
+zPodporné: ${ $nauč(body_podporné, y_podporné) },
+zNepodporné: ${ $nauč(body_nepodporné, y_nepodporné) },
+Grid(5)(
+  Text("naučená z"), Text("w₁"), Text("w₂"), Text("b"), Text("odstup"),
+  Text("všetkých 30 študentov"), unstack(z), odstup(z),
+  Text("len z podporných vektorov"), unstack(zPodporné), odstup(zPodporné),
+  Text("zo všetkých okrem nich"), unstack(zNepodporné), odstup(zNepodporné),
+),
+
+; Prvé dva riadky sú rovnaké: naučený klasifikátor si z dát potrebuje pamätať len podporné vektory. Tretí riadok je iná hranica, so širším pásom.
+
+; ## Posunutý študent
+; Teraz študenta nevynecháme, ale posunieme: kolmo k hranici, bližšie k nej alebo ďalej od nej. Najviac až na pôvodnú hranicu.
+
+; Koľkým najbližším študentom pohnúť a o koľko ho posunúť k hranici; záporné číslo ho vzdiali. Ťahaj oboje.
+ktorý: $12,
+bližšie: $0.5,
+j: blízkosť_clamp(round(ktorý), 0, 29),
+vzdialenosť: (A matmul z)_j * odstup(z), ; študenta j od hranice
+o: clamp(bližšie, -1, vzdialenosť),
+kHranici: (-y_j) * z_[0, 1] * odstup(z), ; krok dĺžky 1 smerom k hranici
+posunuté: body + (unsqueeze((0 ..< 30) = j, 1) * (o * kHranici)),
+zPo: ${ $nauč(posunuté, y) },
+Grid(2)(
+  Text("posunutý: koľký najbližší k hranici"), Scrubber(ktorý),
+  Text("o koľko bližšie k hranici"), Scrubber(bližšie, 0.01),
+  Text("jeho vzdialenosť od pôvodnej hranice"), vzdialenosť - o,
+  Text("odstup pôvodnej hranice"), odstup(z),
+  Text("odstup novej hranice"), odstup(zPo),
+  Text("o koľko stupňov sa hranica otočila"), otočenie(z, zPo),
+),
+
+; **Modrá** je hranica naučená po posunutí a jej pás, **biela** pôvodná hranica. Posunutý študent má biely krúžok.
+canvas(426, 400) . figure((
+  pás(zPo, blue * 0.6),
+  hranica(z, ink),
+  hranica(zPo, blue),
+  krúžky(posunuté, (0 ..< 30) = j, ink),
+  bodky(posunuté),
+), príprava, cvičenia),
+
+; Kým je študent od pôvodnej hranice ďalej než jej odstup, nedeje sa nič. Keď vojde do pásu, stane sa podporným vektorom a hranica pred ním ustupuje. Študent, ktorý podporným vektorom je, hýbe hranicou hneď, oboma smermi.
+;
+; Hranicu s najväčším odstupom teda určuje len zopár príkladov na okraji tried; ostatné môžu pribúdať, ubúdať aj sa hýbať, kým nevojdú do pásu. Logistická regresia sa na tých istých dátach správa inak: to je 5.4.
+;
+; Ďalej: [5.4 Logistická regresia a najväčší odstup](?example=ml-5-4) · [obsah](?example=ml)

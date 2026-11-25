@@ -1,0 +1,143 @@
+; # 5.1 Lineárny klasifikátor a odstup – ako ďaleko je priamka od najbližšieho bodu
+
+; Logistická regresia (4.3) delí triedy priamkou a hľadá ju cez pravdepodobnosť. Support Vector Machines, SVM, sa pýtajú rovno na priamku. Keď sa triedy dajú rozdeliť bez chyby, dá sa to mnohými priamkami; SVM z nich vyberie tú, ktorá je od bodov najďalej. Tento zošit zavedie číslo, ktorým sa to meria: odstup.
+
+; ## Lineárny klasifikátor
+; Triedy sa tento týždeň značia −1 a +1, nie 0 a 1. Lineárny klasifikátor má váhy w a posun b a o príklade x rozhoduje podľa znamienka:
+; ```text
+; h(x) = +1, ak w·x + b ≥ 0
+; h(x) = −1, inak
+; ```
+; Oproti 4.1 sa zmenili len mená: w je (θ₁, θ₂) a b je θ₀. Rozhodovacia hranica sú miesta, kde w·x + b = 0. V rovine je to priamka, pri viacerých atribútoch nadrovina. Vektor w je na ňu kolmý a ukazuje na stranu triedy +1.
+
+; 30 študentov; o každom vieme prípravu a body z cvičení ako v 4.1. **Oranžoví** skúšku urobili, y = +1, **modrí** nie, y = −1. Cez dáta idú tri hranice: **zelená**, **ružová** a **fialová**.
+hlúčik: { stred | clamp(randn([15, 2]), -2, 2) * [0.5, 0.4] + stred }, ; šum orezaný na ±2: triedy sa dajú rozdeliť pri každom seede
+body: concat((hlúčik([1.4, 1.6]), hlúčik([3.4, 3.4]))),
+y: concat((fill([15], -1), fill([15], 1))),
+farby: stack((blue, orange))_(y + 1 ÷ 2),
+x1: transpose(body)_0,
+x2: transpose(body)_1,
+príprava: ("príprava, 10 h", [0, 5]),
+cvičenia: ("cvičenia, 10 bodov", [0, 5]),
+skóre: { w, b | { x | Σ(x * w, -1) + b } }, ; w·x + b pre každý riadok x
+canvas(426, 400) . figure((
+  contour(skóre([10, 2], -33), 0, green, 1.5),
+  contour(skóre([1, 1], -5.3), 0, pink, 1.5),
+  contour(skóre([0.3, 1], -2.8), 0, purple, 1.5),
+  mark(dots, farby, 6, x1, x2),
+), príprava, cvičenia),
+
+; Váhy a posun každej hranice, a koľko študentov z 30 zaradí správne:
+správne: { w, b | Σ(y * skóre(w, b)(body) > 0) },
+Grid(5)(
+  Text(""), Text("w₁"), Text("w₂"), Text("b"), Text("správne z 30"),
+  Text("zelená"), 10, 2, -33, správne([10, 2], -33),
+  Text("ružová"), 1, 1, -5.3, správne([1, 1], -5.3),
+  Text("fialová"), 0.3, 1, -2.8, správne([0.3, 1], -2.8),
+),
+
+; Všetky tri zaradia správne každého študenta. Počet chýb medzi nimi nevyberie, a predsa nevyzerajú rovnako dobre: zelená prechádza tesne popri bodoch a nový študent blízko nej ľahko padne na zlú stranu.
+
+; ## Funkčný a geometrický odstup
+; Číslo y·(w·x + b) je kladné práve vtedy, keď je príklad na správnej strane hranice, a rastie, keď sa od nej vzďaľuje. Volá sa funkčný odstup príkladu. Vzdialenosť to ešte nie je: (2·w, 2·b) je tá istá hranica ako (w, b), a všetky funkčné odstupy sú pri nej dvojnásobné.
+;
+; Vzdialenosť bodu x od priamky w·x + b = 0 je |w·x + b| delené dĺžkou w. So znamienkom triedy je z nej geometrický odstup príkladu:
+; ```text
+; y · (w·x + b) / ‖w‖
+; ```
+; Je to funkčný odstup delený dĺžkou w: kladná vzdialenosť na správnej strane hranice, záporná na zlej. Dvojnásobné w a b ho nezmenia, lebo dvojnásobná je aj ‖w‖.
+
+; Traja študenti a ich odstupy od ružovej hranice, zapísanej dvoma spôsobmi: ako (w, b) a ako (2·w, 2·b).
+funkčný: { w, b | y * skóre(w, b)(body) },
+geometrický: { w, b | funkčný(w, b) ÷ norm(w) },
+traja: [1, 12, 16],
+Grid(4)(
+  Text(""), Text("študent 1"), Text("študent 12"), Text("študent 16"),
+  Text("príprava x₁"), unstack(x1_traja),
+  Text("cvičenia x₂"), unstack(x2_traja),
+  Text("trieda y"), unstack(y_traja),
+  Text("w·x + b"), unstack(skóre([1, 1], -5.3)(body)_traja),
+  Text("funkčný odstup"), unstack(funkčný([1, 1], -5.3)_traja),
+  Text("funkčný pre (2·w, 2·b)"), unstack(funkčný([2, 2], -10.6)_traja),
+  Text("geometrický odstup"), unstack(geometrický([1, 1], -5.3)_traja),
+  Text("geometrický pre (2·w, 2·b)"), unstack(geometrický([2, 2], -10.6)_traja),
+),
+
+; Ružová hranica a kolmice z bodov na ňu: dĺžka kolmice je geometrický odstup. Najkratšia je **žltá**; vedie od študenta v žltom krúžku.
+päty: { w, b | body - (unsqueeze(skóre(w, b)(body), 1) * w ÷ Σ(w^2)) }, ; kde kolmica z bodu pretne hranicu
+kolmice: { w, b, ktoré, farba, hrúbka |
+  p: päty(w, b),
+  mark(segments, farba, hrúbka, x1_ktoré, x2_ktoré, transpose(p)_0_ktoré, transpose(p)_1_ktoré)
+},
+najbližší: { w, b | [argmin(geometrický(w, b))] },
+krúžok: { ktoré | mark(dots, yellow, 13, x1_ktoré, x2_ktoré) },
+canvas(426, 400) . figure((
+  kolmice([1, 1], -5.3, 0 ..< 30, faint, 1),
+  kolmice([1, 1], -5.3, najbližší([1, 1], -5.3), yellow, 2.5),
+  contour(skóre([1, 1], -5.3), 0, pink, 1.5),
+  krúžok(najbližší([1, 1], -5.3)),
+  mark(dots, farby, 6, x1, x2),
+), príprava, cvičenia),
+
+; ## Odstup hranice
+; Odstup hranice od dát je najmenší z geometrických odstupov: vzdialenosť k najbližšiemu bodu. Kladný je len vtedy, keď hranica delí triedy bez chyby. V knihách sa volá margin.
+
+; Tri hranice z prvého obrázka: najmenší funkčný odstup, dĺžka w a odstup hranice.
+Grid(4)(
+  Text(""), Text("najmenší funkčný"), Text("‖w‖"), Text("odstup"),
+  Text("zelená"), min(funkčný([10, 2], -33)), norm([10, 2]), min(geometrický([10, 2], -33)),
+  Text("ružová"), min(funkčný([1, 1], -5.3)), norm([1, 1]), min(geometrický([1, 1], -5.3)),
+  Text("fialová"), min(funkčný([0.3, 1], -2.8)), norm([0.3, 1]), min(geometrický([0.3, 1], -2.8)),
+),
+
+; Zelená má najväčší funkčný odstup len preto, že má dlhé w. Odstup ich zoradí tak, ako vyzerajú: ružová je od bodov najďalej, zelená najbližšie.
+
+; ## Skús sám
+; Hranica má tu váhy dĺžky 1: w je (cos φ, sin φ), kde φ je uhol, ktorým w mieri. Funkčný odstup je potom rovno geometrický, a −b je vzdialenosť hranice od bodu (0, 0).
+
+; Uhol φ a posun b. Ťahaj oboje a hľadaj hranicu s čo najväčším odstupom.
+uhol: $45,
+posun: $(-3.75),
+smer: { φ | stack((cos(φ * π ÷ 180), sin(φ * π ÷ 180)), -1) },
+w: smer(uhol),
+Grid(2)(
+  Text("uhol φ, v stupňoch"), Scrubber(uhol),
+  Text("posun b"), Scrubber(posun, 0.01),
+  Text("správne zaradených z 30"), správne(w, posun),
+  Text("odstup hranice"), min(geometrický(w, posun)),
+),
+
+; **Biela** je hranica, sivé čiary sú od nej na obe strany tak ďaleko ako najbližší bod. Ten má žltý krúžok.
+odstup: min(geometrický(w, posun)),
+canvas(426, 400) . figure((
+  contour(skóre(w, posun), [-odstup, odstup], faint, 1),
+  contour(skóre(w, posun), 0, ink, 2),
+  kolmice(w, posun, najbližší(w, posun), yellow, 2.5),
+  krúžok(najbližší(w, posun)),
+  mark(dots, farby, 6, x1, x2),
+), príprava, cvičenia),
+
+; Posun b hranicu len posúva, jej smer nemení. Pri pevnom uhle je preto najlepšie dať ju do stredu medzi triedy: tam je najbližší modrý bod rovnako ďaleko ako najbližší oranžový, a pás medzi sivými čiarami sa opiera o body z oboch strán. Ostáva jedno číslo, uhol.
+
+; ## Odstup podľa uhla
+; Pre každý uhol φ vezmeme hranicu v strede medzi triedami a zmeriame jej odstup.
+
+; **Modrá** krivka je odstup najlepšej hranice s uhlom φ; pod nulou sú smery, ktorými sa triedy rozdeliť nedajú. **Žltý** bod je hranica nastavená vyššie.
+uhly: (-200 ... 1200) ÷ 10, ; od -20° po 120° po desatine stupňa
+priemety: body matmul transpose(smer(uhly)), ; [30, 1401]: w·x pre každý bod a každý uhol
+polovice: min(slice(priemety, [15]), 0) - max(slice(priemety, [0], [15]), 0) ÷ 2,
+canvas(480, 260) . figure((
+  mark(line, faint, 1, [-20, 120], [0, 0]),
+  mark(line, blue, 2, uhly, polovice),
+  mark(dots, yellow, 9, [uhol], [odstup]),
+), ("uhol φ, v stupňoch", [-20, 120]), ("odstup", [-0.4, 0.6])),
+
+; Vrchol krivky: najväčší odstup, aký sa dá s týmito dátami dosiahnuť, a uhol, pri ktorom je.
+Grid(2)(
+  Text("najväčší odstup"), max(polovice),
+  Text("pri uhle φ, v stupňoch"), uhly_argmax(polovice),
+),
+
+; Krivka má jediný vrchol. Hranica s najväčším odstupom je teda jedna, a klasifikátor, ktorý ju používa, sa volá klasifikátor s najväčším odstupom. Skúšať všetky uhly ide len v rovine; 5.2 zapíše hľadanie tej hranice ako úlohu, ktorá sa dá riešiť pri hocikoľkých atribútoch.
+;
+; Ďalej: [5.2 Najväčší odstup](?example=ml-5-2) · [obsah](?example=ml)

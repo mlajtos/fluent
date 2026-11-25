@@ -1,0 +1,145 @@
+; # 5.2 Najväčší odstup – hranica ako riešenie úlohy s podmienkami
+
+; V 5.1 sme odstup hranice zmerali a tú s najväčším odstupom našli skúšaním uhlov. Tu sa to isté hľadanie zapíše ako optimalizačná úloha: cieľ a podmienky. To je formulácia SVM ako klasifikátora s najväčším odstupom.
+
+; ## Prvý zápis
+; Hľadáme váhy w, posun b a čo najväčšie číslo γ, pod ktoré neklesne geometrický odstup žiadneho príkladu:
+; ```text
+; maximalizuj  γ
+; aby pre každý príklad   yᵢ · (w·xᵢ + b) / ‖w‖ ≥ γ
+; ```
+; γ je potom odstup hranice. Úloha má jednu vadu: tú istú hranicu zapisuje nekonečne veľa dvojíc (w, b), lebo (c·w, c·b) je pre každé kladné c tá istá priamka. Mierku c si preto môžeme zvoliť.
+
+; ## Mierka
+; Dáta a ružová hranica z 5.1: w = (1, 1), b = −5.3, vynásobené mierkou c.
+
+; Mierka c, od 0.5 po 5. Ťahaj ju, kým najmenší funkčný odstup nie je 1.
+hlúčik: { stred | clamp(randn([15, 2]), -2, 2) * [0.5, 0.4] + stred }, ; šum orezaný na ±2: triedy sa dajú rozdeliť pri každom seede
+body: concat((hlúčik([1.4, 1.6]), hlúčik([3.4, 3.4]))),
+y: concat((fill([15], -1), fill([15], 1))),
+skóre: { w, b | { x | Σ(x * w, -1) + b } }, ; w·x + b pre každý riadok x
+funkčný: { w, b | y * skóre(w, b)(body) },
+mierka: $1,
+c: clamp(mierka, 0.5, 5),
+w: [1, 1] * c,
+b: -5.3 * c,
+Grid(2)(
+  Text("mierka c"), Scrubber(mierka, 0.01),
+  Text("najmenší funkčný odstup"), min(funkčný(w, b)),
+  Text("dĺžka ‖w‖"), norm(w),
+  Text("odstup: ich podiel"), min(funkčný(w, b)) ÷ norm(w),
+  Text("1 ÷ ‖w‖"), 1 ÷ norm(w),
+),
+
+; **Ružová** je hranica, na sivých čiarach je w·x + b rovné −1 a +1. Najbližší bod má žltý krúžok.
+farby: stack((blue, orange))_(y + 1 ÷ 2),
+x1: transpose(body)_0,
+x2: transpose(body)_1,
+príprava: ("príprava, 10 h", [0, 5]),
+cvičenia: ("cvičenia, 10 bodov", [0, 5]),
+blízky: [argmin(funkčný(w, b))],
+canvas(426, 400) . figure((
+  contour(skóre(w, b), [-1, 1], faint, 1),
+  contour(skóre(w, b), 0, pink, 2),
+  mark(dots, yellow, 13, x1_blízky, x2_blízky),
+  mark(dots, farby, 6, x1, x2),
+), príprava, cvičenia),
+
+; Hranica sa s mierkou nehýbe a jej odstup je stále 0.531. Mení sa funkčný odstup a s ním sivé čiary: pri c = 1.33 prechádza jedna z nich najbližším bodom, najmenší funkčný odstup je 1 a odstup hranice je rovno 1 ÷ ‖w‖.
+
+; ## Úloha
+; Zvoľme teda mierku tak, aby mal najbližší príklad funkčný odstup práve 1. Každý iný ho má väčší a odstup hranice je 1 ÷ ‖w‖. Najväčší odstup znamená najkratšie w; namiesto ‖w‖ sa minimalizuje ½·‖w‖², ktoré má minimum na tom istom mieste a nemá v sebe odmocninu:
+; ```text
+; minimalizuj  ½ · ‖w‖²
+; aby pre každý príklad   yᵢ · (w·xᵢ + b) ≥ 1
+; ```
+; Podmienky sú lineárne ako v 2.6, cieľ je kvadratický: je to kvadratický program. Tu má tri neznáme, z = (w₁, w₂, b), a 30 podmienok. V matici A má každý príklad riadok yᵢ · (xᵢ₁, xᵢ₂, 1) a podmienky spolu hovoria A·z ≥ 1.
+
+; Ružová hranica v mierke, v ktorej podmienky spĺňa: je to prípustné riešenie, nie najlepšie.
+A: concat((body, fill([30, 1], 1)), 1) * unsqueeze(y, 1),
+splnené: { z | Σ(A matmul z > 0.9999) }, ; s rezervou na zaokrúhľovanie
+cieľ: { z | Σ(z_[0, 1]^2) ÷ 2 },
+ružová: [1, 1, -5.3] ÷ min(A matmul [1, 1, -5.3]),
+Grid(4)(
+  Text(""), Text("w₁"), Text("w₂"), Text("b"),
+  Text("z"), unstack(ružová),
+  Text("splnených z 30"), splnené(ružová), Text(""), Text(""),
+  Text("cieľ ½·‖w‖²"), cieľ(ružová), Text(""), Text(""),
+  Text("odstup 1 ÷ ‖w‖"), 1 ÷ norm(ružová_[0, 1]), Text(""), Text(""),
+),
+
+; ## Kandidáti na riešenie
+; Úloha je malá, tak ju vyriešime ako lineárny program v 2.6: vymenujeme kandidátov a vyberieme najlepšieho z tých, ktoré spĺňajú všetky podmienky. V riešení platia niektoré podmienky s rovnosťou. Aspoň dve, jedna z každej triedy: inak by sa hranica dala posunúť od najbližšieho bodu a w skrátiť.
+
+; **Tri podmienky s rovnosťou** určia w₁, w₂ aj b: sú to tri roviny v priestore neznámych a pretnú sa v jednom bode, ako v 2.6. Kandidátom je každá trojica študentov.
+
+; Koľko je trojíc a koľké z nich dajú z, ktoré spĺňa všetkých 30 podmienok:
+vektorovo: { u, v | roll(u, -1, -1)*roll(v, 1, -1) - (roll(u, 1, -1)*roll(v, -1, -1)) },
+čísla: 0 ..< 30^3,
+poradia: stack((floor(čísla ÷ 900), floor(čísla ÷ 30) % 30, čísla % 30)), ; [3, 27000]: všetky trojice čísel študentov
+raz: mask(čísla, (poradia_0 < poradia_1) * (poradia_1 < poradia_2)), ; každá trojica len v jednom poradí
+u: A_(poradia_0_raz),
+v: A_(poradia_1_raz),
+t: A_(poradia_2_raz),
+objem: Σ(u * (v vektorovo t), -1, 1), ; nula, keď sa roviny nepretnú v bode
+trojice: ${ $((v vektorovo t) + (t vektorovo u) + (u vektorovo v) ÷ objem) }, ; [4060, 3]; ${ $… } drží hodnotu spočítanú raz
+prípustné: { Z | min(Z matmul transpose(A), 1) > (1 - (norm(Z, -1) * 1e-5)) }, ; s rezervou na zaokrúhľovanie
+Grid(2)(
+  Text("trojíc"), #trojice,
+  Text("z nich prípustných"), Σ(prípustné(trojice)),
+),
+
+; **Dve podmienky s rovnosťou**, pre študenta p z triedy +1 a študenta q z triedy −1: zo všetkých z, ktoré ich spĺňajú, má najkratšie w to, ktoré mieri od q k p. Hranica je vtedy os úsečky pq.
+
+; Koľko je takých dvojíc a koľké sú prípustné:
+p: slice(body, [15]) ⍴ [15, 1, 2], ; trieda +1
+q: slice(body, [0], [15]), ; trieda −1
+wpq: p - q * 2 ÷ Σ((p - q)^2, -1, 1),
+dvojice: concat((wpq, 1 - Σ(wpq * p, -1, 1)), -1) ⍴ [-1, 3],
+Grid(2)(
+  Text("dvojíc"), #dvojice,
+  Text("z nich prípustných"), Σ(prípustné(dvojice)),
+),
+
+; Prípustní kandidáti zoradení podľa cieľa. Riešením úlohy je prvý.
+Z: ${ $concat((trojice, dvojice)) },
+ciele: Σ(slice(Z, [0, 0], [-1, 2])^2, -1) ÷ 2,
+poradie: ${ $argsort(where(prípustné(Z), ciele, 1e30)) },
+prví: poradie_[0, 1, 2],
+z: Z_(poradie_0),
+Grid(4)(
+  Text(""), Text("najlepší"), Text("druhý"), Text("tretí"),
+  Text("w₁"), unstack(transpose(Z)_0_prví),
+  Text("w₂"), unstack(transpose(Z)_1_prví),
+  Text("b"), unstack(transpose(Z)_2_prví),
+  Text("cieľ ½·‖w‖²"), unstack(ciele_prví),
+  Text("odstup 1 ÷ ‖w‖"), unstack(1 ÷ √(2 * ciele_prví)),
+),
+
+; Prípustní kandidáti sú len traja, všetko trojice. Druhý sa od najlepšieho líši málo. Tretí je pás široký tri tisíciny, vtesnaný medzi dvoch modrých študentov a jedného oranžového: prípustný je, dobrý nie.
+
+; ## Kontrola
+
+; **Biela** je hranica z riešenia, na sivých čiarach je w·x + b rovné −1 a +1. Žltý krúžok majú body, ktorých podmienka platí s rovnosťou.
+tesné: A matmul z < 1.0001,
+canvas(426, 400) . figure((
+  contour(skóre(z_[0, 1], z_2), [-1, 1], faint, 1),
+  contour(skóre(z_[0, 1], z_2), 0, ink, 2),
+  mark(dots, yellow, 13, mask(x1, tesné), mask(x2, tesné)),
+  mark(dots, farby, 6, x1, x2),
+), príprava, cvičenia),
+
+; Riešenie zmerané ako v 5.1, kde skúšanie uhlov po desatine stupňa našlo odstup 0.7794 pri 61.7°:
+Grid(2)(
+  Text("splnených podmienok z 30"), splnené(z),
+  Text("najmenší funkčný odstup"), min(A matmul z),
+  Text("podmienok s rovnosťou"), Σ(tesné),
+  Text("odstup: najmenší geometrický odstup"), min(A matmul z) ÷ norm(z_[0, 1]),
+  Text("uhol w, v stupňoch"), atan2(z_1, z_0) * 180 ÷ π,
+),
+
+; Medzi sivými čiarami neleží žiadny bod a pás medzi nimi sa opiera o tri: o dva oranžové a jeden modrý. Širší pás, ktorý by triedy delil, sa medzi ne nezmestí. Body na jeho okraji sa volajú podporné vektory; 5.3 ukáže, že hranicu určujú samy.
+;
+; Vymenovať kandidátov ide len v malom: pri d atribútoch by to boli všetky skupiny až d + 1 príkladov. Ako sa kvadratický program rieši naozaj, je téma ďalšieho týždňa.
+;
+; Ďalej: [5.3 Podporné vektory](?example=ml-5-3) · [obsah](?example=ml)

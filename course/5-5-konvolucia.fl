@@ -1,0 +1,128 @@
+; # 5.5 Konvolúcia – malý filter posúvaný po obrázku
+
+; Cvičenie 3 stavia tento týždeň neurónové siete v Kerase a jeho slajdy, Úvod do konvolučných neurónových sietí, končia pri sieťach na obrázky. Neurón zo 4.4 počíta w·x + b zo všetkých vstupov naraz. Konvolučná vrstva má malú sadu váh, filter, a ten istý filter prikladá na každé miesto vstupu. Tento zošit prepočíta príklady zo slajdov.
+
+; ## V jednom rozmere
+; Vstup je rad čísel, filter má tri váhy. Filter sa priloží na tri susedné čísla, vynásobí ich svojimi váhami a súčiny sčíta: je to w·x pre kúsok vstupu. Potom sa posunie o jedno miesto ďalej.
+
+; Príklad zo slajdov: vstup dĺžky 7 a filter (1, 0, −1). Riadok tabuľky je jedno priloženie filtra: tri čísla pod ním a výstup.
+vstup: [0, 1, 2, -1, 1, -3, 0],
+filter: [1, 0, -1],
+okná: window(vstup, [3]), ; [5, 3]: každá trojica susedov
+tabuľka: { okná | unstack(flat(concat((okná, unsqueeze(okná matmul filter, 1)), 1))) },
+Grid(4)(
+  Text("pod filtrom"), Text(""), Text(""), Text("výstup"),
+  tabuľka(okná),
+),
+
+; Filter (1, 0, −1) odčíta pravého suseda od ľavého: výstup je kladný tam, kde vstup klesá, a záporný, kde stúpa. Zo 7 čísel vyšlo 5, lebo filter dĺžky 3 sa dá priložiť na 5 miest.
+
+; ## Krok a okraj
+; Filter sa nemusí posúvať po jednom mieste: s krokom (stride) 2 sa priloží na každé druhé. A aby výstup nebol kratší než vstup, pridá sa na oba konce vstupu okraj z P núl (padding). Pre vstup dĺžky N a filter dĺžky F je dĺžka výstupu
+; ```text
+; (N − F + 2·P) / krok + 1
+; ```
+; Keď delenie nevyjde nacelo, zaokrúhli sa nadol: posledné priloženie by už trčalo von.
+
+; Krok od 1 po 3 a okraj od 0 po 2. Ťahaj oboje. Pod nimi dĺžka výstupu a priloženia filtra, ktoré ostali.
+krok: $2,
+okraj: $0,
+s: clamp(round(krok), 1, 3),
+P: clamp(round(okraj), 0, 2),
+všetky: window(padAxis(vstup, 0, P, P), [3]), ; priloženia s krokom 1
+priložené: všetky_mask(0 ..< (#všetky), (0 ..< (#všetky)) % s = 0), ; každé s-té z nich
+Grid(4)(
+  Text("krok"), Scrubber(krok), Text("okraj P"), Scrubber(okraj),
+  Text("dĺžka výstupu"), #priložené, Text("podľa vzorca"), floor(7 - 3 + (2 * P) ÷ s) + 1,
+  Text("pod filtrom"), Text(""), Text(""), Text("výstup"),
+  tabuľka(priložené),
+),
+
+; S krokom 2 a bez okraja ostanú z piatich výstupov tri: −2, 1 a 1, ako na slajde. S krokom 1 a okrajom 1 má výstup dĺžku vstupu.
+
+; ## V dvoch rozmeroch
+; Obrázok je tabuľka čísel a filter malá tabuľka. Prikladá sa na každé miesto, kam sa zmestí, a z každého dá jedno číslo: súčet súčinov čísel pod sebou.
+
+; Príklad zo slajdov: obrázok 5 × 5, filter 3 × 3 a výstup 3 × 3.
+obrázok: [[1, 1, 1, 0, 0], [0, 1, 1, 1, 0], [0, 0, 1, 1, 1], [0, 0, 1, 1, 0], [0, 1, 1, 0, 0]],
+kríž: [[1, 0, 1], [0, 1, 0], [1, 0, 1]],
+konvolúcia: { x, f | Σ(Σ(window(x, shape(f)) * f, -1), -1) },
+Grid(3)(
+  Text("obrázok"), Text("filter"), Text("výstup"),
+  obrázok, kríž, konvolúcia(obrázok, kríž),
+),
+
+; Jedno priloženie filtra: riadok a stĺpec jeho ľavého horného rohu, oboje od 0 po 2. Ťahaj ich.
+riadok: $0,
+stĺpec: $0,
+pod: window(obrázok, [3, 3])_clamp(round(riadok), 0, 2)_clamp(round(stĺpec), 0, 2),
+Grid(3)(
+  Text("riadok"), Scrubber(riadok), Text(""),
+  Text("stĺpec"), Scrubber(stĺpec), Text(""),
+  Text("pod filtrom"), Text("krát filter"), Text("súčet"),
+  pod, pod * kríž, Σ(pod * kríž),
+),
+
+; ## Filter, ktorý hľadá hrany
+; Filter (1, 0, −1) z prvého príkladu, zopakovaný v troch riadkoch, odpovedá tam, kde sa jas mení zľava doprava: na zvislých hranách. Otočený o 90° odpovedá na vodorovné.
+
+; Obrázok 32 × 32 s kruhom a obdĺžnikom, a výstup dvoch filtrov. Okraj je 1, takže výstup je veľký ako obrázok.
+miesta: stack(meshgrid(0 ..< 32, 0 ..< 32), -1), ; [32, 32, 2]: stĺpec a riadok každého bodu
+kruh: norm(miesta - [11, 12], -1) < 7.5,
+obdĺžnik: Σ(abs(miesta - [24, 19]) < [4, 9], -1) = 2,
+tvary: kruh ⌈ obdĺžnik,
+zvislé: [[1, 0, -1], [1, 0, -1], [1, 0, -1]],
+vodorovné: transpose(zvislé),
+Grid(3)(
+  Text("obrázok"), Text("filter zvislých hrán"), Text("filter vodorovných hrán"),
+  tvary, konvolúcia(pad(tvary, 1), zvislé), konvolúcia(pad(tvary, 1), vodorovné),
+),
+
+; Vnútri tvarov aj mimo nich je výstup nula: filter odpovedá len na zmenu. Na ľavej a pravej strane tvaru má opačné znamienko, lebo jas sa tam mení opačným smerom. Na rovných stranách obdĺžnika vidí každý filter len svoje hrany; z kruhu každý svoju časť obvodu.
+
+; ## Vrstva
+; Konvolučná vrstva má filtrov viac a každý dá jednu tabuľku výstupov, aktivačnú mapu. Za konvolúciou ide aktivačná funkcia, na slajdoch ReLU, ktorá záporné čísla nahradí nulou. Potom mapu zmenší pooling: max pooling 2 × 2 s krokom 2 nechá z každého štvorca 2 × 2 len najväčšie číslo.
+
+; Max pooling na príklade zo slajdov:
+mapa: [[1, 1, 2, 4], [5, 6, 7, 8], [3, 2, 1, 0], [1, 2, 3, 4]],
+zmenši: { x | h: (#x) ÷ 2, w: shape(x)_1 ÷ 2, max(max(permute(x ⍴ [h, 2, w, 2], [0, 2, 1, 3]), -1), -1) },
+Grid(2)(
+  Text("mapa"), Text("po max poolingu"),
+  mapa, zmenši(mapa),
+),
+
+; Celá cesta obrázka cez filter zvislých hrán: konvolúcia, ReLU, max pooling. Z mapy 32 × 32 ostane 16 × 16.
+hrany: konvolúcia(pad(tvary, 1), zvislé),
+Grid(3)(
+  Text("konvolúcia"), Text("ReLU"), Text("max pooling"),
+  hrany, relu(hrany), zmenši(relu(hrany)),
+),
+
+; ## Koľko váh
+; Príklad zo slajdov: farebný obrázok 32 × 32 × 3 a vrstva so šiestimi filtrami 5 × 5 × 3. Každý filter siaha cez všetky tri farby, má 75 váh a jeden posun, a bez okraja dá mapu 28 × 28.
+
+; Počet parametrov konvolučnej vrstvy, a úplne prepojenej vrstvy zo 4.4 s rovnako veľkým výstupom:
+Grid(2)(
+  Text("konvolučná vrstva: 6 filtrov"), 6 * (5*5*3 + 1),
+  Text("čísel na jej výstupe: 28 × 28 × 6"), 28*28*6,
+  Text("úplne prepojená vrstva, v miliónoch"), 32*32*3 + 1 * (28*28*6) ÷ 1e6,
+),
+
+; Konvolučná vrstva vystačí s 456 parametrami, lebo ten istý filter používa na každom mieste obrázka. Úplne prepojená vrstva by ich mala vyše 14 miliónov.
+
+; ## Filter sa dá naučiť
+; Filtre tu boli zvolené rukou. V sieti sú to váhy ako každé iné a učia sa gradientovou metódou (4.5). Na skúšku: z obrázka s tvarmi a z mapy jeho zvislých hrán hľadáme filter, ktorý jedno mení na druhé. Chyba je priemer štvorcov rozdielov medzi výstupom filtra a mapou; štart je filter zo samých núl.
+
+; Filter po 100 krokoch gradientovej metódy s α = 0.4, vedľa filtra, ktorým mapa vznikla:
+chyba: { f | μ((konvolúcia(pad(tvary, 1), f) - hrany)^2) },
+naučený: ${ $fold(0 ..< 100, { f, i | f - (0.4 * (∇chyba)(f)) }, fill([3, 3], 0)) }, ; ${ $… } drží hodnotu spočítanú raz
+Grid(2)(
+  Text("filter zvislých hrán"), Text("naučený filter"),
+  zvislé, round(naučený * 100) ÷ 100,
+  Text("chyba filtra zo samých núl"), chyba(fill([3, 3], 0)),
+  Text("chyba naučeného filtra"), chyba(naučený),
+),
+
+; Gradientová metóda našla hľadač zvislých hrán sama, len z toho, čo má z obrázka vyjsť. V sieti na obrázky nikto nepovie ani to: filtre prvej vrstvy sa učia z chyby na konci siete, a hľadače hrán medzi nimi vznikajú aj tak, ako na slajde s filtrami siete naučenej na fotografiách.
+;
+; Koniec. [Obsah](?example=ml)

@@ -138,4 +138,4 @@ Grid(2)(
 
 ; ∇ prešlo späť všetkých päť kôl cyklu. Rovnako prechádza späť sieť zo 4.4: stačí, že každý krok programu má známu deriváciu.
 ;
-; Koniec. [Obsah](?example=ml)
+; Ďalej: [5.1 Lineárny klasifikátor a odstup](?example=ml-5-1) · [obsah](?example=ml)
