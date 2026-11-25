@@ -1,9 +1,13 @@
 ; # Calling conventions – multiple ways to call functions
-(
-  1 + 2,
-  1 add 2,
-  add(1, 2),
-  +(1, 2),
-  (1, 2) . +,
-  (1, 2) pipe add,
+
+; `+` and `add` are two names of one function, and a function can stand between its arguments, before them, or after them.
+
+; Six ways to add 1 and 2:
+Grid(2)(
+  Text("the glyph between its arguments"), 1 + 2,
+  Text("the word between its arguments"), 1 add 2,
+  Text("the word called"), add(1, 2),
+  Text("the glyph called"), +(1, 2),
+  Text("a list piped into the glyph"), (1, 2) . +,
+  Text("a list piped into the word"), (1, 2) pipe add,
 )

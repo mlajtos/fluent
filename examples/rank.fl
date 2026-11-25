@@ -1,21 +1,20 @@
-; # ⍤ Rank – Iverson's rank conjunction. `f ⍤ k` applies f to each rank-k cell of
-; its argument and maps over the leading frame. Write a function once, run it at
-; any rank: the same code re-scopes itself. (Dyadic `a (f ⍤ k) b` zips cells,
-; a lone cell broadcasting over the frame.)
+; # ⍤ Rank – Iverson's rank conjunction
 
+; `f ⍤ k` applies f to each rank-k cell of its argument and maps over the leading frame. Write a function once, run it at any rank: the same code re-scopes itself. (Dyadic `a (f ⍤ k) b` zips cells, a lone cell broadcasting over the frame.)
+
+; One function, `nrm`, scales an array to run from 0 to 1. Given the whole grid, all of it shares one smallest and one largest number:
 M: [[1, 4, 2, 8],
     [5, 3, 9, 1],
     [7, 2, 6, 4],
     [3, 8, 1, 5]],
-nrm: { x | x - min(x) ÷ (max(x) - min(x)) }, ; scales an array to 0..1
+nrm: { x | x - min(x) ÷ (max(x) - min(x)) },
+nrm(M),
 
-(
-  Text("# ⍤ Rank polymorphism"),
-  Text("**One** function `nrm`, run at three ranks — no rewrite, the rank re-scopes it."),
-  Text("**nrm(M)** — the whole grid shares one min/max:"),
-  nrm(M),
-  Text("**(nrm ⍤ 1)(M)** — each ROW normalized on its own (every row now spans 0..1):"),
-  (nrm ⍤ 1)(M),
-  Text("**(Σ ⍤ 1)(M)** collapses each row to its sum; **Σ(M)** collapses the lot:"),
-  ((Σ ⍤ 1)(M), Σ(M)),
+; At rank 1 the same function scales each row on its own, and every row now spans 0 to 1:
+(nrm ⍤ 1)(M),
+
+; `Σ` at rank 1 takes each row to its sum; on the whole grid it takes the lot to one number:
+Grid(2)(
+  Text("a sum for each row"), (Σ ⍤ 1)(M),
+  Text("the sum of all"), Σ(M),
 )

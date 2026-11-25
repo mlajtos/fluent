@@ -1,4 +1,6 @@
 ; # Minimal TODO app – type a task, add it to the list
+
+; Type a task and press Add: it joins the list under the button.
 n: $"",
 tasks: $List(),
 (

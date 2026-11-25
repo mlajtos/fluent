@@ -1,8 +1,17 @@
 ; # Whitespace is precedence – a glued operator binds before a spaced one
-(
-  1 + 2 * 3, ; spaced: left-to-right = 9
-  1 + 2*3, ; glued * binds first = 7
-  a: 1 + 2, ; glued ':' takes the whole right side
-  θ: [3, 4],
-  √(θ_0^2 + θ_1^2), ; tight chains: (θ_0)^2 + (θ_1)^2
-)
+
+; Operators run left to right, and one written without spaces runs before the spaced ones around it. How a line is laid out says how it groups.
+
+; Spaced, the sum comes first:
+1 + 2 * 3,
+
+; Glued, the product comes first:
+1 + 2*3,
+
+; The colon of a binding is glued to its name and takes the whole right side:
+a: 1 + 2,
+a,
+
+; Glued runs are the terms of a line: the square root of `(θ_0^2) + (θ_1^2)`.
+θ: [3, 4],
+√(θ_0^2 + θ_1^2)

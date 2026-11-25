@@ -1,11 +1,13 @@
 ; # Multi-cell REPL – each cell evaluates independently
 
+; Three editors made by one function. Each has code of its own and shows that code's value above it.
+
+; Change the code in one of them: its value follows, and the other two stay as they are.
 cell: {
   code: $"1 + 1",
   result: CodeEvaluate(code),
   Grid(1)(Print(result), CodeEditor(code, "auto"))
 },
-
 (
   cell(),
   cell(),

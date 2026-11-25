@@ -1,3 +1,6 @@
 ; # Vector addition – element-wise
-a: [1, 2, 3], b: [4, 5, 6],
+
+; Two arrays of one shape add element by element:
+a: [1, 2, 3],
+b: [4, 5, 6],
 a + b

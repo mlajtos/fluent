@@ -1,16 +1,18 @@
 ; # Calculator – builds an expression string and evaluates it
 
+; The keys write an expression, a piece at each press, and the expression is run as Fluent whenever it changes. It can be typed into as well.
+
+; The expression, its value under it – ◌ while there is none – and the keys:
 expr: $"",
 result: expr . CodeEvaluate,
-append: { f | { expr← expr . f } },
+append: { f | { expr:= expr . f } },
 btn: { c | Button(c, { x | x ++ c } . append) },
-
-(
+Grid(1)(
   TextEditor(expr),
   result,
   Grid([2, 2, 2, 1])(
     btn("7"), btn("8"), btn("9"), btn(" ÷ "),
-    btn("4"), btn("5"), btn("6"), btn(" × "),
+    btn("4"), btn("5"), btn("6"), btn(" * "),
     btn("1"), btn("2"), btn("3"), btn(" - "),
     Button("C", { "" } . append), btn("0"), btn("."), btn(" + "),
   ),

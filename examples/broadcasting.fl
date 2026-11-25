@@ -1,2 +1,4 @@
 ; # Tensor broadcasting – scalar added to vector
+
+; A single number meets every element of the array:
 [1, 2, 3] + 1

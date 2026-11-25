@@ -1,6 +1,13 @@
 ; # Reactive slider – with a computed value
-(
-  x: $0.5,
+
+; `$` makes a cell: a value that can change. Whatever is computed from it follows.
+
+; Drag the slider. Under it stands x, and its square:
+x: $0.5,
+Grid(1)(
   Slider(x),
-  x^2,
+  Grid(2)(
+    Text("x"), x,
+    Text("x squared"), x^2,
+  ),
 )

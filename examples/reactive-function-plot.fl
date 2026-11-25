@@ -1,10 +1,12 @@
 ; # Interactive sine wave – adjust the resolution with the slider
 
-resolution: $0.5,
-points: resolution × 90 + 10,
-x: linspace([-π, π], points),
+; One turn of a sine wave, drawn from as few as 10 points or as many as 100.
 
-(
-  Slider(resolution),
-  sin(x),
-)
+; The resolution – drag it:
+resolution: $0.5,
+Slider(resolution),
+
+; The wave at that resolution, a bar for each point:
+points: resolution * 90 + 10,
+x: linspace([-π, π], points),
+sin(x)

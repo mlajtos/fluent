@@ -1,29 +1,27 @@
 ; # Linear regression – with gradient descent
-; Find θ that minimizes (f(x) - y)²
 
-; Data: y = 0.23x + 0.47
+; Ten points lie on a line, and gradient descent finds that line from the points alone. The model is a line of its own, θ₀·x + θ₁, that starts flat at zero. Each step moves its two numbers θ a little, the way that makes the loss smaller.
+
+; The data, ten points on the line 0.23·x + 0.47, and the model's line where θ stands now:
 x: 0 ..< 10,
-y: x×0.23 + 0.47,
-
-; Model: f(x) = θ₀·x + θ₁
+y: x*0.23 + 0.47,
 θ: ~[0, 0],
-f: { x | x × θ_0 + θ_1 },
+f: { x | x * θ_0 + θ_1 },
+ends: [0, 9],
+canvas(480, 300) . figure((
+  mark(line, blue, 2, ends, f(ends)),
+  mark(dots, ink, 7, x, y),
+), ("x", [0, 9]), ("y", [0, 3])),
 
-; Loss: mean squared error
+; The loss is the mean squared error: how far the model's line is from the points. Two hundred steps of Adam, and the loss after each:
 𝓛: { mean((f(x) - y)^2) },
-
-; Training
 opt: adam(0.03),
 losses: $[],
+{ losses:= losses ++ [opt(𝓛)] } ⟳ 200,
+losses,
 
-{ losses← losses ++ [opt(𝓛)] } ⟳ 200,
-
-; Results
-(
-  Text("**Loss:**"),
-  losses,
-  Text("**θ (learned):**"),
-  θ,
-  Text("**θ (target):**"),
-  [0.23, 0.47],
+; What the steps made of θ, beside the two numbers the data was made with:
+Grid(2)(
+  Text("θ learned"), θ,
+  Text("θ of the data"), [0.23, 0.47],
 )

@@ -1,16 +1,14 @@
 ; # Exponential decay – f(t) = b + c·e^(-k·t)
-; Interactive visualization with slider
 
+; A quantity that falls fast at first and then ever slower, down to a baseline b it never goes under. It starts c above the baseline, and k says how fast it falls.
+
+; The fall from t = 0 to t = 1, a bar for each hundredth:
 b: 0.1, ; baseline
 c: 1, ; amplitude
 k: 5, ; decay rate
+f: { t | b + c*exp((-k) * t) },
+f(0..<100 / 100),
 
-f: { t | b + c×exp((-k) × t) },
-
-; Interactive plot
+; Drag t along; under the slider stands f(t):
 t: $0,
-(
-  Slider(t),
-  f(t),
-  f(0..<100 / 100),
-)
+Grid(1)(Slider(t), f(t))
