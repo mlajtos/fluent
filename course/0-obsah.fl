@@ -129,3 +129,13 @@
 ; | [12.3 Value iteration](?example=ml-12-3) | hodnoty najlepšej stratégie opakovaním jedného kroku |
 ; | [12.4 Spojité stavy](?example=ml-12-4) | keď sa stavy nedajú vypísať do tabuľky |
 ; | [12.5 Fitted value iteration](?example=ml-12-5) | hodnotová funkcia ako regresia |
+
+; ## Týždeň 13: on-line učenie
+;
+; | Zošit | Čo ukazuje |
+; |---|---|
+; | [13.1 On-line učenie](?example=ml-13-1) | príklady prichádzajú po jednom a počítajú sa chyby |
+; | [13.2 Halving algoritmus](?example=ml-13-2) | hlasujú všetky konzistentné hypotézy a chýb je najviac log₂|H| |
+; | [13.3 Váhovaná väčšina](?example=ml-13-3) | keď sa mýli každý, hlasuje sa podľa váh |
+; | [13.4 Náhodná váhovaná väčšina](?example=ml-13-4) | odhad sa losuje podľa váh a násobok 2 zmizne |
+; | [13.5 Zhrnutie semestra](?example=ml-13-5) | tie isté štyri otázky v každom týždni |

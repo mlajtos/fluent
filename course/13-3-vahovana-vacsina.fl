@@ -1,0 +1,141 @@
+; # 13.3 Váhovaná väčšina – keď sa mýli každý, hlasuje sa podľa váh
+
+; Halving (13.2) vyradí hypotézu po prvej chybe. To je správne len vtedy, keď je cieľ medzi hypotézami a pravda je vždy jeho odpoveď. Vo svete so šumom sa skôr či neskôr pomýli každá hypotéza, ako v 8.6, a halvingu neostane žiadna. Váhovaná väčšina (weighted majority, N. Littlestone a M. Warmuth) nikoho nevyradí: za chybu len zníži váhu. Nesľubuje málo chýb; sľubuje, že ich nebude oveľa viac, než urobí najlepšia z hypotéz.
+
+; ## Experti
+; V tejto úlohe sa hypotézam hovorí experti: v každom kole každý z nich povie svoju radu, 0 alebo 1, a algoritmus z rád poskladá odhad. Expert nemusí byť hypotéza; môže to byť človek, predpoveď počasia alebo iný algoritmus. Tu sú expertmi prahy z 13.1: 21 prahov, 0, 0.05, …, 1. Pravda je odpoveď prahu 0.6, ale v každom kole sa s pravdepodobnosťou, ktorú udáva šum, obráti. Kôl je 100.
+
+; Šum, od 0 po 0.4. Ťahaj ho; vpravo je hodnota, ktorá sa použije. Seed vylosuje iné príklady.
+k: 20,
+prahy: (0 ... k) ÷ k, ; [21]: prah každého experta
+T: 100, ; počet kôl
+šum: $0.15,
+η: clamp(šum, 0, 0.4),
+x: rand([T]),
+obrátené: rand([T]) < η,
+y: (x ≥ 0.6) ≠ obrátené,
+rady: unsqueeze(x, -1) ≥ prahy, ; [T, 21]: čo v každom kole radí každý expert
+chyby: rady ≠ unsqueeze(y, -1), ; [T, 21]: kto sa v ktorom kole pomýlil
+predtým: (0 ..< T) (⊗ >) (0 ..< T), ; [T, T]: 1 tam, kde je kolo v stĺpci pred kolom v riadku
+dovtedy: predtým matmul chyby, ; [T, 21]: chyby experta pred daným kolom
+spolu: Σ(chyby, 0), ; [21]: chyby experta za všetkých 100 kôl
+m: min(spolu),
+Grid(3)(
+  Text("šum"), Scrubber(šum, 0.01), η,
+  Text("iné príklady: seed"), Scrubber(seed, 1), Text(""),
+  Text("kôl s obrátenou pravdou"), Σ(obrátené), Text(""),
+  Text("kôl, kým bol niektorý expert bez chyby"), Σ(min(dovtedy, -1) = 0), Text(""),
+  Text("m: chýb najlepšieho experta"), m, Text(""),
+  Text("jeho prah"), Σ(prahy * ((0 ... k) = argmin(spolu))), Text(""),
+),
+
+; Každý bod je jeden expert: vodorovne jeho prah, zvislo počet jeho chýb za 100 kôl.
+canvas(480, 240) . figure((
+  mark(segments, faint, 1, prahy, prahy * 0, prahy, spolu),
+  mark(dots, ink, 6, prahy, spolu),
+), ("prah experta", [0, 1]), "chýb za 100 kôl"),
+
+; Bez chyby neostal nikto, ale experti nie sú rovnako zlí: tí pri prahu 0.6 sa mýlia takmer len vtedy, keď sa obrátila pravda. Ktorý z nich je najlepší, sa vopred nevie.
+
+; ## Váhy
+; Každý expert má váhu, na začiatku 1. V každom kole sa sčíta váha expertov, ktorí radia 1, a váha tých, ktorí radia 0, a algoritmus povie to, za čím je viac váhy; pri rovnosti 0. Keď sa dozvie pravdu, každému expertovi, ktorý sa pomýlil, vynásobí váhu číslom β medzi 0 a 1. Expert s j chybami má teda váhu βʲ. Číslo β tu nie je vlastná chyba úlohy z 8.6; značenie je z článku o váhovanej väčšine.
+
+; Číslo β, od 0.05 po 0.95, a kolo, do ktorého sa pozeráme. Ťahaj oboje; vpravo je hodnota, ktorá sa použije.
+násobok: $0.5,
+kolo: $30,
+β: clamp(násobok, 0.05, 0.95),
+t: clamp(round(kolo), 1, T) - 1,
+váhy: { β | β ^ (dovtedy - min(dovtedy, -1, 1)) }, ; [T, 21]: váhy pred kolom, delené najväčšou z nich; hlasovanie to nemení a malé váhy sa nestratia
+väčšina: { β | ; v každom kole podiel váhy za 1 a či sa algoritmus pomýlil
+  w: váhy(β),
+  za: Σ(w * rady, -1) ÷ Σ(w, -1),
+  (za, (za > 0.5) ≠ y)
+},
+beh: väčšina(β),
+naTri: { v | round(v * 1000) ÷ 1000 },
+Grid(3)(
+  Text("β"), Scrubber(násobok, 0.01), β,
+  Text("kolo t"), Scrubber(kolo), t + 1,
+  Text("príklad xₜ"), naTri(x_t), Text(""),
+  Text("podiel váhy za 1"), naTri(beh_0_t), Text(""),
+  Text("odhad"), beh_0_t > 0.5, Text(""),
+  Text("pravda"), y_t, Text(""),
+),
+
+; Váhy expertov pred zvoleným kolom, najväčšia je 1. **Modrí** v tomto kole radia 1, **červení** 0; biela čiara je príklad xₜ.
+w: váhy(β)_t,
+radí: rady_t,
+canvas(480, 240) . figure((
+  mark(line, ink, 1, [x_t, x_t], [0, 1]),
+  mark(segments, faint, 1, prahy, prahy * 0, prahy, w),
+  mark(dots, red, 7, mask(prahy, 1 - radí), mask(w, 1 - radí)),
+  mark(dots, blue, 7, mask(prahy, radí), mask(w, radí)),
+), ("prah experta", [0, 1]), ("váha", [0, 1])),
+
+; Po pár desiatkach kôl drží takmer všetku váhu niekoľko expertov okolo prahu 0.6. Ostatní hlasujú ďalej, ale ich hlas neváži nič. S menším β sa váha sústredí rýchlejšie, a rýchlejšie o ňu príde aj dobrý expert, ktorý mal smolu.
+
+; ## Chyby a ohraničenie
+; Nech M je počet chýb algoritmu a m počet chýb najlepšieho experta; m tu teda nie je počet príkladov ako v týždni 8. Pre každú postupnosť príkladov a každých expertov platí
+; ```text
+; M ≤ (ln|H| + m · ln(1/β)) / ln(2/(1 + β))
+; ```
+
+; Počet chýb po každom kole: **modrá** algoritmus, biela najlepší expert dovtedy, **červená** ohraničenie, sivá priemer cez všetkých expertov.
+kolá: 1 ... T,
+doteraz: predtým + eye(T), ; [T, T]: kolá do daného kola vrátane
+ohraničenie: { m, β | log(k + 1) + (m * log(1 ÷ β)) ÷ log(2 ÷ (1 + β)) },
+poKole: doteraz matmul chyby, ; [T, 21]: chyby experta po danom kole
+najlepší: min(poKole, -1),
+M: doteraz matmul beh_1,
+canvas(480, 300) . figure((
+  mark(line, faint, 1.5, kolá, μ(poKole, -1)),
+  mark(line, red, 2, kolá, ohraničenie(najlepší, β)),
+  mark(line, ink, 1.5, kolá, najlepší),
+  mark(line, blue, 2, kolá, M),
+), ("kolo t", [0, T]), "chýb doteraz"),
+
+; To isté po 100 kolách:
+Grid(2)(
+  Text("M: chýb algoritmu"), M_(T - 1),
+  Text("m: chýb najlepšieho experta"), m,
+  Text("ľútosť M − m"), M_(T - 1) - m,
+  Text("chýb priemerného experta"), naTri(μ(spolu)),
+  Text("ohraničenie"), naTri(ohraničenie(m, β)),
+  Text("násobok pri m: ln(1/β) / ln(2/(1 + β))"), naTri(log(1 ÷ β) ÷ log(2 ÷ (1 + β))),
+),
+
+; Rozdiel M − m sa volá ľútosť (regret): o koľko chýb viac urobil algoritmus než ten, koho by sme poslúchali, keby sme ho poznali vopred. Algoritmus sa drží blízko najlepšieho experta a hlboko pod ohraničením. Ohraničenie je opatrné, lebo platí aj proti protivníkovi. Pri β = 1/2 je to M ≤ 2.41 · (m + log₂|H|).
+
+; ## Prečo ohraničenie platí
+; Nech W je súčet všetkých váh; na začiatku je |H|. Keď sa algoritmus pomýli, aspoň polovicu váhy držali experti, ktorí sa pomýlili s ním, a tá sa vynásobí β: z W ostane najviac W · (1 + β)/2. Po M chybách je teda W najviac |H| · ((1 + β)/2)^M. Najlepší expert má váhu β^m a tá je časťou W:
+; ```text
+; β^m ≤ W ≤ |H| · ((1 + β)/2)^M
+; ```
+; Ohraničenie je tá istá nerovnosť po zlogaritmovaní.
+
+; Logaritmy troch strán nerovnosti pred každým kolom: biela váha najlepšieho experta, **modrá** súčet váh W, **červená** |H| · ((1 + β)/2)^M.
+lnW: log(Σ(váhy(β), -1)) + (min(dovtedy, -1) * log(β)), ; [T]
+canvas(480, 260) . figure((
+  mark(line, red, 2, kolá, log(k + 1) + (predtým matmul beh_1 * log(1 + β ÷ 2))),
+  mark(line, blue, 2, kolá, lnW),
+  mark(line, ink, 1.5, kolá, min(dovtedy, -1) * log(β)),
+), ("kolo t", [0, T]), "ln váhy"),
+
+; Modrá klesá v každom kole, v ktorom sa pomýli niektorý expert. Červená klesne len po chybe algoritmu, a modrá vtedy klesne aspoň o toľko. Biela klesne, keď sa pomýli najlepší expert. Modrá preto ostáva medzi nimi, a červená nemôže klesnúť pod bielu.
+
+; ## Voľba β
+; Ohraničenie má dve časti: násobok pri m a násobok pri ln|H|. Menšie β trestá prísnejšie, takže na najlepšieho experta príde algoritmus skôr, ale viac ho stojí každá chyba, ktorú najlepší expert urobí.
+
+; Ohraničenie a zmeraný počet chýb pre päť hodnôt β, pri tom istom m:
+skús: [0.1, 0.3, 0.5, 0.7, 0.9],
+Grid(6)(
+  Text("β"), unstack(skús),
+  Text("násobok pri m"), unstack(naTri(log(1 ÷ skús) ÷ log(2 ÷ (1 + skús)))),
+  Text("násobok pri ln|H|"), unstack(naTri(1 ÷ log(2 ÷ (1 + skús)))),
+  Text("ohraničenie"), unstack(naTri(ohraničenie(m, skús))),
+  Text("zmerané M"), unstack(skús) ' { β | Σ(väčšina(β)_1) },
+),
+
+; Na tejto postupnosti na β takmer nezáleží; ohraničenie sa ním mení veľa, lebo hovorí o najhoršej postupnosti. Násobok pri m sa s β blížiacim sa k 1 blíži k 2 a pod 2 neklesne. Lepšie to nejde so žiadnym algoritmom, ktorého odhad sa dá vypočítať vopred. Protivník, ktorý ho pozná, vyhlási za pravdu vždy opak jeho odhadu, takže algoritmus sa pomýli v každom kole; a stačia dvaja experti, jeden radí vždy 1 a druhý vždy 0, aby sa lepší z nich mýlil najviac v polovici kôl. Pomôže náhoda, v 13.4.
+;
+; Ďalej: [13.4 Náhodná váhovaná väčšina](?example=ml-13-4) · [obsah](?example=ml)

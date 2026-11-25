@@ -154,4 +154,4 @@ Grid(5)(
 ;
 ; Tým sa týždeň končí. V mriežke stačilo jedno číslo na stav; tu šesť čísel opisuje hodnotu všetkých stavov naraz. V oboch svetoch sme pritom model poznali: P v mriežke, simulátor pri vozíku. Keď ho nepoznáme, treba ho najprv odhadnúť z pozorovaných prechodov, tak ako sa v 12.4 odhadli prechody medzi bunkami.
 ;
-; Koniec. [Obsah](?example=ml)
+; Ďalej: [13.1 On-line učenie](?example=ml-13-1) · [obsah](?example=ml)

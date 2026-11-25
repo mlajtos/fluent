@@ -1,0 +1,173 @@
+; # 13.4 Náhodná váhovaná väčšina – odhad sa losuje podľa váh a násobok 2 zmizne
+
+; Váhovaná väčšina (13.3) povie vždy to, za čím je viac váhy, aj keď je to 51 proti 49. Kto ju pozná, vie jej odhad vopred, a preto ju protivník dokáže držať pri dvojnásobku chýb najlepšieho experta. Náhodná váhovaná väčšina (randomized weighted majority) si v každom kole jedného experta vylosuje, s pravdepodobnosťou úmernou jeho váhe, a povie jeho radu. Váhy upravuje rovnako ako predtým. Počet jej chýb je náhodné číslo a ohraničenie hovorí o jeho strednej hodnote (2.8).
+
+; ## Pasca
+; Dvaja experti: jeden radí vždy 1, druhý vždy 0. Protivník pozná váhy, vypočíta si teda odhad váhovanej väčšiny a za pravdu vyhlási opak. Kôl je 100.
+
+; Prvých osem kôl pasce: koľko chýb má pred kolom expert „vždy 1“ a koľko expert „vždy 0“, odhad váhovanej väčšiny, a čo protivník vyhlási za pravdu.
+T: 100, ; počet kôl
+vždy: [1, 0], ; rady dvoch expertov
+pasca: ${ $stack(ListScan(unstack(1 ..< T), { d, t |
+  odhad: d_0 < d_1, ; viac váhy má expert s menším počtom chýb; pri rovnosti hovorí algoritmus 0
+  $(d + (vždy ≠ (1 - odhad))) ; pravda je opak odhadu; $ drží hotový krok
+}, [0, 0])) }, ; [T, 2]: chyby oboch expertov pred každým kolom
+predPascou: transpose(pasca),
+pravdaPasce: predPascou_0 ≥ predPascou_1,
+osem: { v | unstack(slice(v, [0], [8])) },
+Grid(9)(
+  Text("kolo t"), unstack(1 ... 8),
+  Text("chýb „vždy 1“"), osem(predPascou_0),
+  Text("chýb „vždy 0“"), osem(predPascou_1),
+  Text("odhad"), osem(predPascou_0 < predPascou_1),
+  Text("pravda"), osem(pravdaPasce),
+),
+
+; Váhovaná väčšina v pasci po 100 kolách, pri β = 1/2:
+predtým: (0 ..< T) (⊗ >) (0 ..< T), ; [T, T]: 1 tam, kde je kolo v stĺpci pred kolom v riadku
+doteraz: predtým + eye(T), ; kolá do daného kola vrátane
+váhy: { chyby, β | d: predtým matmul chyby, β ^ (d - min(d, -1, 1)) }, ; váhy pred každým kolom, delené najväčšou z nich
+väčšina: { rady, y, β | ; chyby váhovanej väčšiny z 13.3 v každom kole: [T]
+  w: váhy(rady ≠ unsqueeze(y, -1), β),
+  (Σ(w * rady, -1) ÷ Σ(w, -1) > 0.5) ≠ y
+},
+radyPasce: fill([T, 1], 1) * vždy, ; [T, 2]
+ohraničenieVäčšiny: { m, n, β | log(n) + (m * log(1 ÷ β)) ÷ log(2 ÷ (1 + β)) },
+naTri: { v | round(v * 1000) ÷ 1000 },
+Grid(2)(
+  Text("M: chýb váhovanej väčšiny"), Σ(väčšina(radyPasce, pravdaPasce, 0.5)),
+  Text("m: chýb lepšieho z expertov"), min(Σ(radyPasce ≠ unsqueeze(pravdaPasce, -1), 0)),
+  Text("ohraničenie z 13.3: 2.41 · (m + log₂ 2)"), naTri(ohraničenieVäčšiny(50, 2, 0.5)),
+),
+
+; Algoritmus sa pomýli v každom kole. Experti sa v chybách striedajú, takže každý sa mýli v polovici kôl: M je 2 · m. Proti algoritmu, ktorého odhad sa dá vypočítať vopred, postaví protivník takú pascu vždy.
+
+; ## Losovanie
+; Náhodná váhovaná väčšina v tej istej pasci. Protivník pozná algoritmus aj váhy, ale nie to, čo padne. Keď majú experti váhy 1 a 1, algoritmus sa pomýli s pravdepodobnosťou 1/2; keď 1 a β, pomýli sa, ak vylosuje toho ťažšieho, s pravdepodobnosťou 1/(1 + β). Všeobecne je pravdepodobnosť chyby v kole podiel váhy, ktorý držia experti, čo sa v ňom pomýlia. Súčet týchto podielov cez všetky kolá je stredná hodnota počtu chýb, E[M].
+
+; Číslo β, od 0.05 po 0.95. Ťahaj ho; vpravo je hodnota, ktorá sa použije.
+násobok: $0.5,
+β: clamp(násobok, 0.05, 0.95),
+riziko: { rady, y, β | ; pravdepodobnosť, že sa vylosovaný expert v danom kole pomýli: [T]
+  chyby: rady ≠ unsqueeze(y, -1),
+  w: váhy(chyby, β),
+  Σ(w * chyby, -1) ÷ Σ(w, -1)
+},
+ohraničenieNáhodnej: { m, n, β | m * log(1 ÷ β) + log(n) ÷ (1 - β) },
+vPasci: riziko(radyPasce, pravdaPasce, β),
+Grid(3)(
+  Text("β"), Scrubber(násobok, 0.01), β,
+  Text("pravdepodobnosť chyby v kole 1"), naTri(vPasci_0), Text(""),
+  Text("pravdepodobnosť chyby v kole 2"), naTri(vPasci_1), Text(""),
+  Text("E[M] v pasci"), naTri(Σ(vPasci)), Text(""),
+  Text("M váhovanej väčšiny"), Σ(väčšina(radyPasce, pravdaPasce, β)), Text(""),
+  Text("m"), 50, Text(""),
+  Text("ohraničenie E[M]"), naTri(ohraničenieNáhodnej(50, 2, β)), Text(""),
+),
+
+; Pre každú postupnosť, ktorú protivník pripraví bez toho, aby videl losy, platí
+; ```text
+; E[M] ≤ (m · ln(1/β) + ln|H|) / (1 − β)
+; ```
+; Dôkaz je ten z 13.3, len presnejší: v každom kole ubudne z W práve podiel (1 − β) krát pravdepodobnosť chyby. Násobok pri m je ln(1/β) / (1 − β), a ten sa s β blížiacim sa k 1 blíži k 1, nie k 2.
+
+; ## Postupnosť z 13.3
+; Tie isté príklady a tí istí experti ako v 13.3: 21 prahov, pravda je odpoveď prahu 0.6 a so zvolenou pravdepodobnosťou sa obráti.
+
+; Šum, od 0 po 0.4. Ťahaj ho; vpravo je hodnota, ktorá sa použije. Pod ním 500 behov náhodnej váhovanej väčšiny na tej istej postupnosti; každý beh losuje inak.
+k: 20,
+prahy: (0 ... k) ÷ k, ; [21]: prah každého experta
+šum: $0.15,
+η: clamp(šum, 0, 0.4),
+x: rand([T]),
+obrátené: rand([T]) < η,
+y: (x ≥ 0.6) ≠ obrátené,
+rady: unsqueeze(x, -1) ≥ prahy, ; [T, 21]
+chyby: rady ≠ unsqueeze(y, -1),
+hrany: (0 ... k) (⊗ ≤) (0 ... k), ; riadok krát hrany je jeho priebežný súčet
+losuj: { β, losy | ; losy: [behov, T] čísel medzi 0 a 1; či sa beh v danom kole pomýlil: [behov, T]
+  w: váhy(chyby, β),
+  hranice: w ÷ Σ(w, -1, 1) matmul hrany, ; [T, 21]: priebežné súčty podielov váh
+  ktorý: Σ(unsqueeze(losy, -1) > hranice, -1) ⌊ k, ; vylosovaný expert
+  flat(chyby)_((0 ..< T) * (k + 1) + ktorý)
+},
+behy: ${ $losuj(β, rand([500, T])) }, ; [500, T]; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne β, šum alebo seed
+EM: Σ(riziko(rady, y, β)),
+M: Σ(väčšina(rady, y, β)),
+m: min(Σ(chyby, 0)),
+Grid(3)(
+  Text("šum"), Scrubber(šum, 0.01), η,
+  Text("iné príklady a losy: seed"), Scrubber(seed, 1), Text(""),
+  Text("priemerný počet chýb v 500 behoch"), naTri(μ(Σ(behy, -1))), Text(""),
+  Text("E[M]: súčet pravdepodobností chyby"), naTri(EM), Text(""),
+  Text("M váhovanej väčšiny"), M, Text(""),
+  Text("m: chýb najlepšieho experta"), m, Text(""),
+  Text("ohraničenie E[M]"), naTri(ohraničenieNáhodnej(m, k + 1, β)), Text(""),
+  Text("ohraničenie M váhovanej väčšiny"), naTri(ohraničenieVäčšiny(m, k + 1, β)), Text(""),
+),
+
+; Počty chýb 500 behov, zoradené od najmenšieho, **modrá**. Žltá čiara je E[M], **zelená** M váhovanej väčšiny, biela m, **červená** ohraničenie E[M].
+canvas(480, 260) . figure((
+  mark(line, red, 1.5, [1, 500], ohraničenieNáhodnej(m, k + 1, β) * [1, 1]),
+  mark(line, ink, 1.5, [1, 500], [m, m]),
+  mark(line, green, 1.5, [1, 500], [M, M]),
+  mark(line, yellow, 1.5, [1, 500], [EM, EM]),
+  mark(line, blue, 2, 1 ... 500, sort(Σ(behy, -1))),
+), ("behy, zoradené", [0, 500]), "chýb za 100 kôl"),
+
+; Na tejto postupnosti náhoda nepomáha, skôr naopak. Príklady nevyberá protivník, väčšina váhy má pravdu častejšie než jeden vylosovaný expert, a váhovaná väčšina urobí menej chýb, než je E[M]. Losovanie je poistka pre najhorší prípad: ohraničenie E[M] je oveľa nižšie než ohraničenie pre váhovanú väčšinu.
+
+; Počet chýb po každom kole: **modrá** stredná hodnota náhodnej váhovanej väčšiny, tenké sivé tri z jej behov, **zelená** váhovaná väčšina, biela najlepší expert dovtedy, **červená** ohraničenie E[M].
+kolá: 1 ... T,
+najlepší: min(doteraz matmul chyby, -1),
+tri: doteraz matmul transpose(slice(behy, [0], [3])), ; [T, 3]
+canvas(480, 300) . figure((
+  mark(line, faint, 1, kolá, transpose(tri)_0),
+  mark(line, faint, 1, kolá, transpose(tri)_1),
+  mark(line, faint, 1, kolá, transpose(tri)_2),
+  mark(line, red, 2, kolá, ohraničenieNáhodnej(najlepší, k + 1, β)),
+  mark(line, ink, 1.5, kolá, najlepší),
+  mark(line, green, 2, kolá, doteraz matmul väčšina(rady, y, β)),
+  mark(line, blue, 2, kolá, doteraz matmul riziko(rady, y, β)),
+), ("kolo t", [0, T]), "chýb doteraz"),
+
+; ## Voľba β a ľútosť
+; Ľútosť je tu E[M] − m. Jej ohraničenie má dve časti, ktoré idú proti sebe: s β bližšie k 1 klesá násobok pri m k jednej, ale rastie násobok pri ln|H|.
+
+; Ľútosť podľa β: **modrá** zmeraná E[M] − m, **červená** ohraničenie E[M] mínus m, **zelená** to isté pre váhovanú väčšinu z 13.3. Žltý bod je zvolené β.
+skús: (1 ... 19) ÷ 20, ; β od 0.05 po 0.95
+zmerané: ${ $stack(unstack(skús) ' { β | Σ(riziko(rady, y, β)) }) }, ; [19]
+canvas(480, 260) . figure((
+  mark(line, green, 2, skús, ohraničenieVäčšiny(m, k + 1, skús) - m ⌊ 80),
+  mark(line, red, 2, skús, ohraničenieNáhodnej(m, k + 1, skús) - m ⌊ 80),
+  mark(line, blue, 2, skús, zmerané - m),
+  mark(dots, yellow, 9, [β], [EM - m]),
+), ("β", [0, 1]), ("chýb navyše oproti m", [0, 80])),
+
+; Zmeraná ľútosť je tu najmenšia pri malom β: experti, ktorí sa mýlia často, sú na tejto postupnosti naozaj horší, a oplatí sa rýchlo ich prestať počúvať. Ohraničenie ráta s horším prípadom, v ktorom sa expert zo začiatku mýli a neskôr prestane.
+
+; Násobky v oboch ohraničeniach pre päť hodnôt β:
+päť: [0.1, 0.3, 0.5, 0.7, 0.9],
+Grid(6)(
+  Text("β"), unstack(päť),
+  Text("váhovaná väčšina: pri m"), unstack(naTri(log(1 ÷ päť) ÷ log(2 ÷ (1 + päť)))),
+  Text("náhodná: pri m"), unstack(naTri(log(1 ÷ päť) ÷ (1 - päť))),
+  Text("váhovaná väčšina: pri ln|H|"), unstack(naTri(1 ÷ log(2 ÷ (1 + päť)))),
+  Text("náhodná: pri ln|H|"), unstack(naTri(1 ÷ (1 - päť))),
+),
+
+; Ak vopred tušíme, koľko chýb urobí najlepší expert, dá sa β zvoliť podľa toho: β = 1 − ε s ε = √(ln|H| / m). Kým je ε najviac 1/2, ohraničenie potom dá E[M] ≤ m + 2 · √(m · ln|H|).
+
+; Takto zvolené β pre m z tejto postupnosti:
+ε: √(log(k + 1) ÷ m) ⌊ 0.5,
+Grid(2)(
+  Text("m"), m,
+  Text("ε = √(ln|H| / m), najviac 1/2"), naTri(ε),
+  Text("E[M] s β = 1 − ε"), naTri(Σ(riziko(rady, y, 1 - ε))),
+  Text("ohraničenie s β = 1 − ε"), naTri(ohraničenieNáhodnej(m, k + 1, 1 - ε)),
+  Text("m + 2 · √(m · ln|H|)"), naTri(m + (2 * √(m * log(k + 1)))),
+),
+
+; S takto zvoleným β rastie ľútosť najviac ako √m, pomalšie než m samo. Na dlhej postupnosti sa preto podiel chýb náhodnej váhovanej väčšiny blíži k podielu chýb najlepšieho experta, hoci ten nie je vopred známy a postupnosť môže vyberať protivník. To je záruka iného druhu než v PAC učení: nehovorí o rozdelení, z ktorého príklady prichádzajú, lebo žiadne nepredpokladá.
+;
+; Ďalej: [13.5 Zhrnutie semestra](?example=ml-13-5) · [obsah](?example=ml)

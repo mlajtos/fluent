@@ -1,0 +1,75 @@
+; # 13.5 Zhrnutie semestra – tie isté štyri otázky v každom týždni
+
+; Každá metóda semestra odpovedá na štyri otázky. Z čoho sa učí. Z akej množiny hypotéz vyberá. Čo znamená, že hypotéza je zlá. A ako sa nájde tá najmenej zlá. Tento zošit je mapa: jeden riadok na metódu, so zošitmi, kde je spočítaná.
+
+; ## Učenie s učiteľom
+; Dáta sú príklady (x, y). Pri regresii je y číslo, pri klasifikácii trieda.
+;
+; | Metóda | Hypotézy | Čo sa minimalizuje | Ako sa hľadá | Zošity |
+; |---|---|---|---|---|
+; | lineárna regresia | priamky a nadroviny | stredná štvorcová chyba | vzorcom: normálne rovnice | [1.1](?example=ml-1-1) [1.3](?example=ml-1-3) [2.2](?example=ml-2-2) |
+; | to isté, krokmi | priamky a nadroviny | stredná štvorcová chyba | gradientová metóda, stochastická | [1.2](?example=ml-1-2) [2.4](?example=ml-2-4) [2.5](?example=ml-2-5) |
+; | L1 a L∞ regresia | priamky | stredná alebo najväčšia absolútna odchýlka | lineárne programovanie | [2.3](?example=ml-2-3) [2.6](?example=ml-2-6) |
+; | generalizovaná lineárna regresia | krivky, lineárne v parametroch | stredná štvorcová chyba | normálne rovnice na črtách | [2.7](?example=ml-2-7) |
+; | ridge a lasso | tie isté krivky | chyba plus pokuta za veľké váhy | vzorec; krok a mäkký prah | [3.3](?example=ml-3-3) [3.4](?example=ml-3-4) |
+; | logistická regresia | sigmoida lineárnej funkcie | krížová entropia, z maximálnej vierohodnosti | gradientová metóda | [4.1](?example=ml-4-1) [4.2](?example=ml-4-2) [4.3](?example=ml-4-3) |
+; | neurónová sieť | vrstvy lineárnych funkcií a nelinearít | krížová entropia | gradient spätnou propagáciou | [4.4](?example=ml-4-4) [4.5](?example=ml-4-5) [4.6](?example=ml-4-6) |
+; | SVM | nadroviny, s jadrom aj krivé hranice | ½‖w‖², s mäkkým odstupom plus C · Σξ | kvadratický program, duálna úloha | [5.1](?example=ml-5-1) [5.2](?example=ml-5-2) [5.3](?example=ml-5-3) [6.3](?example=ml-6-3) [6.4](?example=ml-6-4) [6.6](?example=ml-6-6) |
+; | rozhodovací strom | stromy testov na atribútoch | entropia alebo rozptyl v listoch | pažravo od koreňa: ID3 | [7.1](?example=ml-7-1) [7.2](?example=ml-7-2) [7.3](?example=ml-7-3) [7.4](?example=ml-7-4) |
+; | bagging a náhodný les | priemer alebo hlasovanie stromov | to, čo jeden strom | každý strom z inej bootstrap vzorky | [7.5](?example=ml-7-5) [7.6](?example=ml-7-6) |
+; | AdaBoost | vážené hlasovanie slabých klasifikátorov | exponenciálna chyba | po jednom, na prevážených príkladoch | [8.1](?example=ml-8-1) [8.2](?example=ml-8-2) |
+; | gradient boosting | súčet malých stromov | zvolená chybová funkcia | každý strom sa učí záporný gradient | [8.3](?example=ml-8-3) |
+
+; ## Učenie bez učiteľa
+; Dáta sú len x. Hľadá sa ich kratší opis: menej čísel na príklad, alebo zopár skupín.
+;
+; | Metóda | Čo hľadá | Čo sa minimalizuje | Ako sa hľadá | Zošity |
+; |---|---|---|---|---|
+; | PCA | smery, do ktorých sa dáta premietnu | rekonštrukčná chyba | vlastné vektory kovariančnej matice | [10.1](?example=ml-10-1) [10.2](?example=ml-10-2) |
+; | kernel PCA | to isté v priestore jadra | to isté, cez Gramovu maticu | vlastné vektory Gramovej matice | [11.1](?example=ml-11-1) [11.2](?example=ml-11-2) [11.3](?example=ml-11-3) |
+; | t-SNE | mapu, v ktorej ostanú susedia susedmi | KL(P‖Q) medzi podobnosťami | gradientová metóda | [11.4](?example=ml-11-4) [11.5](?example=ml-11-5) [11.6](?example=ml-11-6) |
+; | k-means a k-medoids | K stredov a zhluk okolo každého | súčet vzdialeností od stredu | striedanie dvoch krokov | [10.3](?example=ml-10-3) [10.4](?example=ml-10-4) |
+; | hierarchické zhlukovanie | strom zhlukov | vzdialenosť spájaných zhlukov, podľa väzby | spájanie dvoch najbližších | [10.5](?example=ml-10-5) |
+
+; ## Učenie odmenou a trestom
+; Dáta nie sú príklady, ale svet, v ktorom agent koná a dostáva odmeny.
+;
+; | Metóda | Čo hľadá | Čo sa maximalizuje | Ako sa hľadá | Zošity |
+; |---|---|---|---|---|
+; | value iteration | hodnotu každého stavu a z nej stratégiu | očakávaný diskontovaný súčet odmien | opakovanie Bellmanovho kroku | [12.1](?example=ml-12-1) [12.2](?example=ml-12-2) [12.3](?example=ml-12-3) |
+; | fitted value iteration | hodnotovú funkciu na spojitých stavoch | to isté | Bellmanov krok na vzorke stavov a regresia | [12.4](?example=ml-12-4) [12.5](?example=ml-12-5) |
+
+; ## On-line učenie
+; Príklady prichádzajú po jednom, odhad treba dať hneď a počítajú sa chyby. Rozdelenie, z ktorého by príklady boli, sa nepredpokladá.
+;
+; | Metóda | Kedy | Koľko chýb najviac | Zošity |
+; |---|---|---|---|
+; | konzistentná hypotéza | cieľ je v H | \|H\| − 1 | [13.1](?example=ml-13-1) |
+; | halving algoritmus | cieľ je v H | log₂\|H\| | [13.2](?example=ml-13-2) |
+; | váhovaná väčšina | mýli sa každý expert | násobok chýb najlepšieho experta plus násobok ln\|H\| | [13.3](?example=ml-13-3) |
+; | náhodná váhovaná väčšina | mýli sa každý expert | v priemere m + 2 · √(m · ln\|H\|), kde m sú chyby najlepšieho | [13.4](?example=ml-13-4) |
+
+; ## Teória: prečo naučené platí aj na nových dátach
+;
+; | Otázka | Odpoveď | Zošity |
+; |---|---|---|
+; | čo je chyba na dátach a čo chyba vo svete | model učenia: rozdelenie, trénovacia množina, stredná hodnota | [2.8](?example=ml-2-8) [2.9](?example=ml-2-9) |
+; | z čoho sa skladá testovacia chyba | výchylka a rozptyl; krivky učenia | [3.1](?example=ml-3-1) [3.2](?example=ml-3-2) |
+; | ako vybrať množinu hypotéz | na dátach, ktoré učenie nevidelo | [3.5](?example=ml-3-5) |
+; | koľko príkladov stačí, keď je hypotéz konečne veľa | PAC odhady s ln\|H\| | [8.4](?example=ml-8-4) [8.5](?example=ml-8-5) [8.6](?example=ml-8-6) |
+; | a keď ich je nekonečne veľa | VC dimenzia namiesto ln\|H\| | [9.1](?example=ml-9-1) [9.2](?example=ml-9-2) [9.3](?example=ml-9-3) [9.4](?example=ml-9-4) [9.5](?example=ml-9-5) |
+
+; ## Nástroje, ktoré sa vracali
+;
+; | Nástroj | Kde sa zaviedol | Kde sa vrátil |
+; |---|---|---|
+; | gradient a krok proti nemu | [1.2](?example=ml-1-2) [2.1](?example=ml-2-1) [2.4](?example=ml-2-4) | logistická regresia [4.3](?example=ml-4-3), siete [4.5](?example=ml-4-5), boosting [8.3](?example=ml-8-3), t-SNE [11.5](?example=ml-11-5) |
+; | normálne rovnice | [2.2](?example=ml-2-2) | ridge [3.3](?example=ml-3-3), hodnota stratégie [12.2](?example=ml-12-2), fitted value iteration [12.5](?example=ml-12-5) |
+; | úloha s podmienkami a jej duál | [2.6](?example=ml-2-6) [6.1](?example=ml-6-1) [6.2](?example=ml-6-2) | SVM [5.2](?example=ml-5-2) [6.3](?example=ml-6-3), smer najväčšieho rozptylu [10.1](?example=ml-10-1) |
+; | jadro namiesto skalárneho súčinu | [6.4](?example=ml-6-4) [6.5](?example=ml-6-5) | kernel PCA [11.3](?example=ml-11-3) |
+; | výchylka a rozptyl | [3.1](?example=ml-3-1) | regresný strom [7.4](?example=ml-7-4), bagging [7.5](?example=ml-7-5) |
+; | hlasovanie mnohých slabých | [7.6](?example=ml-7-6) | AdaBoost [8.1](?example=ml-8-1), váhovaná väčšina [13.3](?example=ml-13-3) |
+
+; Mimo tabuliek ostali dva zošity: [1.4](?example=ml-1-4) prekladá numpy do Fluentu a [5.5](?example=ml-5-5) ukazuje konvolúciu zo slajdov k cvičeniam.
+
+; Koniec. [Obsah](?example=ml)

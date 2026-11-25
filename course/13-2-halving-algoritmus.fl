@@ -1,0 +1,167 @@
+; # 13.2 Halving algoritmus – hlasujú všetky konzistentné hypotézy a chýb je najviac log₂|H|
+
+; Konzistentný algoritmus z 13.1 odhaduje jednou hypotézou a po chybe vyradí možno len ju; protivník ho preto nachytá až |H| − 1 ráz. Halving algoritmus nechá hlasovať všetky hypotézy, ktoré sú ešte konzistentné, a povie to, čo ich väčšina. Keď sa pomýli, pomýlila sa väčšina, a konzistentných hypotéz ostane najviac polovica. Odtiaľ má meno: halving je polenie.
+
+; ## Hlasovanie
+; Svet je ten z 13.1: príklad je číslo x medzi 0 a 1, hypotéza je prah θ a odpovie 1, keď je x aspoň θ, a cieľový koncept c je jedným z prahov. Prahy sú rozložené rovnomerne od 0 po 1 a ich počet sa tu dá meniť. Kôl je 40 a príklady sú tie isté ako v 13.1.
+
+; Počet hypotéz, od 2 po 41, a prah cieľa. Ťahaj oboje; vpravo je hodnota, ktorá sa použije. Seed vylosuje iné príklady.
+hypotéz: $21,
+cieľ: $0.6,
+k: clamp(round(hypotéz), 2, 41) - 1,
+prahy: (0 ... k) ÷ k, ; [k + 1]: prah θ každej hypotézy
+c: prahy_(clamp(round(cieľ * k), 0, k)),
+T: 40, ; počet kôl
+x: rand([T]),
+y: x ≥ c,
+naTri: { v | round(v * 1000) ÷ 1000 },
+Grid(3)(
+  Text("hypotéz |H|"), Scrubber(hypotéz), k + 1,
+  Text("prah cieľa c"), Scrubber(cieľ, 0.05), naTri(c),
+  Text("iné príklady: seed"), Scrubber(seed, 1), Text(""),
+  Text("log₂|H|"), naTri(log2(k + 1)), Text(""),
+),
+
+; Prvých osem kôl: príklad, koľko hypotéz je pred kolom konzistentných, koľké z nich hlasujú za triedu 1, odhad, pravda, a či to bola chyba. Pri rovnosti hlasov algoritmus hovorí 0.
+predtým: (0 ..< T) (⊗ >) (0 ..< T), ; [T, T]: 1 tam, kde je kolo v stĺpci pred kolom v riadku
+h: { x | unsqueeze(x, -1) ≥ prahy }, ; odhady všetkých hypotéz: [.., T, k + 1]
+dovtedy: { x, y | predtým matmul (h(x) ≠ unsqueeze(y, -1)) }, ; koľkokrát sa hypotéza pomýlila pred daným kolom
+halving: { x, y | ; x, y: [.., T]; v každom kole počet konzistentných hypotéz, počet ich hlasov za 1, a či sa väčšina pomýlila
+  živé: dovtedy(x, y) = 0,
+  n: Σ(živé, -1),
+  za: Σ(živé * h(x), -1),
+  (n, za, (za * 2 > n) ≠ y)
+},
+beh: halving(x, y),
+osem: { v | unstack(slice(v, [0], [8])) },
+Grid(9)(
+  Text("kolo t"), unstack(1 ... 8),
+  Text("príklad xₜ"), osem(naTri(x)),
+  Text("konzistentných"), osem(beh_0),
+  Text("z nich za 1"), osem(beh_1),
+  Text("odhad"), osem(beh_1 * 2 > beh_0),
+  Text("pravda c(xₜ)"), osem(y),
+  Text("chyba"), osem(beh_2),
+),
+
+; Všetkých 40 kôl. Bodka je príklad: **modrý** má triedu 1, **červený** 0, a biely krúžok okolo neho je chyba. **Zelené** sú najmenší a najväčší konzistentný prah, **žltá** prah, od ktorého väčšina hlasuje za 1, biela čiara prah cieľa.
+kolá: 1 ... T,
+hrany: (0 ... k) (⊗ ≤) (0 ... k), ; riadok krát hrany je jeho priebežný súčet
+obrázok: { x, y, θ | ; θ: prah, pri ktorom je biela čiara
+  živé: dovtedy(x, y) = 0,
+  b: halving(x, y),
+  najmenší: min(where(živé, prahy, 2), -1),
+  najväčší: max(where(živé, prahy, -1), -1),
+  rozhodne: min(where(živé matmul hrany * 2 > unsqueeze(b_0, -1), prahy, 2), -1), ; prah, pri ktorom má trieda 1 prvý raz viac než polovicu hlasov
+  canvas(480, 300) . figure((
+    mark(line, ink, 1, [0, T + 1], [θ, θ]),
+    mark(segments, green, 1.5, kolá - 0.5, najmenší, kolá + 0.5, najmenší),
+    mark(segments, green, 1.5, kolá - 0.5, najväčší, kolá + 0.5, najväčší),
+    mark(segments, yellow, 2, kolá - 0.5, rozhodne, kolá + 0.5, rozhodne),
+    mark(dots, ink, 11, mask(kolá, b_2), mask(x, b_2)),
+    mark(dots, red, 5, mask(kolá, 1 - y), mask(x, 1 - y)),
+    mark(dots, blue, 5, mask(kolá, y), mask(x, y)),
+  ), ("kolo t", [0, T + 1]), ("x, a prah θ", [0, 1]))
+},
+obrázok(x, y, c),
+
+; Hypotézy sú prahy, takže väčšina konzistentných hlasuje tak ako prostredná z nich: žltá leží uprostred medzi zelenými. Na prahoch je halving hľadanie polením intervalu. Chyba je príklad, ktorý padol medzi žltú a cieľ; po nej ostanú konzistentné len prahy na tej strane príkladu, kde je cieľ.
+
+; ## Každá chyba polí
+; Konzistentné hypotézy ubúdajú aj bez chyby: každý príklad vyradí tie, ktoré o ňom hovoria inak než pravda. Po chybe ale ubudne aspoň polovica, lebo zle hlasovala väčšina. Cieľ sa nepomýli nikdy, takže jedna hypotéza ostane vždy.
+
+; log₂ počtu konzistentných hypotéz pred každým kolom, **modrá**, a log₂|H| mínus počet dovtedajších chýb, **červená**. Biele body sú kolá s chybou.
+chybyPred: predtým matmul beh_2, ; [T]: chyby pred daným kolom
+canvas(480, 240) . figure((
+  mark(segments, red, 2, kolá - 0.5, log2(k + 1) - chybyPred, kolá + 0.5, log2(k + 1) - chybyPred),
+  mark(segments, blue, 2, kolá - 0.5, log2(beh_0), kolá + 0.5, log2(beh_0)),
+  mark(dots, ink, 8, mask(kolá, beh_2), mask(log2(beh_0), beh_2)),
+), ("kolo t", [0, T + 1]), ("log2 počtu konzistentných", [0, ceil(log2(k + 1))])),
+
+; Modrá je vždy pod červenou alebo na nej, a pod nulu neklesne. Pod nulu preto neklesne ani červená, a to je ohraničenie počtu chýb:
+; ```text
+; 0 ≤ log₂(počet konzistentných) ≤ log₂|H| − M
+; M ≤ log₂|H|
+; ```
+; Ako v 13.1, v ohraničení nie je počet kôl ani rozdelenie: platí pre každú postupnosť a každý cieľ z H.
+
+; ## Postupnosti z 13.1
+; Tie isté príklady v troch poradiach a postupnosť, ktorou protivník nachytal konzistentný algoritmus: príklad vždy tesne nad najmenším konzistentným prahom.
+
+; Počet chýb oboch algoritmov. Posledné dva riadky sú najhorší výsledok z 200 náhodných postupností a ohraničenie.
+konzistentný: { x, y | (x ≥ prahy_(argmax(dovtedy(x, y) = 0, -1))) ≠ y }, ; algoritmus z 13.1: odhaduje prvou konzistentnou hypotézou
+oba: { x | (Σ(konzistentný(x, x ≥ c), -1), Σ(halving(x, x ≥ c)_2, -1)) }, ; chyby konzistentného algoritmu a halvingu na postupnosti x
+zlá: (0 ..< T) ⌊ round(c * k) + 0.5 ÷ k,
+naNáhodných: ${ $stack(oba(rand([200, T]))) }, ; [2, 200]; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne |H|, cieľ alebo seed
+Grid(3)(
+  Text("postupnosť"), Text("konzistentný"), Text("halving"),
+  Text("ako prišla"), oba(x),
+  Text("od najmenšieho"), oba(sort(x)),
+  Text("od najväčšieho"), oba(-sort(-x)),
+  Text("od protivníka z 13.1"), oba(zlá),
+  Text("najviac z 200 náhodných"), unstack(max(naNáhodných, -1)),
+  Text("ohraničenie: |H| − 1 a log₂|H|"), k, naTri(log2(k + 1)),
+),
+
+; Postupnosť, ktorá konzistentný algoritmus stála chybu v každom kole, kým nedošiel k cieľu, stojí halving najviac jednu. Príklad tesne nad najmenším konzistentným prahom delí hypotézy veľmi nerovno, jedna proti všetkým ostatným, a väčšina má pravdu.
+
+; ## Protivník
+; Kto chce nachytať halving, musí mieriť do stredu. Protivník pošle príklad, ktorý konzistentné hypotézy rozdelí čo najrovnomernejšie, počká na odhad a za pravdu vyhlási opak. Cieľ si vopred nevyberie. Stačí mu, aby po každej odpovedi ostala aspoň jedna hypotéza, ktorá súhlasí so všetkým, čo doteraz vyhlásil; tá, čo ostane posledná, je cieľ.
+
+; Prvých sedem kôl hry: čo protivník poslal, ako sa hlasovalo, čo vyhlásil. Seed rozhodne tam, kde má protivník dva rovnako dobré príklady.
+kandidáti: (0 ..< k) + 0.5 ÷ k, ; [k]: príklady medzi susednými prahmi
+náhoda: rand([k]) * 0.5, ; z rovnako dobrých príkladov vyberie protivník náhodne
+ťah: { živé | ; živé: [.., k + 1], ktoré hypotézy sú konzistentné; čo protivník pošle a vyhlási: (príklad, hlasov za 1, odhad halvingu, pravda)
+  n: Σ(živé, -1),
+  hlasy: živé matmul transpose(kandidáti (⊗ ≥) prahy), ; [.., k]: hlasy za 1 pri každom kandidátovi
+  najtesnejší: oneHot(argmin(abs(hlasy * 2 - unsqueeze(n, -1)) + náhoda, -1), k),
+  za: Σ(hlasy * najtesnejší, -1),
+  odhad: za * 2 > n,
+  menšina: where(odhad, n - za, za),
+  (Σ(kandidáti * najtesnejší, -1), za, odhad, where(menšina > 0, 1 - odhad, odhad)) ; opak odhadu, ak mu aspoň jedna hypotéza dá za pravdu
+},
+hra: ${ $stack(ListScan(unstack(1 ..< T), { živé, t | p: ťah(živé), $(živé * ((p_0 ≥ prahy) = p_3)) }, fill([k + 1], 1))) }, ; [T, k + 1]: konzistentné hypotézy pred každým kolom; $ drží hotový krok
+ťahy: ťah(hra),
+sedem: { v | unstack(slice(v, [0], [7])) },
+Grid(8)(
+  Text("kolo t"), unstack(1 ... 7),
+  Text("príklad xₜ"), sedem(naTri(ťahy_0)),
+  Text("konzistentných"), sedem(Σ(hra, -1)),
+  Text("z nich za 1"), sedem(ťahy_1),
+  Text("odhad"), sedem(ťahy_2),
+  Text("pravda"), sedem(ťahy_3),
+  Text("chyba"), sedem(ťahy_2 ≠ ťahy_3),
+),
+
+; Celá hra, obrázok ako vyššie. Biela čiara je prah, ktorý ostal konzistentný so všetkými 40 odpoveďami: protivníkov cieľ.
+ostal: Σ(prahy * (hra_(T - 1) * ((ťahy_0_(T - 1) ≥ prahy) = ťahy_3_(T - 1)))),
+obrázok(ťahy_0, ťahy_3, ostal),
+
+; Koľko chýb hra stála, a kontrola: halving na tej istej postupnosti, keď je cieľ daný vopred.
+Grid(2)(
+  Text("chýb M v hre"), Σ(ťahy_2 ≠ ťahy_3),
+  Text("log₂|H|, zaokrúhlené nadol"), floor(log2(k + 1)),
+  Text("protivníkov cieľ"), naTri(ostal),
+  Text("chýb halvingu s týmto cieľom"), Σ(halving(ťahy_0, ťahy_0 ≥ ostal)_2),
+),
+
+; Protivník si z každej chyby nechá menšinu, čo je polovica konzistentných hypotéz zaokrúhlená nadol, a hrá, kým mu neostane jedna. Chýb je preto presne log₂|H| zaokrúhlené nadol, pre každé |H|: ohraničenie sa nedá zlepšiť. Poťahaj počet hypotéz.
+
+; ## Koľko hypotéz
+; Čo sľubujú obe ohraničenia pre väčšie množiny hypotéz. Disjunkcií n premenných je 3ⁿ (8.5).
+
+; Najviac chýb konzistentného algoritmu a halvingu:
+Grid(4)(
+  Text("množina hypotéz"), Text("|H|"), Text("|H| − 1"), Text("log₂|H|, nadol"),
+  Text("21 prahov"), Text("21"), Text("20"), floor(log2(21)),
+  Text("1001 prahov"), Text("1001"), Text("1000"), floor(log2(1001)),
+  Text("milión prahov"), Text("10⁶"), Text("999 999"), floor(6 * log2(10)),
+  Text("disjunkcie, n = 20"), Text("3²⁰ ≈ 3.5 · 10⁹"), Text("≈ 3.5 · 10⁹"), floor(20 * log2(3)),
+  Text("disjunkcie, n = 50"), Text("3⁵⁰ ≈ 7.2 · 10²³"), Text("≈ 7.2 · 10²³"), floor(50 * log2(3)),
+),
+
+; Počet hypotéz vstupuje do ohraničenia logaritmom, ako do vzorkovej zložitosti v 8.5: tam rástol s ln|H| počet príkladov, tu s log₂|H| počet chýb. Lacné to nie je. Halving musí v každom kole spočítať hlasy všetkých konzistentných hypotéz, a pri 3⁵⁰ hypotézach je to priveľa práce.
+;
+; Oba algoritmy stoja na tom, že cieľ je v H a pravda je vždy jeho odpoveď. Stačí jeden príklad so zlou triedou a cieľ je vyradený navždy. Čo robiť, keď sa mýli každá hypotéza, ukáže 13.3.
+;
+; Ďalej: [13.3 Váhovaná väčšina](?example=ml-13-3) · [obsah](?example=ml)
