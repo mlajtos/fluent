@@ -1,0 +1,111 @@
+; # 7.1 Entropia a informačný zisk – ktorá otázka povie o triede najviac
+
+; Rozhodovací strom odhaduje triedu sériou otázok o atribútoch. Vo vnútornom vrchole stromu je test jedného atribútu a pre každý výsledok testu z neho vedie jedna vetva; v liste je odpoveď, trieda. Príklad sa pustí z koreňa a ide po vetvách, kým nepríde do listu (poznámky o rozhodovacích stromoch, časť 1). Učenie stromu sa začína otázkou, ktorý atribút testovať v koreni. Tento zošit na ňu odpovedá číslom.
+
+; ## Dáta
+; Príklad z poznámok, časť 2.3. O každom z piatich ľudí vieme, či dokončil vysokú školu a či má auto, a chceme odhadnúť jeho triedu: A alebo B.
+
+; Trénovacia množina:
+nieÁno: ("nie", "áno"),
+písmená: ("A", "B"),
+x: [[0, 0], [1, 1], [0, 1], [1, 0], [1, 1]], ; riadok: [dokončil VŠ, má auto], 1 je áno
+y: [0, 0, 0, 1, 0], ; 0 je trieda A, 1 trieda B
+Grid(4)(
+  Text("ID"), Text("dokončil VŠ, X₁"), Text("má auto, X₂"), Text("trieda"),
+  unstack(0 ..< 5) ' { i | (Text(String(i + 1)), Text(nieÁno_(x_i_0)), Text(nieÁno_(x_i_1)), Text(písmená_(y_i))) },
+),
+
+; ## Entropia
+; Množina S, v ktorej majú všetky príklady tú istú triedu, je **čistá**: o triede jej príkladu netreba nič zisťovať. Čím sú triedy v S pomiešanejšie, tým je neistota väčšia. Meria ju entropia:
+; ```text
+; H(S) = − Σ pᵢ · log₂(pᵢ)
+; ```
+; kde pᵢ je podiel príkladov S, ktoré majú triedu i. Čistá množina má entropiu 0. Pri dvoch triedach je entropia najviac 1, keď je každej triedy polovica.
+
+; Koľko z piatich ľudí má triedu A. Ťahaj to; v tabuľke vyššie sú štyria.
+H: { počty | ; počty príkladov každej triedy, v poslednej osi
+  p: počty ÷ (Σ(počty, -1, 1) ⌈ 1),
+  -Σ(p * log2(p + (p = 0)), -1) ; člen s p = 0 sa ráta ako 0
+},
+áčka: $4,
+a: clamp(round(áčka), 0, 5),
+Grid(2)(
+  Text("počet A z piatich"), Scrubber(áčka),
+  Text("entropia H(S)"), H([a, 5 - a]),
+),
+
+; Entropia množiny s dvoma triedami podľa podielu triedy A. Žltý bod je množina zvolená vyššie.
+podiel: linspace([0, 1], 101),
+canvas(480, 220) . figure((
+  mark(line, blue, 2, podiel, H(stack((podiel, 1 - podiel), 1))),
+  mark(dots, yellow, 9, [a ÷ 5], [H([a, 5 - a])]),
+), ("podiel triedy A", [0, 1]), ("entropia H", [0, 1])),
+
+; ## Delenie
+; Test atribútu rozdelí množinu S na časti, jednu pre každú vetvu. Dobrý test je taký, po ktorom sú časti čo najčistejšie.
+
+; Koľko ľudí každej triedy pôjde do ktorej vetvy, a entropia vetvy:
+vetvy: { atribút, trieda | transpose(oneHot(atribút, 3)) matmul oneHot(trieda, 2) }, ; [vetva, trieda]: počty
+VŠ: vetvy(transpose(x)_0, y),
+auto: vetvy(transpose(x)_1, y),
+Grid(5)(
+  Text("test"), Text("vetva"), Text("A"), Text("B"), Text("entropia"),
+  Text("má auto?"), Text("áno"), unstack(auto_1), H(auto_1),
+  Text("má auto?"), Text("nie"), unstack(auto_0), H(auto_0),
+  Text("dokončil VŠ?"), Text("áno"), unstack(VŠ_1), H(VŠ_1),
+  Text("dokončil VŠ?"), Text("nie"), unstack(VŠ_0), H(VŠ_0),
+),
+
+; Oba testy vyrobia jednu čistú vetvu, ako píšu poznámky. Rovnako dobré však nie sú: auto pošle do čistej vetvy troch ľudí, vysoká škola len dvoch, a v jej druhej vetve ostanú traja.
+
+; ## Informačný zisk
+; Entropie vetiev sa spriemerujú, každá s váhou podľa toho, aká časť S do vetvy pôjde. **Informačný zisk** je to, o koľko je tento priemer menší než entropia S:
+; ```text
+; IG(S, test) = H(S) − Σ |Sᵥ| / |S| · H(Sᵥ)
+; ```
+; kde Sᵥ je časť S vo vetve v. Pre test s dvoma vetvami je to vzorec z časti 3.1 poznámok, s S_left a S_right.
+
+; Zisk oboch testov:
+priemer: { T | Σ(Σ(T, 1) ÷ Σ(T) * H(T)) }, ; vážený priemer entropií vetiev
+zisk: { T | H(Σ(T, 0)) - priemer(T) },
+Grid(4)(
+  Text("test"), Text("H(S)"), Text("priemer entropií vetiev"), Text("zisk IG"),
+  Text("má auto?"), H(Σ(auto, 0)), priemer(auto), zisk(auto),
+  Text("dokončil VŠ?"), H(Σ(VŠ, 0)), priemer(VŠ), zisk(VŠ),
+),
+
+; Auto má zisk takmer dvakrát väčší. Poznámky ho do koreňa vyberú tiež; zisk hovorí prečo.
+
+; ## Väčšia tabuľka
+; Strom na obrázku 1 v poznámkach rozhoduje, či sa pôjde hrať tenis. Naučil sa z tabuľky, ktorú poznámky neuvádzajú: 14 dní a štyri atribúty, príklad J. R. Quinlana, autora algoritmu ID3.
+
+; Štrnásť dní:
+počasia: ("slnečno", "zamračené", "dážď"),
+teploty: ("horúco", "mierne", "chladno"),
+vlhkosti: ("vysoká", "normálna"),
+dni: [ ; riadok: [počasie, teplota, vlhkosť, vietor]
+  [0, 0, 0, 0], [0, 0, 0, 1], [1, 0, 0, 0], [2, 1, 0, 0], [2, 2, 1, 0], [2, 2, 1, 1], [1, 2, 1, 1],
+  [0, 1, 0, 0], [0, 2, 1, 0], [2, 1, 1, 0], [0, 1, 1, 1], [1, 1, 0, 1], [1, 0, 1, 0], [2, 1, 0, 1],
+],
+hrať: [0, 0, 1, 1, 1, 0, 1, 0, 1, 1, 1, 1, 1, 0],
+Grid(6)(
+  Text("deň"), Text("počasie"), Text("teplota"), Text("vlhkosť"), Text("vietor"), Text("hrať"),
+  unstack(0 ..< 14) ' { i |
+    d: dni_i,
+    (Text(String(i + 1)), Text(počasia_(d_0)), Text(teploty_(d_1)), Text(vlhkosti_(d_2)), Text(nieÁno_(d_3)), Text(nieÁno_(hrať_i)))
+  },
+),
+
+; Zisk každého atribútu. V prvom riadku je entropia všetkých 14 dní.
+stĺpce: transpose(dni),
+T: unstack(0 ..< 4) ' { k | vetvy(stĺpce_k, hrať) },
+Grid(5)(
+  Text("H(S)"), H(Σ(T_0, 0)), Text(""), Text(""), Text(""),
+  Text("test"), Text("počasie"), Text("teplota"), Text("vlhkosť"), Text("vietor"),
+  Text("priemer entropií vetiev"), T ' priemer,
+  Text("zisk IG"), T ' zisk,
+),
+
+; Najväčší zisk má počasie, preto je na obrázku 1 v koreni. Teplota o hraní nepovie takmer nič. Čo ďalej s tromi vetvami počasia, je tá istá otázka na menších množinách: tak postupuje algoritmus ID3 v 7.2.
+;
+; Ďalej: [7.2 Algoritmus ID3](?example=ml-7-2) · [obsah](?example=ml)

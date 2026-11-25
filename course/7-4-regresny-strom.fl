@@ -1,0 +1,174 @@
+; # 7.4 Regresný strom – schody namiesto krivky, a čo stojí každý ďalší schod
+
+; Strom vie odhadovať aj číslo. Testy vo vrcholoch ostanú, prah po prahu ako v 7.3; list odpovedá priemerom y svojich príkladov. Zmení sa len to, čím sa meria dobrý test: namiesto entropie tried je to rozptyl hodnôt y (poznámky, časť 3.2).
+
+; ## Svet
+; Byty z 2.9 a 3.1: plocha rovnomerne od 30 do 120 m², cena okolo stredu, ktorý s plochou rastie čoraz pomalšie, a šum so smerodajnou odchýlkou 0.25.
+
+; Trénovacia množina, 30 bytov. Biela krivka je stred sveta.
+šum: 0.25,
+stred: { x | √(x - 0.3) * 2.4 + 1 },
+vzorka: { tvar |
+  x: rand(tvar) * 0.9 + 0.3,
+  y: stred(x) + (randn(tvar) * šum),
+  (x, y)
+},
+n: 30,
+T: vzorka([1, n]), ; jedna trénovacia množina; prvá os je pre viac množín naraz
+x: T_0_0,
+y: T_1_0,
+os: (0 ..< 100) + 0.5 * 0.009 + 0.3, ; sto plôch, rovnomerne od 0.3 po 1.2
+plochy: ("plocha, 100 m²", [0.2, 1.3]),
+ceny: ("cena, 100 tis. €", [0.3, 4]),
+canvas(480, 300) . figure((
+  mark(line, ink, 1.5, os, stred(os)),
+  mark(dots, ink, 6, x, y),
+), plochy, ceny),
+
+; ## Jeden test
+; Test plocha ≤ prah rozdelí byty na dve časti a každá odpovie svojou priemernou cenou. Ako zle taká odpoveď sedí, hovorí rozptyl cien v časti:
+; ```text
+; Var(S) = 1/|S| · Σ (yᵢ − ȳ)²
+; ```
+; kde ȳ je priemer y v S. Je to štvorcová chyba konštanty ȳ na príkladoch S. Dobrý test je ten, po ktorom je vážený priemer rozptylov oboch častí čo najmenší, s váhami podľa počtu príkladov. Rozdiel medzi Var(S) a týmto priemerom volajú poznámky zníženie rozptylu; je to ten istý vzorec ako informačný zisk, s rozptylom namiesto entropie.
+
+; Prah, od 0.3 po 1.2. Ťahaj ho.
+časť: { váha | ; počet, priemer a rozptyl cien bytov s váhou 1; váha: [.., n]
+  počet: Σ(váha, -1),
+  priemer: Σ(váha * y, -1) ÷ (počet ⌈ 1),
+  (počet, priemer, Σ(váha * (y - unsqueeze(priemer, -1))^2, -1) ÷ (počet ⌈ 1))
+},
+poDelení: { t | ; vážený priemer rozptylov oboch častí, pre každý prah v t
+  ľavá: časť(x ≤ unsqueeze(t, -1)),
+  pravá: časť(x > unsqueeze(t, -1)),
+  ľavá_0 * ľavá_2 + (pravá_0 * pravá_2) ÷ n
+},
+prah: $0.75,
+t: clamp(prah, 0.3, 1.2),
+ľavá: časť(x ≤ t),
+pravá: časť(x > t),
+Grid(3)(
+  Text("prah, 100 m²"), Scrubber(prah, 0.01), Text(""),
+  Text(""), Text("plocha ≤ prah"), Text("plocha > prah"),
+  Text("bytov"), ľavá_0, pravá_0,
+  Text("priemerná cena"), ľavá_1, pravá_1,
+  Text("rozptyl cien"), ľavá_2, pravá_2,
+  Text("Var(S), všetky byty"), časť(x * 0 + 1)_2, Text(""),
+  Text("vážený priemer rozptylov"), poDelení(t), Text(""),
+  Text("zníženie rozptylu"), časť(x * 0 + 1)_2 - poDelení(t), Text(""),
+),
+
+; **Modré** schody sú odpovede oboch častí, **biela** krivka stred sveta.
+canvas(480, 300) . figure((
+  mark(segments, faint, 1, [t], [0.3], [t], [4]),
+  mark(line, ink, 1.5, os, stred(os)),
+  mark(line, blue, 2, [0.3, t, t, 1.2], stack((ľavá_1, ľavá_1, pravá_1, pravá_1))),
+  mark(dots, ink, 6, x, y),
+), plochy, ceny),
+
+; Vážený priemer rozptylov pre každý prah; čím je nižší, tým je test lepší. Sivá čiara je Var(S), žltý bod zvolený prah.
+canvas(480, 200) . figure((
+  mark(line, faint, 1, [0.3, 1.2], časť(x * 0 + 1)_2 * [1, 1]),
+  mark(line, green, 2, os, poDelení(os)),
+  mark(dots, yellow, 9, [t], [poDelení(t)]),
+), plochy, ("vážený priemer rozptylov", [0, 0.5])),
+
+; Prah pri kraji oddelí pár bytov a rozptyl takmer nezmení. Najlepší prah je niekde uprostred a zníži ho zhruba na polovicu, niekedy aj viac.
+
+; ## Strom
+; Strom rastie ako v 7.3: každá časť si rovnako nájde svoj najlepší prah, úroveň po úrovni. Vrchol s jediným bytom sa už nedelí. Strom hĺbky d je funkcia s najviac 2ᵈ schodmi.
+
+; Hĺbka stromu, od 0 po 5. Ťahaj ju. Chyba vo svete je stredná hodnota štvorca odchýlky na novom byte, ako v 3.1: štvorec vzdialenosti od stredu sveta, spriemerovaný cez plochy, plus šum².
+D: 5,
+vyber: { A, i | flat(A)_(unsqueeze(0 ..< (#A), -1) * shape(A)_1 + i) }, ; A: [strom, vrchol], i: [strom, m]: z každého riadku A jeho i
+pestuj: { x, y | ; x, y: [strom, n]; stromy: [úroveň, (prah, priemer), strom, vrchol]
+  zoradené: sort(x),
+  prahy: where(0 ..< n = (n - 1), 1e9, zoradené + roll(zoradené, -1, -1) ÷ 2), ; stredy medzi susedmi
+  vľavo: unsqueeze(x, -1) ≤ unsqueeze(prahy, -2), ; [strom, príklad, prah]
+  rozdeľ: { stav, l |
+    kde: stav_2, ; [strom, n]: v ktorom vrchole úrovne príklad je
+    M: unsqueeze(kde, -2) = unsqueeze(0 ..< 2^D, -1), ; [strom, vrchol, príklad]
+    N: Σ(M, -1, 1),
+    S: Σ(M * unsqueeze(y, -2), -1, 1),
+    nĽ: M matmul vľavo, ; [strom, vrchol, prah]: koľko príkladov vrcholu by šlo vľavo
+    sĽ: M * unsqueeze(y, -2) matmul vľavo, ; a súčet ich y
+    zníženie: sĽ^2 ÷ (nĽ ⌈ 1) + ((S - sĽ)^2 ÷ (N - nĽ ⌈ 1)) - (S^2 ÷ (N ⌈ 1)) ÷ (N ⌈ 1), ; rozptylu, rátané zo súčtov
+    t: where(max(zníženie, -1) > 1e-6, vyber(prahy, argmax(zníženie, -1)), 1e9), ; bez zníženia sa vrchol nedelí
+    ($t, $Σ(S ÷ (N ⌈ 1), -1), $(2*kde + (x > vyber(t, kde)))) ; $ drží úroveň spočítanú, ďalšia ju nepočíta znova
+  },
+  stack(drop(ListScan(unstack(0 ... D), rozdeľ, (0, 0, x * 0)), 1) ' { u | stack((u_0, u_1)) })
+},
+odhad: { stromy, x, d | ; odpovede stromov orezaných na hĺbku d: [strom, m]
+  j: fold(0 ..< d, { j, l | 2*j + (x > vyber(stromy_l_0, j)) }, x + Σ(stromy_0_0, -1, 1) * 0),
+  vyber(stromy_d_1, j)
+},
+strom: ${ $pestuj(T_0, T_1) }, ; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne seed
+môj: { x, d | odhad(strom, x, d)_0 },
+Err: { odhady | μ((odhady - stred(os))^2, -1) + šum^2 }, ; odhady na osi: [.., 100]
+hĺbka: $2,
+d: clamp(round(hĺbka), 0, D),
+Grid(2)(
+  Text("hĺbka"), Scrubber(hĺbka),
+  Text("trénovacia chyba"), μ((môj(x, d) - y)^2),
+  Text("chyba vo svete"), Err(môj(os, d)),
+  Text("šum²: chyba stredu sveta"), šum^2,
+),
+
+; **Modrá** je strom tej hĺbky, **biela** stred sveta.
+hrany: flat(unsqueeze(os, 1) + [-0.0045, 0.0045]), ; začiatok a koniec každého zo sto dielikov osi
+schody: { v | flat(stack((v, v), 1)) }, ; každá hodnota dvakrát: na začiatku a na konci dielika
+canvas(480, 300) . figure((
+  mark(line, ink, 1.5, os, stred(os)),
+  mark(line, blue, 2, hrany, schody(môj(os, d))),
+  mark(dots, ink, 6, x, y),
+), plochy, ceny),
+
+; Chyby podľa hĺbky, pre túto trénovaciu množinu:
+hĺbky: 0 ... D,
+Grid(7)(
+  Text("hĺbka"), unstack(hĺbky),
+  Text("trénovacia"), unstack(round(stack(unstack(hĺbky) ' { d | μ((môj(x, d) - y)^2) }) * 1000) ÷ 1000),
+  Text("vo svete"), unstack(round(stack(unstack(hĺbky) ' { d | Err(môj(os, d)) }) * 1000) ÷ 1000),
+),
+
+; Trénovacia chyba s každou úrovňou klesá: strom hĺbky 5 má takmer pre každý byt vlastný schod. Vo svete je najlepší strom hĺbky 2 alebo 3. Hlbšie stromy sú horšie, lebo ich schody kopírujú šum.
+
+; ## Výchylka a rozptyl
+; Slovo rozptyl má tento týždeň dve úlohy. Doteraz to bol rozptyl cien v liste. Teraz to bude rozptyl z 3.1: ako veľmi sa naučená hypotéza mení s trénovacou množinou. Tam sa chyba pri jednej ploche rozložila na tri časti: rozptyl odhadov okolo ich priemeru, štvorec výchylky toho priemeru od stredu sveta, a šum².
+
+; Stromy zvolenej hĺbky naučené z ôsmich rôznych trénovacích množín, **modré**. **Žltá** je priemer stromov z 200 množín, **biela** stred sveta.
+sady: vzorka([200, n]),
+stromy: ${ $pestuj(sady_0, sady_1) },
+odhady: { d | odhad(stromy, os, d) }, ; [200, 100]
+canvas(480, 300) . figure((
+  mark(line, blue * 0.6, 1, hrany, schody(odhady(d)_0)),
+  mark(line, blue * 0.6, 1, hrany, schody(odhady(d)_1)),
+  mark(line, blue * 0.6, 1, hrany, schody(odhady(d)_2)),
+  mark(line, blue * 0.6, 1, hrany, schody(odhady(d)_3)),
+  mark(line, blue * 0.6, 1, hrany, schody(odhady(d)_4)),
+  mark(line, blue * 0.6, 1, hrany, schody(odhady(d)_5)),
+  mark(line, blue * 0.6, 1, hrany, schody(odhady(d)_6)),
+  mark(line, blue * 0.6, 1, hrany, schody(odhady(d)_7)),
+  mark(line, ink, 1.5, os, stred(os)),
+  mark(line, yellow, 2, os, μ(odhady(d), 0)),
+), plochy, ceny),
+
+; Tri časti očakávanej testovacej chyby pre každú hĺbku, spriemerované cez plochy:
+rozklad: ${ $transpose(stack(unstack(hĺbky) ' { d |
+  o: odhady(d),
+  priemerný: μ(o, 0),
+  stack((μ((priemerný - stred(os))^2), μ((o - priemerný)^2), šum^2, μ(Err(o))))
+})) }, ; [4, 6]
+Grid(7)(
+  Text("hĺbka"), unstack(hĺbky),
+  Text("výchylka²"), unstack(round(rozklad_0 * 1000) ÷ 1000),
+  Text("rozptyl"), unstack(round(rozklad_1 * 1000) ÷ 1000),
+  Text("šum²"), unstack(round(rozklad_2 * 1000) ÷ 1000),
+  Text("OTeCh"), unstack(round(rozklad_3 * 1000) ÷ 1000),
+),
+
+; Výchylka so schodmi rýchlo mizne: od hĺbky 2 je takmer nulová, priemer stromov sedí na strede sveta. Rozptyl je najmenší pri hĺbke 0, lebo priemerná cena sa s dátami mení málo. Pri jedinom teste vyskočí: poloha prahu závisí od dát a s prahom sa posúva celý schod. Ďalšie schody ho najprv zmenšia a od hĺbky 3 zase rastie, lebo krátke schody kopírujú šum svojich pár bytov. Súčet má dno pri hĺbke 3.
+;
+; Hlboký strom je teda hypotéza s malou výchylkou a veľkým rozptylom. Žltá krivka na obrázku naznačuje, čo s tým: priemer veľa stromov je lepší než hociktorý z nich. Lenže trénovaciu množinu máme jednu, nie dvesto. Ako z jednej vyrobiť veľa, ukáže 7.5.
+;
+; Ďalej: [7.5 Bagging](?example=ml-7-5) · [obsah](?example=ml)

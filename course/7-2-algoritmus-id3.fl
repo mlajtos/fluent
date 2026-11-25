@@ -1,0 +1,148 @@
+; # 7.2 Algoritmus ID3 – strom rastie od koreňa, po jednom teste
+
+; Najradšej by sme mali najmenší strom, ktorý trénovacie dáta zaradí bez chyby. Nájsť ho je NP-ťažké, preto sa strom pestuje pažravo (poznámky, časť 2.2):
+;
+; 1. V koreni je celá trénovacia množina.
+; 2. Nájde sa najlepší test: atribút s najväčším informačným ziskom (7.1).
+; 3. Test rozdelí množinu na časti a pre každú vznikne nový vrchol.
+; 4. V každom novom vrchole sa to isté zopakuje s jeho časťou.
+; 5. Vrchol, ktorého množina je čistá, sa ďalej nedelí: je to list a odpovedá triedou svojich príkladov.
+;
+; Pažravo znamená, že každý vrchol si vyberie test najlepší pre seba a nepozerá, aký strom z toho nakoniec bude.
+
+; ## Strom ako hodnota
+; Päť ľudí z 7.1: o každom vieme, či dokončil vysokú školu a či má auto, a jeho triedu, A alebo B. Strom zapíšeme takto: list je číslo triedy, 0 je A a 1 je B. Vnútorný vrchol je dvojica: číslo atribútu, ktorý testuje, a jeho podstromy, jeden pre každú hodnotu atribútu. Atribút 0 je vysoká škola, atribút 1 auto; hodnota 0 je nie, 1 áno.
+
+; Strom napísaný rukou, s vysokou školou v koreni. Sivé slovo nad vrcholom je hodnota, s ktorou sa doň príde; žlté sú listy. Všetkých päť ľudí zaradí správne.
+nieÁno: ("nie", "áno"),
+rozlož: { strom, mená, odX, poX, y, rodič, vetva | ; riadky (test, list, vetva, miesto, miesto rodiča), koreň prvý
+  tu: [odX + poX ÷ 2, y],
+  cond(
+    guard(isTensor(strom), { (("", mená_2_strom, vetva, tu, rodič),) }),
+    {
+      a: strom_0,
+      šírka: poX - odX ÷ (#strom_1),
+      deti: strom_1 ' { dieťa, v | rozlož(dieťa, mená, v*šírka + odX, v + 1 * šírka + odX, y + 80, tu, mená_1_a_v) },
+      ListConcat(((StringConcat(mená_0_a, "?"), "", vetva, tu, rodič),), ListConcat(deti))
+    }
+  )
+},
+nakresli: { strom, mená | ; mená: (atribúty, hodnoty každého atribútu, triedy)
+  riadky: rozlož(strom, mená, 0, 480, 24, [240, -14], ""), ; koreň rodiča nemá: jeho čiara ostane nad obrázkom
+  miesta: stack(riadky ' { r | r_3 }),
+  rodičia: stack(riadky ' { r | r_4 }),
+  nápis: { k, farba, vyššie |
+    texty: riadky ' { r | r_k },
+    paint(letters(texty, miesta - stack(texty ' { t | [StringLength(t) * 3.6, vyššie] }), 12), solid(farba))
+  },
+  canvas(480, 210)
+    . draw(segments(rodičia + [0, 12], miesta - [0, 26]), faint, 1)
+    . nápis(2, faint, 22)
+    . nápis(0, ink, 7)
+    . nápis(1, yellow, 7)
+},
+ľudské: (("dokončil VŠ", "má auto"), (nieÁno, nieÁno), ("A", "B")),
+rukou: (0, (0, (1, (1, 0)))),
+nakresli(rukou, ľudské),
+
+; ## Algoritmus
+; ID3 dostane tabuľku po stĺpcoch a triedy. Množinu S vo vrchole si pamätá ako čísla riadkov. Atribút, ktorý cestou z koreňa už použil, znova neskúša. List odpovedá najčastejšou triedou v S; do vetvy, do ktorej nepríde žiadny príklad, dá list s najčastejšou triedou rodiča.
+
+; Strom, ktorý ID3 vypestuje z piatich ľudí, ako hodnota a nakreslený. Je to strom z obrázka 3 v poznámkach.
+H: { počty |
+  p: počty ÷ (Σ(počty, -1, 1) ⌈ 1),
+  -Σ(p * log2(p + (p = 0)), -1)
+},
+vetvy: { atribút, trieda | transpose(oneHot(atribút, 3)) matmul oneHot(trieda, 2) }, ; [vetva, trieda]: počty
+zisk: { T | H(Σ(T, 0)) - Σ(Σ(T, 1) ÷ (Σ(T) ⌈ 1) * H(T)) },
+nauč: { stĺpce, trieda, hĺbka |
+  m: #stĺpce,
+  hodnôt: max(stĺpce, 1) + 1,
+  ID3: { S, voľné, inak, d | ; S: riadky vo vrchole, voľné: 1 pri atribútoch, ktoré sa ešte dajú použiť
+    triedy: Σ(oneHot(trieda_S, 2), 0),
+    zisky: stack(unstack(0 ..< m) ' { k | zisk(vetvy(stĺpce_k_S, trieda_S)) }),
+    a: argmax(zisky * voľné - (1 - voľné)),
+    cond(
+      guard((#S) = 0, { inak }),
+      guard(min(triedy) = 0 ∨ (max(voľné) = 0) ∨ (d = 0), { argmax(triedy) }),
+      { (a, unstack(0 ..< hodnôt_a) ' { v | ID3(mask(S, stĺpce_a_S = v), voľné * (0 ..< m ≠ a), argmax(triedy), d - 1) }) }
+    )
+  },
+  ID3(0 ..< (#trieda), fill([m], 1), 0, hĺbka)
+},
+x: [[0, 0], [1, 1], [0, 1], [1, 0], [1, 1]], ; riadok: [dokončil VŠ, má auto]
+y: [0, 0, 0, 1, 0],
+ľudia: nauč(transpose(x), y, 9),
+Grid(1)(Text(String(ľudia)), nakresli(ľudia, ľudské)),
+
+; Poznámky ten istý výpočet prechádzajú po krokoch. V koreni sú štyria A a jeden B a vyhrá auto: jeho zisk je 0.32, zisk vysokej školy 0.17 (7.1). Vetva áno je čistá, traja A, takže je z nej list. Vo vetve nie ostali ľudia 1 a 4, po jednom z každej triedy, a jediný voľný atribút, vysoká škola, ich rozdelí na dve čisté časti. Strom napísaný rukou je rovnako veľký a rovnako presný; ID3 sa k nemu nedostane, lebo v koreni rozhodol zisk.
+
+; ## Tenis
+; Štrnásť dní z 7.1 so štyrmi atribútmi. V koreni vyhrá počasie, to už vieme.
+
+; Strom, ktorý z nich ID3 vypestuje: obrázok 1 v poznámkach.
+dni: [ ; riadok: [počasie, teplota, vlhkosť, vietor]
+  [0, 0, 0, 0], [0, 0, 0, 1], [1, 0, 0, 0], [2, 1, 0, 0], [2, 2, 1, 0], [2, 2, 1, 1], [1, 2, 1, 1],
+  [0, 1, 0, 0], [0, 2, 1, 0], [2, 1, 1, 0], [0, 1, 1, 1], [1, 1, 0, 1], [1, 0, 1, 0], [2, 1, 0, 1],
+],
+hrať: [0, 0, 1, 1, 1, 0, 1, 0, 1, 1, 1, 1, 1, 0],
+stĺpce: transpose(dni),
+počasia: ("slnečno", "zamračené", "dážď"),
+tenisové: (("počasie", "teplota", "vlhkosť", "vietor"), (počasia, ("horúco", "mierne", "chladno"), ("vysoká", "normálna"), nieÁno), nieÁno),
+tenis: nauč(stĺpce, hrať, 9),
+nakresli(tenis, tenisové),
+
+; ## Druhá úroveň
+; Tri vetvy počasia sú tri menšie úlohy toho istého druhu. Každá má vlastnú množinu dní a v každej sa zisk ráta odznova.
+
+; Dni v každej vetve počasia: koľkokrát sa nehralo a hralo, entropia, a zisk troch zvyšných atribútov.
+naTri: { v | round(v * 1000) ÷ 1000 },
+vetva: { v |
+  S: mask(0 ..< 14, stĺpce_0 = v),
+  zisky: stack(unstack(1 ... 3) ' { k | zisk(vetvy(stĺpce_k_S, hrať_S)) }),
+  (Text(počasia_v), Σ(1 - hrať_S), Σ(hrať_S), naTri(H([Σ(1 - hrať_S), Σ(hrať_S)])), unstack(naTri(zisky)))
+},
+Grid(7)(
+  Text("počasie"), Text("nie"), Text("áno"), Text("H(S)"), Text("zisk: teplota"), Text("vlhkosť"), Text("vietor"),
+  vetva(0), vetva(1), vetva(2),
+),
+
+; Keď je zamračené, hralo sa vždy: množina je čistá a vetva končí listom. Slnečné dni úplne rozdelí vlhkosť, daždivé vietor: ich zisk sa rovná celej entropii vetvy, takže po teste žiadna neistota neostane. Teplota sa do stromu nedostala vôbec.
+
+; ## Zastaviť skôr
+; Strom, ktorý rastie až po čisté listy, zaradí bez chyby každú trénovaciu množinu, v ktorej si dva rovnaké príklady neodporujú. Rast sa dá zastaviť skôr, napríklad najväčšou dovolenou hĺbkou (poznámky, časť 4). Vrchol na tej hĺbke je list, aj keď čistý nie je.
+
+; Najväčšia hĺbka stromu, od 0 po 2. Ťahaj ju.
+hĺbka: $2,
+nízky: nauč(stĺpce, hrať, clamp(round(hĺbka), 0, 2)),
+odhad: { strom, deň | cond(guard(isTensor(strom), { strom }), { odhad(strom_1_(deň_(strom_0)), deň) }) },
+Grid(2)(
+  Text("najväčšia hĺbka"), Scrubber(hĺbka),
+  Text("zle zaradených dní zo 14"), Σ(stack(unstack(dni) ' { deň | odhad(nízky, deň) }) ≠ hrať),
+),
+
+; Strom tej hĺbky:
+nakresli(nízky, tenisové),
+
+; Strom hĺbky 0 je jediný list: hralo sa v 9 dňoch zo 14, tak odpovie vždy áno a v piatich dňoch sa mýli. S hĺbkou 1 testuje len počasie a mýli sa v štyroch. Až hĺbka 2 zaradí všetky dni správne. Na trénovacích dátach je hlbší strom vždy aspoň taký dobrý ako plytší; či to platí aj na nových, ukáže 7.3.
+
+; ## Nový deň
+; Tabuľka má 14 riadkov, no možných dní je 3 · 3 · 2 · 2, teda 36. Strom odpovie o každom: deň sa pustí z koreňa a ide po vetvách až do listu.
+
+; Deň, ktorý si poskladáš: ťahaj čísla hodnôt.
+p: $0,
+t: $2,
+v: $0,
+f: $1,
+deň: [clamp(round(p), 0, 2), clamp(round(t), 0, 2), clamp(round(v), 0, 1), clamp(round(f), 0, 1)],
+Grid(3)(
+  Text("počasie"), Scrubber(p), Text(tenisové_1_0_(deň_0)),
+  Text("teplota"), Scrubber(t), Text(tenisové_1_1_(deň_1)),
+  Text("vlhkosť"), Scrubber(v), Text(tenisové_1_2_(deň_2)),
+  Text("vietor"), Scrubber(f), Text(nieÁno_(deň_3)),
+  Text("hrať?"), Text(""), Text(nieÁno_(odhad(tenis, deň))),
+),
+
+; Slnečný, chladný a veterný deň s vysokou vlhkosťou v tabuľke nie je. Strom o ňom povie nie, a teplota ani vietor na tom nič nezmenia: po slnečnej vetve sa strom pýta už len na vlhkosť.
+;
+; Ďalej: [7.3 Číselné atribúty](?example=ml-7-3) · [obsah](?example=ml)

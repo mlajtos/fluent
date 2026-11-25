@@ -38,6 +38,12 @@ import ml63 from "./6-3-dualna-uloha-svm.fl" with { type: "text" }
 import ml64 from "./6-4-kernelovy-trik.fl" with { type: "text" }
 import ml65 from "./6-5-jadra.fl" with { type: "text" }
 import ml66 from "./6-6-makky-odstup.fl" with { type: "text" }
+import ml71 from "./7-1-entropia-a-informacny-zisk.fl" with { type: "text" }
+import ml72 from "./7-2-algoritmus-id3.fl" with { type: "text" }
+import ml73 from "./7-3-ciselne-atributy.fl" with { type: "text" }
+import ml74 from "./7-4-regresny-strom.fl" with { type: "text" }
+import ml75 from "./7-5-bagging.fl" with { type: "text" }
+import ml76 from "./7-6-nahodny-les.fl" with { type: "text" }
 import kreslenie from "./x-kreslenie.fl" with { type: "text" }
 
 // a gallery example opens with a line break, as a template literal does
@@ -80,5 +86,11 @@ export const COURSE = {
   "ml-6-4": example(ml64),
   "ml-6-5": example(ml65),
   "ml-6-6": example(ml66),
+  "ml-7-1": example(ml71),
+  "ml-7-2": example(ml72),
+  "ml-7-3": example(ml73),
+  "ml-7-4": example(ml74),
+  "ml-7-5": example(ml75),
+  "ml-7-6": example(ml76),
   "ml-kreslenie": example(kreslenie),
 }

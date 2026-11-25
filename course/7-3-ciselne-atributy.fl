@@ -1,0 +1,188 @@
+; # 7.3 Číselné atribúty – test je prah a strom krája rovinu na obdĺžniky
+
+; V 7.1 a 7.2 mal atribút niekoľko hodnôt a test mal vetvu pre každú. Číslo má hodnôt priveľa. Test číselného atribútu ho preto porovná s prahom a má dve vetvy: príprava najviac 10 hodín, alebo viac (poznámky, časť 1.1; tak delí aj algoritmus CART). Ostáva vybrať prah. Skúsia sa všetky a vyhrá ten s najväčším informačným ziskom.
+
+; ## Jeden atribút
+; Dvanásť študentov: koľko hodín sa pripravovali a či urobili skúšku, ako v 4.1. Dvaja tu dopadli inak než ich susedia.
+
+; Prah, od 0 po 20 hodín. Ťahaj ho. Pod ním: koľko študentov je na ktorej strane prahu, koľkí z nich skúšku urobili, a zisk testu.
+hodiny: [3, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 17],
+skúška: [0, 0, 0, 1, 0, 0, 1, 1, 0, 1, 1, 1],
+H2: { jednotky, všetky | ; entropia množiny, v ktorej je zo všetkých toľko jednotiek
+  p: jednotky ÷ (všetky ⌈ 1),
+  q: 1 - p,
+  -(p * log2(p + (p = 0)) + (q * log2(q + (q = 0))))
+},
+zisk: { v, trieda, t | ; zisk testu v ≤ t, pre každý prah v t
+  vľavo: v ≤ unsqueeze(t, -1),
+  vš: Σ(vľavo, -1),
+  je: Σ(vľavo * trieda, -1),
+  počet: #v,
+  H2(Σ(trieda), počet) - (vš * H2(je, vš) + (počet - vš * H2(Σ(trieda) - je, počet - vš)) ÷ počet)
+},
+prah: $10,
+t: clamp(prah, 0, 20),
+Grid(3)(
+  Text("prah, h"), Scrubber(prah, 0.1), Text(""),
+  Text(""), Text("príprava ≤ prah"), Text("príprava > prah"),
+  Text("študentov"), Σ(hodiny ≤ t), Σ(hodiny > t),
+  Text("z nich urobili"), Σ(hodiny ≤ t * skúška), Σ(hodiny > t * skúška),
+  Text("zisk IG"), zisk(hodiny, skúška, t), Text(""),
+),
+
+; Študenti na osi, **oranžoví** skúšku urobili. **Modrá** krivka je zisk každého prahu, žltý bod prah zvolený vyššie.
+paleta: stack((blue, orange)),
+hustá: linspace([0, 20], 401),
+canvas(480, 240) . figure((
+  mark(segments, faint, 1, [t], [-0.08], [t], [0.5]),
+  mark(line, blue, 2, hustá, zisk(hodiny, skúška, hustá)),
+  mark(dots, paleta_skúška, 8, hodiny, hodiny * 0 - 0.04),
+  mark(dots, yellow, 9, [t], [zisk(hodiny, skúška, t)]),
+), ("príprava, h", [0, 20]), ("zisk IG", [-0.08, 0.5])),
+
+; Zisk sa mení len tam, kde prah prejde cez niektorého študenta. Stačí preto skúsiť jeden prah medzi každými dvoma susedmi; berie sa stred.
+
+; Všetky prahy, ktoré sa oplatí skúsiť, a ich zisk:
+stredy: { v | s: sort(v), slice(s, [0], [(#v) - 1]) + slice(s, [1]) ÷ 2 },
+Grid(12)(
+  Text("prah"), unstack(stredy(hodiny)),
+  Text("zisk"), unstack(round(zisk(hodiny, skúška, stredy(hodiny)) * 100) ÷ 100),
+),
+
+; Vyhrá prah 10 hodín. Čisté časti nevyrobí žiadny prah: na každej strane ostane jeden študent, ktorý dopadol inak.
+
+; ## Dva atribúty
+; O každom študentovi teraz vieme aj body z cvičení; oboje je v desiatkach, ako v 4.1. Svet má pravidlo: skúšku urobí, kto sa pripravoval viac než 20 hodín a z cvičení má viac než 15 bodov. A má náhodu: každý študent s pravdepodobnosťou 0.15 dopadne naopak. V skutočnosti pravidlo nepoznáme; strom ho má nájsť z príkladov.
+
+; Trénovacia množina: 100 študentov, **oranžoví** skúšku urobili. Sivé čiary sú pravidlo sveta.
+n: 100,
+svet: { počet |
+  body: rand([počet, 2]) * 5,
+  pravidlo: (transpose(body)_0 > 2) * (transpose(body)_1 > 1.5),
+  naopak: rand([počet]) < 0.15,
+  (body, abs(pravidlo - naopak))
+},
+T: svet(n),
+x: T_0,
+y: T_1,
+x1: transpose(x)_0,
+x2: transpose(x)_1,
+príprava: ("príprava, 10 h", [0, 5]),
+cvičenia: ("cvičenia, 10 bodov", [0, 5]),
+canvas(480, 340) . figure((
+  mark(segments, faint, 1, [2, 2], [1.5, 1.5], [2, 5], [5, 1.5]),
+  mark(dots, paleta_y, 6, x1, x2),
+), príprava, cvičenia),
+
+; Každý seed je iných 100 študentov z toho istého sveta. Ťahaj ho; všetko nižšie sa prepočíta.
+Grid(2)(Text("iná vzorka dát: seed"), Scrubber(seed, 1)),
+
+; Test v koreni si vyberá z dvoch atribútov a z 99 prahov na každom.
+
+; Zisk každého prahu: **modrá** krivka pre prípravu, **zelená** pre cvičenia. Žltý bod je najväčší zisk zo všetkých.
+os: linspace([0, 5], 251),
+obe: stack((x1, x2)),
+kandidáti: (stredy ⍤ 1)(obe), ; [2, 99]
+ziskyKoreňa: stack((zisk(x1, y, kandidáti_0), zisk(x2, y, kandidáti_1))),
+víťaz: argmax(max(ziskyKoreňa, 1)), ; atribút s najväčším ziskom
+ktorýPrah: argmax(ziskyKoreňa_víťaz),
+canvas(480, 240) . figure((
+  mark(line, blue, 2, os, zisk(x1, y, os)),
+  mark(line, green, 2, os, zisk(x2, y, os)),
+  mark(dots, yellow, 9, [kandidáti_víťaz_ktorýPrah], [ziskyKoreňa_víťaz_ktorýPrah]),
+), ("prah, v desiatkach", [0, 5]), ("zisk IG", [0, 0.5])),
+
+; ## Strom
+; Ďalej to ide ako v ID3: každá z dvoch častí si rovnako nájde svoj najlepší test. Jeden rozdiel tu je. Číselný atribút sa dá testovať znova, s iným prahom, takže strom môže rásť, kým nie sú všetky listy čisté. Tu rastie po úrovniach: všetky vrcholy jednej hĺbky si nájdu test naraz. List odpovedá podielom triedy 1 medzi svojimi príkladmi; odhad triedy je 1, keď je podiel nad polovicou.
+
+; Strom vypestovaný do hĺbky 8. Jeho koreň a dve deti koreňa:
+D: 8,
+pestuj: { x, y | ; úrovne stromu: [úroveň, (atribút, prah, podiel triedy 1), vrchol]
+  po: transpose(x), ; [2, n]
+  prahy: (stredy ⍤ 1)(po), ; [2, n-1]
+  vľavo: unsqueeze(po, -1) ≤ unsqueeze(prahy, -2), ; [2, n, n-1]: či príklad splní test s prahom
+  rozdeľ: { stav, l | ; z miest príkladov na jednej úrovni jej testy a miesta na ďalšej
+    kde: stav_3, ; [n]: v ktorom vrchole úrovne príklad je
+    M: 0 ..< 2^D (⊗ =) kde, ; [vrchol, príklad]
+    všetky: Σ(M, 1, 1),
+    jednotky: Σ(M * y, 1, 1),
+    vš: M matmul vľavo, ; [2, vrchol, prah]: koľko príkladov vrcholu by šlo vľavo
+    je: M * y matmul vľavo,
+    potom: vš * H2(je, vš) + (všetky - vš * H2(jednotky - je, všetky - vš)) ÷ (všetky ⌈ 1),
+    zisky: H2(jednotky, všetky) - potom,
+    naj: max(zisky, -1), ; [2, vrchol]
+    tu: (gather ⍤ 1)(prahy, argmax(zisky, -1)),
+    a: naj_1 > naj_0,
+    t: where(naj_0 ⌈ naj_1 > 1e-6, where(a, tu_1, tu_0), 1÷0), ; vrchol bez zisku sa nedelí: všetko ide vľavo
+    ($a, $t, $flat(jednotky ÷ (všetky ⌈ 1)), $(2*kde + (where(a_kde, po_1, po_0) > t_kde))) ; $ drží úroveň spočítanú, ďalšia ju nepočíta znova
+  },
+  stack(drop(ListScan(unstack(0 ... D), rozdeľ, (0, 0, 0, y * 0)), 1) ' { u | stack((u_0, u_1, u_2)) })
+},
+strom: ${ $pestuj(x, y) }, ; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne seed
+atribúty: ("príprava", "cvičenia"),
+vrchol: { l, j |
+  jehoPrah: strom_l_1_j,
+  cond(
+    guard(jehoPrah < 1e9, { (Text(atribúty_(strom_l_0_j)), jehoPrah, strom_l_2_j) }),
+    { (Text("nič: je čistý"), Text(""), strom_l_2_j) }
+  )
+},
+Grid(4)(
+  Text("vrchol"), Text("testuje"), Text("prah"), Text("podiel triedy 1"),
+  Text("koreň"), vrchol(0, 0),
+  Text("ľavé dieťa: najviac prah"), vrchol(1, 0),
+  Text("pravé dieťa: nad prahom"), vrchol(1, 1),
+),
+
+; ## Hĺbka
+; Strom hĺbky d je začiatok hlbšieho stromu: stačí pri odhade zastať po d testoch a odpovedať podielom vo vrchole, kam sme došli. Chybu meriame dvakrát: na 100 trénovacích študentoch a na 4000 nových z toho istého sveta, ktorých učenie nevidelo.
+
+; Hĺbka stromu, od 0 po 8. Ťahaj ju.
+hĺbka: $2,
+d: clamp(round(hĺbka), 0, D),
+list: { body, d | ; do ktorého vrcholu úrovne d bod príde
+  po: moveaxis(body, -1, 0),
+  fold(0 ..< d, { j, l | u: strom_l, 2*j + (where(u_0_j, po_1, po_0) > u_1_j) }, po_0 * 0)
+},
+odhad: { body, d | strom_d_2_(list(body, d)) > 0.5 },
+nové: svet(4000),
+chyba: { S, d | μ(odhad(S_0, d) ≠ S_1) },
+Grid(2)(
+  Text("hĺbka"), Scrubber(hĺbka),
+  Text("listov, do ktorých príde aspoň jeden trénovací príklad"), Σ(scatterAdd(list(x, d), y * 0 + 1, 2^D) > 0),
+  Text("trénovacia chyba"), chyba(T, d),
+  Text("chyba na nových príkladoch"), chyba(nové, d),
+),
+
+; Rovina rozkrájaná stromom tej hĺbky: v **oranžových** obdĺžnikoch odhaduje triedu 1, v **modrých** triedu 0.
+oblasti: { f | ([], [], { obrázok, miesto, späť, medzi | ; značka pre figure: pixel medzi osami má farbu triedy, ktorú mu dá f
+  q: pixels(obrázok),
+  where(unsqueeze(medzi(q), -1), light(paleta_(f(späť(q)))) * 0.25, obrázok)
+}) },
+canvas(480, 340) . figure((
+  oblasti({ b | odhad(b, d) }),
+  mark(segments, faint, 1, [2, 2], [1.5, 1.5], [2, 5], [5, 1.5]),
+  mark(dots, paleta_y, 6, x1, x2),
+), príprava, cvičenia),
+
+; Hĺbka 2 stačí na to, aby strom našiel pravidlo sveta, približne. Každý ďalší test už oddeľuje len študentov, ktorí dopadli naopak: okolo každého vznikne malý obdĺžnik s jeho farbou. Trénovacia chyba tým klesá, no na nových študentoch také obdĺžniky škodia, lebo náhoda sa na tom istom mieste nezopakuje.
+
+; ## Preučenie
+; To isté pre každú hĺbku naraz.
+
+; Chyby podľa hĺbky: **modrá** trénovacia, **červená** na nových príkladoch. Žltý bod je hĺbka zvolená vyššie.
+hĺbky: 0 ... D,
+chyby: ${ $transpose(stack(unstack(hĺbky) ' { d | stack((chyba(T, d), chyba(nové, d))) })) }, ; [2, 9]
+canvas(480, 240) . figure((
+  mark(line, blue, 2, hĺbky, chyby_0),
+  mark(line, red, 2, hĺbky, chyby_1),
+  mark(dots, blue, 5, hĺbky, chyby_0),
+  mark(dots, red, 5, hĺbky, chyby_1),
+  mark(dots, yellow, 9, [d], [chyby_1_d]),
+), ("hĺbka", [0, D]), ("chyba", [0, 0.6])),
+
+; Je to obrázok z 3.2 s hĺbkou namiesto stupňa polynómu. Trénovacia chyba s hĺbkou len klesá. Chyba na nových príkladoch klesá po hĺbku 2 a potom zväčša rastie: plytký strom je podučený, hlboký preučený. Pod 15 % sa vo svete nedostane žiadna hypotéza: toľko robí náhoda.
+;
+; Poznámky (časť 4) volajú obmedzovanie stromu regularizácia alebo orezávanie. Rast sa dá zastaviť vopred: najväčšou hĺbkou, ako tu, najmenším počtom príkladov, ktoré vrchol musí mať, aby sa smel deliť, alebo najmenším počtom príkladov v liste. Alebo sa strom nechá dorásť a slabé vetvy sa odrežú potom. Koľko orezať, sa na trénovacej chybe vidieť nedá; rozhodne validačná množina, ako v 3.5.
+;
+; Ďalej: [7.4 Regresný strom](?example=ml-7-4) · [obsah](?example=ml)

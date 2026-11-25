@@ -103,4 +103,4 @@ canvas(480, 240) . figure((
 ;
 ; Mäkký odstup a jadro sa dajú spojiť: v duálnej úlohe sa xᵢ·xⱼ nahradí číslom K(xᵢ, xⱼ) a strop C ostane. V tejto podobe, s jadrom a s cenou C, sa SVM používajú v praxi.
 ;
-; Koniec. [Obsah](?example=ml)
+; Ďalej: [7.1 Entropia a informačný zisk](?example=ml-7-1) · [obsah](?example=ml)

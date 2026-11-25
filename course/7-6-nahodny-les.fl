@@ -1,0 +1,128 @@
+; # 7.6 Náhodný les – stromy hlasujú, a čím menej sa na seba podobajú, tým lepšie
+
+; Bagging zo 7.5 funguje aj pri klasifikácii. Stromy sa nepriemerujú, ale hlasujú: každý povie svoju triedu a vyhrá tá, za ktorú je väčšina. Náhodný les k tomu pridá jednu vec, aby sa stromy od seba líšili viac než len vzorkou, z ktorej vyrástli.
+
+; ## Svet
+; Študenti zo 7.3: skúšku urobí, kto sa pripravoval viac než 20 hodín a z cvičení má viac než 15 bodov, a každý študent s pravdepodobnosťou 0.15 dopadne naopak.
+
+; Trénovacia množina, 100 študentov. **Oranžoví** skúšku urobili; sivé čiary sú pravidlo sveta.
+n: 100,
+svet: { počet |
+  body: rand([počet, 2]) * 5,
+  pravidlo: (transpose(body)_0 > 2) * (transpose(body)_1 > 1.5),
+  naopak: rand([počet]) < 0.15,
+  (body, abs(pravidlo - naopak))
+},
+T: svet(n),
+x: T_0,
+y: T_1,
+paleta: stack((blue, orange)),
+príprava: ("príprava, 10 h", [0, 5]),
+cvičenia: ("cvičenia, 10 bodov", [0, 5]),
+študenti: (
+  mark(segments, faint, 1, [2, 2], [1.5, 1.5], [2, 5], [5, 1.5]),
+  mark(dots, paleta_y, 6, transpose(x)_0, transpose(x)_1),
+),
+canvas(480, 340) . figure(študenti, príprava, cvičenia),
+
+; ## Jeden hlboký strom
+; Strom rastie ako v 7.3, po úrovniach a podľa informačného zisku, tu do hĺbky 6. Novinky sú dve: rastie viac stromov naraz, a každý príklad má v každom strome váhu, ako v 7.5.
+
+; Rovina rozkrájaná jedným stromom, ktorý videl každého študenta raz:
+H2: { jednotky, všetky | ; entropia množiny, v ktorej je zo všetkých toľko jednotiek
+  p: jednotky ÷ (všetky ⌈ 1),
+  q: 1 - p,
+  -(p * log2(p + (p = 0)) + (q * log2(q + (q = 0))))
+},
+stredy: { v | s: sort(v), slice(s, [0], [(#v) - 1]) + slice(s, [1]) ÷ 2 },
+vyber: { A, i | flat(A)_(unsqueeze(0 ..< (#A), -1) * shape(A)_1 + i) }, ; A: [strom, vrchol], i: [strom, m]: z každého riadku A jeho i
+D: 6,
+pestuj: { w, náhodne | ; váhy w: [strom, n]; úrovne lesa: (atribút, prah, podiel triedy 1), každé [strom, vrchol]
+  po: transpose(x), ; [2, n]
+  prahy: (stredy ⍤ 1)(po), ; [2, n-1]
+  vľavo: unsqueeze(unsqueeze(po, -1) ≤ unsqueeze(prahy, -2), 1), ; [2, 1, n, n-1]: či príklad splní test s prahom
+  rozdeľ: { stav, l |
+    kde: stav_3, ; [strom, n]: v ktorom vrchole úrovne príklad je
+    M: (unsqueeze(kde, -2) = unsqueeze(0 ..< 2^l, -1)) * unsqueeze(w, -2), ; [strom, vrchol, príklad]: váha príkladu vo vrchole
+    všetky: Σ(M, -1, 1),
+    jednotky: Σ(M * y, -1, 1),
+    vš: M matmul vľavo, ; [2, strom, vrchol, prah]
+    je: M * y matmul vľavo,
+    potom: vš * H2(je, vš) + (všetky - vš * H2(jednotky - je, všetky - vš)) ÷ (všetky ⌈ 1),
+    zisky: $(H2(jednotky, všetky) - potom), ; $ drží hodnotu spočítanú, ďalšie riadky ju nepočítajú znova
+    naj: max(zisky, -1), ; [2, strom, vrchol]
+    kandidát: argmax(zisky, -1),
+    a: where(náhodne, rand([#w, 2^l]) < 0.5, naj_1 > naj_0), ; atribút vrcholu: vylosovaný, alebo ten s väčším ziskom
+    t: where(where(a, naj_1, naj_0) > 1e-6, where(a, prahy_1_(kandidát_1), prahy_0_(kandidát_0)), 1e9), ; bez zisku sa vrchol nedelí
+    ($a, $t, $Σ(jednotky ÷ (všetky ⌈ 1), -1), $(2*kde + (where(vyber(a, kde), po_1, po_0) > vyber(t, kde))))
+  },
+  drop(ListScan(unstack(0 ... D), rozdeľ, (0, 0, 0, w * 0)), 1)
+},
+hlasy: { les, body, d | ; body: [m, 2]; trieda, ktorú bodu dá každý strom orezaný na hĺbku d: [strom, m]
+  po: transpose(body),
+  j: fold(0 ..< d, { j, l | u: les_l, 2*j + (where(vyber(u_0, j), po_1, po_0) > vyber(u_1, j)) }, po_0 + Σ(les_0_0, -1, 1) * 0),
+  vyber(les_d_2, j) > 0.5
+},
+sám: ${ $pestuj(fill([1, n], 1), 0) }, ; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne seed
+G: 64,
+stredBunky: (0 ..< G) + 0.5 * 5 ÷ G,
+mriežka: stack((flat(fill([G, G], 1) * stredBunky), flat(fill([G, G], 1) * unsqueeze(stredBunky, 1))), 1), ; [G·G, 2]: stredy štvorčekov roviny
+oblasti: { podiel | ([], [], { obrázok, miesto, späť, medzi | ; značka pre figure: štvorček má farbu podľa podielu hlasov za triedu 1
+  q: pixels(obrázok),
+  bunka: clamp(floor(späť(q) ÷ 5 * G), 0, G - 1),
+  p: unsqueeze(podiel_(Σ(bunka * [1, G], -1)), -1),
+  where(unsqueeze(medzi(q), -1), light(blue) * (1 - p) + (light(orange) * p) * 0.3, obrázok)
+}) },
+obrázok: { podiel | canvas(480, 340) . figure(ListConcat((oblasti(podiel),), študenti), príprava, cvičenia) },
+obrázok(hlasy(sám, mriežka, D)_0),
+
+; Strom našiel pravidlo sveta a okolo neho ostrovčeky: miesta, kde si zapamätal študenta, ktorý dopadol naopak. Na nových študentoch také ostrovčeky škodia (7.3).
+
+; ## Hlasovanie
+; 25 bootstrapových vzoriek, na každej jeden strom. Každý strom vidí inú časť študentov, a tak má ostrovčeky inde.
+
+; Koľko stromov hlasuje, od 1 po 25. Ťahaj to. Chyba je na 4000 nových študentoch.
+B: 25,
+váhy: Σ(oneHot(floor(rand([B, n]) * n), n), 1), ; [strom, študent]: koľkokrát je vo vzorke stromu
+bagging: ${ $pestuj(váhy, 0) },
+nové: svet(4000),
+chyba: { triedy, S | μ(triedy ≠ S_1, -1) },
+väčšina: { h, b | μ(h_(0 ..< b), 0) > 0.5 },
+počet: $25,
+b: clamp(round(počet), 1, B),
+Grid(2)(
+  Text("stromov"), Scrubber(počet),
+  Text("chyba jedného stromu z celej množiny"), chyba(hlasy(sám, nové_0, D)_0, nové),
+  Text("chyba hlasovania"), chyba(väčšina(hlasy(bagging, nové_0, D), b), nové),
+),
+
+; Podiel hlasov za triedu 1 v každom mieste roviny: čím oranžovejšie, tým viac stromov hovorí, že študent skúšku urobí.
+obrázok(μ(hlasy(bagging, mriežka, D)_(0 ..< b), 0)),
+
+; Ostrovček jedného stromu ostatné prehlasujú: študent, ktorý ho spôsobil, v tretine vzoriek chýba a v ďalších ho strom oddelil inak. Kde sa stromy zhodnú, je farba sýta; pri hranici pravidla sú hlasy rozdelené a hlasovanie tam rozhodne tesne.
+
+; ## Náhodný les
+; Bootstrapové stromy sa na seba stále podobajú: všetky hľadajú najlepší test v tých istých dátach a blízko koreňa nájdu skoro to isté. Náhodný les ich odlíši viac. Každý vrchol si najprv vylosuje, ktoré atribúty smie skúsiť, a najlepší test hľadá len medzi nimi. Tu sú atribúty dva a vrchol si losuje jeden.
+
+; Hlasy náhodného lesa, pre ten istý počet stromov:
+les: ${ $pestuj(váhy, 1) },
+obrázok(μ(hlasy(les, mriežka, D)_(0 ..< b), 0)),
+
+; Chyby na nových študentoch. Prvý stĺpec je priemer chýb jednotlivých stromov, druhý chyba ich spoločného hlasovania.
+jednotlivo: { stromy | μ(chyba(hlasy(stromy, nové_0, D), nové)) },
+spolu: { stromy | chyba(väčšina(hlasy(stromy, nové_0, D), B), nové) },
+Grid(3)(
+  Text(""), Text("jeden strom, v priemere"), Text("hlasovanie 25 stromov"),
+  Text("bagging"), jednotlivo(bagging), spolu(bagging),
+  Text("náhodný les"), jednotlivo(les), spolu(les),
+  Text("strom z celej množiny, hĺbka 6"), chyba(hlasy(sám, nové_0, D)_0, nové), Text(""),
+  Text("ten istý strom orezaný na hĺbku 2"), chyba(hlasy(sám, nové_0, 2)_0, nové), Text(""),
+),
+
+; Jeden bootstrapový strom je v priemere horší než strom z celej množiny: videl len asi dve tretiny študentov. Hlasovanie 25 takých stromov tú stratu dobehne, a v náhodnom lese je lepšie než ten jeden strom. Stromy lesa sú pritom každý sám asi rovnako dobré ako bootstrapové. Lepšie je až ich hlasovanie: mýlia sa na rôznych miestach, a v čom sa stromy líšia, to sa pri hlasovaní zruší. Je to rozptyl zo 7.5, s hlasmi namiesto priemeru.
+;
+; Strom orezaný na hĺbku 2 býva ešte lepší, a to nie je náhoda: tento svet je sám strom hĺbky 2. Les sa k nemu priblíži bez toho, aby hĺbku bolo treba vyberať: stromy rastú hlboko a o preučenie sa postará hlasovanie. Platí sa za to čitateľnosťou. Jeden strom sa dá nakresliť a prečítať (7.2); o lese sa dá povedať len, ako hlasoval.
+;
+; V knižnici scikit-learn je náhodný les trieda RandomForestClassifier. Cvičenie 4 ju použije s 50 stromami na texty piesní, kde je atribútov toľko, koľko slov v slovníku.
+;
+; Koniec. [Obsah](?example=ml)
