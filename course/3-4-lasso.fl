@@ -1,0 +1,121 @@
+; # 3.4 Lasso – pokuta, ktorá nepotrebné váhy vynuluje
+
+; L1 regularizácia, lasso, pokutuje súčet absolútnych hodnôt váh (poznámky, časť 2.4):
+; ```text
+; J(θ) = Err_T(θ) + λ · (|θ₁| + … + |θₙ|)
+; ```
+; Ridge z 3.3 tlačí veľké váhy viac než malé. Lasso tlačí všetky rovnako, a preto nepotrebné atribúty vynuluje úplne: hypotéza ich potom vôbec nečíta.
+
+; ## Svet s nepotrebnými atribútmi
+; Byt má 12 atribútov, každý prepočítaný tak, aby mal vo svete priemer 0 a rozptyl 1. Cena, meraná od priemernej, závisí len od prvých troch; ostatných deväť s ňou nesúvisí. Hypotézy sú lineárne, θ₁·x₁ + … + θ₁₂·x₁₂, ako v poznámkach. Trénovacia množina má 40 bytov.
+
+; Pravé váhy sveta, a prvý byt: jeho atribúty a cena.
+n: 12,
+t: 40,
+šum: 0.5,
+pravé: concat(([1.5, -1, 0.5], fill([9], 0))),
+X: randn([t, n]),
+y: X(pravé) + (randn([t]) * šum),
+Grid(2)(
+  Text("pravé váhy"), pravé,
+  Text("atribúty prvého bytu"), X_0,
+  Text("jeho cena"), y_0,
+),
+
+; ## Jedna váha
+; Čo pokuta robí, vidno na jedinej váhe w. Nech najmenšie štvorce chcú hodnotu a; s pokutou sa hľadá minimum (w − a)² + pokuta(w). Tu ho hľadáme hrubou silou, na jemnej mriežke.
+
+; Najlepšia w pre každé a: bez pokuty, s pokutou w² a s pokutou |w|.
+chcené: linspace([-2, 2], 41),
+mriežka: linspace([-2.5, 2.5], 1001),
+najlepšie: { pokuta | mriežka_argmin((mriežka - unsqueeze(chcené, -1))^2 + pokuta(mriežka), -1) },
+plot(chcené, (najlepšie({ w | 0 }), najlepšie({ w | w^2 }), najlepšie({ w | abs(w) })), ("bez pokuty", "L2", "L1"), ("a", "najlepšie w")),
+
+; L2 zmenší každú váhu v tom istom pomere; nulu dosiahne len z nuly. L1 posunie každú váhu o rovnaký kus k nule, a čo je k nule bližšie než ten kus, skončí presne v nej. Taký posun so zarážkou v nule sa volá mäkký prah.
+
+; ## Cyklus namiesto vzorca
+; Pre ridge mali normálne rovnice riešenie (3.3). Pre lasso také vyjadrenie nie je: absolútna hodnota nemá v nule deriváciu. Minimum sa hľadá krokmi. Jeden krok je krok gradientovej metódy z 2.4 po trénovacej chybe a hneď po ňom prah o α·λ. Tu ich je 150, od samých núl. Ridge sa dá nájsť tým istým cyklom: namiesto prahu sa ku gradientu pridá gradient pokuty, 2·λ·θ.
+
+; Váhy naučené zo 40 bytov: najmenšie štvorce, ridge a lasso, obe s λ = 0.2.
+chyba: { θ | μ((X(θ) - y)^2, -1) }, ; θ: [n], alebo [riešení, n] a chyba každého
+prah: { w, τ | sign(w) * relu(abs(w) - τ) },
+α: 0.15,
+lasso: { spád, λ | ; spád: gradient chyby; λ: číslo, alebo jedna na riešenie
+  krok: { θ, i | prah(θ - α*spád(θ), α * λ) },
+  fold(0 ..< 150, krok, λ * 0 + fill([n], 0))
+},
+ridge: { spád, λ |
+  krok: { θ, i | θ - α*(spád(θ) + (2 * λ * θ)) },
+  fold(0 ..< 150, krok, λ * 0 + fill([n], 0))
+},
+Grid(2)(
+  Text("pravé váhy"), pravé,
+  Text("najmenšie štvorce"), lasso(∇chyba, 0),
+  Text("ridge, λ = 0.2"), ridge(∇chyba, 0.2),
+  Text("lasso, λ = 0.2"), lasso(∇chyba, 0.2),
+),
+
+; Najmenšie štvorce dajú nejakú váhu každému atribútu, aj nepotrebnému: toľko sa naučili zo šumu. Ridge stiahne veľké váhy bližšie k nule, ale presne nulová nie je žiadna. Lasso väčšinu nepotrebných vynuluje.
+
+; ## Kontrola
+; V minime J platí pre každú váhu jedno z dvoch. Ak nie je nulová, derivácia chyby podľa nej je v absolútnej hodnote presne λ a má opačné znamienko než váha: ťah chyby a ťah pokuty sa vyrovnajú. Ak je nulová, derivácia chyby je v absolútnej hodnote najviac λ: chyba ťahá slabšie než pokuta.
+
+; Gradient chyby v riešení lasso, delený λ: -1 alebo 1 pri nenulových váhach, medzi nimi pri nulových.
+Grid(2)(
+  Text("lasso, λ = 0.2"), lasso(∇chyba, 0.2),
+  Text("∇chyba ÷ λ"), (∇chyba)(lasso(∇chyba, 0.2)) ÷ 0.2,
+),
+
+; ## λ na skúšanie
+
+; Ťahaj λ od 0 po 1.5. Každý seed je iných 40 bytov z toho istého sveta.
+sila: $0.2,
+λ: clamp(sila, 0, 1.5),
+θLasso: ${ $lasso(∇chyba, λ) }, ; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne λ alebo seed
+θRidge: ${ $ridge(∇chyba, λ) },
+Grid(2)(
+  Text("λ"), Scrubber(sila, 0.01),
+  Text("iná vzorka dát: seed"), Scrubber(seed, 1),
+),
+
+; Váhy s touto λ, koľko z dvanástich nie je nula, a chyba vo svete. Atribúty sú nezávislé a majú rozptyl 1, takže chyba vo svete je šum² plus súčet štvorcov odchýlok váh od pravých.
+Err: { θ | Σ((θ - pravé)^2, -1) + šum^2 },
+Grid(3)(
+  Text(""), Text("ridge"), Text("lasso"),
+  Text("váhy"), θRidge, θLasso,
+  Text("nenulových váh"), Σ(θRidge ≠ 0), Σ(θLasso ≠ 0),
+  Text("trénovacia chyba"), chyba(θRidge), chyba(θLasso),
+  Text("chyba vo svete"), Err(θRidge), Err(θLasso),
+),
+
+; ## Váhy podľa λ
+
+; Cesty váh pre šestnásť hodnôt λ od 0 po 1.5: vľavo lasso, vpravo ridge. **Žlté** sú tri potrebné atribúty, **modré** deväť nepotrebných.
+mnohé: linspace([0, 1.5], 16),
+cestyLasso: ${ $lasso(∇chyba, mnohé ⍴ [-1, 1]) }, ; [16, n]
+cestyRidge: ${ $ridge(∇chyba, mnohé ⍴ [-1, 1]) },
+cesty: { θ |
+  canvas(330, 240) . figure(
+    unstack(transpose(θ)) ' { váha, j | mark(line, cond(guard(j < 3, { yellow }), { blue }), 1.5, mnohé, váha) },
+    "λ", ("váha", [-1.2, 1.7]))
+},
+Grid(2)(cesty(cestyLasso), cesty(cestyRidge)),
+
+; Pri lasse modré čiary jedna po druhej dosadnú na nulu a ostanú tam; pri ridge sa k nej len blížia. Veľká λ napokon vynuluje aj potrebný atribút.
+
+; ## Chyba podľa λ
+; Jedna vzorka môže mať šťastie, preto ako v 3.3: 200 trénovacích množín po 40 bytov, všetky naraz. Gradient chyby je pre ne napísaný vzorcom z 2.2: 2·(G·θ − b), kde G je Xᵀ·X ÷ t a b je Xᵀ·y ÷ t.
+
+; Očakávaná testovacia chyba podľa λ. Pri λ = 0 sú obe metódy najmenšie štvorce.
+Xs: randn([200, t, n]),
+ys: Σ(Xs * pravé, -1) + (randn([200, t]) * šum),
+G: Σ(unsqueeze(Xs, -1) * unsqueeze(Xs, -2), 1) ÷ t, ; [200, n, n]
+b: Σ(Xs * unsqueeze(ys, -1), 1) ÷ t, ; [200, n]
+spády: { θ | 2 * (Σ(unsqueeze(θ, -1) * G, -2) - b) }, ; θ: [16, 200, n]
+všetky: mnohé ⍴ [-1, 1, 1],
+OTeCh: ${ $stack((μ(Err(ridge(spády, všetky)), -1), μ(Err(lasso(spády, všetky)), -1))) }, ; [2, 16]
+plot(mnohé, OTeCh, ("ridge", "lasso"), ("λ", "OTeCh")),
+
+; V tomto svete je pravda riedka: len tri váhy z dvanástich nie sú nula. To lassu vyhovuje. S λ okolo 0.1 až 0.2 je jeho OTeCh pod najmenšími štvorcami, kým ridge ju na tomto obrázku len zväčšuje. Vynulované atribúty navyše netreba pri odhade ani čítať. Ako λ zvoliť, ukáže 3.5.
+;
+; Ďalej: [3.5 Holdout testing](?example=ml-3-5) · [obsah](?example=ml)

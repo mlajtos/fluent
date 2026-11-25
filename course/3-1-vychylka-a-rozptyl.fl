@@ -1,0 +1,123 @@
+; # 3.1 Výchylka a rozptyl – z čoho sa skladá testovacia chyba
+
+; Zošit 2.9 skončil nerovnosťou OTrCh ≤ Err(h\*) ≤ OTeCh. Poznámky (časť 2.1) hovoria viac: očakávaná testovacia chyba je súčet dvoch častí a jedna z nich sa dá rozložiť ešte raz.
+; ```text
+; OTeCh    = rozptyl + výchylka
+; výchylka = trénovací rozptyl + OTrCh
+; ```
+; **Výchylka** je chyba najlepšej hypotézy h\* z množiny hypotéz H: toľko stojí, že sme sa obmedzili na H. **Rozptyl** je to, o koľko je naučená hypotéza ĥ_T od h\* ďalej: toľko stojí, že trénovacích príkladov je len t. Tu ich zmeriame.
+
+; ## Svet, množina hypotéz a výchylka
+; Svet je ten z 2.9: plocha rovnomerne od 30 do 120 m², cena okolo stredu, ktorý s plochou rastie čoraz pomalšie, a šum so smerodajnou odchýlkou 0.25. Hypotézy sú polynómy stupňa d: konštanty, priamky, paraboly, kubiky.
+;
+; Err(h) je stredná hodnota chyby cez plochu aj cez šum. Šum k nej pridá vždy šum², nech je h hocijaká (2.9). Zvyšok je štvorec vzdialenosti h od stredu sveta, spriemerovaný cez plochy; ten priemer rátame na sto rovnomerne rozložených plochách, ako integrál v 2.8. Najlepšia hypotéza h\* je tá z H, ktorá je k stredu sveta najbližšie: lema 1 v poznámkach.
+
+; Výchylka Err(h\*) pre každý stupeň, a šum², chyba najlepšej funkcie vôbec:
+šum: 0.25,
+stred: { x | √(x - 0.3) * 2.4 + 1 },
+vzorka: { tvar |
+  x: rand(tvar) * 0.9 + 0.3,
+  y: stred(x) + (randn(tvar) * šum),
+  (x, y)
+},
+črty: { x, d | (0 ... d) (⊗ { k, u | u^k }) ((x - 0.75) ÷ 0.45) }, ; [d+1, …]: mocniny vstupu prepočítaného na -1…1
+h: { θ, x | Σ(unsqueeze(θ, -1) * črty(x, (#θ) - 1), 0) }, ; θ: [d+1, množín], x: [množín, príkladov]
+vynuluj: { M, k |
+  riadok: M_k ÷ M_k_k,
+  stĺpec: permute(M, [1, 0, 2])_k - (eye(#M)_k ⍴ [-1, 1]),
+  M - (unsqueeze(stĺpec, 1) * riadok)
+},
+uč: { x, y, d | ; normálne rovnice z 2.7 pre všetky množiny naraz: [d+1, množín]
+  F: črty(x, d),
+  M: Σ(unsqueeze(F, 1) * F, -1),
+  b: Σ(F * y, -1),
+  sústava: concat((M, unsqueeze(b, 1)), 1),
+  permute(fold(0 ... d, vynuluj, sústava), [1, 0, 2])_(d + 1)
+},
+os: (0 ..< 100) + 0.5 * 0.009 + 0.3, ; sto plôch, rovnomerne od 0.3 po 1.2
+naOsi: { θ | h(θ, os ⍴ [1, -1]) },
+najlepšia: { d | uč(os ⍴ [1, -1], stred(os) ⍴ [1, -1], d) },
+Err: { odhady | μ((odhady - stred(os))^2, -1) + šum^2 }, ; odhady na osi: [.., 100]
+výchylky: unstack(0 ... 3) ' { d | Err(naOsi(najlepšia(d))_0) },
+Grid(5)(
+  Text("stupeň d"), unstack(0 ... 3),
+  Text("výchylka"), výchylky,
+  Text("šum²"), šum^2,
+),
+
+; Výchylka závisí len od množiny hypotéz. Čím je množina väčšia, tým je výchylka menšia, ale pod šum² neklesne.
+
+; ## Učenie
+; Tisíc trénovacích množín, každá s t príkladmi. Z každej sa naučí jedna hypotéza ĥ_T: tá s najmenšou trénovacou chybou (ERM).
+
+; Stupeň množiny hypotéz, od 0 po 3, a veľkosť trénovacej množiny, od 6 po 100. Ťahaj oboje.
+stupeň: $1,
+t: $10,
+d: clamp(round(stupeň), 0, 3),
+T: vzorka([1000, clamp(round(t), 6, 100)]),
+naučené: ${ $uč(T_0, T_1, d) }, ; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne d alebo t
+hviezda: naOsi(najlepšia(d))_0,
+výchylka: Err(hviezda),
+Grid(2)(
+  Text("stupeň d"), Scrubber(stupeň),
+  Text("t: príkladov v trénovacej množine"), Scrubber(t),
+),
+
+; **Biela** krivka je stred sveta, **žltá** je h\*, **modré** sú hypotézy naučené z 30 trénovacích množín. Bodky je 300 príkladov zo sveta. Výchylka hovorí, ako ďaleko je žltá od sveta; rozptyl, ako ďaleko sú modré od žltej.
+ukážka: vzorka([300]),
+riedka: os_(9 * (0 ..< 12)),
+krivky: clamp(transpose(h(naučené, riedka ⍴ [1, -1])_(0 ..< 30)), 0.3, 4), ; [12, 30]: stĺpec je krivka
+odY: krivky_(0 ..< 11),
+poY: krivky_(1 ..< 12),
+odX: odY * 0 + unsqueeze(riedka_(0 ..< 11), -1),
+poX: poY * 0 + unsqueeze(riedka_(1 ..< 12), -1),
+canvas(480, 300) . figure((
+  mark(dots, faint, 3, ukážka_0, ukážka_1),
+  mark(segments, blue * 0.5, 1, flat(odX), flat(odY), flat(poX), flat(poY)),
+  mark(line, ink, 1.5, os, stred(os)),
+  mark(line, yellow, 2, os, hviezda),
+), ("plocha, 100 m²", [0.2, 1.3]), ("cena, 100 tis. €", [0.3, 4])),
+
+; ## Rozptyl
+; Rozptyl je štvorec vzdialenosti ĥ_T od h\*, spriemerovaný cez plochy a cez všetky trénovacie množiny.
+
+; Rozklad OTeCh, rovnica (7) v poznámkach:
+odhady: ${ $naOsi(naučené) }, ; [1000, 100]
+OTeCh: μ(Err(odhady)),
+rozptyl: μ((odhady - hviezda)^2),
+Grid(2)(
+  Text("OTeCh: očakávaná testovacia chyba"), OTeCh,
+  Text("rozptyl"), rozptyl,
+  Text("výchylka"), výchylka,
+  Text("rozptyl + výchylka"), rozptyl + výchylka,
+),
+
+; S rastúcim t rozptyl klesá k nule a OTeCh sa zhora blíži k výchylke; výchylka sa nehne. So stupňom je to naopak: výchylka klesá a rozptyl od priamok vyššie rastie, lebo väčšia množina hypotéz sa ľahšie prispôsobí práve tým príkladom, ktoré dostala. Konštanty z toho vybočujú. Ich rozptyl je väčší než rozptyl priamok: priemerná cena v T kolíše aj podľa toho, aké veľké byty sa do T dostali.
+
+; ## Trénovací rozptyl
+; Výchylka sa dá zmerať aj na trénovacích množinách: h\* od T nezávisí, takže jej trénovacia chyba je v priemere Err(h\*). Na svojej množine T je však ĥ_T vždy aspoň taká dobrá ako h\*, lebo práve ĥ_T má na T chybu najmenšiu. O koľko, hovorí trénovací rozptyl: štvorec vzdialenosti ĥ_T od h\* na trénovacích príkladoch, spriemerovaný.
+
+; Rozklad výchylky, rovnica (10):
+naT: h(naučené, T_0), ; [1000, t]
+hviezdaNaT: h(najlepšia(d), T_0),
+OTrCh: μ((naT - T_1)^2),
+trénovacíRozptyl: μ((hviezdaNaT - naT)^2),
+Grid(2)(
+  Text("trénovací rozptyl"), trénovacíRozptyl,
+  Text("OTrCh: očakávaná trénovacia chyba"), OTrCh,
+  Text("trénovací rozptyl + OTrCh"), trénovacíRozptyl + OTrCh,
+  Text("výchylka"), výchylka,
+),
+
+; Posledné dva riadky delí len náhoda: trénovacích množín je tisíc, nie všetky. Oba rozptyly sú priemery štvorcov, teda nie sú záporné, a z dvoch rozkladov vyjde nerovnosť z 2.9: **OTrCh ≤ výchylka ≤ OTeCh**.
+
+; ## Tie isté slová v štatistike
+; V štatistike znamenajú výchylka a rozptyl niečo iné (poznámky, časť 2.7). Tam sa chyba rozkladá pri jednej ploche x: na rozptyl odhadov ĥ_T(x) okolo ich priemeru, štvorec výchylky toho priemeru od stredu sveta, a šum.
+
+; Tri časti chyby pri každej ploche, pre stupeň a t zvolené vyššie. Priamky sa rozchádzajú najviac na krajoch; ich výchylka je najväčšia pri najmenších bytoch, kde stred sveta rastie najstrmšie.
+priemerný: μ(odhady, 0),
+rozptylPri: μ((odhady - priemerný)^2, 0),
+výchylkaPri: (priemerný - stred(os))^2,
+plot(os, (rozptylPri, výchylkaPri, os * 0 + šum^2), ("rozptyl", "výchylka²", "šum"), ("plocha, 100 m²", "chyba")),
+
+; Ďalej: [3.2 Krivky učenia](?example=ml-3-2) · [obsah](?example=ml)

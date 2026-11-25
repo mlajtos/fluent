@@ -1,0 +1,130 @@
+; # 3.3 Ridge regresia – pokuta za veľké váhy namiesto menšej množiny hypotéz
+
+; Zložitá množina hypotéz má malú výchylku a veľký rozptyl (3.2). Dá sa vybrať menšia množina. Regularizácia robí niečo jemnejšie (poznámky, časť 2.4): nechá veľkú množinu a k trénovacej chybe pridá **pokutu** Λ(h), ktorá je tým väčšia, čím je hypotéza zložitejšia.
+; ```text
+; ĥ_T = argmin ( Err_T(h) + Λ(h) )
+; ```
+; Pri L2 regularizácii, ridge regresii, je pokuta λ krát súčet štvorcov váh. Číslo λ hovorí, aké veľké pokuty udeľujeme.
+
+; ## Dvanásť bytov a polynóm stupňa 8
+; Svet je ten z 2.9. Trénovacia množina má 12 bytov a hypotézy sú polynómy stupňa 8: deväť parametrov, posun θ₀ a váhy θ₁ až θ₈ pri mocninách plochy.
+
+; **Modrá** je polynóm naučený takmer bez pokuty, s λ = 10⁻⁵. **Biela** je stred sveta.
+šum: 0.25,
+stred: { x | √(x - 0.3) * 2.4 + 1 },
+vzorka: { tvar |
+  x: rand(tvar) * 0.9 + 0.3,
+  y: stred(x) + (randn(tvar) * šum),
+  (x, y)
+},
+t: 12,
+črty: { x | (0 ... 8) (⊗ { k, u | u^k }) ((x - 0.75) ÷ 0.45) }, ; [9, …]: mocniny vstupu prepočítaného na -1…1
+h: { θ, x | Σ(unsqueeze(θ, -1) * črty(x), 0) }, ; θ: [9, riešení], x: [riešení alebo 1, príkladov]
+vynuluj: { M, k |
+  riadok: M_k ÷ M_k_k,
+  stĺpec: permute(M, [1, 0, 2])_k - (eye(#M)_k ⍴ [-1, 1]),
+  M - (unsqueeze(stĺpec, 1) * riadok)
+},
+pokutované: eye(9) * (0 ... 8 > 0), ; jednotková matica s nulou na mieste posunu
+ridge: { x, y, λ | ; x, y: [množín, t]; λ: číslo alebo jedno na riešenie; parametre [9, riešení]
+  F: črty(x),
+  M: Σ(unsqueeze(F, 1) * F, -1) + (unsqueeze(pokutované, -1) * (t * λ)),
+  b: Σ(F * y, -1) + (λ * 0),
+  sústava: concat((M, unsqueeze(b, 1)), 1),
+  permute(fold(0 ... 8, vynuluj, sústava), [1, 0, 2])_9
+},
+byty: vzorka([1, t]),
+x: byty_0,
+y: byty_1,
+os: (0 ..< 100) + 0.5 * 0.009 + 0.3, ; sto plôch, rovnomerne od 0.3 po 1.2
+naOsi: { θ | h(θ, os ⍴ [1, -1]) },
+obrázok: { θ |
+  canvas(480, 300) . figure((
+    mark(line, ink, 1.5, os, stred(os)),
+    mark(line, blue, 2, os, clamp(naOsi(θ)_0, 0.3, 4.5)),
+    mark(dots, ink, 7, x_0, y_0),
+  ), ("plocha, 100 m²", [0.2, 1.3]), ("cena, 100 tis. €", [0.3, 4.5]))
+},
+voľná: ridge(x, y, [0.00001]),
+obrázok(voľná),
+
+; Polynóm sa medzi bytmi vlní, a kde byty nie sú, uletí: preučenie.
+
+; ## Pokuta
+; Krivka, ktorá sa má prudko vlniť, potrebuje veľké váhy s opačnými znamienkami. Ridge preto k trénovacej chybe pridá λ · (θ₁² + … + θ₈²). Posun θ₀ sa nepokutuje: inak by pokuta ťahala všetky ceny k nule. Hypotézy s pokutou najviac c tvoria jednu množinu, tým väčšiu, čím je c väčšie: množiny H₁ ⊆ H₂ ⊆ … sú skryté v tvare pokuty.
+;
+; Minimum súčtu chyby a pokuty, J(θ), sa dá vypočítať. Gradient J je nulový práve vtedy, keď
+; ```text
+; (Fᵀ·F + t·λ·D) · θ = Fᵀ·y
+; ```
+; F je matica čŕt z 2.7 a D jednotková matica s nulou na mieste posunu. Rovnica z cvičenia 3 v poznámkach má na tom mieste λ·I: platí, keď je chyba súčet cez príklady, nie priemer, a pokutujú sa všetky parametre. Dôkaz je tým cvičením; tu vzorec len skontrolujeme.
+
+; Váhy θ₁ až θ₈ takmer bez pokuty a s λ = 0.01, a gradient J v druhom riešení: má byť nula, ostalo zaokrúhľovanie.
+váhy: { θ | θ_(1 ... 8) ⍴ [8] },
+J: { λ | { θ | μ((h(θ, x) - y)^2) + (λ * Σ(váhy(θ)^2)) } },
+skúšobná: ridge(x, y, [0.01]),
+Grid(2)(
+  Text("váhy pri λ = 10⁻⁵"), váhy(voľná),
+  Text("váhy pri λ = 0.01"), váhy(skúšobná),
+  Text("∇J pri λ = 0.01"), flat((∇J(0.01))(skúšobná)),
+),
+
+; ## λ na skúšanie
+
+; Ťahaj log₁₀ λ od -5 po 1: od takmer žiadnej pokuty po takú, že z polynómu ostane skoro konštanta.
+mocnina: $(-2),
+λ: 10^clamp(mocnina, -5, 1),
+θ: ${ $ridge(x, y, λ ⍴ [1]) }, ; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne λ
+Grid(2)(
+  Text("log₁₀ λ"), Scrubber(mocnina, 0.1),
+  Text("λ"), λ,
+),
+
+; **Modrá** je polynóm naučený s touto λ.
+obrázok(θ),
+
+; Čo λ stojí a čo dáva. Chyba vo svete je Err z 3.1: vzdialenosť od stredu sveta plus šum².
+Err: { odhady | μ((odhady - stred(os))^2, -1) + šum^2 },
+Grid(2)(
+  Text("váhy"), váhy(θ),
+  Text("súčet štvorcov váh"), Σ(váhy(θ)^2),
+  Text("trénovacia chyba"), μ((h(θ, x) - y)^2),
+  Text("chyba vo svete"), Err(naOsi(θ))_0,
+),
+
+; Veľká λ kladie dôraz na jednoduché hypotézy, malá na malú trénovaciu chybu. Trénovacia chyba s λ len rastie. Chyba vo svete nie: skús nájsť λ, pri ktorej je najmenšia.
+
+; ## Ktorú λ
+; Jedna trénovacia množina môže mať šťastie. Preto ako v 3.2: 300 trénovacích množín po 12 bytov, pre každú λ ich priemerná trénovacia chyba OTrCh a priemerná chyba vo svete OTeCh.
+
+; Očakávané chyby podľa log₁₀ λ. Os chyby je logaritmická.
+mocniny: linspace([-5, 1], 13),
+T: vzorka([300, t]),
+meraj: { m | ; [OTrCh, OTeCh] pre λ = 10^m
+  naučené: ridge(T_0, T_1, 10^m),
+  [μ((h(naučené, T_0) - T_1)^2), μ(Err(naOsi(naučené)))]
+},
+podľaλ: ${ $transpose(mocniny ' meraj) }, ; [2, 13]
+plot(mocniny, (podľaλ_1, podľaλ_0), ("OTeCh", "OTrCh"), ("log₁₀ λ", "chyba"), ({ m | m }, log10)),
+
+; Najmenšia OTeCh a λ, pri ktorej je:
+najlepšia: argmin(podľaλ_1),
+Grid(2)(
+  Text("log₁₀ λ"), mocniny_najlepšia,
+  Text("OTeCh"), podľaλ_1_najlepšia,
+),
+
+; Pri dvanástich príkladoch mali v 3.2 najmenšiu OTeCh priamky, okolo 0.09. Polynóm stupňa 8 s dobre zvolenou pokutou je na tom rovnako dobre, hoci takmer bez pokuty je jeho OTeCh mnohonásobne väčšia. Ako λ zvoliť bez toho, aby sme svet poznali, ukáže 3.5.
+
+; ## Váhy podľa λ
+
+; Osem váh pre dvanásť bytov z prvého obrázka, každá čiara jedna váha. S rastúcou λ sa váhy zbiehajú k nule, nie každá najkratšou cestou.
+jemné: linspace([-3, 1], 25),
+cesty: ${ $ridge(x, y, 10^jemné) }, ; [9, 25]
+canvas(480, 240) . figure(
+  unstack(cesty_(1 ... 8)) ' { váha | mark(line, blue, 1.5, jemné, váha) },
+  "log₁₀ λ", "váha"),
+
+; Ridge tlačí veľké váhy viac než malé, takže dôležitá črta si väčšiu váhu môže dovoliť. Presne nulová však nie je žiadna váha ani pri najväčšej λ. Pokuta, ktorá nepotrebné váhy vynuluje úplne, je v 3.4.
+;
+; Ďalej: [3.4 Lasso](?example=ml-3-4) · [obsah](?example=ml)

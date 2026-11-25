@@ -16,6 +16,11 @@ import ml26 from "./2-6-linearne-programovanie.fl" with { type: "text" }
 import ml27 from "./2-7-generalizovana-regresia.fl" with { type: "text" }
 import ml28 from "./2-8-stredna-hodnota.fl" with { type: "text" }
 import ml29 from "./2-9-model-ucenia.fl" with { type: "text" }
+import ml31 from "./3-1-vychylka-a-rozptyl.fl" with { type: "text" }
+import ml32 from "./3-2-krivky-ucenia.fl" with { type: "text" }
+import ml33 from "./3-3-ridge-regresia.fl" with { type: "text" }
+import ml34 from "./3-4-lasso.fl" with { type: "text" }
+import ml35 from "./3-5-holdout-testing.fl" with { type: "text" }
 import kreslenie from "./x-kreslenie.fl" with { type: "text" }
 
 // a gallery example opens with a line break, as a template literal does
@@ -36,5 +41,10 @@ export const COURSE = {
   "ml-2-7": example(ml27),
   "ml-2-8": example(ml28),
   "ml-2-9": example(ml29),
+  "ml-3-1": example(ml31),
+  "ml-3-2": example(ml32),
+  "ml-3-3": example(ml33),
+  "ml-3-4": example(ml34),
+  "ml-3-5": example(ml35),
   "ml-kreslenie": example(kreslenie),
 }

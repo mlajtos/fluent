@@ -1,0 +1,125 @@
+; # 3.5 Holdout testing – výber množiny hypotéz na dátach, ktoré učenie nevidelo
+
+; Ktorý stupeň polynómu, ktorá λ? V 3.2 až 3.4 rozhodla chyba vo svete, a tú v skutočnosti nevidíme. Trénovacia chyba rozhodnúť nemôže: so zložitosťou len klesá. Holdout testing (poznámky, časť 2.5) si preto časť dát odloží:
+;
+; 1. Dáta sa rozdelia na **trénovaciu** a **validačnú** množinu. Na trénovacej sa naučí jedna hypotéza z každej množiny hypotéz.
+; 2. Chyba každej z nich na validačnej množine je odhad jej testovacej chyby. Vyhrá množina hypotéz s najmenším odhadom.
+; 3. Z víťaznej množiny sa naučí výsledná hypotéza, teraz už na všetkých dátach.
+
+; ## Dáta a delenie
+; Svet je ten z 2.9. Máme 40 bytov a sedem množín hypotéz: polynómy stupňa 0 až 6. Prvých 10 bytov je validačných, zvyšných 30 trénovacích.
+
+; **Oranžové** sú validačné byty, **biele** trénovacie. Krivka je stred sveta.
+šum: 0.25,
+stred: { x | √(x - 0.3) * 2.4 + 1 },
+vzorka: { tvar |
+  x: rand(tvar) * 0.9 + 0.3,
+  y: stred(x) + (randn(tvar) * šum),
+  (x, y)
+},
+črty: { x, d | (0 ... d) (⊗ { k, u | u^k }) ((x - 0.75) ÷ 0.45) }, ; [d+1, …]: mocniny vstupu prepočítaného na -1…1
+h: { θ, x | Σ(unsqueeze(θ, -1) * črty(x, (#θ) - 1), 0) }, ; θ: [d+1, množín], x: [množín, príkladov]
+vynuluj: { M, k |
+  riadok: M_k ÷ M_k_k,
+  stĺpec: permute(M, [1, 0, 2])_k - (eye(#M)_k ⍴ [-1, 1]),
+  M - (unsqueeze(stĺpec, 1) * riadok)
+},
+uč: { x, y, d | ; normálne rovnice z 2.7 pre všetky množiny naraz: [d+1, množín]
+  F: črty(x, d),
+  M: Σ(unsqueeze(F, 1) * F, -1),
+  b: Σ(F * y, -1),
+  sústava: concat((M, unsqueeze(b, 1)), 1),
+  permute(fold(0 ... d, vynuluj, sústava), [1, 0, 2])_(d + 1)
+},
+os: (0 ..< 100) + 0.5 * 0.009 + 0.3, ; sto plôch, rovnomerne od 0.3 po 1.2
+naOsi: { θ | h(θ, os ⍴ [1, -1]) },
+Err: { odhady | μ((odhady - stred(os))^2, -1) + šum^2 }, ; chyba vo svete, ako v 3.1
+byty: vzorka([1, 40]),
+x: byty_0_0,
+y: byty_1_0,
+canvas(480, 300) . figure((
+  mark(line, ink, 1.5, os, stred(os)),
+  mark(dots, ink, 6, x_(10 ..< 40), y_(10 ..< 40)),
+  mark(dots, orange, 6, x_(0 ..< 10), y_(0 ..< 10)),
+), ("plocha, 100 m²", [0.2, 1.3]), ("cena, 100 tis. €", [0.3, 4])),
+
+; Každý seed je iných 40 bytov z toho istého sveta. Ťahaj ho; všetko nižšie sa prepočíta.
+Grid(2)(Text("iná vzorka dát: seed"), Scrubber(seed, 1)),
+
+; ## Kroky 1 a 2
+; Sedem hypotéz naučených z 30 bytov a tri chyby každej z nich: na jej 30 bytoch, na 10 validačných a vo svete. Tú tretiu učenie nevidí; validačná ju má odhadnúť.
+
+; Chyby podľa stupňa. Os chyby je logaritmická.
+stupne: 0 ... 6,
+zvyšné: { z | ; z: [vzoriek, 40]; ku každej štvrtine dát zvyšné tri: [vzoriek · 4, 30]
+  č: z ⍴ [-1, 4, 10],
+  concat((roll(č, 1, 1), roll(č, 2, 1), roll(č, 3, 1)), 2) ⍴ [-1, 30]
+},
+chyby: { θ, x, y | μ((h(θ, x) - y)^2, 1) },
+prvé: { z | transpose(z ⍴ [-1, 4])_0 }, ; z každej vzorky delenie, kde je validačná prvá štvrtina
+skús: { x, y | ; x, y: [vzoriek, 40]; päť čísel pre každý stupeň a vzorku: [7, 5, vzoriek]
+  trX: zvyšné(x),
+  trY: zvyšné(y),
+  valX: x ⍴ [-1, 10],
+  valY: y ⍴ [-1, 10],
+  stack(unstack(stupne) ' { d |
+    θ: uč(trX, trY, d),
+    validačné: chyby(θ, valX, valY),
+    stack((
+      prvé(chyby(θ, trX, trY)), ; trénovacia chyba
+      prvé(validačné), ; validačná chyba: holdout
+      μ(validačné ⍴ [-1, 4], 1), ; priemer štyroch validačných: 4-fold
+      prvé(Err(naOsi(θ))), ; chyba vo svete, hypotéza z 30 bytov
+      Err(naOsi(uč(x, y, d))), ; chyba vo svete, hypotéza zo všetkých 40
+    ))
+  })
+},
+moje: ${ $transpose(skús(byty_0, byty_1) ⍴ [7, 5]) }, ; [5, 7]; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne seed
+plot(stupne, (moje_3, moje_1, moje_0), ("vo svete", "validačná", "trénovacia"), ("stupeň d", "chyba"), ({ d | d }, log10)),
+
+; Víťaz podľa validačnej chyby, podľa trénovacej, a ten, koho by sme vybrali, keby sme svet videli. Tretí stĺpec je krok 3: chyba výslednej hypotézy toho stupňa, naučenej zo všetkých 40 bytov.
+podľa: { odhad | argmin(odhad) },
+Grid(3)(
+  Text(""), Text("stupeň"), Text("chyba vo svete"),
+  Text("podľa validačnej chyby"), podľa(moje_1), moje_4_(podľa(moje_1)),
+  Text("podľa trénovacej chyby"), podľa(moje_0), moje_4_(podľa(moje_0)),
+  Text("keby sme svet videli"), podľa(moje_4), min(moje_4),
+),
+
+; Podľa trénovacej chyby vyhrá vždy najzložitejšia množina. To je ten krajný prípad z poznámok: validačná množina totožná s trénovacou. Odhad je dobrý len vtedy, keď je validačná množina od trénovacej nezávislá. Na jednej vzorke však môže lepšie dopadnúť hociktorý výber: ťahaj seed. Čo sa oplatí, ukáže až priemer cez veľa vzoriek na konci.
+
+; ## k-fold
+; Desať validačných bytov je málo a odhad z nich kolíše: so seedom skáče aj víťaz. Dáta sa dajú rozdeliť na k rovnakých častí K₁ … K_k a pokus zopakovať k-krát: zakaždým je jedna časť validačná a ostatné trénovacie. Priemer k odhadov kolíše menej. Tu je k = 4.
+
+; Odhad z jedného delenia, priemer zo štyroch, a chyba vo svete, ktorú oba odhadujú:
+plot(stupne, (moje_1, moje_2, moje_3), ("holdout", "4-fold", "vo svete"), ("stupeň d", "chyba"), ({ d | d }, log10)),
+
+; ## Ako dobre to vyberá
+; Jedna vzorka nepovie, ktorý spôsob je lepší. Preto to isté na 200 vzorkách po 40 bytov.
+
+; Priemerná chyba výslednej hypotézy vo svete podľa toho, čím sa vyberal stupeň:
+mnohé: vzorka([200, 40]),
+všetky: ${ $permute(skús(mnohé_0, mnohé_1), [1, 0, 2]) }, ; [5, 7, 200]
+svet: transpose(všetky_4), ; [200, 7]
+vybraná: { odhad | μ(Σ(oneHot(argmin(odhad, 0), 7) * svet, -1)) },
+Grid(2)(
+  Text("trénovacia chyba"), vybraná(všetky_0),
+  Text("holdout"), vybraná(všetky_1),
+  Text("4-fold"), vybraná(všetky_2),
+  Text("keby sme svet videli"), vybraná(všetky_4),
+),
+
+; Validácia vyberá lepšie než trénovacia chyba a 4-fold lepšie než jedno delenie; na výber podľa sveta nemá ani jedno.
+
+; Prečo je 4-fold lepší a prečo validačnej chybe víťaza neveriť. Prvé dva riadky: ako odhad chyby parabol kolíše medzi vzorkami, jeho smerodajná odchýlka. Druhé dva: validačná chyba víťaza holdoutu a chyba toho istého víťaza vo svete.
+víťaz: argmin(všetky_1, 0),
+Grid(2)(
+  Text("odhad kolíše, holdout"), σ(všetky_1_2),
+  Text("odhad kolíše, 4-fold"), σ(všetky_2_2),
+  Text("validačná chyba víťaza"), μ(min(všetky_1, 0)),
+  Text("jeho chyba vo svete"), μ(Σ(oneHot(víťaz, 7) * transpose(všetky_3), -1)),
+),
+
+; Validačná chyba víťaza je najmenší zo siedmich kolísavých odhadov, a preto vyzerá lepšie, než víťaz naozaj je. Kto chce poctivý odhad chyby výslednej hypotézy, musí si odložiť ešte tretiu časť dát, **testovaciu množinu**, a nepoužiť ju ani pri trénovaní, ani pri validácii: až celkom na konci, raz.
+;
+; Koniec. [Obsah](?example=ml)

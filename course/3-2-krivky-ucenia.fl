@@ -1,0 +1,121 @@
+; # 3.2 Krivky učenia – chyba podľa počtu príkladov a podľa zložitosti hypotéz
+
+; Rozklady z 3.1 hovoria, ako sa chyby správajú, keď meníme to, čo meniť môžeme: počet trénovacích príkladov t a množinu hypotéz H. Obrázky týchto závislostí sa volajú krivky učenia (poznámky, časť 2.3). Svet je ten z 2.9 a 3.1, hypotézy sú polynómy stupňa d.
+
+; ## Chyba podľa počtu príkladov
+; Množina hypotéz je pevná, mení sa t. Pre každé t sa učí na 500 trénovacích množinách; priemer ich trénovacích chýb je OTrCh, priemer testovacích OTeCh.
+
+; Stupeň množiny hypotéz, od 0 po 3. Ťahaj ho.
+šum: 0.25,
+stred: { x | √(x - 0.3) * 2.4 + 1 },
+vzorka: { tvar |
+  x: rand(tvar) * 0.9 + 0.3,
+  y: stred(x) + (randn(tvar) * šum),
+  (x, y)
+},
+črty: { x, d | (0 ... d) (⊗ { k, u | u^k }) ((x - 0.75) ÷ 0.45) }, ; [d+1, …]: mocniny vstupu prepočítaného na -1…1
+h: { θ, x | Σ(unsqueeze(θ, -1) * črty(x, (#θ) - 1), 0) }, ; θ: [d+1, množín], x: [množín, príkladov]
+vynuluj: { M, k |
+  riadok: M_k ÷ M_k_k,
+  stĺpec: permute(M, [1, 0, 2])_k - (eye(#M)_k ⍴ [-1, 1]),
+  M - (unsqueeze(stĺpec, 1) * riadok)
+},
+uč: { x, y, d | ; normálne rovnice z 2.7 pre všetky množiny naraz: [d+1, množín]
+  F: črty(x, d),
+  M: Σ(unsqueeze(F, 1) * F, -1),
+  b: Σ(F * y, -1),
+  sústava: concat((M, unsqueeze(b, 1)), 1),
+  permute(fold(0 ... d, vynuluj, sústava), [1, 0, 2])_(d + 1)
+},
+os: (0 ..< 100) + 0.5 * 0.009 + 0.3, ; sto plôch, rovnomerne od 0.3 po 1.2
+naOsi: { θ | h(θ, os ⍴ [1, -1]) },
+Err: { odhady | μ((odhady - stred(os))^2, -1) + šum^2 }, ; ako v 3.1: vzdialenosť od stredu sveta plus šum²
+výchylka: { d | Err(naOsi(uč(os ⍴ [1, -1], stred(os) ⍴ [1, -1], d))_0) },
+meraj: { d, t | ; [OTrCh, OTeCh] pre stupeň d a t príkladov
+  T: vzorka([500, t]),
+  θ: uč(T_0, T_1, d),
+  [μ((h(θ, T_0) - T_1)^2), μ(Err(naOsi(θ)))]
+},
+stupeň: $1,
+d: clamp(round(stupeň), 0, 3),
+Grid(2)(Text("stupeň d"), Scrubber(stupeň)),
+
+; **Červená** je OTeCh, **modrá** OTrCh, **žltá** výchylka. Os t je logaritmická.
+počty: [12, 18, 24, 36, 48, 72, 96],
+podľaT: ${ $transpose(počty ' { t | meraj(d, t) }) }, ; [2, 7]; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne d
+strop: ${ $výchylka(d) },
+canvas(480, 300) . figure((
+  mark(line, yellow, 1.5, počty, počty * 0 + strop),
+  mark(line, red, 2, počty, podľaT_1),
+  mark(line, blue, 2, počty, podľaT_0),
+  mark(dots, red, 5, počty, podľaT_1),
+  mark(dots, blue, 5, počty, podľaT_0),
+), ("počet príkladov t", log10), ("chyba", [0, strop * 1.6])),
+
+; Tie isté čísla, a rozdiel medzi testovacou a trénovacou chybou:
+Grid(8)(
+  Text("t"), unstack(počty),
+  Text("OTeCh"), unstack(podľaT_1),
+  Text("OTrCh"), unstack(podľaT_0),
+  Text("rozdiel"), unstack(podľaT_1 - podľaT_0),
+),
+
+; Výchylka od t nezávisí. Rozptyl aj trénovací rozptyl s rastúcim t klesajú, takže OTeCh sa k výchylke blíži zhora a OTrCh zdola; drobné zakolísanie na konci je náhoda, lebo množín je 500, nie všetky. Pri pevnej množine hypotéz preto veľa nepovie chyba sama, ale rozdiel medzi testovacou a trénovacou: kým je veľký, ďalšie príklady pomôžu. Pod výchylku sa s nimi nedostaneme.
+
+; ## Chyba podľa zložitosti
+; Teraz je pevné t a mení sa množina hypotéz: stupne 0 až 5, každá množina obsahuje všetky predošlé.
+
+; Veľkosť trénovacej množiny, od 12 po 60. Ťahaj ju.
+t: $20,
+stupne: 0 ... 5,
+podľaD: ${ $transpose(stupne ' { d | meraj(d, clamp(round(t), 12, 60)) }) }, ; [2, 6]
+výchylky: ${ $(stupne ' výchylka) },
+Grid(2)(Text("t: príkladov v trénovacej množine"), Scrubber(t)),
+
+; Štyri krivky z obrázka 2 v poznámkach. Os chyby je logaritmická.
+plot(stupne, (podľaD_1, podľaD_1 - výchylky, výchylky, podľaD_0), ("OTeCh", "rozptyl", "výchylka", "OTrCh"), ("stupeň d", "chyba"), ({ x | x }, log10)),
+
+; Testovacie a trénovacie chyby v čoraz zložitejších množinách hypotéz, obrázok 4 v poznámkach:
+Grid(7)(
+  Text("stupeň d"), unstack(stupne),
+  Text("OTeCh"), unstack(podľaD_1),
+  Text("OTrCh"), unstack(podľaD_0),
+),
+
+; Trénovacia chyba so zložitosťou len klesá. Testovacia klesá, kým ubúda výchylka, a potom rastie, lebo pribúda rozptyl: najmenšia je niekde medzi. To je hľadanie rovnováhy medzi výchylkou a rozptylom. Pri dvanástich príkladoch je OTeCh najmenšia pri priamkach, pri dvadsiatich pri parabolách; pri šesťdesiatich sa rozdiely medzi stupňami 2 až 5 takmer stratia. Rozptyl konštánt je väčší než rozptyl priamok, ako v 3.1.
+;
+; - **Podučenie**: jednoduchá H má malý rozptyl, ale veľkú výchylku. Viac príkladov nepomôže; treba zložitejšiu množinu hypotéz.
+; - **Preučenie**: zložitá H má malú výchylku, ale veľký rozptyl. Pomôže viac príkladov alebo jednoduchšia množina hypotéz.
+
+; ## Podučenie, preučenie, akurát
+; Jedna trénovacia množina s desiatimi bytmi a tri hypotézy, ktoré sa z nej naučili.
+
+; Ktorá z 50 trénovacích množín. Ťahaj ju.
+sady: vzorka([50, 10]),
+ktorá: $2,
+k: clamp(round(ktorá), 0, 49),
+Grid(2)(Text("trénovacia množina, 0 až 49"), Scrubber(ktorá)),
+
+; **Modrá** je naučená hypotéza, **biela** stred sveta. Pod obrázkom je chyba hypotézy na jej desiatich bytoch a vo svete, a v koľkých z 50 množín je vo svete horšia než parabola.
+naučená: { d | uč(sady_0, sady_1, d) },
+obrázok: { d |
+  canvas(230, 200) . figure((
+    mark(line, ink, 1, os, stred(os)),
+    mark(line, blue, 2, os, clamp(naOsi(naučená(d))_k, 0.3, 4)),
+    mark(dots, ink, 5, sady_0_k, sady_1_k),
+  ), ("plocha", [0.2, 1.3]), ("cena", [0.3, 4]))
+},
+trénovacia: { d | μ((h(naučená(d), sady_0) - sady_1)^2, 1)_k },
+testovacie: { d | Err(naOsi(naučená(d))) }, ; [50]
+horšia: { d | Σ(testovacie(d) > testovacie(2)) },
+Grid(4)(
+  Text(""), Text("podučenie: stupeň 0"), Text("preučenie: stupeň 5"), Text("akurát: stupeň 2"),
+  Text(""), obrázok(0), obrázok(5), obrázok(2),
+  Text("trénovacia chyba"), trénovacia(0), trénovacia(5), trénovacia(2),
+  Text("testovacia chyba"), testovacie(0)_k, testovacie(5)_k, testovacie(2)_k,
+  Text("horšia než stupeň 2, z 50"), horšia(0), horšia(5), Text(""),
+),
+
+; Konštanta sa s inou množinou takmer nepohne a svetu sa nepodobá. Polynóm stupňa 5 sa svojim desiatim bytom prispôsobí najlepšie z troch, s každou množinou vyzerá inak, a kde byty nie sú, často uletí. Na jednej množine rozhoduje aj šťastie: podľa posledného riadku nie je stupeň 5 vo svete horší v každej. Ako nájsť dobrý stupeň bez toho, aby sme svet poznali, ukáže 3.5.
+;
+; Ďalej: [3.3 Ridge regresia](?example=ml-3-3) · [obsah](?example=ml)

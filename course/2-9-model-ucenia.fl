@@ -98,4 +98,4 @@ Grid(2)(
 ;
 ; Na nových príkladoch sa pod Err(h□) nedostane žiadna hypotéza; na vlastných dátach áno, a práve preto trénovacia chyba klame.
 ;
-; Koniec druhého týždňa. [Obsah](?example=ml)
+; Ďalej: [3.1 Výchylka a rozptyl](?example=ml-3-1) · [obsah](?example=ml)

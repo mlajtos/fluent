@@ -24,3 +24,13 @@
 ; | [2.7 Generalizovaná lineárna regresia](?example=ml-2-7) | krivka, lineárna v parametroch |
 ; | [2.8 Stredná hodnota](?example=ml-2-8) | priemer z veľmi veľa pokusov, spočítaný vopred |
 ; | [2.9 Model učenia](?example=ml-2-9) | chyba na dátach a chyba vo svete |
+
+; ## Týždeň 3: výchylka a rozptyl, regularizácia, holdout
+;
+; | Zošit | Čo ukazuje |
+; |---|---|
+; | [3.1 Výchylka a rozptyl](?example=ml-3-1) | z čoho sa skladá testovacia chyba |
+; | [3.2 Krivky učenia](?example=ml-3-2) | chyba podľa počtu príkladov a podľa zložitosti hypotéz |
+; | [3.3 Ridge regresia](?example=ml-3-3) | pokuta za veľké váhy namiesto menšej množiny hypotéz |
+; | [3.4 Lasso](?example=ml-3-4) | pokuta, ktorá nepotrebné váhy vynuluje |
+; | [3.5 Holdout testing](?example=ml-3-5) | výber množiny hypotéz na dátach, ktoré učenie nevidelo |
