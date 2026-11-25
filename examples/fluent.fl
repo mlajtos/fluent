@@ -1,0 +1,126 @@
+; # Fluent – the whole language on one page
+
+; Everything Fluent has, a few lines each, in the order it is worth meeting. Change any line and its value follows.
+
+; ## Numbers and arrays
+; A number, a row of numbers, a table of rows. Arithmetic goes element by element, and a single number meets every element:
+[1, 2, 3] + 1,
+
+; Two arrays of one shape meet element by element:
+[1, 2, 3] + [4, 5, 6],
+
+; Whole numbers in a row: `..<` stops before its end, `...` includes it. Of one number, both start at 0:
+Grid(2)(
+  Text("`1 ..< 5`"), 1 ..< 5,
+  Text("`1 ... 5`"), 1 ... 5,
+  Text("`..<(5)`"), ..<(5),
+  Text("`5 ... 1`"), 5 ... 1,
+),
+
+; `_` takes an element, counted from 0, or from the end with a negative number. `#` is the length, `shape` the length of every axis:
+t: [[1, 2, 3], [4, 5, 6]],
+Grid(2)(
+  Text("`t_1`"), t_1,
+  Text("`t_1_(-1)`"), t_1_(-1),
+  Text("`#t`"), #t,
+  Text("`shape(t)`"), shape(t),
+  Text("`Σ(t)`, and along axis 0"), (Σ(t), Σ(t, 0)),
+),
+
+; ## Reading order
+; There is no precedence to remember. Spaced operators run left to right, so the sum comes first here:
+1 + 2 * 3,
+
+; An operator written without spaces runs before the spaced ones around it. Glued, the product comes first:
+1 + 2*3,
+
+; ## Names
+; `name: value` binds a name to everything on its right. A comma ends a line, and `;` starts a comment.
+θ: [3, 4],
+length: √(θ_0^2 + θ_1^2),
+length,
+
+; ## Functions
+; A function is written in braces: its arguments, a bar, its lines. The last line is its value.
+square: { x | x^2 },
+square(1 ... 5),
+
+; A glyph and a word are two names of one function, and a function of two arguments can stand between them, before them, or after them:
+Grid(2)(
+  Text("`1 + 2`"), 1 + 2,
+  Text("`1 add 2`"), 1 add 2,
+  Text("`add(1, 2)`"), add(1, 2),
+  Text("`+(1, 2)`"), +(1, 2),
+  Text("`(1, 2) . +`"), (1, 2) . +,
+  Text("`1 { x, y | x + y } 2`"), 1 { x, y | x + y } 2,
+),
+
+; A glyph bound in parentheses is an operator from then on. This one says how far a number stands on the way between two ends:
+(≺): { ends, x | x - ends_0 ÷ (ends_1 - ends_0) },
+[10, 30] ≺ 15,
+
+; One glyph can do two jobs: `⌈` with one argument rounds up, between two it keeps the larger.
+(⌈(2.3), 2 ⌈ 3, [1, 5] ⌈ [4, 2]),
+
+; ## Lists
+; Parentheses make a list: values of any kind, side by side. `'` applies a function to each, and `fold` carries one value through them all:
+things: (1, [2, 3], "four"),
+Grid(2)(
+  Text("`#things`"), #things,
+  Text("`(1, 2, 3) ' square`"), (1, 2, 3) ' square,
+  Text("`fold((1, 2, 3), +, 0)`"), fold((1, 2, 3), +, 0),
+),
+
+; Text stands in quotes, and `++` joins two:
+"flu" ++ "ent",
+
+; ## Choosing and repeating
+; `cond` takes the first branch whose `guard` holds, or its last one. A name is visible inside its own function, so a function can call itself:
+factorial: { n | cond(guard(n = 0, { 1 }), { n * factorial(n-1) }) },
+factorial(5),
+
+; A function without a name has none to call, so `fix` hands it one. Euclid's greatest common divisor of 48 and 36:
+fix({ gcd | { a, b | cond(guard(b = 0, { a }), { gcd(b, a % b) }) } })(48, 36),
+
+; `f ⍣ n` is f applied n times. Halving 1024 ten times:
+({ x | x ÷ 2 } ⍣ 10)(1024),
+
+; `f ⍤ k` gives f the pieces of rank k, one at a time: every row of `t` is summed by itself.
+(Σ ⍤ 1)(t),
+
+; ## Slopes
+; `∇f` is the function that gives the slope of `f`. The slope of x² at x is 2x:
+(∇square)(1 ... 5),
+
+; `⍣ -1` runs a function backwards: the number whose square is 49.
+(square ⍣ -1)(49),
+
+; `g ⍢ f` goes into another space with g, does f there, and comes back. Squares, added, and the root of the sum – Pythagoras:
+3 (square ⍢ +) 4,
+
+; ## Cells
+; `$` makes a cell: a value that can change. Whatever is computed from it follows. Drag the slider, or press the button, which writes the cell with `:=`.
+x: $0.5,
+Grid(1)(
+  Slider(x),
+  Grid(2)(
+    Text("`x`"), x,
+    Text("`square(x)`"), square(x),
+    Text("`(∇square)(x)`"), (∇square)(x),
+  ),
+  Button("Back to 0.5", { x:= 0.5 }),
+),
+
+; `step ⟳ n` runs a step n times, a few every frame, so the page stays alive while it works. Three hundred steps downhill on (w − 3)², by its slope:
+w: $0,
+loss: { w | (w - 3)^2 },
+{ w:= w - (0.02 * (∇loss)(w)) } ⟳ 300,
+w,
+
+; ## Pictures
+; A drawing is a value too: a canvas, and what is put on it.
+xs: linspace([0, 6.28], 200),
+canvas(440, 160) . figure((mark(line, blue, 2, xs, sin(xs)), mark(line, orange, 2, xs, (∇sin)(xs))), "x", "sin and its slope"),
+
+; ## Further
+; The rest of the gallery takes one idea each: [combinators](?example=combinators), [rank](?example=rank), [inner product](?example=inner-product), [under](?example=under), [drawing](?example=drawing). Every name the language knows has a card: point at it in the code.

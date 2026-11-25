@@ -1,4 +1,0 @@
-; # Infix lambda – using a lambda as an infix operator
-
-; Any function of two arguments can stand between them, even one written on the spot:
-1 { x, y | x + y } 2

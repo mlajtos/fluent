@@ -5,21 +5,11 @@
 
 import { COURSE } from "./course/index"
 import xgallery from "./examples/gallery.fl" with { type: "text" }
-import xno_precedence from "./examples/no-precedence.fl" with { type: "text" }
-import xwhitespace_precedence from "./examples/whitespace-precedence.fl" with { type: "text" }
-import xinfix_lambda from "./examples/infix-lambda.fl" with { type: "text" }
-import xbroadcasting from "./examples/broadcasting.fl" with { type: "text" }
-import xvector_addition from "./examples/vector-addition.fl" with { type: "text" }
-import xcalling_conventions from "./examples/calling-conventions.fl" with { type: "text" }
-import xmax_variations from "./examples/max-variations.fl" with { type: "text" }
-import xgradient from "./examples/gradient.fl" with { type: "text" }
-import xad_hoc_operators from "./examples/ad-hoc-operators.fl" with { type: "text" }
+import xfluent from "./examples/fluent.fl" with { type: "text" }
 import xcombinators from "./examples/combinators.fl" with { type: "text" }
 import xrank from "./examples/rank.fl" with { type: "text" }
 import xinner_product from "./examples/inner-product.fl" with { type: "text" }
 import xunder from "./examples/under.fl" with { type: "text" }
-import xlerp from "./examples/lerp.fl" with { type: "text" }
-import xreactive_slider from "./examples/reactive-slider.fl" with { type: "text" }
 import xreactive_function_plot from "./examples/reactive-function-plot.fl" with { type: "text" }
 import xdrawing from "./examples/drawing.fl" with { type: "text" }
 import xtasks from "./examples/tasks.fl" with { type: "text" }
@@ -75,28 +65,17 @@ import xmakemore from "./examples/makemore.fl" with { type: "text" }
 import xcamera_edges from "./examples/camera-edges.fl" with { type: "text" }
 import xspectrum from "./examples/spectrum.fl" with { type: "text" }
 import xpitch_detector from "./examples/pitch-detector.fl" with { type: "text" }
-import xrecursion from "./examples/recursion.fl" with { type: "text" }
 
 // a gallery example opens with a line break, as a template literal does
 const example = (source: string) => "\n" + source
 
 export const EXAMPLES = {
   "gallery": example(xgallery),
-  "no-precedence": example(xno_precedence),
-  "whitespace-precedence": example(xwhitespace_precedence),
-  "infix-lambda": example(xinfix_lambda),
-  "broadcasting": example(xbroadcasting),
-  "vector-addition": example(xvector_addition),
-  "calling-conventions": example(xcalling_conventions),
-  "max-variations": example(xmax_variations),
-  "gradient": example(xgradient),
-  "ad-hoc-operators": example(xad_hoc_operators),
+  "fluent": example(xfluent),
   "combinators": example(xcombinators),
   "rank": example(xrank),
   "inner-product": example(xinner_product),
   "under": example(xunder),
-  "lerp": example(xlerp),
-  "reactive-slider": example(xreactive_slider),
   "reactive-function-plot": example(xreactive_function_plot),
   "drawing": example(xdrawing),
   "tasks": example(xtasks),
@@ -152,6 +131,5 @@ export const EXAMPLES = {
   "camera-edges": example(xcamera_edges),
   "spectrum": example(xspectrum),
   "pitch-detector": example(xpitch_detector),
-  "recursion": example(xrecursion),
   ...COURSE,
 }

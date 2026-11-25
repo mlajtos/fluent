@@ -1,4 +1,0 @@
-; # Left-to-right evaluation – no operator precedence
-
-; Spaced operators run strictly left to right, whatever they are: this line is `((((1 + 2) * 3) - 4) / 5) ^ sin(2)`.
-1 + 2 * 3 - 4 / 5 ^ sin(2)
