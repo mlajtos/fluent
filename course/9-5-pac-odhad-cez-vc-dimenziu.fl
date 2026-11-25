@@ -94,12 +94,14 @@ stačí: { d, ε, δ | ; najmenšie m, pri ktorom je odhad najviac δ, pre každ
     $(stack((where(veľa, stred, s_0), where(veľa, s_1, stred)))) ; $(…) drží krok spočítaný raz
   }, stack((d * 0 + 1, d * 0 + 2^21)))_1
 },
+preDva: ${ $stačí([2], ε, δ) }, ; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne ε alebo δ
+preD: ${ $stačí([d], ε, δ) },
 Grid(2)(
   Text("VC dimenzia d"), Scrubber(rozmer),
   Text("spoľahlivosť δ"), Scrubber(istota, 0.005),
   Text("presnosť ε, zvolená vyššie"), ε,
-  Text("najmenšie m s odhadom pod δ, pre d = 2"), Σ(stačí([2], ε, δ)),
-  Text("najmenšie m s odhadom pod δ, pre zvolené d"), Σ(stačí([d], ε, δ)),
+  Text("najmenšie m s odhadom pod δ, pre d = 2"), Σ(preDva),
+  Text("najmenšie m s odhadom pod δ, pre zvolené d"), Σ(preD),
 ),
 
 ; Odhad pre intervaly, d = 2, **modrá** čiara, a pre zvolené d, **žltá**. Modré body sú zmerané: podiel z 2000 množín, ktoré nie sú ε-sieť. Sivé čiary sú 1 a δ. Obe osi sú logaritmické. Podiel pod 1/2000 sa zmerať nedá a také body ležia na dne; čiara odhadu je nakreslená len tam, kde sa na obrázok zmestí.
