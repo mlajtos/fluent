@@ -2015,6 +2015,14 @@ describe("values that cross time carry no history", () => {
     for (let i = 0; i < 3; i++) { occurrence(() => (scope.step as Function)()) }
     expect([size(scope.c), unwrap(scope.total) / 3]).toEqual([1, value("Σ(sin(0..<1000) × 2)")])
   })
+  test("a value a line of a program worked out is worked out once, for every later line that reads it", () => {
+    const scope = scopeOf("c: sin(0..<1000) × 2, a: Σ(c), b: max(c)")
+    expect(size(scope.c)).toBeGreaterThan(1)
+    expect(unwrap(scope.a)).toBe(value("Σ(sin(0..<1000) × 2)"))
+    // the first line to be read computed c with its own sum: b reads c's numbers
+    expect([size(scope.c), unwrap(scope.b)]).toEqual([1, value("max(sin(0..<1000) × 2)")])
+    expect(size(scope.b)).toBeLessThan(size(scopeOf("b: max(sin(0..<1000) × 2)").b))
+  })
   test("∇ leaves what its body read untouched", () => {
     expect(value("θ: ~([1, 2]), c: [3, 4], ∇({ z | Σ(z × c × θ) })([1, 1]), θ")).toEqual([1, 2])
     expect(value("θ: ~([1, 2]), c: [3, 4], ∇({ z | Σ(z × c × θ) })([1, 1]), c")).toEqual([3, 4])

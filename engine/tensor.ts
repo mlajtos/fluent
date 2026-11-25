@@ -61,13 +61,12 @@ const remote = (l: UOp): boolean => stored(l).op === "BUFFER" || ir.numel(l.shap
 const toLeaves = (u: UOp) => (leaf(u) ? [] : u.src);
 // a loop the walk reaches runs there, and is a leaf from then on
 const running = (u: UOp) => { if (u.op === "LOOP" && !leafOf.has(u)) runLoop(u); return toLeaves(u); };
-// A value made at an earlier instant than the graph that reads it crosses time, as a cell's
+// A value made at an earlier instant than a node that reads it crosses time, as a cell's
 // value does: it is computed as a root too (`kept`) and stands on its leaf from then on, so
-// what the top of a program works out is not worked out again by every step that reads it.
-// Not one larger than what it is made of: a broadcast's expansion costs less recomputed.
-let since = 0;
-// the language's time moves on: the nodes made from now are the new instant's
-export const instant = (): void => { since = ir.made(); };
+// what a line of a program works out is not worked out again by every line, and every
+// step, that reads it. Not one larger than what it is made of: a broadcast's expansion
+// costs less recomputed.
+export const instant = ir.tick;
 const base = (u: UOp): UOp => (VIEWS.has(u.op) ? base(u.src[0]!) : u);
 function cut(roots: UOp[]): { roots: UOp[]; hostOnly: boolean; kept: UOp[] } {
   const memo = new Map<number, UOp>(), kept = new Set<UOp>();
@@ -78,7 +77,7 @@ function cut(roots: UOp[]): { roots: UOp[]; hostOnly: boolean; kept: UOp[] } {
     const srcs = u.src.map((x) => memo.get(x.id)!);
     memo.set(u.id, srcs.every((x, i) => x === u.src[i]) ? u : ir.node(u.op, srcs, u.arg, u.shape, u.site));
     if (u.src.length) work += ir.numel(u.shape);
-    if (u.id >= since) for (const s of u.src) if (s.id < since && !leaf(s) && ir.numel(s.shape) <= Math.max(...s.src.map((x) => ir.numel(base(x).shape)))) kept.add(s);
+    for (const s of u.src) if (s.instant < u.instant && !leaf(s) && ir.numel(s.shape) <= Math.max(...s.src.map((x) => ir.numel(base(x).shape)))) kept.add(s);
   }
   const more = [...kept].filter((s) => !roots.includes(s));
   return { roots: [...roots, ...more].map((r) => memo.get(r.id)!), hostOnly: hostOnly && work <= SMALL, kept: more };

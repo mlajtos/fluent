@@ -418,6 +418,8 @@ const statements = (nodes: SyntaxTreeNode[], env: CurrentScope, block: boolean, 
     if (!block) { unbound = outer }
     if (!final && !waits) { dropped?.(last, node) }
     if (block && !final && isFailure(last)) { return last }
+    // a line of a program is an instant: what it worked out stands for the lines after it
+    if (!block) { engine.instant() }
   }
   for (const [node, value, final] of late) {
     if (final) { last = unwaited(value) } else { dropped?.(unwaited(value), node) }
