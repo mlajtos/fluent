@@ -1128,6 +1128,19 @@ g: (∇{ v | Σ(logSoftmax(v) × [-1, 0, 0]) })(z), h: (∇{ v | Σ(softmax(v) �
 
 describe("training: ∇ follows what the loss reads", () => {
   const plain = (v: any): any => Array.isArray(v) ? v.map(plain) : unwrap(v)
+  test("∇ at a list of arrays gives the gradients as a list of the same shape", () => {
+    expect(plain(value("(∇{ p | Σ(p_0 × p_0) + Σ(p_1) })(([1, 2], [3]))"))).toEqual([[2, 4], [1]])
+    expect(plain(value("(∇{ p | Σ(p_0 · p_1) })(([[1, 2], [3, 4]], [1, 1]))"))).toEqual([[[1, 1], [1, 1]], [4, 6]])
+    // a list in the list keeps its place; an array f does not read has a gradient of zeros
+    expect(plain(value("(∇{ p | Σ(p_0_0 × p_1) + p_0_1 })((([1, 2], 5), [3, 4]))"))).toEqual([[[3, 4], 1], [1, 2]])
+    expect(plain(value("(∇{ p | Σ(p_0) })(([1, 2], [3]))"))).toEqual([[1, 1], [0]])
+    // a step along each gradient
+    expect(plain(value("θ: ([1, 2], [3]), g: (∇{ p | Σ(p_0 × p_0) + Σ(p_1) })(θ), θ ' { w, i | w - g_i }"))).toEqual([[-1, -2], [2]])
+    expect(value("(∇{ p | Σ(p_0) })(([1, 2], \"a\"))")).toBeInstanceOf(Error)
+    // one array, as ever
+    expect(value("(∇{ x | Σ(x × x) })([1, 2, 3])")).toEqual([2, 4, 6])
+    expect(value("(∇(∇{ x | x^3 }))(2)")).toBe(12)
+  })
   test("∇(loss)() gives the value, the variables it read, and their gradients", () => {
     expect(plain(value("θ: ~([1, 2]), φ: ~(3), r: ∇({ Σ(θ × φ) })(), (ListGet(r, 0), ListLength(ListGet(r, 1)), ListGet(ListGet(r, 2), 0), ListGet(ListGet(r, 2), 1))")))
       .toEqual([9, 2, [3, 3], 3])

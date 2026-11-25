@@ -1549,8 +1549,9 @@ const differentiated = (body: string, trace: ((cell: Signal, value: unknown) => 
   }
 }
 // vjp with a ones cotangent: a scalar output gives the classic gradient, an elementwise
-// one per-element derivatives – ∇({x | x^2}) works on vectors. Given a list of cells, it
-// is ∇(f)() along those cells, whatever kind they are.
+// one per-element derivatives – ∇({x | x^2}) works on vectors. At a list of arrays, f takes
+// the list and the gradients come back as a list of its shape, one for each array. Given a
+// list of cells, it is ∇(f)() along those cells, whatever kind they are.
 // A loss written without braces is a value, read once: grad needs the function that
 // recomputes it.
 const TensorGradient = (map: Value) => {
@@ -1559,13 +1560,19 @@ const TensorGradient = (map: Value) => {
   return made((x: Value) => x == null ? gradientOfReads(f)
     : Array.isArray(x) && x.length && x.every((c) => c instanceof Signal) ? gradientOfReads(f, new Set(x as Signal[]))
     : differentiated("`grad(f)`: `f`", null, () => {
-    const [out, pullback] = engine.vjp((traced: engine.Tensor) => {
-      const value = unwrapSignals(f(traced))
+    // x's arrays in a row, and x's shape with each array's place in that row where it was
+    type Places = number | Places[]
+    const arrays: engine.Tensor[] = []
+    const place = (v: Value): Places => Array.isArray(v) ? v.map(place) : arrays.push(operand(v)) - 1
+    const shaped = (p: Places, row: engine.Tensor[]): Value => Array.isArray(p) ? p.map((q) => shaped(q, row)) : row[p]!
+    const places = place(x)
+    const [out, pullback] = engine.vjp((...traced: engine.Tensor[]) => {
+      const value = unwrapSignals(f(shaped(places, traced)))
       if (value instanceof Error) { throw value }
       if (!isTensor(value)) { throw new Error(`\`grad(f)\`: \`f\` must give numbers, got ${describeArg(value)}`) }
       return value
-    }, [operand(x)])
-    return pullback(engine.full(out.shape, 1))[0]!
+    }, arrays)
+    return shaped(places, pullback(engine.full(out.shape, 1)))
   }))
 }
 // ∇(loss)(): with nothing to differentiate with respect to, the derivative is with respect
