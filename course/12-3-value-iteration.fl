@@ -38,7 +38,7 @@ Grid(3)(
 ; Krok dostane doterajší odhad V a pre každý stav spočíta pravú stranu Bellmanovej rovnice. Súčin P · V je pre každú akciu a každý stav stredná hodnota V v novom stave; maximum cez akcie z nich vyberie tú najlepšiu. V jednom kole sa takto prepíšu všetky stavy naraz.
 
 ; V po 1, 2, 5 a 50 kolách, od V = 0. Oranžová je kladná hodnota, modrá záporná.
-záloha: { V | R + (γ * max(P · V, 0)) },
+záloha: { V | R + (γ * max(P @ V, 0)) },
 kolá: ${ $stack(ListScan(unstack(0 ..< 50), { V, i | $záloha(V) }, R * 0)) }, ; [51, 12]: V po každom kole; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne svet
 popis: { V | unstack(round(V * 100) ÷ 100) ' String },
 stredy: { a | stack((stĺpec, riadok), 1) + 0.5 * a },
@@ -71,7 +71,7 @@ Grid(3)(
 ),
 
 ; V po zvolenom počte kôl a stratégia, ktorá z neho vychádza. Malé číslo v rohu je číslo stavu.
-najlepšia: { V | argmax(P · V, 0) }, ; akcia pre každý stav
+najlepšia: { V | argmax(P @ V, 0) }, ; akcia pre každý stav
 strana: 90,
 očísluj: paint(letters(unstack(bunky) ' String, stredy(strana) - (0.44 * strana), 10), solid(ink)),
 šípky: { akcie | ; krok z obrázka na obrázok: šípka v každom políčku, kde sa rozhoduje

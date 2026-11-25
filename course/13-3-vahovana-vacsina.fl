@@ -17,7 +17,7 @@ y: (x ≥ 0.6) ≠ obrátené,
 rady: unsqueeze(x, -1) ≥ prahy, ; [T, 21]: čo v každom kole radí každý expert
 chyby: rady ≠ unsqueeze(y, -1), ; [T, 21]: kto sa v ktorom kole pomýlil
 predtým: (0 ..< T) (⊗ >) (0 ..< T), ; [T, T]: 1 tam, kde je kolo v stĺpci pred kolom v riadku
-dovtedy: predtým · chyby, ; [T, 21]: chyby experta pred daným kolom
+dovtedy: predtým @ chyby, ; [T, 21]: chyby experta pred daným kolom
 spolu: Σ(chyby, 0), ; [21]: chyby experta za všetkých 100 kôl
 m: min(spolu),
 Grid(3)(
@@ -84,9 +84,9 @@ canvas(480, 240) . figure((
 kolá: 1 ... T,
 doteraz: predtým + eye(T), ; [T, T]: kolá do daného kola vrátane
 ohraničenie: { m, β | log(k + 1) + (m * log(1 ÷ β)) ÷ log(2 ÷ (1 + β)) },
-poKole: doteraz · chyby, ; [T, 21]: chyby experta po danom kole
+poKole: doteraz @ chyby, ; [T, 21]: chyby experta po danom kole
 najlepší: min(poKole, -1),
-M: doteraz · beh_1,
+M: doteraz @ beh_1,
 canvas(480, 300) . figure((
   mark(line, faint, 1.5, kolá, μ(poKole, -1)),
   mark(line, red, 2, kolá, ohraničenie(najlepší, β)),
@@ -116,7 +116,7 @@ Grid(2)(
 ; Logaritmy troch strán nerovnosti pred každým kolom: biela váha najlepšieho experta, **modrá** súčet váh W, **červená** |H| · ((1 + β)/2)^M.
 lnW: log(Σ(váhy(β), -1)) + (min(dovtedy, -1) * log(β)), ; [T]
 canvas(480, 260) . figure((
-  mark(line, red, 2, kolá, log(k + 1) + (predtým · beh_1 * log(1 + β ÷ 2))),
+  mark(line, red, 2, kolá, log(k + 1) + (predtým @ beh_1 * log(1 + β ÷ 2))),
   mark(line, blue, 2, kolá, lnW),
   mark(line, ink, 1.5, kolá, min(dovtedy, -1) * log(β)),
 ), ("kolo t", [0, T]), "ln váhy"),

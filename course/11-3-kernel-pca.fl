@@ -28,7 +28,7 @@ canvas(400, 380) . figure((mark(dots, paleta_prstenec, 5, x1, x2),), osX1, osX2)
 ; Šírka σ, od 0.15 po 4. Ťahaj ju. Pod ňou Gramova matica: vľavo hore hlúčik, vpravo dole prstenec.
 šírka: $0.6,
 použitá: clamp(šírka, 0.15, 4),
-štvorce: { a, b | unsqueeze(Σ(a^2, -1), -1) + Σ(b^2, -1) - (2 * (a · transpose(b))) }, ; ‖a − b‖² pre každý riadok a s každým riadkom b
+štvorce: { a, b | unsqueeze(Σ(a^2, -1), -1) + Σ(b^2, -1) - (2 * (a @ transpose(b))) }, ; ‖a − b‖² pre každý riadok a s každým riadkom b
 jadro: { a, b, s | exp(štvorce(a, b) ÷ (-2 * s^2)) },
 K: jadro(dáta, dáta, použitá),
 Grid(2)(
@@ -44,16 +44,16 @@ Grid(2)(
 
 ; Sto bodov v nových súradniciach z₁ a z₂:
 centruj: { G | G - μ(G, 0) - μ(G, 1, 1) + μ(G) },
-krok: { A | { v | normalize(A · v) } },
+krok: { A | { v | normalize(A @ v) } },
 vlastné: { A | ; dva vlastné vektory, [2, n]; mocninová metóda začína od riadkov bodov 0 a 40
   e1: (krok(A) ⍣ 100)(A_0),
-  e2: (krok(A - (Σ(e1 * (A · e1)) * (e1 ⊗(*) e1))) ⍣ 100)(A_40),
+  e2: (krok(A - (Σ(e1 * (A @ e1)) * (e1 ⊗(*) e1))) ⍣ 100)(A_40),
   stack((e1, e2))
 },
 súradnice: { K | ; [2, n]: z₁ a z₂ každého bodu
   A: centruj(K),
   E: vlastné(A),
-  E * √(Σ(E * (E · A), -1, 1))
+  E * √(Σ(E * (E @ A), -1, 1))
 },
 Z: ${ $súradnice(K) }, ; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne σ
 canvas(400, 380) . figure((mark(dots, paleta_prstenec, 5, Z_0, Z_1),), "z₁", "z₂"),
@@ -78,7 +78,7 @@ Grid(1)(
 váhy: ${ $(Z_0 ÷ Σ(Z_0^2)) }, ; a = e₁ ÷ √κ₁ = z₁ ÷ κ₁
 z1: { x | ; z₁ nového bodu, x: [.., 2]
   k: jadro(x, dáta, použitá),
-  k - μ(k, -1, 1) - μ(K, 0) + μ(K) · váhy
+  k - μ(k, -1, 1) - μ(K, 0) + μ(K) @ váhy
 },
 stred: ${ $(min(mask(Z_0, ¬prstenec)) + max(mask(Z_0, prstenec)) ÷ 2) },
 canvas(400, 380) . figure((

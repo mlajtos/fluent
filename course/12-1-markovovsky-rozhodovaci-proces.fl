@@ -64,7 +64,7 @@ T: 100,
 N: 1000,
 hrany: bunky (⊗ ≤) (0 ..< 11), ; riadok P krát hrany je jeho priebežný súčet
 krok: { s, ťah | ; ťah: akcie a náhodné čísla všetkých prechádzok, [2, N]
-  nový: Σ((P ⍴ [48, 12])_(ťah_0 * 12 + s) · hrany < unsqueeze(ťah_1, -1), -1),
+  nový: Σ((P ⍴ [48, 12])_(ťah_0 * 12 + s) @ hrany < unsqueeze(ťah_1, -1), -1),
   $where(koniec_s, s, nový) ; po konci hry sa stojí; $ drží hotový krok
 },
 akcie: floor(rand([T, N]) * 4),

@@ -53,7 +53,7 @@ H: { počty |
   p: počty ÷ (Σ(počty, -1, 1) ⌈ 1),
   -Σ(p * log2(p + (p = 0)), -1)
 },
-vetvy: { atribút, trieda | transpose(oneHot(atribút, 3)) · oneHot(trieda, 2) }, ; [vetva, trieda]: počty
+vetvy: { atribút, trieda | transpose(oneHot(atribút, 3)) @ oneHot(trieda, 2) }, ; [vetva, trieda]: počty
 zisk: { T | H(Σ(T, 0)) - Σ(Σ(T, 1) ÷ (Σ(T) ⌈ 1) * H(T)) },
 nauč: { stĺpce, trieda, hĺbka |
   m: #stĺpce,

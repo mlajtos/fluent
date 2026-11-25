@@ -51,11 +51,11 @@ Grid(2)(
 T: 3,
 kolo: { stav, t |
   D: stav_0,
-  chyby: (h ≠ y) · D, ; vážená chyba každého pňa
+  chyby: (h ≠ y) @ D, ; vážená chyba každého pňa
   víťaz: (0 ..< 36) = argmin(round(chyby * 10000)), ; pri zhode prvý
   ε: Σ(chyby * víťaz),
   α: log(1 - ε ÷ ε) ÷ 2,
-  nové: D * exp(-(α * y * (víťaz · h))),
+  nové: D * exp(-(α * y * (víťaz @ h))),
   ($(nové ÷ Σ(nové)), $argmax(víťaz), $ε, $α) ; $ drží kolo spočítané, ďalšie ho nepočíta znova
 },
 kolá: ListScan(unstack(0 ..< T), kolo, (fill([m], 1÷m), 0, 0, 0)),

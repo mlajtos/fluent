@@ -7,8 +7,8 @@
 
 ; Šesť bodov roviny a Gramova matica gaussovského jadra so šírkou σ = 0.5. Body 0 až 5 sú po poradí modrý, oranžový, zelený, žltý, ružový a fialový. Ťahaj seed: každý je iných šesť bodov.
 body: randn([6, 2]),
-lineárne: { a, b | a · transpose(b) }, ; x·z pre každý riadok a s každým riadkom b
-štvorec: { a, b | (a · transpose(b))^2 }, ; (x·z)² z 6.4
+lineárne: { a, b | a @ transpose(b) }, ; x·z pre každý riadok a s každým riadkom b
+štvorec: { a, b | (a @ transpose(b))^2 }, ; (x·z)² z 6.4
 gauss: { a, b | exp(Σ((unsqueeze(a, -2) - b)^2, -1) ÷ -0.5) }, ; exp(−‖x − z‖² / (2·σ²)) pre σ = 0.5
 paleta: stack((blue, orange, green, yellow, pink, purple)),
 Grid(2)(
@@ -27,11 +27,11 @@ Grid(2)(
 
 ; Tri náhodné voľby c. Pre lineárne jadro K(x, z) = x·z, kde φ(x) = x, sa dá súčet spočítať oboma spôsobmi; pre gaussovské len prvým.
 c: randn([3, 6]),
-súčet: { K, c | Σ(c * (c · K), -1) }, ; Σᵢ Σⱼ cᵢ·cⱼ·Kᵢⱼ pre každý riadok c
+súčet: { K, c | Σ(c * (c @ K), -1) }, ; Σᵢ Σⱼ cᵢ·cⱼ·Kᵢⱼ pre každý riadok c
 Grid(4)(
   Text(""), Text("prvé c"), Text("druhé c"), Text("tretie c"),
   Text("lineárne: Σᵢ Σⱼ cᵢ·cⱼ·(xᵢ·xⱼ)"), unstack(súčet(lineárne(body, body), c)),
-  Text("lineárne: ‖Σᵢ cᵢ·xᵢ‖²"), unstack(Σ((c · body)^2, -1)),
+  Text("lineárne: ‖Σᵢ cᵢ·xᵢ‖²"), unstack(Σ((c @ body)^2, -1)),
   Text("gaussovské: Σᵢ Σⱼ cᵢ·cⱼ·K(xᵢ, xⱼ)"), unstack(súčet(gauss(body, body), c)),
 ),
 
@@ -49,7 +49,7 @@ otoč: { A, i | ; Jacobiho rotácia: vynuluje prvok p, q každej matice z A, [m,
   prvok: { a, b | Σ(Σ(A * (a ⊗(*) b), -1), -1) },
   φ: atan2(2 * prvok(u, v), prvok(v, v) - prvok(u, u)) ÷ 2,
   G: E + ((cos(φ) - 1) ⍴ [-1, 1, 1] * ((u ⊗(*) u) + (v ⊗(*) v))) + (sin(φ) ⍴ [-1, 1, 1] * ((u ⊗(*) v) - (v ⊗(*) u))),
-  permute(G, [0, 2, 1]) · A · G
+  permute(G, [0, 2, 1]) @ A @ G
 },
 na3: { v | round(v * 1000) ÷ 1000 }, ; na tri desatinné miesta
 K2: gauss(body, body),

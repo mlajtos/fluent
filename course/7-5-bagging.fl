@@ -47,8 +47,8 @@ pestuj: { x, y, w | ; x, y a váhy w: [strom, n]; stromy: [úroveň, (prah, prie
     M: (unsqueeze(kde, -2) = unsqueeze(0 ..< 2^D, -1)) * unsqueeze(w, -2), ; [strom, vrchol, príklad]: váha príkladu vo vrchole
     N: Σ(M, -1, 1),
     S: Σ(M * unsqueeze(y, -2), -1, 1),
-    nĽ: M · vľavo, ; [strom, vrchol, prah]: váha príkladov vrcholu, ktoré by šli vľavo
-    sĽ: M * unsqueeze(y, -2) · vľavo, ; a súčet ich y
+    nĽ: M @ vľavo, ; [strom, vrchol, prah]: váha príkladov vrcholu, ktoré by šli vľavo
+    sĽ: M * unsqueeze(y, -2) @ vľavo, ; a súčet ich y
     zníženie: sĽ^2 ÷ (nĽ ⌈ 1) + ((S - sĽ)^2 ÷ (N - nĽ ⌈ 1)) - (S^2 ÷ (N ⌈ 1)) ÷ (N ⌈ 1), ; rozptylu, rátané zo súčtov
     t: where(max(zníženie, -1) > 1e-6, vyber(prahy, argmax(zníženie, -1)), 1e9), ; bez zníženia sa vrchol nedelí
     ($t, $Σ(S ÷ (N ⌈ 1), -1), $(2*kde + (x > vyber(t, kde)))) ; $ drží úroveň spočítanú, ďalšia ju nepočíta znova
@@ -79,7 +79,7 @@ canvas(480, 300) . figure((
 ; Koľko stromov sa priemeruje, od 1 po 50. Ťahaj to.
 Err: { odhady | μ((odhady - stred(os))^2, -1) + šum^2 }, ; odhady na osi: [.., 100]
 celý: ${ $odhad(pestuj(T_0, T_1, T_0 * 0 + 1), os)_0 }, ; strom z celej trénovacej množiny, každý byt raz
-priemery: ${ $((0 ..< B) (⊗ ≥) (0 ..< B) · odhady ÷ unsqueeze(1 ... B, 1)) }, ; [50, 100]: riadok b-1 je priemer prvých b stromov
+priemery: ${ $((0 ..< B) (⊗ ≥) (0 ..< B) @ odhady ÷ unsqueeze(1 ... B, 1)) }, ; [50, 100]: riadok b-1 je priemer prvých b stromov
 počet: $50,
 b: clamp(round(počet), 1, B),
 Grid(2)(

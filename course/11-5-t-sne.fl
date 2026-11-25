@@ -37,7 +37,7 @@ obrázky_((0 ..< 8) ⊗(+) (0 ..< 6 * 20)) ⍴ [8, 6, 12, 12],
 ; Perplexita, od 2 po 40. Pod ňou matica P; obrázky sú v poradí číslic. Po zmene perplexity pusti výpočet mapy nižšie znova.
 cieľ: $10,
 zvolená: clamp(cieľ, 2, 40),
-štvorce: { A | s: Σ(A^2, -1), unsqueeze(s, -1) + s - (2 * (A · transpose(A))) }, ; štvorec vzdialenosti každého riadku A od každého
+štvorce: { A | s: Σ(A^2, -1), unsqueeze(s, -1) + s - (2 * (A @ transpose(A))) }, ; štvorec vzdialenosti každého riadku A od každého
 mimo: 1 - eye(m), ; 0 na diagonále: dvojica i, i sa nepočíta
 D: štvorce(obrázky) + (eye(m) * 1e9),
 podmienené: { s | e: exp(min(D, -1, 1) - D ÷ (2 * unsqueeze(s, -1)^2)), e ÷ Σ(e, -1, 1) }, ; p(j|i) pre šírky s
@@ -154,13 +154,13 @@ canvas(440, 220) . figure((
 ; ## Mapa a PCA
 ; Mapa z t-SNE vedľa mapy z prvých dvoch hlavných komponentov, a pre koľko obrázkov je najbližší sused v mape inou číslicou.
 X: obrázky - μ(obrázky, 0),
-kov: transpose(X) · X ÷ m,
-mocninová: { A | { v | normalize(A · v) } },
+kov: transpose(X) @ X ÷ m,
+mocninová: { A | { v | normalize(A @ v) } },
 prvý: normalize(randn([144])),
 v1: (mocninová(kov) ⍣ 60)(prvý),
 bez: eye(144) - (v1 ⊗(*) v1), ; odčíta priemet na v₁, ako v 10.2
-v2: (mocninová(bez · kov · bez) ⍣ 60)(prvý),
-Z: ${ $(X · transpose(stack((v1, v2)))) }, ; mapa z PCA, [m, 2]; ${ $… } ju drží spočítanú raz
+v2: (mocninová(bez @ kov @ bez) ⍣ 60)(prvý),
+Z: ${ $(X @ transpose(stack((v1, v2)))) }, ; mapa z PCA, [m, 2]; ${ $… } ju drží spočítanú raz
 cudzíSused: { A | Σ(číslica_(argmin(štvorce(A) + (eye(m) * 1e9), -1)) ≠ číslica) },
 Grid(2)(
   Text("t-SNE"), Text("PCA"),

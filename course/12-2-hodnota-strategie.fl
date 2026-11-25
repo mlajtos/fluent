@@ -80,7 +80,7 @@ T: 60,
 najviac: 1000,
 štarty: [0, 1, 2, 4, 6, 8, 9, 10, 11],
 hrany: bunky (⊗ ≤) (0 ..< 11), ; riadok P krát hrany je jeho priebežný súčet
-krok: { s, u | $where(koniec_s, s, Σ(prechody(stratégia)_s · hrany < unsqueeze(u, -1), -1)) }, ; po konci hry sa stojí; $ drží hotový krok
+krok: { s, u | $where(koniec_s, s, Σ(prechody(stratégia)_s @ hrany < unsqueeze(u, -1), -1)) }, ; po konci hry sa stojí; $ drží hotový krok
 stavy: ${ $stack(ListScan(unstack(rand([T, najviac * 9])), krok, štarty ⧉ najviac)) }, ; [T+1, prechádzka]; ${ $… } drží hodnotu spočítanú raz, kým sa nepohne seed
 ide: concat((fill([1, najviac * 9], 1), 1 - koniec_(slice(stavy, [0], [T])))), ; 1, kým hra trvá
 výnosy: ${ $(Σ(R_stavy * ide * unsqueeze(γ^(0 ... T), -1), 0) ⍴ [najviac, 9]) }, ; riadok: jedna prechádzka z každého štartu

@@ -55,12 +55,12 @@ shape(Z),
 ; Vrchol nesmie porušiť žiadnu z 18 podmienok. Delenie nulou dá nekonečno alebo NaN a tie podmienkami neprejdú. Každý vrchol sa medzi trojicami nájde šesťkrát, raz za každé poradie.
 
 ; Počet vrcholov mnohostena:
-prebytok: Z · transpose(A) - b, ; kladný = porušená podmienka
+prebytok: Z @ transpose(A) - b, ; kladný = porušená podmienka
 prípustný: max(prebytok, 1) < 0.01,
 Σ(prípustný) ÷ 6,
 
 ; Najlepší vrchol. Mriežka v 2.3 našla [156, 2.28]; tu je odpoveď presná.
-cieľ: where(prípustný, Z · c, 1e30),
+cieľ: where(prípustný, Z @ c, 1e30),
 z: Z_argmin(cieľ),
 θ: [z_0, z_1],
 t: z_2,

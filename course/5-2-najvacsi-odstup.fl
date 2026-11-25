@@ -57,9 +57,9 @@ canvas(426, 400) . figure((
 
 ; Ružová hranica v mierke, v ktorej podmienky spĺňa: je to prípustné riešenie, nie najlepšie.
 A: concat((body, fill([30, 1], 1)), 1) * unsqueeze(y, 1),
-splnené: { z | Σ(A · z > 0.9999) }, ; s rezervou na zaokrúhľovanie
+splnené: { z | Σ(A @ z > 0.9999) }, ; s rezervou na zaokrúhľovanie
 cieľ: { z | Σ(z_[0, 1]^2) ÷ 2 },
-ružová: [1, 1, -5.3] ÷ min(A · [1, 1, -5.3]),
+ružová: [1, 1, -5.3] ÷ min(A @ [1, 1, -5.3]),
 Grid(4)(
   Text(""), Text("w₁"), Text("w₂"), Text("b"),
   Text("z"), unstack(ružová),
@@ -83,7 +83,7 @@ v: A_(poradia_1_raz),
 t: A_(poradia_2_raz),
 objem: Σ(u * (v vektorovo t), -1, 1), ; nula, keď sa roviny nepretnú v bode
 trojice: ${ $((v vektorovo t) + (t vektorovo u) + (u vektorovo v) ÷ objem) }, ; [4060, 3]; ${ $… } drží hodnotu spočítanú raz
-prípustné: { Z | min(Z · transpose(A), 1) > (1 - (norm(Z, -1) * 1e-5)) }, ; s rezervou na zaokrúhľovanie
+prípustné: { Z | min(Z @ transpose(A), 1) > (1 - (norm(Z, -1) * 1e-5)) }, ; s rezervou na zaokrúhľovanie
 Grid(2)(
   Text("trojíc"), #trojice,
   Text("z nich prípustných"), Σ(prípustné(trojice)),
@@ -121,7 +121,7 @@ Grid(4)(
 ; ## Kontrola
 
 ; **Biela** je hranica z riešenia, na sivých čiarach je w·x + b rovné −1 a +1. Žltý krúžok majú body, ktorých podmienka platí s rovnosťou.
-tesné: A · z < 1.0001,
+tesné: A @ z < 1.0001,
 canvas(426, 400) . figure((
   contour(skóre(z_[0, 1], z_2), [-1, 1], faint, 1),
   contour(skóre(z_[0, 1], z_2), 0, ink, 2),
@@ -132,9 +132,9 @@ canvas(426, 400) . figure((
 ; Riešenie zmerané ako v 5.1, kde skúšanie uhlov po desatine stupňa našlo odstup 0.7794 pri 61.7°:
 Grid(2)(
   Text("splnených podmienok z 30"), splnené(z),
-  Text("najmenší funkčný odstup"), min(A · z),
+  Text("najmenší funkčný odstup"), min(A @ z),
   Text("podmienok s rovnosťou"), Σ(tesné),
-  Text("odstup: najmenší geometrický odstup"), min(A · z) ÷ norm(z_[0, 1]),
+  Text("odstup: najmenší geometrický odstup"), min(A @ z) ÷ norm(z_[0, 1]),
   Text("uhol w, v stupňoch"), atan2(z_1, z_0) * 180 ÷ π,
 ),
 

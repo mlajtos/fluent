@@ -45,9 +45,9 @@ vyrieš: { M, b |
 },
 uč: { d |
   F: črty(x, d),
-  vyrieš(T(F) · F, T(F) · y)
+  vyrieš(T(F) @ F, T(F) @ y)
 },
-h: { θ, x | črty(x, (#θ) - 1) · θ },
+h: { θ, x | črty(x, (#θ) - 1) @ θ },
 Grid(5)(Text("θ"), unstack(uč(3))),
 
 ; ## Stupeň na skúšanie

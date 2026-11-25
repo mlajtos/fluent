@@ -54,8 +54,8 @@ uč: { stavy | ; šesťdesiat kôl na vzorke stavov: θ po každom z nich, [61, 
   X: črty(stavy), ; [m, 6]: riadok sú črty jedného stavu, ako matica X v 2.2
   poKroku: črty(krok(stavy, sily ⍴ [3, 1])), ; [sila, m, 6]: črty stavu po každej akcii
   kolo: { θ, i |
-    ciele: R(stavy) + (γ * max(poKroku · θ, 0)),
-    $vyrieš(transpose(X) · X, transpose(X) · ciele) ; $ drží hotové kolo
+    ciele: R(stavy) + (γ * max(poKroku @ θ, 0)),
+    $vyrieš(transpose(X) @ X, transpose(X) @ ciele) ; $ drží hotové kolo
   },
   stack(ListScan(unstack(0 ..< 60), kolo, fill([6], 0)))
 },
@@ -77,7 +77,7 @@ T: 120,
 jazda: { stratégia | stack(ListScan(unstack(0 ..< T), { s, t | $krok(s, stratégia(s)) }, štart)) }, ; [T+1, 2]; $ drží hotový krok
 výnos: { cesta | Σ(R(cesta) * γ^(0 ... T)) },
 podľa: { θ | { s | ; stratégia z V: sila, po ktorej má nový stav najväčšiu hodnotu
-  q: črty(krok(s, sily)) · θ, ; hodnota nového stavu po každej z troch síl
+  q: črty(krok(s, sily)) @ θ, ; hodnota nového stavu po každej z troch síl
   Σ(sily * (q = max(q)))
 } },
 kCieľu: $jazda({ s | -sign(s_0) }),
@@ -96,9 +96,9 @@ pole: { f | ([], [], { obrázok, miesto, späť, medzi | ; značka pre figure: f
   q: pixels(obrázok),
   where(unsqueeze(medzi(q), -1), viridis(f(späť(q))), obrázok)
 }) },
-rohy: črty([[-1, -1], [-1, 1], [1, -1], [1, 1], [0, 0]]) · θ, ; V v rohoch štvorca a v strede
+rohy: črty([[-1, -1], [-1, 1], [1, -1], [1, 1], [0, 0]]) @ θ, ; V v rohoch štvorca a v strede
 canvas(480, 400) . figure((
-  pole({ s | črty(s) · θ - min(rohy) ÷ (max(rohy) - min(rohy) ⌈ 1e-6) }),
+  pole({ s | črty(s) @ θ - min(rohy) ÷ (max(rohy) - min(rohy) ⌈ 1e-6) }),
   mark(dots, ink * 0.6, 2, transpose(stavy)_0, transpose(stavy)_1),
   mark(line, ink, 1.5, clamp(transpose(cesta)_0, -1, 1), clamp(transpose(cesta)_1, -1, 1)),
   mark(dots, yellow, 9, [štart_0], [štart_1]),

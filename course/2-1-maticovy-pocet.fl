@@ -26,7 +26,7 @@ Grid(4)(
 ; Prvok (i, j) súčinu je riadok i matice A krát stĺpec j matice B: ich prvky sa po dvojiciach vynásobia a sčítajú.
 
 ; Súčin A · B z handoutu:
-AB: A · B,
+AB: A @ B,
 
 ; To isté je `* ∙ +`: násob dvojice, potom sčítaj.
 A (* ∙ +) B ≡ AB,
@@ -39,7 +39,7 @@ T: transpose,
 T(AB),
 
 ; **(A · B)ᵀ = Bᵀ · Aᵀ**
-T(AB) ≡ (T(B) · T(A)),
+T(AB) ≡ (T(B) @ T(A)),
 
 ; ## Inverzné matice
 ; Súčin matice a jej inverznej je jednotková matica. Handout inverznú maticu k A uvádza hotovú. Tu ju vypočíta Gaussova–Jordanova eliminácia: vedľa A postavíme jednotkovú maticu a upravujeme riadky, kým vľavo neostane jednotková; vpravo je potom A⁻¹. Jeden krok vynuluje stĺpec k všade okrem riadku k, kde nechá 1. Výmenu riadkov nerobí: stačí, kým na diagonále nevyjde nula.
@@ -58,10 +58,10 @@ inverzná: { M |
 inverzná(A),
 
 ; **A · A⁻¹ = I**
-A · inverzná(A) ≡ eye(3),
+A @ inverzná(A) ≡ eye(3),
 
 ; **(A · B)⁻¹ = B⁻¹ · A⁻¹**, tu s C na mieste B.
-inverzná(A · C) ≡ (inverzná(C) · inverzná(A)),
+inverzná(A @ C) ≡ (inverzná(C) @ inverzná(A)),
 
 ; ## Vektor a skalárny súčin
 ; Vektor je matica s jedným stĺpcom. Skalárny súčin ⟨x, y⟩ je súčet súčinov zložiek, a to isté ako xᵀ · y.
@@ -72,7 +72,7 @@ w: [4, 5, 6],
 Σ(u * w),
 
 ; **⟨x, y⟩ = xᵀ · y**: `matmul` dvoch vektorov je ich skalárny súčin.
-Σ(u * w) ≡ (u · w),
+Σ(u * w) ≡ (u @ w),
 
 ; ## Stopa
 ; Stopa matice je súčet jej diagonály.
@@ -101,12 +101,12 @@ f: { M | Σ(M^2) },
 ; Posledné dve pravidlá handoutu. Derivuje sa podľa A; ostatné matice sú konštanty.
 
 ; **∇ tr(B · A) = Bᵀ**, tu s C na mieste B.
-stopaCM: { M | stopa(C · M) },
+stopaCM: { M | stopa(C @ M) },
 (∇stopaCM)(A) ≡ T(C),
 
 ; **∇ tr(Aᵀ · B · A · C) = Bᵀ · A · Cᵀ + B · A · C**, tu s C a D.
-stopaMCMD: { M | stopa(T(M) · C · M · D) },
-(∇stopaMCMD)(A) ≡ ((T(C) · A · T(D)) + (C · A · D)),
+stopaMCMD: { M | stopa(T(M) @ C @ M @ D) },
+(∇stopaMCMD)(A) ≡ ((T(C) @ A @ T(D)) + (C @ A @ D)),
 
 ; A pravidlo s chybou, bez transpozície: **∇ tr(B · A) = B**. Neplatí.
 (∇stopaCM)(A) ≡ C,

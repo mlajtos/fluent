@@ -39,11 +39,11 @@ adaboost: { h, y | ; h: [pňov, m], odpovede každého pňa; vráti [kôl, 3 + m
   yh: $(h * y), ; yᵢ · h(xᵢ) pre každý peň: +1, kde zaradil správne, −1, kde zle
   kolo: { stav, t |
     D: stav_0,
-    chyby: (yh < 0) · D, ; vážená chyba každého pňa
+    chyby: (yh < 0) @ D, ; vážená chyba každého pňa
     víťaz: (0 ..< (#h)) = argmin(round(chyby * 100000)), ; pri zhode prvý
     ε: Σ(chyby * víťaz),
     α: log(1 - ε ÷ ε) ÷ 2,
-    nové: D * exp(-(α * (víťaz · yh))),
+    nové: D * exp(-(α * (víťaz @ yh))),
     ($(nové ÷ Σ(nové)), $argmax(víťaz), $ε, $α) ; $ drží kolo spočítané, ďalšie ho nepočíta znova
   },
   stack(drop(ListScan(unstack(0 ..< kôl), kolo, (fill([#y], 1 ÷ (#y)), 0, 0, 0)), 1) ' { k | concat((stack((k_1, k_2, k_3)), k_0)) })
@@ -98,7 +98,7 @@ canvas(360, 320) . figure(ListConcat((
 ; Chyby hlasovania po každom kole: **červená** trénovacia, **zelená** na nových príkladoch. Žlté body sú zvolené T.
 doteraz: (0 ..< kôl) (⊗ ≥) (0 ..< kôl), ; [60, 60]: v riadku T−1 jednotky pre prvých T pňov
 odpovede: { body | where(transpose(body)_atribút < unsqueeze(θ, 1), 1, -1) * unsqueeze(strana, 1) }, ; [60, bodov]
-F: { body | doteraz · (unsqueeze(α, 1) * odpovede(body)) }, ; [60, bodov]: f po každom kole
+F: { body | doteraz @ (unsqueeze(α, 1) * odpovede(body)) }, ; [60, bodov]: f po každom kole
 Fx: ${ $F(x) },
 trénovacia: μ(sign(Fx) ≠ y, 1),
 naNových: ${ $μ(sign(F(nové_0)) ≠ nové_1, 1) },
@@ -132,7 +132,7 @@ canvas(480, 220) . figure((
 
 ; E dvoma spôsobmi, z chýb pňov a z príkladov, a pod ním trénovacia chyba:
 Z: 2 * √(ε * (1 - ε)),
-súčinZ: exp(doteraz · log(Z)), ; [60]: Z₁ · … · Z_T pre každé T
+súčinZ: exp(doteraz @ log(Z)), ; [60]: Z₁ · … · Z_T pre každé T
 E: μ(exp(-(Fx * y)), 1),
 vybrané: [1, 2, 3, 5, 10, 20, 40, 60] - 1,
 Grid(9)(

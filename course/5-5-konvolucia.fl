@@ -9,7 +9,7 @@
 vstup: [0, 1, 2, -1, 1, -3, 0],
 filter: [1, 0, -1],
 okná: window(vstup, [3]), ; [5, 3]: každá trojica susedov
-tabuľka: { okná | unstack(flat(concat((okná, unsqueeze(okná · filter, 1)), 1))) },
+tabuľka: { okná | unstack(flat(concat((okná, unsqueeze(okná @ filter, 1)), 1))) },
 Grid(4)(
   Text("pod filtrom"), Text(""), Text(""), Text("výstup"),
   tabuľka(okná),
