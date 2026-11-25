@@ -1,17 +1,21 @@
-// Write the fonts letters draws with – BQN386, the IDE's font, and Atkinson Hyperlegible – into
-// fonts.fl, as outlines.
+// Write the font letters draws with – BQN386, the IDE's font – into fonts.fl, as outlines.
 //   bun font.ts
 // A glyph is its contours, read from the font file: lines as they are, and each quadratic
 // curve cut into lines that stray from it at most TOL of the font's size. Its points are in
 // thousandths of the size from where the glyph starts on the line's top, y down, the
-// baseline at the font's ascent, and x 100 more, as a glyph may reach a little before its
-// start. A point is four characters, x then y, each two digits in base 92 from the
+// baseline at the font's ascent, and each 100 more, as a glyph may reach a little before its
+// start and an accent a little above its line. A point is four characters, x then y, each two digits in base 92 from the
 // character # on; a point that starts a contour has 4232 added to its x. A font is
 // DrawFont of the characters its glyphs are for, in order; where each glyph's points
 // start, and where the last one's end; the points; and each glyph's width in thousandths
 // of the size, and a space's for the blank glyph after them.
-const FONTS = { BQN386: "BQN386.ttf", Hyperlegible: "AtkinsonHyperlegible-Regular.ttf" }
-const CODES = String.fromCodePoint(...Array.from({ length: 94 }, (_, i) => 33 + i)) + "·…−∞"
+const FONTS = { BQN386: "BQN386.ttf" }
+// the characters a font is written for, those of them it has, in the order of their codes:
+// ASCII, the signs a label needs, the letters of Slovak and of Greek, and Fluent's glyphs
+const CODES = [...new Set(String.fromCodePoint(...Array.from({ length: 94 }, (_, i) => 33 + i)) + "·…−∞°×÷€±≈→∂∑∏∈"
+  + "áäčďéíĺľňóôŕšťúýžÁÄČĎÉÍĹĽŇÓÔŔŠŤÚÝŽ" + "αβγδεζηθικλμνξοπρστυφχψωΓΔΘΛΞΠΣΦΨΩ" + "⁰¹²³⁴⁵⁶⁷⁸⁹⁻₀₁₂₃₄₅₆₇₈₉ᵀ"
+  + "←⟳⍣∘⍨⍥⊸⟜⊢⊣⍢≡⌿¨⍀⍴⊗⍤∙⌺⊛√≤≥≠∨∧¬⊻⍲⍱∇⌈⌊⍋⚄⧉⍕⍎")]
+  .sort((a, b) => a.codePointAt(0)! - b.codePointAt(0)!)
 const TOL = 0.002
 
 const outlines = async (file: string) => {
@@ -63,20 +67,21 @@ const outlines = async (file: string) => {
     const points = flags.map((f, i) => ({ x: xs[i]! / em, y: (ascent - ys[i]!) / em, on: (f & 1) === 1 }))
     return ends.map((e, i) => points.slice(i ? ends[i - 1]! + 1 : 0, e + 1))
   }
+  const codes = CODES.filter((ch) => glyphOf(ch.codePointAt(0)!))
   let points = ""
-  const starts = [...CODES].map((ch) => {
+  const starts = codes.map((ch) => {
     const start = points.length / 4
     for (const line of contours(glyphOf(ch.codePointAt(0)!)).map(polygon)) for (const [i, [x, y]] of line.entries()) {
-      const fx = Math.round(x * 1000) + 100, fy = Math.round(y * 1000)
-      if (fx < 0 || fy < 0 || fy > 1200) throw new Error(`${ch} leaves its line`)
+      const fx = Math.round(x * 1000) + 100, fy = Math.round(y * 1000) + 100
+      if (fx < 0 || fy < 0 || fy > 1300) throw new Error(`${ch} leaves its line`)
       points += digits(fx + (i ? 0 : 4232)) + digits(fy)
     }
     return start
   })
   starts.push(points.length / 4)
   const most = Math.max(...starts.slice(1).map((s, i) => s - starts[i]!))
-  console.log(`${file}: ${CODES.length} glyphs, ${points.length / 4} points, at most ${most} a glyph; ${points.length} bytes`)
-  return `DrawFont(${text(CODES)}, [${starts.join(", ")}], ${text(points)}, [${[...CODES, " "].map((ch) => width(glyphOf(ch.codePointAt(0)!))).join(", ")}])`
+  console.log(`${file}: ${codes.length} glyphs, ${points.length / 4} points, at most ${most} a glyph; ${points.length} bytes`)
+  return `DrawFont(${text(codes.join(""))}, [${starts.join(", ")}], ${text(points)}, [${[...codes, " "].map((ch) => width(glyphOf(ch.codePointAt(0)!))).join(", ")}])`
 }
 // a contour as the points of its lines, closed: an off-curve point between two others makes
 // a quadratic curve, and two off-curve points in a row have an on-curve point between them
@@ -105,7 +110,5 @@ const polygon = (c: Point[]): [number, number][] => {
 const digits = (v: number) => String.fromCharCode(35 + Math.floor(v / 92), 35 + (v % 92))
 const text = (s: string) => `"${s.replace(/[\\"]/g, "\\$&")}"`
 const fonts = await Promise.all(Object.entries(FONTS).map(async ([name, file]) => `${name}: ${await outlines(file)},\n`))
-await Bun.write(`${import.meta.dir}/fonts.fl`, `; The fonts letters draws with, as font.ts writes them from their files: BQN386, and Atkinson
-; Hyperlegible – © 2020 Braille Institute of America, Inc., under the SIL Open Font License
-; 1.1 (AtkinsonHyperlegible-OFL.txt)
+await Bun.write(`${import.meta.dir}/fonts.fl`, `; The font letters draws with, as font.ts writes it from its file: BQN386
 ${fonts.join("")}`)

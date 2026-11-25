@@ -1,0 +1,101 @@
+; # 2.9 Model učenia – chyba na dátach a chyba vo svete
+
+; Teória učenia začína modelom (poznámky, časť 1). Svet je rozdelenie P nad dvojicami (x, y). Trénovacia množina T je t nezávislých vzoriek z P. Hypotéza h má dve chyby:
+;
+; - **Err_T(h)**, trénovacia chyba: priemer chyby na T. Dá sa zmerať.
+; - **Err_P(h)**, očakávaná testovacia chyba: stredná hodnota chyby na novom príklade z P. O tú ide.
+;
+; V skutočnosti P nepoznáme. Tu sme si ho vymysleli, takže sa dá pozrieť, čo učenie nevidí.
+
+; ## Svet
+; Plocha je rovnomerne od 30 do 120 m², v stovkách m². Cena rastie s plochou čoraz pomalšie; okolo tohto stredu kolíše so šumom, ktorého smerodajná odchýlka je 0.25.
+
+; 300 príkladov zo sveta. Biela krivka je stred: priemerná cena pri danej ploche.
+šum: 0.25,
+stred: { x | √(x - 0.3) * 2.4 + 1 },
+vzorka: { tvar |
+  x: rand(tvar) * 0.9 + 0.3,
+  y: stred(x) + (randn(tvar) * šum),
+  (x, y)
+},
+nové: vzorka([5000]),
+os: linspace([0.3, 1.2], 50),
+plochy: ("plocha, 100 m²", [0.2, 1.3]),
+ceny: ("cena, 100 tis. €", [0.3, 4]),
+canvas(480, 300) . figure((
+  mark(dots, faint, 3, take(nové_0, 300), take(nové_1, 300)),
+  mark(line, ink, 1.5, os, stred(os)),
+), plochy, ceny),
+
+; ## Chyba a jej medza
+; Chyba na jednom príklade je štvorec odchýlky, L2. Err_P je stredná hodnota (2.8); odhadneme ju priemerom cez 5000 nových príkladov, ktoré žiadne učenie neuvidí.
+;
+; Najlepšia možná hypotéza, v poznámkach h□, vráti pre každé x strednú hodnotu y: tu je to stred sveta. Ani jej chyba nie je nula. Ostane rozptyl šumu, chyba, ktorú nezníži nič.
+
+; Err_P stredu sveta, a šum²:
+err: { odhad, y | (odhad - y)^2 },
+ErrP: { h | μ(err(h(nové_0), nové_1)) },
+ErrStred: ErrP(stred),
+najmenej: šum^2,
+Grid(2)(
+  Text("Err(h□): najlepšia funkcia vôbec"), ErrStred,
+  Text("šum²"), najmenej,
+),
+
+; ## Učenie
+; Hypotézy sú priamky. Učenie vyberie tú s najmenšou trénovacou chybou: minimalizácia empirického rizika, ERM. Pre priamky je to vzorec z 1.3. Tu počíta po riadkoch, takže naučí naraz toľko priamok, koľko trénovacích množín dostane.
+
+; Tisíc trénovacích množín, každá s t príkladmi. Ťahaj t.
+uč: { x, y |
+  odX: x - μ(x, 1, 1),
+  odY: y - μ(y, 1, 1),
+  sklon: μ(odX * odY, 1, 1) ÷ μ(odX^2, 1, 1),
+  posun: μ(y, 1, 1) - sklon*μ(x, 1, 1),
+  (posun, sklon)
+},
+h: { θ, x | θ_0 + θ_1*x },
+t: $10,
+T: vzorka([1000, clamp(round(t), 2, 200)]),
+naučené: uč(T_0, T_1),
+Grid(2)(Text("t: príkladov v trénovacej množine"), Scrubber(t)),
+
+; Najlepšia priamka h\* má najmenšiu Err_P spomedzi priamok. Nájdeme ju učením na všetkých 5000 nových príkladoch.
+hviezda: uč(nové_0 ⍴ [1, -1], nové_1 ⍴ [1, -1]),
+Grid(2)(
+  Text("posun h*"), Σ(hviezda_0),
+  Text("sklon h*"), Σ(hviezda_1),
+),
+
+; **Modré** sú priamky naučené z 30 rôznych trénovacích množín, **žltá** je najlepšia priamka h\*, **biela** krivka je stred sveta.
+kraje: [0.3, 1.2],
+konce: transpose(take(h(naučené, kraje), 30)), ; [2, 30]
+vľavo: konce_0 * 0 + kraje_0,
+vpravo: konce_1 * 0 + kraje_1,
+canvas(480, 300) . figure((
+  mark(dots, faint, 3, take(nové_0, 300), take(nové_1, 300)),
+  mark(segments, blue * 0.5, 1, vľavo, konce_0, vpravo, konce_1),
+  mark(line, ink, 1.5, os, stred(os)),
+  mark(line, yellow, 2, kraje, h(hviezda, kraje) ⍴ [2]),
+), plochy, ceny),
+
+; ## Očakávané chyby
+; Trénovaciu chybu meria každá naučená priamka na svojej množine, testovaciu na nových príkladoch. Očakávaná trénovacia chyba, OTrCh, a očakávaná testovacia chyba, OTeCh, sú ich priemery cez všetky trénovacie množiny; tu cez tisíc.
+
+; Očakávané chyby a medze, ku ktorým sa blížia:
+trénovacie: μ(err(h(naučené, T_0), T_1), 1), ; [1000]
+testovacie: μ(err(h(naučené, nové_0), nové_1), 1),
+OTrCh: μ(trénovacie),
+OTeCh: μ(testovacie),
+ErrHviezda: ErrP({ x | h(hviezda, x) }),
+Grid(2)(
+  Text("OTrCh: očakávaná trénovacia chyba"), OTrCh,
+  Text("Err(h*): najlepšia priamka"), ErrHviezda,
+  Text("OTeCh: očakávaná testovacia chyba"), OTeCh,
+  Text("Err(h□): najlepšia funkcia vôbec"), ErrStred,
+),
+
+; **OTrCh ≤ Err(h\*) ≤ OTeCh.** Naučená priamka vyzerá na svojich dátach lepšie než najlepšia priamka a na nových je horšia. S rastúcim t sa obe k Err(h\*) blížia: to isté kreslí obrázok 1 v poznámkach. Tie volajú Err(h\*) výchylka a nerovnosť odvodzujú v časti 2.1.
+;
+; Na nových príkladoch sa pod Err(h□) nedostane žiadna hypotéza; na vlastných dátach áno, a práve preto trénovacia chyba klame.
+;
+; Koniec druhého týždňa. [Obsah](?example=ml)

@@ -91,6 +91,8 @@ export const VERSION = 2
 export type ToWorker =
   // the program, and the version it is written in when that is older than VERSION
   | { t: "code", source: string, v?: number }
+  // a notebook's code cells: each runs as a program, all in one scope, and the value is the list of theirs
+  | { t: "cells", sources: string[] }
   // parse a document for its editor's markers
   | { t: "parse", source: string }
   // write a live value: a number, numbers, text, or an image. `seq` comes back as the

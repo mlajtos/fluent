@@ -1,0 +1,88 @@
+; # 2.7 Generalizovaná lineárna regresia – krivka, lineárna v parametroch
+
+; Priamka je málo, keď dáta nie sú rovné. Hypotéza môže byť lineárna kombinácia hocijakých pevných funkcií vstupu, čŕt:
+; ```text
+; h(θ, x) = θ₀·φ₀(x) + θ₁·φ₁(x) + … + θ_d·φ_d(x)
+; ```
+; V x je to krivka, v θ stále lineárna funkcia. Matica čŕt F nahradí X a normálne rovnice z 2.2 platia bez zmeny. Tu sú črty mocniny: polynóm stupňa d.
+
+; ## Svet a dáta
+; y je sínus plus šum. Z neho 12 príkladov na učenie a 200 nových, ktoré učenie neuvidí.
+
+; Sivá krivka je pravda, body je 12 príkladov na učenie.
+pravda: { x | sin(2*π * x) },
+x: linspace([0, 1], 12),
+y: pravda(x) + (randn([12]) * 0.2),
+xNové: rand([200]),
+yNové: pravda(xNové) + (randn([200]) * 0.2),
+os: linspace([0, 1], 200),
+canvas(480, 300) . figure((
+  mark(line, faint, 1.5, os, pravda(os)),
+  mark(dots, ink, 7, x, y),
+), ("x", [0, 1]), ("y", [-1.8, 1.8])),
+
+; ## Črty
+; Stĺpec j je j-ta mocnina. Vstup sa najprv prepočíta z 0…1 na -1…1; mocniny sú potom podobne veľké a eliminácia ostane presná.
+
+; Matica čŕt pre 12 príkladov a stupeň 3: riadok je príklad, stĺpce sú mocniny 0 až 3.
+črty: { x, d | (2*x - 1) (⊗ ^) (0 ... d) },
+črty(x, 3),
+
+; ## Učenie
+; Normálne rovnice ako v 2.2, s F na mieste X. Hypotéza si stupeň prečíta z počtu parametrov.
+
+; Naučené parametre polynómu stupňa 3:
+T: transpose,
+vynuluj: { M, k |
+  riadok: M_k ÷ M_k_k,
+  stĺpec: T(M)_k - eye(#M)_k,
+  M - (stĺpec (⊗ *) riadok)
+},
+vyrieš: { M, b |
+  n: #M,
+  sústava: concat((M, unsqueeze(b, -1)), 1),
+  T(fold(0 ..< n, vynuluj, sústava))_n
+},
+uč: { d |
+  F: črty(x, d),
+  vyrieš(T(F) matmul F, T(F) matmul y)
+},
+h: { θ, x | črty(x, (#θ) - 1) matmul θ },
+Grid(5)(Text("θ"), unstack(uč(3))),
+
+; ## Stupeň na skúšanie
+
+; Ťahaj stupeň od 0 po 9. Každý seed je iných 12 bodov z toho istého sveta: polynóm vysokého stupňa sa s nimi mení najviac.
+stupeň: $3,
+d: clamp(round(stupeň), 0, 9),
+θ: uč(d),
+Grid(2)(
+  Text("stupeň d"), Scrubber(stupeň),
+  Text("iná vzorka dát: seed"), Scrubber(seed, 1),
+),
+
+; **Modrá** je naučený polynóm, **sivá** je pravda.
+canvas(480, 300) . figure((
+  mark(line, faint, 1.5, os, pravda(os)),
+  mark(line, blue, 2, os, h(θ, os)),
+  mark(dots, ink, 7, x, y),
+), ("x", [0, 1]), ("y", [-1.8, 1.8])),
+
+; Chyba tohto polynómu, na dátach, z ktorých sa učil, a na nových:
+chyba: { θ, x, y | μ((h(θ, x) - y)^2) },
+Grid(2)(
+  Text("chyba na 12 trénovacích"), chyba(θ, x, y),
+  Text("chyba na 200 nových"), chyba(θ, xNové, yNové),
+),
+
+; ## Chyba podľa stupňa
+; Desať modelov, stupne 0 až 9, každý zmeraný dvakrát.
+
+; Na trénovacích chyba s každým stupňom klesá. Na nových klesá len po istý stupeň a potom rastie: polynóm sa učí šum. O tom je teória učenia.
+stupne: 0 ... 9,
+modely: unstack(stupne) ' { d | uč(d) },
+naTrénovacích: stack(modely ' { θ | chyba(θ, x, y) }),
+naNových: stack(modely ' { θ | chyba(θ, xNové, yNové) }),
+plot(stupne, (naTrénovacích, naNových), ("trénovacie", "nové"), ("stupeň", "chyba")),
+
+; Ďalej: [2.8 Stredná hodnota](?example=ml-2-8) · [obsah](?example=ml)

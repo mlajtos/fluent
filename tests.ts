@@ -5,9 +5,10 @@
 import { describe, test, expect, beforeAll, afterAll } from "bun:test"
 import { CodeParse, getParseErrors, evaluateSyntaxTreeNode, evaluateGeneration, flushRetirements, createScope, engine, FluentVariable, setCodeNodePrinter, setMeta, extendEnvironment, SignalCreate, CodeEvaluate, DefaultEnvironment, NoMatch, getOrigin, PRELUDE, Signal, occurrence, keepingFrom, type Value } from "./language"
 import { startHost } from "./host"
-import { numberText, tensorView, connect, update, call, write, mirrors, type ToPage, type ToWorker } from "./protocol"
+import { numberText, tensorView, connect, update, call, write, mirrors, documentHash, type ToPage, type ToWorker } from "./protocol"
 import { EXAMPLES } from "./examples"
 import { TOUR_SOURCE } from "./tour"
+import { blocksOf, cellsOf, notesOf, programOf, sourcesOf } from "./notebook"
 
 // The evaluation host binds the widgets and the live sources, as in the IDE's worker.
 // The page is the page's own mirror (protocol.ts), plus this inbox of all it was sent;
@@ -1694,7 +1695,8 @@ describe("⍣ power: counts, inverses, and fixed points", () => {
     expect([short.node.op, unwrap(short)[299]]).toEqual(["ADD", 15])
   })
   test("a step that sorts is one loop: the sort of a value still being traced is a network, not a read", () => {
-    const [looped, plain] = run("x: ⚄([300]), (({ x | sort(x) + 1 } ⍣ 50)(x), ({ v | v + 1 } ⍣ 50)(sort(x)))") as engine.Tensor[]
+    // x is drawn, and a draw reads the cell seed: what is made of it is a live value
+    const [looped, plain] = (run("x: ⚄([300]), (({ x | sort(x) + 1 } ⍣ 50)(x), ({ v | v + 1 } ⍣ 50)(sort(x)))") as Signal<engine.Tensor>[]).map((live) => live.value)
     expect([looped!.node.op, unwrap(looped)]).toEqual(["LOOP", unwrap(plain)])
   })
   // ⍣ asks one question of the whole value; ⍤ gives each cell its own: one loop over the
@@ -2606,8 +2608,11 @@ describe("every name in shipped Fluent source resolves", () => {
         const scope = new Map<string, boolean>(n.type === "Lambda" ? n.content.args.map((a: any) => [symbolOf(a), false]) : [])
         for (const s of body) { if (s.type === "Operation" && symbolOf(s.content.operator) === ":") { scope.set(symbolOf(s.content.args.content.value[0]) ?? "", holdsData(s.content.args.content.value[1])) } }
         const inner = [scope, ...bound]
-        body.slice(0, -1).forEach((s: any) => {
+        body.slice(0, -1).forEach((s: any, i: number) => {
           if (s.type !== "Operation") { return }
+          // a program's statement before a blank line ends a cell: the notebook shows its value
+          const next = body[i + 1].origin, between = next ? String(s.origin.document ?? "").split("\n").slice(s.origin.end.line, next.start.line - 1) : []
+          if (n.type === "Program" && between.some((line) => line.trim() === "")) { return }
           const head = s.content.operator, name = symbolOf(head)
           if (name !== ":") { heads.set(name ?? head.type, (heads.get(name ?? head.type) ?? 0) + 1) }
           if (literal(head) || (name && inner.find((b) => b.has(name))?.get(name))) { data.push(s.origin.source) }
@@ -2627,6 +2632,40 @@ describe("every name in shipped Fluent source resolves", () => {
     expect([...heads.values()].reduce((a, b) => a + b, 0)).toBeGreaterThan(100)
     expect([...heads.keys()].filter((h) => ["Number", "Tensor", "String"].includes(h))).toEqual([])
   })
+  test("a draw is keyed by the names it is written under, and by seed: a line added elsewhere moves no draw", () => {
+    const x = value("x: rand([3]), x")
+    // lines above, arithmetic around the call, the glyph for the name: the same draw
+    expect(value("\n\na: 1,\nx: rand([3]), x")).toEqual(x)
+    expect(value("x: ⚄([3]) + 0, x")).toEqual(x)
+    // another name, a second draw under the same name, another seed: other numbers
+    expect(value("y: rand([3]), y")).not.toEqual(x)
+    expect(value("x: (rand([3]), rand([3])), x_1")).not.toEqual(x)
+    expect(value("seed← 7, x: rand([3]), x")).not.toEqual(x)
+    // what is made of a draw follows seed, and the next run starts from the Prelude's seed again
+    expect(value("x: rand([3]), was: $x, seed← 7, max(abs(x - was)) > 0")).toBe(1)
+    expect(value("x: rand([3]), x")).toEqual(x)
+    // seed set back gives the numbers it gave: a value drawn again counts from where it first did
+    expect(value("x: rand([3]), was: $x, seed← 7, seed← 0, max(abs(x - was))")).toBe(0)
+    expect(value("f: { n | rand([3]) + n }, a: f(0), x: f(0), was: $x, seed← 7, seed← 0, max(abs(x - was))")).toBe(0)
+    expect(value("f: { n | rand([3]) + n }, a: f(0), x: f(0), max(abs(x - a)) > 0")).toBe(1)
+  })
+  test("the statement a cell ends with is read: in a whole program a blank line after it makes it so", () => {
+    const start = "B: [[1, 2], [3, 4]], A: [[1, 0], [0, 1]],\n"
+    // as a notebook's cell, B(A) is shown; the same text run whole agrees
+    expect(value(`${start}\nB(A),\n\n5`)).toBe(5)
+    expect(value(`${start}\nB(A),\n; a note under it\n\n5`)).toBe(5)
+    // inside a cell it is still dropped unread, and says so
+    expect((run(`${start}B(A),\n5`) as Error).message).toContain("changes nothing, and nothing reads this line")
+    expect((run(`f: { x | x(1), 2 },\n\nf([1, 2])`) as Error).message).toContain("changes nothing")
+    // a cell that ends in ◌ gives nothing: a definition before it is made, numbers applied before it are still dropped
+    expect(value(`h: { x | x + 1 },\n◌`)).toBe(null)
+    expect((run(`${start}\nB(A),\n◌`) as Error).message).toContain("changes nothing")
+  })
+  test("a quoted program runs under ⍎ and prints as it was written: ⍎(⍕q) is q again", () => {
+    expect(unwrap(value("a: [1, 2, 3], ⍎`a + 5`"))).toEqual([6, 7, 8])
+    expect(String(value("⍕`1 + 2×3`"))).toBe("`1 + 2×3`")
+    expect(unwrap(value("q: `1 + 2×3`, ⍎(⍎(⍕q))"))).toBe(7)
+  })
   test("every take in shipped Fluent takes a count: a gather is x_i", () => {
     // take(x, n) is the first n items; it once took the rows at indices, so a gather left
     // spelled take(x, i) with one index would silently take the first i rows
@@ -2638,8 +2677,9 @@ describe("every name in shipped Fluent source resolves", () => {
       for (const k of Object.keys(n)) { if (k !== "origin") { walk(n[k]) } }
     }
     for (const source of [PRELUDE, TOUR_SOURCE, ...Object.values(EXAMPLES)]) { walk(CodeParse(source)) }
-    // the dreamers keep a name's letters up to its end mark: a count, from argmax
-    expect(counts.sort()).toEqual(["#b", "arrow", "dots", "Σ(k)", "argmax((more ++ [0]) = 0)", "argmax((more ++ [0]) = 0)"].sort())
+    // the dreamers keep a name's letters up to its end mark: a count, from argmax; the
+    // course takes the first n throws, 30 learned lines and 300 new examples
+    expect(counts.sort()).toEqual(["#b", "arrow", "dots", "Σ(k)", "argmax((more ++ [0]) = 0)", "argmax((more ++ [0]) = 0)", "n", "30", "300", "300", "300", "300"].sort())
   })
 
   test("the README's names at a glance are each one function", async () => {
@@ -3689,6 +3729,56 @@ describe("numbers come out right", () => {
   }, 30_000)
 })
 
+describe("figure: marks between a pair of axes, in the axes' units", () => {
+  const apart = (a: string, b: string, setup = "") => value(`${setup}max(abs((${a}) - (${b})))`) as number
+  const data = "x: [1, 2, 3], y: [1, 4, 9], "
+  test("a figure is its axes with each mark's shape drawn at its data's places", () => {
+    const byHand = `canvas(240, 160) . axes([[0, 4], [0, 10]], { paper, at | paper
+      . draw(segments(at(x, y), at(x, y * 0)), red, 1)
+      . draw(line(at(x, y)), blue, 2)
+      . draw(dots(at(x, y)), ink, 6) }, ("x", "x²"))`
+    const figure = `canvas(240, 160) . figure((mark(segments, red, 1, x, y, x, y * 0), mark(line, blue, 2, x, y), mark(dots, ink, 6, x, y)), ("x", [0, 4]), ("x²", [0, 10]))`
+    expect(apart(figure, byHand, data)).toBe(0)
+  })
+  test("an axis is its name, its ends, its scale, in any order; what it leaves out comes from the data", () => {
+    const of = (x: string, y: string) => `canvas(240, 160) . figure((mark(line, blue, 2, x, y),)${x}${y})`
+    // no ends: the axis spans its marks
+    expect(apart(of("", ""), of(", [1, 3]", ", [1, 9]"), data)).toBe(0)
+    expect(apart(of(`, "x"`, `, "x²"`), of(`, ([1, 3], "x")`, `, ("x²", [1, 9])`), data)).toBe(0)
+    // a scale is the axes' scale, its ends still the data's
+    const scaled = `canvas(240, 160) . axes([[1, 3], [1, 9]], { paper, at | paper . draw(line(at(x, y)), blue, 2) }, ("x", "x²"), ({ v | v }, log10))`
+    expect(apart(of(`, "x"`, `, (log10, "x²")`), scaled, data)).toBe(0)
+    expect(apart(of(`, "x"`, `, "x²"`), scaled, data)).toBeGreaterThan(0.1)
+  })
+  test("dots take a color for each point: a pixel shows the color of the point nearest to it", () => {
+    const dotted = (color: string) => `canvas(240, 160, 0) . figure((mark(dots, ${color}, 8, x, y),), [0, 4], [0, 10])`
+    expect(apart(dotted("stack((blue, blue, blue))"), dotted("blue"), data)).toBeLessThan(1e-6)
+    // the first point red, the others blue: red light only around the first
+    const red = (rows: string) => value(`${data}p: ${dotted("stack((red, blue))_[0, 1, 1]")} - (${dotted("blue")}), Σ(abs(p_(${rows})))`) as number
+    expect(red("100 ..< 160")).toBeGreaterThan(1)
+    expect(red("0 ..< 80")).toBe(0)
+  })
+  test("a contour is the curve where a function of the data is a value, and stays between the axes", () => {
+    const frame = (marks: string) => `canvas(240, 160, 0) . figure((${marks}), [-1, 1], [-1, 1])`
+    const curve = frame(`contour({ z | Σ(z, -1) }, 0, blue, 2),`), same = frame(`mark(line, blue, 2, [-1, 1], [1, -1]),`)
+    // x + y = 0 is the line from the top left of the box to its bottom right
+    expect(value(`μ(abs((${curve}) - (${same})))`) as number).toBeLessThan(0.002)
+    expect(value(`Σ(${curve}) ÷ Σ(${same})`) as number).toBeCloseTo(1, 1)
+    // below the x axis, where its numbers stand, there is no curve: the rows are the frame's
+    expect(value(`p: (${curve}) - (${frame("")}), Σ(abs(p_(140 ..< 160)))`) as number).toBe(0)
+    expect(value(`p: (${curve}) - (${frame("")}), Σ(abs(p_(100 ..< 130)))`) as number).toBeGreaterThan(1)
+    // a scaled axis has no way back yet: the figure says so
+    expect((value(`canvas(240, 160) . figure((contour({ z | Σ(z, -1) }, 0, blue, 2),), [1, 2], ([1, 2], log10))`) as Error).message).toContain("contour: an axis with a scale")
+  })
+  test("a mark is a list – its x, its y, the step that draws it – so a program writes its own", () => {
+    const own = `([2], [4], { picture, at | picture . draw(dots(at([2], [4])), red, 6) })`
+    const of = (m: string) => `canvas(240, 160) . figure((${m},), [0, 4], [0, 10])`
+    expect(apart(of(own), of("mark(dots, red, 6, [2], [4])"))).toBe(0)
+    // and its data counts toward the axes' ends
+    expect(apart(`canvas(240, 160) . figure((${own}, mark(dots, blue, 6, [0, 4], [0, 10])))`, `canvas(240, 160) . figure((${own}, mark(dots, blue, 6, [0, 4], [0, 10])), [0, 4], [0, 10])`)).toBe(0)
+  })
+})
+
 describe("plot: lines on one pair of axes", () => {
   test("a number as the codes of its digits, worked out without reading it back", () => {
     const shown = (x: number | string) => value(`CodesToString(DrawDigits(${x}))`).trimEnd()
@@ -3707,14 +3797,7 @@ describe("plot: lines on one pair of axes", () => {
     const bar = value(`letters("|", [0, 0], 20)(pixels(canvas(12, 24)))_12_[2, 5, 6]`) as number[]
     expect(bar.map((d) => Math.round(d * 100) / 100)).toEqual([2.62, -0.38, -0.36])
     // a font holds a width and the edges of a glyph for each of its codes, and a blank after them
-    expect((value(`ListMap((BQN386, Hyperlegible), { f | [length(f_1), shape(f_2)_0] - length(f_0) })`) as any[]).map(unwrap)).toEqual([[1, 1], [1, 1]])
-  })
-  test("a font is a value: in Hyperlegible each character is as wide as its shape", () => {
-    // its | is a bar from 0.076 to 0.157 of the size across, after an i 0.278 wide: at a size
-    // of 20, from 7.08 to 8.70 – the pixel centered at 6.5 lies 0.58 left of it, those at 7.5
-    // and 8.5 inside, 0.42 and 0.2 from its sides
-    const bar = value(`letters("i|", [0, 0], 20, Hyperlegible)(pixels(canvas(12, 24)))_12_[6, 7, 8]`) as number[]
-    expect(bar.map((d) => Math.round(d * 100) / 100)).toEqual([0.58, -0.42, -0.2])
+    expect((value(`ListMap((BQN386,), { f | [length(f_1), shape(f_2)_0] - length(f_0) })`) as any[]).map(unwrap)).toEqual([[1, 1]])
   })
   test("letters filled draw the IDE's font, as much of it as each glyph covers", () => {
     // a glyph's coverage, summed in the light a picture holds, and the glyph's area:
@@ -3724,7 +3807,13 @@ describe("plot: lines on one pair of axes", () => {
     // as much ink wherever a text falls among the pixels
     expect(ink("held out 2.31", 12, "[0.3, 0.7]") / ink("held out 2.31", 12)).toBeCloseTo(1, 1)
     // a space, and a character the font lacks, draw nothing
-    expect(ink(" é", 12)).toBe(0)
+    expect(ink(" ж", 12)).toBe(0)
+  })
+  test("letters draw the accented letters of Slovak, an accent above the line too", () => {
+    const ink = (text: string) => value(`Σ(canvas(40, 60, 0) . paint(letters("${text}", [4, 10], 40), solid(1))) ÷ 3`) as number
+    for (const [bare, accented] of ["cč", "lĺ", "tť", "AÁ", "ZŽ", "LĹ"]) expect(ink(accented!)).toBeGreaterThan(ink(bare!) + 8)
+    // Á rises above its line's top: the ink there is drawn, not cut
+    expect(value(`Σ((canvas(40, 60, 0) . paint(letters("Á", [4, 10], 40), solid(1)))_(0 ..< 10))`) as number).toBeGreaterThan(0)
   })
   test("several texts make one shape, each from its own corner, a character 0.6 of the size across", () => {
     const apart = (a: string, b: string) => value(`max(abs(canvas(30, 12, 0) . paint(letters(${a}), solid(1)) - (canvas(30, 12, 0) . paint(letters(${b}), solid(1)))))`) as number
@@ -3755,14 +3844,14 @@ describe("plot: lines on one pair of axes", () => {
   test("a series denser than the picture's columns draws at the columns' cost, and keeps its extremes", () => {
     // 20,000 points at density 2: drawn through every point, the picture needs 53 GB at once.
     // The one point at 1 is a spike from the bottom of the box to its top, in blue, at the
-    // picture's pixel column 551 – the saw, in orange, stays in the lower half
+    // picture's pixel column 559, all 120 rows of it – the saw, in orange, stays in the lower half
     toHost({ t: "density", value: 2 })
     try {
       const [h, w, spike] = value(`p: plot(0..<20000, (where(0..<20000 = 12345, 1, 0), 0..<20000 % 7 ÷ 12), ("spike", "saw")),
         blue: Σ(abs(p - light([0.224, 0.529, 0.898])), -1) < 0.05,
-        concat((take(shape(p), 2), [Σ(slice(blue, [20, 540], [120, 20]))]))`)
+        concat((take(shape(p), 2), [Σ(slice(blue, [20, 550], [120, 20]))]))`)
       expect([h, w]).toEqual([320, 1040])
-      expect(spike).toBeGreaterThan(200)
+      expect(spike).toBeGreaterThanOrEqual(120)
     } finally {
       toHost({ t: "density", value: 1 })
     }
@@ -4126,4 +4215,55 @@ describe("doc cards", () => {
       }
     })
   }
+})
+
+describe("a notebook is a program seen cell by cell", () => {
+  const program = '; # Title\n; prose\n\nx: [1, 2, 3], ; a note\n\nf: { a |\n\n  a + 1\n},\n\ns: "a\n\nb",\nf(x)'
+  test("blocks a blank line parts are cells – comment lines text, the rest code, its closing comma off", () => {
+    expect(cellsOf(program)).toEqual([
+      { kind: "text", source: "# Title\nprose" },
+      { kind: "code", source: "x: [1, 2, 3] ; a note" },
+      // a blank line inside braces or a string parts nothing
+      { kind: "code", source: "f: { a |\n\n  a + 1\n}" },
+      { kind: "code", source: 's: "a\n\nb",\nf(x)' },
+    ])
+  })
+  test("a cell knows the lines of the program it stands on", () => {
+    expect(blocksOf(program).map(({ from, to }) => [from, to])).toEqual([[0, 1], [3, 3], [5, 8], [10, 13]])
+  })
+  test("a code cell's comments on lines of their own are its notes; one inside brackets, or after code, is code", () => {
+    expect(notesOf("; first\n; still first\nx: 1, ; beside code\n; second\nf: { a |\n  ; inside\n  a\n}")).toEqual({ above: "first\nstill first\n\nsecond", below: "" })
+    expect(notesOf("x: 1")).toEqual({ above: "", below: "" })
+    // a comment under the cell's last line of code stands under its value
+    expect(notesOf('; caption\nText("## Heading"),\n; what follows it')).toEqual({ above: "caption", below: "what follows it" })
+  })
+  test("cells joined are the program again, for every shipped example", () => {
+    expect(programOf(cellsOf(program))).toBe(program)
+    for (const [name, source] of Object.entries(EXAMPLES)) {
+      const cells = cellsOf(source), again = programOf(cells)
+      expect([name, cellsOf(again)]).toEqual([name, cells])
+      expect([name, getParseErrors(again).length]).toEqual([name, getParseErrors(source).length])
+    }
+  })
+  test("the course's contents links every lesson", () => {
+    const contents = (EXAMPLES as Record<string, string>).ml!
+    for (const name of Object.keys(EXAMPLES).filter((n) => /^ml-\d/.test(n))) { expect([name, contents.includes(`](?example=${name})`)]).toEqual([name, true]) }
+  })
+  test("code cells run in one scope, a value each, and each value is named in its own cell", async () => {
+    const cells = cellsOf('; text\n\nx: [1, 2, 3],\n\ns: "a \\"quoted\\" word",\n\nf: { a | a + 1 },\n\nnope + 1,\n\nf(x) + StringLength(s)')
+    const start = inbox.length
+    toHost({ t: "cells", sources: sourcesOf(cells) })
+    let d: any
+    // the notebook's value, live 0: a list
+    for (let i = 0; i < 500 && d?.k !== "list"; i++) {
+      await new Promise((r) => setTimeout(r, 10))
+      d = inbox.slice(start).flatMap((m) => m.t === "lives" ? m.lives : []).findLast((l) => l.id === 0)?.desc
+    }
+    expect(d.items.map((item: any) => item.k)).toEqual(["tensor", "string", "function", "error", "tensor"])
+    // a function prints as the cell wrote it, and a cell that fails is its own Error, marked in
+    // its own text: the cells after it still run
+    expect(d.items[2].source).toBe("{ a | a + 1 }")
+    expect(d.items[3].chain[0].o.d).toBe(documentHash("nope + 1"))
+    expect([...d.items[4].payload]).toEqual([17, 18, 19])
+  })
 })

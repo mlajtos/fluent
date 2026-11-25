@@ -1,0 +1,78 @@
+; # 2.5 Stochastická gradientová metóda – krok po každom príklade
+
+; Gradient chyby J je priemer gradientov cez všetky príklady. Pri veľa dátach je jeden krok drahý. Stochastická metóda urobí krok hneď po jednom náhodne vybranom príklade:
+; ```text
+; θ := θ − α · ∇chybaᵢ(θ)
+; ```
+; Jeden taký krok mieri nepresne, ale v priemere správne, a za cenu jedného kroku cez všetky dáta ich stihne toľko, koľko je príkladov.
+
+; ## Dáta
+
+; 150 bytov vyrobených z priamky s posunom 0.3 a sklonom 2.4, a šumu. Plocha je v stovkách m², cena v stovkách tisíc eur.
+n: 150,
+x: rand([n]) * 0.9 + 0.3,
+y: 0.3 + 2.4*x + (randn([n]) * 0.25),
+canvas(480, 300) . figure((
+  mark(dots, ink, 4, x, y),
+), "plocha, 100 m²", "cena, 100 tis. €"),
+
+; ## Dva kroky
+; Krok cez všetky dáta je ten z 2.4. Krok cez jeden príklad berie gradient chyby na tom príklade, jedného člena priemeru J. Dostane, ktorý byt je na rade a koľký je to krok: aby sa cesta pri minime upokojila, α sa krok za krokom zmenšuje.
+
+; Dĺžka kroku α na začiatku a po 25, 100 a 300 krokoch:
+h: { θ, x | θ_0 + θ_1*x },
+J: { θ | μ((h(θ, x) - y)^2) },
+krokCezVšetky: { θ | θ - 0.3*(∇J)(θ) },
+chybaNa: { θ, i | (h(θ, x_i) - y_i)^2 },
+α: { k | 0.3 ÷ (1 + k÷25) },
+krokCezJeden: { θ, rad |
+  i: rad_0,
+  k: rad_1,
+  θ - α(k)*(∇{ t | chybaNa(t, i) })(θ)
+},
+α([0, 25, 100, 300]),
+
+; ## Dve cesty za rovnakú cenu
+; Z toho istého štartu. 2 kroky cez všetky dáta prezrú 300 príkladov; 300 krokov cez jeden príklad tiež.
+
+; Kde cesty skončili, a kam mali dôjsť: minimum podľa 1.3.
+štart: [-1, 0.5],
+cestaVšetky: stack(ListScan(unstack(0 ..< 2), { θ, i | krokCezVšetky(θ) }, štart)),
+ktorý: floor(rand([300]) * n),
+poradie: stack((ktorý, 0 ..< 300), 1), ; riadok: [byt, číslo kroku]
+cestaJeden: stack(ListScan(unstack(poradie), krokCezJeden, štart)),
+odX: x - μ(x),
+sklon: μ(odX * (y - μ(y))) ÷ μ(odX^2),
+cieľ: [μ(y) - sklon*μ(x), sklon],
+Grid(3)(
+  Text(""), Text("posun θ₀"), Text("sklon θ₁"),
+  Text("po 2 krokoch cez všetky"), unstack(cestaVšetky_(-1)),
+  Text("po 300 krokoch cez jeden"), unstack(cestaJeden_(-1)),
+  Text("minimum"), unstack(cieľ),
+),
+
+; ## Rovina θ
+
+; Vrstevnice √J a po nich dve cesty. **Modrá**: 2 kroky cez všetkých 150 bytov. **Červená**: 300 krokov, každý po jednom byte. Žltý bod je minimum.
+hladiny: [0.3, 0.5, 1, 1.5, 2, 2.5],
+poJednom: transpose(cestaJeden),
+poVšetkých: transpose(cestaVšetky),
+canvas(420, 360) . figure((
+  contour({ t | √((J ⍤ 1)(t)) }, hladiny, faint, 1),
+  mark(line, red, 1, poJednom_0, poJednom_1),
+  mark(line, blue, 1.5, poVšetkých_0, poVšetkých_1),
+  mark(dots, blue, 5, poVšetkých_0, poVšetkých_1),
+  mark(dots, yellow, 8, [cieľ_0], [cieľ_1]),
+), ("posun θ₀", [-1.5, 2]), ("sklon θ₁", [0, 5])),
+
+; ## O koľko je J nad minimom
+
+; Červená cesta kľučkuje, lebo každý byt ťahá trochu inam, a predsa je za tú istú cenu bližšie.
+Grid(2)(
+  Text("cez všetky"), J(cestaVšetky_(-1)) - J(cieľ),
+  Text("cez jeden"), J(cestaJeden_(-1)) - J(cieľ),
+),
+
+; Skús v kroku cez jeden príklad nahradiť `α(k)` číslom 0.1: cesta sa pri minime neupokojí.
+;
+; Ďalej: [2.6 Lineárne programovanie](?example=ml-2-6) · [obsah](?example=ml)

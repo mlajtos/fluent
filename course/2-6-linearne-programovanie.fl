@@ -1,0 +1,92 @@
+; # 2.6 Lineárne programovanie – L∞ priamka ako úloha s vrcholmi
+
+; Lineárny program: nájdi z, ktoré minimalizuje c·z a spĺňa A·z ≤ b. Cieľ aj podmienky sú lineárne. L∞ priamka z 2.3 je taký program s tromi neznámymi, z = [θ₀, θ₁, t]:
+; ```text
+; minimalizuj  t
+; aby pre každý byt    θ₀ + θ₁·x − y  ≤ t
+;                    −(θ₀ + θ₁·x − y) ≤ t
+; ```
+; t je strop nad všetkými absolútnymi odchýlkami.
+
+; ## Program
+; Dáta sú z 2.3: osem bytov a jeden luxusný. Každý byt dá dve podmienky, spolu ich je 18.
+
+; Matica A: riadok je jedna podmienka, stĺpce patria θ₀, θ₁ a t.
+x: [35, 48, 52, 61, 70, 78, 95, 110, 60],
+y: [112, 139, 155, 168, 205, 214, 262, 289, 420],
+n: #x,
+jednotky: fill([n], 1),
+A: concat((
+  stack((jednotky, x, -jednotky), 1),
+  stack((-jednotky, -x, -jednotky), 1),
+)),
+
+; Pravé strany podmienok, b:
+b: concat((y, -y)),
+
+; Cieľ je samotné t:
+c: [0, 0, 1],
+
+; ## Priesečník každej trojice podmienok
+; Podmienky vymedzia mnohosten a lineárny cieľ má minimum v niektorom jeho vrchole. Vrchol je v troch rozmeroch bod, kde tri podmienky platia s rovnosťou. Podmienok je 18, takže trojice sa dajú prejsť všetky.
+;
+; Tri podmienky s rovnosťou sú tri roviny u·z = p, v·z = q, w·z = r. Pretínajú sa v bode
+; ```text
+; z = (p·(v × w) + q·(w × u) + r·(u × v)) / (u · (v × w))
+; ```
+; kde v × w je vektorový súčin. V kóde sa volá `v vektorovo w`. Každú z troch rovín dáme na vlastnú os, takže jeden výpočet prejde všetkých 18 · 18 · 18 trojíc.
+
+; Koľko priesečníkov vyšlo, každý s tromi súradnicami:
+vektorovo: { u, v | roll(u, -1, -1)*roll(v, 1, -1) - (roll(u, 1, -1)*roll(v, -1, -1)) },
+m: #A,
+u: A ⍴ [m, 1, 1, 3],
+v: A ⍴ [1, m, 1, 3],
+w: A ⍴ [1, 1, m, 3],
+p: b ⍴ [m, 1, 1, 1],
+q: b ⍴ [1, m, 1, 1],
+r: b ⍴ [1, 1, m, 1],
+objem: Σ(u * (v vektorovo w), -1, 1), ; nula, keď sa roviny nepretnú v bode
+čitateľ: p*(v vektorovo w) + q*(w vektorovo u) + r*(u vektorovo v),
+priesečníky: čitateľ ÷ objem,
+Z: priesečníky ⍴ [-1, 3],
+shape(Z),
+
+; ## Vrcholy
+; Vrchol nesmie porušiť žiadnu z 18 podmienok. Delenie nulou dá nekonečno alebo NaN a tie podmienkami neprejdú. Každý vrchol sa medzi trojicami nájde šesťkrát, raz za každé poradie.
+
+; Počet vrcholov mnohostena:
+prebytok: Z matmul transpose(A) - b, ; kladný = porušená podmienka
+prípustný: max(prebytok, 1) < 0.01,
+Σ(prípustný) ÷ 6,
+
+; Najlepší vrchol. Mriežka v 2.3 našla [156, 2.28]; tu je odpoveď presná.
+cieľ: where(prípustný, Z matmul c, 1e30),
+z: Z_argmin(cieľ),
+θ: [z_0, z_1],
+t: z_2,
+Grid(2)(
+  Text("posun θ₀"), z_0,
+  Text("sklon θ₁"), z_1,
+  Text("strop t: najväčšia odchýlka"), t,
+),
+
+; ## Obrázok
+
+; Priamka a pás ±t okolo nej. Držia ho tri **žlté** byty: každý má odchýlku presne t a ležia striedavo nad priamkou a pod ňou.
+h: { θ, x | θ_0 + θ_1*x },
+tesné: abs(h(θ, x) - y) > t-0.01,
+kraje: [0, 130],
+priamka: { posun, farba, hrúbka |
+  mark(line, farba, hrúbka, kraje, h(θ, kraje) + posun)
+},
+canvas(480, 300) . figure((
+  priamka(t, faint, 1),
+  priamka(-t, faint, 1),
+  priamka(0, red, 2),
+  mark(dots, ink, 7, x, y),
+  mark(dots, yellow, 9, mask(x, tesné), mask(y, tesné)),
+), ("plocha, m²", kraje), ("cena, tis. €", [0, 450])),
+
+; Prejsť všetky trojice ide len v malom: L1 priamka má ako program 11 neznámych a jej vrcholy sa už vymenovať nedajú. Simplexová metóda preto chodí po hranách od vrcholu k lepšiemu vrcholu. **Kvadratický program** má tie isté podmienky a kvadratický cieľ; vráti sa pri SVM.
+;
+; Ďalej: [2.7 Generalizovaná lineárna regresia](?example=ml-2-7) · [obsah](?example=ml)

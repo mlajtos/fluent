@@ -108,7 +108,7 @@ Button("Reset", { x← 0 }),
   - each, reduce and scan as glyphs, data first: \`x ¨ f\`, \`x ⌿ f\`, \`x ⍀ f\`; given only f, each is the function that does it – \`⌿(⌊)\` is the minimum. All three also type as ASCII, as in K: \`x ' f\`, \`x / f\`, \`x \\ f\` – \`/\` divides by anything but a function
   - text: \`StringSplit(s, separator)\` cuts it into a list, \`StringFind(s, part)\` is where part starts (the length when it isn't there), \`StringConcat\` joins, \`format\` (\`⍕\`) writes a value as source and \`execute\` (\`⍎\`) runs it, \`StringToCodes\` and \`CodesToString\` go to numbers and back
   - the playground's examples: \`Examples\`, a list of (name, source) pairs
-  - UI: \`Slider\`, \`Scrubber\`, \`Checkbox\`, \`Button\`, \`Text\`, \`TextEditor\`, \`Code\`, \`CodeEditor\`, \`CodePrint\`, \`Print\`, \`PrettyPrint\`, \`Grid\`, \`Layers\`, \`Center\`, \`Point2D\`, \`Pointer\`, \`Trail\`, \`PointPlot\`, \`ImageUpload\`
+  - UI: \`Slider\`, \`Scrubber\`, \`Checkbox\`, \`Button\`, \`Text\`, \`TextEditor\`, \`Code\`, \`CodeEditor\`, \`CodePrint\`, \`Print\`, \`PrettyPrint\`, \`Grid\`, \`Layers\`, \`Center\`, \`Point2D\`, \`Pointer\`, \`Trail\`, \`ImageUpload\`
   - live inputs: \`Camera\`, \`Microphone\`, \`MicrophoneSpectrum\`, \`Time\`, \`MousePosition\`, \`Density\`
   - optimizers: \`sgd\` (optional momentum), \`adam\`, \`adamw\`, \`adagrad\`, \`rmsprop\`, \`lion\`, \`muon\` and more – each built on \`optimizer(init, rule)\`
   - metadata: \`doc(fn, signature, description, example)\` attaches the card hover shows

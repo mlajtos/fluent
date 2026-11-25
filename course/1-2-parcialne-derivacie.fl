@@ -1,0 +1,72 @@
+; # 1.2 Parciálne derivácie – sklon chyby podľa každého parametra zvlášť
+
+; Chyba J(θ) z 1.1 závisí od dvoch čísel. Parciálna derivácia podľa θ₀ hovorí, ako rýchlo sa J mení, keď hýbeme θ₀ a θ₁ stojí. Tu ju vypočítame tri razy, zakaždým inak: z definície, vzorcom z papiera a operátorom ∇.
+
+; ## Bod, v ktorom derivujeme
+; Dáta, hypotéza a chyba sú z 1.1.
+
+; Bod θ sa dá ťahať. Všetko pod ním sa prepočíta.
+x: [35, 48, 52, 61, 70, 78, 95, 110],
+y: [112, 139, 155, 168, 205, 214, 262, 289],
+h: { θ, x | θ_0 + θ_1*x },
+J: { θ | μ((h(θ, x) - y)^2) },
+posun: $50,
+sklon: $2,
+θ: [posun, sklon],
+Grid(2)(
+  Text("posun θ₀"), Scrubber(posun),
+  Text("sklon θ₁"), Scrubber(sklon, 0.01),
+  Text("chyba J(θ)"), J(θ),
+),
+
+; ## Z definície
+; Pohneme θ o ε v jednom smere a zmenu J vydelíme ε. Parciálna derivácia je to, k čomu sa podiel blíži, keď ε klesá k nule.
+
+; Podiel pre čoraz menšie ε, v smere θ₀ a v smere θ₁:
+podiel: { θ, smer, ε | (J(θ + ε*smer) - J(θ)) ÷ ε },
+kroky: [1, 0.1, 0.01, 0.001],
+podľaPosunu: kroky ' { ε | podiel(θ, [1, 0], ε) },
+podľaSklonu: kroky ' { ε | podiel(θ, [0, 1], ε) },
+Grid(5)(
+  Text("ε"), unstack(kroky),
+  Text("∂J/∂θ₀"), unstack(podľaPosunu),
+  Text("∂J/∂θ₁"), unstack(podľaSklonu),
+),
+
+; Podiely sa blížia k jednému číslu, ale nie donekonečna: čísla majú 7 platných cifier a rozdiel dvoch takmer rovnakých J ich stráca. Pri ε = 0.001 je to už vidno.
+
+; ## Na papieri a operátorom ∇
+; Derivujeme μ((θ₀ + θ₁·x − y)²) podľa pravidla o zloženej funkcii: vonkajšia mocnina dá dvakrát odchýlku, vnútro dá 1 pri θ₀ a x pri θ₁.
+;
+; `∇J` je funkcia, ktorá v každom θ vráti obe parciálne derivácie naraz. Nič sa neodhaduje krokom ε: ∇ prejde výpočet J a derivuje ho presne.
+
+; Vzorec z papiera a ∇ sa zhodnú:
+papier: { θ |
+  odchýlka: h(θ, x) - y,
+  [2*μ(odchýlka), 2*μ(odchýlka * x)]
+},
+gradient: (∇J)(θ),
+Grid(3)(
+  Text(""), Text("∂J/∂θ₀"), Text("∂J/∂θ₁"),
+  Text("papier"), unstack(papier(θ)),
+  Text("∇J"), unstack(gradient),
+),
+
+; ## Rezy
+; Jedna súradnica sa mení, druhá stojí: z J(θ) ostane krivka jednej premennej a parciálna derivácia je sklon jej dotyčnice.
+
+; Rez pozdĺž θ₀, kým θ₁ stojí, a jeho dotyčnica v bode θ:
+rez: { smer, šírka |
+  t: linspace([-šírka, šírka], 64),
+  krivka: t ' { krok | J(θ + krok*smer) },
+  dotyčnica: J(θ) + t*Σ(gradient * smer),
+  plot(t, (krivka, dotyčnica), ("J", "dotyčnica"))
+},
+rez([1, 0], 40),
+
+; Rez pozdĺž θ₁, kým θ₀ stojí:
+rez([0, 1], 0.5),
+
+; V minime J sú obe dotyčnice vodorovné: obe parciálne derivácie sú nula. To je nutná podmienka minima a využije ju 1.3.
+;
+; Ďalej: [1.3 Uzavreté riešenie](?example=ml-1-3) · [obsah](?example=ml)

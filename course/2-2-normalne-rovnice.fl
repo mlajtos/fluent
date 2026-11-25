@@ -1,0 +1,79 @@
+; # 2.2 Normálne rovnice – najmenšie štvorce pre hocikoľko atribútov
+
+; S viacerými atribútmi je hypotéza θ₀ + θ₁·x₁ + θ₂·x₂ + … Dáta uložíme do matice X: riadok je byt, stĺpec atribút, prvý stĺpec samé jednotky pre θ₀. Odhady pre všetky byty naraz sú X · θ.
+
+; ## Dáta
+; K ploche pribudol vek bytu. Plocha je v stovkách m² a vek v desiatkach rokov, aby boli stĺpce X podobne veľké: čísla majú 7 platných cifier a eliminácia ich pri nerovnakých stĺpcoch stráca.
+
+; Osem bytov: dva atribúty a cena.
+plocha: [35, 48, 52, 61, 70, 78, 95, 110] ÷ 100,
+vek: [12, 30, 8, 41, 2, 25, 5, 33] ÷ 10,
+y: [112, 139, 155, 168, 205, 214, 262, 289],
+Grid(3)(
+  Text("plocha, 100 m²"), Text("vek, 10 rokov"), Text("cena, tis. €"),
+  plocha, vek, y,
+),
+
+; Matica X: riadok je byt, stĺpce sú jednotka, plocha a vek.
+n: #y,
+X: stack((fill([n], 1), plocha, vek), 1),
+
+; ## Chyba a jej gradient
+; Chyba je priemer štvorcov odchýlok, μ((X·θ − y)²). Podľa pravidiel z 2.1 je jej gradient
+; ```text
+; ∇J(θ) = 2/n · Xᵀ · (X·θ − y)
+; ```
+
+; Vzorec a ∇ v skúšobnom bode [1, 2, 3] dajú to isté:
+T: transpose,
+chyba: { X | { θ | μ((X matmul θ - y)^2) } },
+J: chyba(X),
+vzorec: { θ | 2÷n * (T(X) matmul (X matmul θ - y)) },
+skúška: [1, 2, 3],
+Grid(4)(
+  Text("2÷n × Xᵀ·(X·θ - y)"), unstack(vzorec(skúška)),
+  Text("∇J"), unstack((∇J)(skúška)),
+),
+
+; ## Normálne rovnice
+; Gradient je nulový práve vtedy, keď **Xᵀ·X · θ = Xᵀ·y**. To sú normálne rovnice: sústava lineárnych rovníc, jedna na každý parameter.
+;
+; Sústavu M · θ = b vyrieši eliminácia z 2.1. Vedľa M postavíme b a upravujeme riadky, kým z M neostane jednotková matica; z b je potom riešenie.
+
+; Riešenie, a kontrola, že gradient je v ňom nula:
+vynuluj: { M, k |
+  riadok: M_k ÷ M_k_k,
+  stĺpec: T(M)_k - eye(#M)_k,
+  M - (stĺpec (⊗ *) riadok)
+},
+vyrieš: { M, b |
+  n: #M,
+  sústava: concat((M, unsqueeze(b, -1)), 1),
+  T(fold(0 ..< n, vynuluj, sústava))_n
+},
+normálne: { X | vyrieš(T(X) matmul X, T(X) matmul y) },
+θ: normálne(X),
+Grid(4)(
+  Text(""), Text("posun, tis. €"), Text("za 100 m²"), Text("za 10 rokov"),
+  Text("θ"), unstack(θ),
+  Text("∇J v θ, má byť nula"), unstack((∇J)(θ)),
+),
+
+; Chyba riešenia:
+J(θ),
+
+; ## Bez veku
+; Bez veku ostane úloha z 1.3: tie isté dva parametre, len sklon je teraz za 100 m².
+
+; Riešenie bez veku:
+bezVeku: stack((fill([n], 1), plocha), 1),
+θbezVeku: normálne(bezVeku),
+Grid(3)(
+  Text(""), Text("posun, tis. €"), Text("za 100 m²"),
+  Text("θ"), unstack(θbezVeku),
+),
+
+; Jeho chyba je väčšia. Viac atribútov chybu na trénovacích dátach nikdy nezväčší.
+chyba(bezVeku)(θbezVeku),
+
+; Ďalej: [2.3 Iné chybové funkcie](?example=ml-2-3) · [obsah](?example=ml)

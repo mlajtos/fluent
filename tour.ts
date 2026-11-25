@@ -347,7 +347,7 @@ arrived: room = 14,
 ; a line plot, not the annotated bar chart – the trail grows by one point
 ; per frame, and re-annotating hundreds of bars each frame would throttle
 ; the very loop the room wants you to watch
-trailPlot: PointPlot(trail),
+trailPlot: plot(0 ..< length(trail), trail),
 s15: Grid(1)(
   head("**Fluent Tour** · 15 / 16"),
   Text("### Let it run

@@ -1,0 +1,80 @@
+; # 2.8 Stredná hodnota – priemer z veľmi veľa pokusov, spočítaný vopred
+
+; E[f(X)] odpovedá na otázku: keď budeme z rozdelenia X ťahať veľmi veľa vzoriek, aký bude priemer hodnôt f? Zošit ide po slajdoch Stredné hodnoty a každé tvrdenie počíta dvakrát: z definície a z pokusov.
+
+; ## Kocka
+; X je hod kockou: šesť stien, každá s pravdepodobnosťou 1÷6. Stredná hodnota z definície je každá hodnota krát jej pravdepodobnosť, sčítané:
+; ```text
+; E[f(X)] = Σ f(x) · Pr(X = x)
+; ```
+
+; E[X] a E[X²], ako na slajde:
+steny: 1 ... 6,
+Pr: fill([6], 1÷6),
+E: { f | Σ(f(steny) * Pr) },
+EX: E({ x | x }),
+EX2: E({ x | x^2 }),
+Grid(2)(
+  Text("E[X]"), EX,
+  Text("E[X²]"), EX2,
+),
+
+; ## Hádzanie
+; Stotisíc hodov. Priemer prvých n sa k E[X] blíži, ako ich pribúda.
+
+; Priemer prvých 10, 100, 1000, 10 000 a 100 000 hodov:
+hody: { n | floor(rand([n]) * 6) + 1 },
+X: hody(100000),
+počty: [10, 100, 1000, 10000, 100000],
+priemery: počty ' { n | μ(take(X, n)) },
+Grid(5)(unstack(počty), unstack(priemery)),
+
+; ## Linearita strednej hodnoty
+; Dve ďalšie premenné. Y je druhý, nezávislý hod. Z je spodná stena prvej kocky, 7 − X: úplne závislá od X.
+
+; **E[X + Y] = E[X] + E[Y]**, či sú premenné závislé, alebo nie. A rovnako pre súčet viacerých: **E[Σ Xᵢ] = Σ E[Xᵢ]**.
+Y: hody(100000),
+Z: 7 - X,
+Grid(3)(
+  Text(""), Text("z pokusov"), Text("zo stredných hodnôt"),
+  Text("E[X + Y], nezávislé"), μ(X + Y), EX + EX,
+  Text("E[X + Z], závislé"), μ(X + Z), EX + (7 - EX),
+  Text("E[X + Y + Z]"), μ(X + Y + Z), EX + EX + (7 - EX),
+),
+
+; **E[X · Y] ≠ E[X] · E[Y]**: pre súčin to vo všeobecnosti neplatí. Sedí len pre nezávislé X a Y. E[X · X] je E[X²], a E[X · Z] je ešte iné číslo.
+Grid(3)(
+  Text(""), Text("z pokusov"), Text("súčin stredných hodnôt"),
+  Text("E[X × Y], nezávislé"), μ(X * Y), EX * EX,
+  Text("E[X × X]"), μ(X * X), EX * EX,
+  Text("E[X × Z]"), μ(X * Z), EX * (7 - EX),
+),
+
+; ## Spojitá premenná
+; Nemá pravdepodobnosti hodnôt, má hustotu p. Hodnoty rozdelíme do malých intervalov dĺžky Δ; hustota je pravdepodobnosť intervalu delená Δ, v limite pre Δ idúce k nule. Tu je X normálne rozdelená.
+
+; Hustota normálneho rozdelenia a jej odhad zo stotisíc vzoriek: podiel vzoriek v intervale, delený dĺžkou intervalu.
+p: { x | exp(-(x^2 ÷ 2)) ÷ √(2*π) },
+vzorky: randn([100000]),
+Δ: 0.25,
+stredy: linspace([-4, 4], 33),
+ktorý: round((vzorky + 4) ÷ Δ),
+vnútri: ktorý≥0 ∧ ktorý≤32,
+počet: scatterAdd(mask(ktorý, vnútri), mask(ktorý, vnútri) * 0 + 1, 33),
+odhadHustoty: počet ÷ 100000 ÷ Δ,
+plot(stredy, (p(stredy), odhadHustoty), ("hustota p", "z pokusov")),
+
+; Pravdepodobnosť intervalu je integrál hustoty cez neho a stredná hodnota je integrál f(x) · p(x). Integrál tu počítame ako súčet cez jemné intervaly: hodnota v strede intervalu krát hustota krát dĺžka. Pravdepodobnosť je stredná hodnota funkcie, ktorá je 1 vnútri intervalu a 0 mimo neho.
+
+; Pr(−1 ≤ X ≤ 1) a E[X²], integrálom a z pokusov:
+dx: 0.01,
+os: (0 ..< 1600) + 0.5 * dx - 8, ; stredy intervalov od -8 po 8
+integrál: { f | Σ(f(os) * p(os) * dx) },
+medzi: { x | x≥(-1) ∧ x≤1 },
+Grid(3)(
+  Text(""), Text("integrál"), Text("z pokusov"),
+  Text("Pr(-1 ≤ X ≤ 1)"), integrál(medzi), μ(medzi(vzorky)),
+  Text("E[X²]"), integrál({ x | x^2 }), μ(vzorky^2),
+),
+
+; Ďalej: [2.9 Model učenia](?example=ml-2-9) · [obsah](?example=ml)

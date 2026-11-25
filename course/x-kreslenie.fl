@@ -1,0 +1,71 @@
+; # Kreslenie dát – figure, mark a contour na piatich obrázkoch
+
+; figure(značky, os x, os y) je krok z obrázka na obrázok: osi a medzi nimi značky. Značka má súradnice v jednotkách dát. Os je meno, konce, mierka alebo zoznam z nich; čo nepovie, vyráta sa z dát.
+
+; 1. Dáta, priamka a odchýlky: obrázok z 1.1.
+x: [35, 48, 52, 61, 70, 78, 95, 110],
+y: [112, 139, 155, 168, 205, 214, 262, 289],
+h: { x | 50 + 2*x },
+kraje: [0, 130],
+regresia: canvas(480, 300) . figure((
+  mark(segments, red, 1.5, x, y, x, h(x)),
+  mark(line, blue, 2, kraje, h(kraje)),
+  mark(dots, ink, 7, x, y),
+), ("plocha, m²", kraje), ("cena, tis. €", [0, 350])),
+
+; 2. Dve triedy a hranica. Farba je jedna na bod: paleta indexovaná triedou. Hranica je vrstevnica, kde je rozhodovacia funkcia nulová. Osi nič nehovoria o koncoch, tak sú podľa dát.
+body: concat((randn([40, 2]) * 0.6 + [1, 1], randn([40, 2]) * 0.6 + [3, 2.5])),
+trieda: concat((fill([40], 0), fill([40], 1))),
+paleta: stack((blue, orange)),
+rozhodni: { z | Σ(z * [1, 0.8], -1) - 3.4 },
+triedy: canvas(480, 300) . figure((
+  contour(rozhodni, 0, faint, 1.5),
+  mark(dots, paleta_trieda, 6, transpose(body)_0, transpose(body)_1),
+), "x₁", "x₂"),
+
+; 3. Vrstevnice chyby a cesta gradientovej metódy: obrázok z 2.4, pre tri dĺžky kroku. Veľkosť určí canvas.
+plocha: x ÷ 100,
+cena: y ÷ 100,
+J: { t | μ((t_0 + t_1*plocha - cena)^2) },
+cesta: { α | stack(ListScan(unstack(0 ..< 60), { t, i | t - α*(∇J)(t) }, [-1, 0.5])) },
+hladiny: [0.1, 0.25, 0.5, 1, 1.5, 2, 2.5],
+údolie: { α |
+  kroky: transpose(cesta(α)),
+  canvas(230, 200) . figure((
+    contour({ t | √((J ⍤ 1)(t)) }, hladiny, faint, 1),
+    mark(line, blue, 1.5, kroky_0, kroky_1),
+    mark(dots, blue, 4, kroky_0, kroky_1),
+  ), ("posun θ₀", [-1.5, 2]), ("sklon θ₁", [0, 5]))
+},
+
+; 4. Chyba po krokoch. Os y má logaritmickú mierku; jej konce sú z dát.
+chyby: canvas(480, 300) . figure((
+  mark(line, blue, 1.5, 0 ..< 61, (J ⍤ 1)(cesta(0.3))),
+), "krok", ("chyba J", log10)),
+
+; 5. Vlastná značka. Značka je zoznam: jej x, jej y a krok, ktorý ju nakreslí, keď dostane obrázok a funkciu z dát na miesto na ňom. Túto figure nepozná.
+popis: { text, u, v |
+  ([u], [v], { obrázok, miesto |
+    obrázok . paint(letters((text,), miesto([u], [v]) + [8, -6], 12), solid(ink))
+  })
+},
+popísané: canvas(480, 300) . figure((
+  mark(line, blue, 2, kraje, h(kraje)),
+  mark(dots, ink, 7, x, y),
+  popis("najdrahší", 110, 289),
+  popis("najmenší", 35, 112),
+), ("plocha, m²", kraje), ("cena, tis. €", [0, 350])),
+
+(
+  Text("# Kreslenie dát"),
+  Text("**1.** Dáta, priamka, odchýlky."),
+  regresia,
+  Text("**2.** Dve triedy: farba podľa dát, hranica ako vrstevnica, osi z dát."),
+  triedy,
+  Text("**3.** Vrstevnice a cesta. Tri dĺžky kroku vedľa seba: 0.05, 0.3, 0.6."),
+  Grid(3)(údolie(0.05), údolie(0.3), údolie(0.6)),
+  Text("**4.** Logaritmická os."),
+  chyby,
+  Text("**5.** Značka napísaná v programe: popis pri bode."),
+  popísané,
+)

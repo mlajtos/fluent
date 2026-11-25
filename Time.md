@@ -198,14 +198,22 @@ second, 108 kernels a step.
 
 ## 5. Randomness
 
-A draw is keyed by the reader's call that made it and by how many draws that call has
-made in this run; each run starts the counts at 0. The same program draws the same numbers
-on every run, and a draw elsewhere – a `${ ⚄(…) }` on the screen, sampled as often as it
-is shown – moves no other draw. A live value that draws gets new numbers each time it
-runs, like a spreadsheet's `RAND`.
+A draw is keyed by the reader's call that made it, by how many draws that call has made
+in this run, and by the cell `seed`; each run starts the counts at 0 and `seed` at 0. The
+call is known by where it is written: the names of the definitions around it, and its
+place among the calls under the innermost – `x: rand([3])` is the first call under `x`.
+So the same program draws the same numbers on every run, a line added elsewhere moves no
+draw, and a draw elsewhere – a `${ ⚄(…) }` on the screen, sampled as often as it is shown –
+moves none either. A live value that draws gets new numbers each time it runs, like a
+spreadsheet's `RAND`.
+
+A draw reads `seed`, so what is made of a draw is a live value: `seed← 7` gives every
+definition that draws other numbers, and a `Scrubber(seed, 1)` re-rolls the program under
+the hand. Two calls of one function that draws are told apart by their order alone.
 
 Tests: "the same program trains the same weights on every run", "a draw is keyed by its
-call: looking at another draw moves it not".
+call: looking at another draw moves it not", "a draw is keyed by the names it is written
+under, and by seed: a line added elsewhere moves no draw".
 
 ---
 

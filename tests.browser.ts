@@ -12,9 +12,10 @@ const hideDevOverlay = (page: Page) =>
   page.addStyleTag({ content: "bun-hmr { display: none !important; pointer-events: none !important }" })
 
 // mirror of client.tsx's StringSerialize (js-base64 encodeURI = unpadded base64url), in
-// today's version of Fluent
+// today's version of Fluent – in the raw view, one editor beside the program's one value,
+// which these tests are about; the page's own view is the notebook, tested by name below
 const open = async (page: Page, code: string) => {
-  const response = await page.goto(`/?code=${Buffer.from(code).toString("base64url")}&v=${VERSION}`)
+  const response = await page.goto(`/?raw&code=${Buffer.from(code).toString("base64url")}&v=${VERSION}`)
   await hideDevOverlay(page)
   return response
 }
@@ -105,6 +106,118 @@ test("an escaped quote doesn't end a string's highlighting", async ({ page }) =>
   const tokens = page.locator(".monaco-editor .view-line span span")
   await expect.poll(() => tokens.evaluateAll((spans) => spans.map((s) => [s.textContent?.trim(), getComputedStyle(s).color])))
     .toContainEqual(["1", "rgb(10, 129, 239)"])
+})
+
+test("a - glued after a value is colored as the operator it is", async ({ page }) => {
+  await open(page, "t: 5, (t-0.01, t - -0.01)")
+  const tokens = page.locator(".monaco-editor .view-line span span")
+  const colored = () => tokens.evaluateAll((spans) => spans.map((s) => [s.textContent?.trim(), getComputedStyle(s).color]))
+  // t-0.01 subtracts: the number is 0.01; a spaced -0.01 is a negative number
+  await expect.poll(colored).toContainEqual(["0.01", "rgb(10, 129, 239)"])
+  await expect.poll(colored).toContainEqual(["-0.01", "rgb(10, 129, 239)"])
+})
+
+test("a notebook shows a program cell by cell, and an edit of a cell reaches the cells below", async ({ page }) => {
+  await page.goto(`/?code=${Buffer.from("; # Sums\n\nx: 20,\n\nx + 1").toString("base64url")}&v=${VERSION}`)
+  await hideDevOverlay(page)
+  const cells = page.getByTestId("notebook-code"), outputs = page.getByTestId("notebook-output")
+  await expect(page.getByTestId("notebook-text")).toContainText("Sums")
+  await expect(outputs).toHaveCount(2)
+  await expect(outputs.nth(1)).toContainText("21")
+  // the closing comma parts cells: a cell shows none
+  await expect(cells.nth(0).locator(".view-line")).toHaveText("x: 20")
+  await cells.nth(0).locator(".view-line").click()
+  await page.keyboard.press("End")
+  await page.keyboard.type("5")
+  await expect(outputs.nth(1)).toContainText("206")
+  // ⇧↵ steps to the next code cell, and after the last makes one
+  await page.keyboard.press("Shift+Enter")
+  await page.keyboard.press("Shift+Enter")
+  await expect(cells.nth(2).locator(".monaco-editor.focused")).toBeVisible()
+  await page.keyboard.type("x * 2")
+  await expect(outputs.nth(2)).toContainText("410")
+})
+
+test("a notebook's cell shows the function it defines, and its Error marks its own text", async ({ page }) => {
+  await page.goto(`/?code=${Buffer.from("f: { a | a + 1 },\n\nnope + 1,\n\nf(2)").toString("base64url")}&v=${VERSION}`)
+  await hideDevOverlay(page)
+  const cells = page.getByTestId("notebook-code"), outputs = page.getByTestId("notebook-output")
+  await expect(outputs).toHaveCount(3)
+  await expect(outputs.nth(0)).toHaveText("{ a | a + 1 }")
+  await expect(outputs.nth(2)).toContainText("3")
+  // hovering the Error highlights nope in the cell that wrote it
+  await outputs.nth(1).locator("li").hover()
+  await expect(cells.nth(1).locator(".ast-hover-highlight")).toBeVisible()
+  await expect(cells.nth(0).locator(".ast-hover-highlight")).toHaveCount(0)
+})
+
+test("a notebook opens any example from its picker, and shows Python in an editor's colors", async ({ page }) => {
+  const code = "; A text cell\n; ```python\n; for i in range(3): np.sum(a)\n; ```\n\n1 + 1"
+  await page.goto(`/?code=${Buffer.from(code).toString("base64url")}&v=${VERSION}`)
+  await hideDevOverlay(page)
+  // a keyword, a called name and a variable each in its own color, whichever theme an editor has set
+  const colored = () => page.locator('[data-testid="notebook-text"] [data-code] span span').evaluateAll((spans) => spans.map((s) => [s.textContent, getComputedStyle(s).color]))
+  await expect.poll(colored).toContainEqual(["for", "rgb(197, 134, 192)"])
+  await expect.poll(colored).toContainEqual(["range", "rgb(220, 220, 170)"])
+  await expect.poll(colored).toContainEqual(["np", "rgb(156, 220, 254)"])
+  // the picker opens an example in the notebook, and back returns
+  await page.getByTestId("notebook-examples").selectOption("REPL")
+  await expect(page).toHaveURL(/\?example=REPL$/)
+  await expect(page.getByTestId("notebook-text").first()).toContainText("Multi-cell REPL")
+  await page.goBack()
+  await expect(page.getByTestId("notebook-text").first()).toContainText("A text cell")
+})
+
+test("split shows the notebook's prose and values beside its source, row by row, and the source is what is edited", async ({ page }) => {
+  // thirty cells, a text and a code in turns
+  const code = Array.from({ length: 15 }, (_, i) => `; ## Part ${i}\n; words\n\nx${i}: ${i} + 100,`).join("\n\n")
+  await page.goto(`/?split&code=${Buffer.from(code).toString("base64url")}&v=${VERSION}`)
+  await hideDevOverlay(page)
+  const drawn = page.getByTestId("split-drawn"), source = page.getByTestId("split-source")
+  await expect(drawn.locator("[data-cell]")).toHaveCount(30)
+  // the drawn side holds no source: prose, and each code cell's value
+  await expect(drawn.getByTestId("notebook-output")).toHaveCount(15)
+  await expect(drawn.locator(".monaco-editor")).toHaveCount(0)
+  // how far a cell's drawing stands from the source line it starts with, in pixels
+  const apart = (cell: number, line: string) => page.evaluate(([cell, line]) => {
+    const row = document.querySelector(`[data-testid="split-drawn"] [data-cell="${cell}"]`)!.getBoundingClientRect().top
+    const lines = [...document.querySelectorAll('[data-testid="split-source"] .view-line')]
+    const written = lines.find((l) => (l.textContent ?? "").replace(/\u00a0/g, " ") === line)
+    return written ? Math.abs(written.getBoundingClientRect().top - row) : Infinity
+  }, [cell, line] as const)
+  await expect.poll(() => apart(0, "; ## Part 0")).toBeLessThan(2)
+  await expect.poll(() => apart(3, "x1: 1 + 100,")).toBeLessThan(2)
+  // the drawn side scrolled: the source goes with it, still row by row
+  await drawn.evaluate((pane) => { pane.scrollTop = (pane.querySelector('[data-cell="20"]') as HTMLElement).offsetTop - 40 })
+  await expect.poll(() => apart(20, "; ## Part 10")).toBeLessThan(2)
+  await expect.poll(() => apart(23, "x11: 11 + 100,")).toBeLessThan(2)
+  // the source back at its top, by the cursor: the drawn side follows
+  await source.locator(".view-line").nth(5).click()
+  await page.keyboard.press(process.platform === "darwin" ? "Meta+ArrowUp" : "Control+Home")
+  await expect.poll(() => drawn.evaluate((pane) => pane.scrollTop)).toBe(0)
+  // an edit of the source redraws the notebook, and the cursor's cell is marked
+  await source.locator(".view-line", { hasText: "x0: 0 + 100," }).click()
+  await page.keyboard.press("End")
+  await page.keyboard.press("Backspace")
+  await page.keyboard.type("0 + 1,")
+  await expect(drawn.getByTestId("notebook-output").first()).toContainText("1001")
+  await expect(drawn.locator('[data-cell="1"]')).toHaveCSS("border-left-color", "rgb(57, 135, 229)")
+  await expect.poll(() => apart(3, "x1: 1 + 100,")).toBeLessThan(2)
+})
+
+test("the minimal TODO keeps each task's text as it was when added", async ({ page }) => {
+  await page.goto("/?example=tasks-mini")
+  await hideDevOverlay(page)
+  const value = page.getByTestId("notebook-output").first(), box = value.locator("textarea")
+  for (const task of ["milk", "bread"]) {
+    await box.click()
+    await page.keyboard.type(task)
+    await value.getByRole("button", { name: "Add" }).click()
+    // the box empties, and the tasks already listed keep their text
+    await expect(box).toHaveValue("")
+  }
+  await expect(value).toContainText('"milk"')
+  await expect(value).toContainText('"bread"')
 })
 
 test("Fetch of a missing file shows an Error, not the server's 404 page", async ({ page }) => {
@@ -291,7 +404,7 @@ test("an Error of a statement before the last is a warning where it is", async (
 })
 
 test("the playground opens on the Tour", async ({ page }) => {
-  await page.goto("/")
+  await page.goto("/?raw")
   await hideDevOverlay(page)
   await expect(page.getByText("Reading order is meaning")).toBeVisible()
 })
@@ -319,17 +432,6 @@ test("a checkbox bound to a ~ variable writes to it", async ({ page }) => {
   await expect(panel(page)).toContainText("10")
   await page.locator("input[type=checkbox]").check()
   await expect(panel(page)).toContainText("11")
-})
-
-test("PointPlot says what it wanted instead of plotting the index", async ({ page }) => {
-  // regression: getAsSyncList returns undefined for a list, so a list axis
-  // reached the plot as undefined and it silently plotted against the point
-  // index; the single-argument form threw a raw TypeError out of .map
-  await open(page, "PointPlot((1, 2, 3))")
-  await expect(panel(page)).toContainText("must be a tensor")
-  await expect(page.getByText("Something went wrong")).toHaveCount(0)
-  await open(page, "PointPlot((1, 2, 3), [4, 5, 6])")
-  await expect(panel(page)).toContainText("must be a tensor")
 })
 
 test("a rank-4 tensor shows as small multiples on one scale, with its shape", async ({ page }) => {
@@ -445,7 +547,7 @@ test("a busy worker gets the newest pointer position, not a queue of them", asyn
 test("typing while a demo trains keeps the page at frame rate", async ({ page }) => {
   // the program runs in a worker: training, and re-evaluating on every keystroke,
   // never hold the page's frames (on the main thread this drew 29–52 frames in 6 s)
-  await page.goto("/?example=looped-dreamer")
+  await page.goto("/?raw&example=looped-dreamer")
   await hideDevOverlay(page)
   await expect(panel(page)).toContainText("it dreams", { timeout: 20_000 })
   await page.waitForTimeout(3000)
@@ -492,7 +594,7 @@ test("Ctrl/Cmd+O opens the example gallery without editor focus", async ({ page 
 })
 
 test("?example= loads a gallery example by name; ⌘S switches to a ?code= URL", async ({ page }) => {
-  await page.goto("/?example=combinators")
+  await page.goto("/?raw&example=combinators")
   await expect(panel(page)).toContainText("Queer bird")
   // saving replaces the example reference with a self-contained code URL
   await expect(async () => {
@@ -503,17 +605,17 @@ test("?example= loads a gallery example by name; ⌘S switches to a ?code= URL",
 })
 
 test("a link saved before ?v= is migrated as it loads: the editor shows today's words, and it runs", async ({ page }) => {
-  await page.goto(`/?code=${Buffer.from("x: $(2), x(x() + 1), x").toString("base64url")}`)
+  await page.goto(`/?raw&code=${Buffer.from("x: $(2), x(x() + 1), x").toString("base64url")}`)
   await hideDevOverlay(page)
   await expect(panel(page)).toContainText("3")
   await expect(page.locator(".monaco-editor .view-lines").first()).toContainText("x← x + 1")
   // one that reads the same today – the README's link to the Tour – runs as it is
-  await page.goto("/?code=VG91cg")
+  await page.goto("/?raw&code=VG91cg")
   await expect(page.getByText("Reading order is meaning")).toBeVisible()
 })
 
 test("?example= with an unknown name spells 404 in a binary tensor", async ({ page }) => {
-  await page.goto("/?example=no-such-bird")
+  await page.goto("/?raw&example=no-such-bird")
   await expect(page.getByText('example "no-such-bird" not found')).toBeVisible()
   // the 5×11 bit matrix renders as a heatmap in the output panel
   await expect(panel(page).locator("canvas").first()).toBeVisible()
@@ -624,17 +726,6 @@ edges
   await expect(canvas).toBeVisible({ timeout: 20_000 })
   // the fake feed has structure, so the heatmap must span the colormap
   await expect.poll(() => spreadOf(canvas), { timeout: 15_000 }).toBeGreaterThan(10)
-})
-
-test("PointPlot draws an x/y plot (custom x axis)", async ({ page }) => {
-  await open(page, "PointPlot(2 ^ (0...7), [2.7, 1.98, 1.08, 0.82, 0.68, 0.62, 0.59, 0.57])")
-  await expect(panel(page).locator("svg polyline").first()).toBeVisible({ timeout: 20_000 })
-})
-
-test("PointPlot surfaces an error argument, not a blank chart", async ({ page }) => {
-  // `::` was removed; an unbound operator must show the error, not draw empty
-  await open(page, "PointPlot(1 ..< 10, 1::10)")
-  await expect(panel(page)).toContainText("unknown name: ::")
 })
 
 test("a point and a slider on a live value write the cell it holds now, and a drag never rebuilds the point", async ({ page }) => {
@@ -793,7 +884,7 @@ test("prose links can navigate the playground", async ({ page }) => {
 })
 
 test("REPL example: cells evaluate independently and size to content", async ({ page }) => {
-  await page.goto("/?example=REPL")
+  await page.goto("/?raw&example=REPL")
   await expect(page.getByText("2", { exact: true }).first()).toBeVisible()
   await typeInCell(page, "1 + 1", "6 * 7")
   await expect(page.getByText("42", { exact: true })).toBeVisible()

@@ -617,7 +617,9 @@ einsum: TensorEinsum: doc({
 }(), "einsum(spec, a, b?)", "Einstein summation: name the axes, and the names that appear in more than one input but not the output are summed – \"ij,jk->ik\" is matrix multiplication. One or two operands.", "einsum(\"ij,jk->ik\", [[1, 2]], [[3], [4]]) = [[11]]"),
 
 ; Creation
-(⚄): rand: doc(TensorRandomUniform, "⚄(shape)  ·  rand(shape)", "A tensor of the given shape, each element drawn uniformly from [0, 1). A fresh draw every call; each run of the same program draws the same numbers at the same call.", "⚄([2, 2])"),
+; every draw mixes this cell into its key: seed← 7 gives the whole program other numbers
+seed: SignalCreate(0),
+(⚄): rand: doc(TensorRandomUniform, "⚄(shape)  ·  rand(shape)", "A tensor of the given shape, each element drawn uniformly from [0, 1). A fresh draw every call. Each run of the same program draws the same numbers: a draw is known by the names it is written under, so a line added elsewhere moves none – and by the cell seed: seed← 7 gives the whole program other numbers.", "⚄([2, 2])"),
 randn: TensorRandomNormal: doc({ shape | √(-2 × log(1 - ⚄(shape))) × cos(2×π × ⚄(shape)) }, "randn(shape)", "A tensor of the given shape, each element drawn from the standard normal distribution – mean 0, spread 1. A fresh draw every call.", "randn([2, 2])"),
 linspace: TensorLinearSpace: doc({ r, n |
   k: round(n) ⌈ 0, a: r_0, b: r_1, i: 0..<k,
@@ -916,9 +918,9 @@ constrain: DragConstrain: doc({ f | { move | { s, i, t, spots | f(move(s, i, t, 
 ; shape: letters, in a font. A font is the codes of its characters, in order; each one's
 ; width, in thousandths of the font's size; and their glyphs' edges, [glyphs, E, 6], as
 ; DrawEdges gives them – the last glyph a blank one, as wide as a space. fonts.fl holds
-; BQN386, the font the IDE shows code in, and Hyperlegible, as font.ts writes them from
-; their files: each glyph's closed contours in a line 1.2 of the size tall, as points in
-; thousandths of the size from where the glyph starts on the line's top, x 100 more. A
+; BQN386, the font the IDE shows code in, as font.ts writes it from its file: each
+; glyph's closed contours in a line 1.2 of the size tall, as points in
+; thousandths of the size from where the glyph starts on the line's top, each 100 more. A
 ; point is four characters of points, x then y, each two digits in base 92 from # on,
 ; with 4232 added to the x of a contour's first point; starts says where each glyph's
 ; points start, and where the last one's end. A contour's first point is an edge of no
@@ -926,7 +928,7 @@ constrain: DragConstrain: doc({ f | { move | { s, i, t, spots | f(move(s, i, t, 
 ; the blank
 DrawFont: { codes, starts, points, widths |
   v: Σ(StringToCodes(points) - 35 ⍴ [-1, 2, 2] × [92, 1], -1),
-  q: v % 4232 - [100, 0] ÷ 1000,
+  q: v % 4232 - 100 ÷ 1000,
   edges: DrawEdges(where(unsqueeze(transpose(v)_0 ≥ 4232, -1), q, concat((q_[0], drop(q, -1)))), q),
   s: concat((starts, starts_[-1])), c: drop(s, 1) - drop(s, -1), j: 0..<max(c),
   (StringToCodes(codes), widths, where(unsqueeze(c ⊗(>) j, -1), edges_(drop(s, -1) ⊗(+) j ⌊ (length(q) - 1)), [1000, 1000, 0, 0, 0, 1000]))
@@ -972,7 +974,7 @@ letters: DrawLetters: doc({ s, at, size, font |
   },
   ; the density is a live value; measure works with it as it is now
   { p | measure(p, Density()) }
-}, "letters(text, at, size, font?)", "The shape of a line of text at a font size of size units, from its top-left corner at, in font: BQN386, the IDE's font, unless given, or Hyperlegible, which the Braille Institute made easy to read, each letter shaped unlike the others. The line is 1.2 × size tall; a character in BQN386 is 0.6 × size wide, and in Hyperlegible as wide as its shape. From p, the distance to the outline of the nearest glyph, negative inside it – so solid(color) fills the text, a stroke draws its outline, and a halo makes it glow. It is worked out exactly at the display's pixels around the text, and read between them. A character the font lacks is left blank. text may be character codes, or a list of texts with a row of at for each.", "canvas(100, 16) . paint(letters(\"letters 2.5\", [4, 1], 12, Hyperlegible), solid([1, 1, 1]))"),
+}, "letters(text, at, size, font?)", "The shape of a line of text at a font size of size units, from its top-left corner at, in font: BQN386, the IDE's font, unless another is given. The line is 1.2 × size tall, and a character in BQN386 0.6 × size wide. From p, the distance to the outline of the nearest glyph, negative inside it – so solid(color) fills the text, a stroke draws its outline, and a halo makes it glow. It is worked out exactly at the display's pixels around the text, and read between them. A character the font lacks is left blank. text may be character codes, or a list of texts with a row of at for each.", "canvas(100, 16) . paint(letters(\"letters 2.5\", [4, 1], 12), solid([1, 1, 1]))"),
 ; x as the codes of 3 significant digits – "2.31", "−0.0520", "1200" – with an exponent
 ; from 10 million up and below 0.001 – "1.50e9", "4.20e−5" – and NaN, ∞ and −∞ as such,
 ; spaces filling 9 cells, a row of them for each number in x. Arithmetic only, so it
@@ -1049,44 +1051,138 @@ DrawTrace: { u, v, from, to, width |
     min(where(along > 0, where(along < L, abs(ax×dy - ay×dx) ÷ √(L), √(bx^2 + by^2)), √(ax^2 + ay^2)), -1)
   }
 },
-plot: DrawPlot: doc({ x, ys, names |
+; Colors a drawing takes by name: the ink of words, a fainter one for axes, and seven hues
+; apart enough to tell lines by – plot gives its lines these, in this order
+ink: [0.765, 0.761, 0.718],
+faint: [0.537, 0.529, 0.506],
+blue: [0.224, 0.529, 0.898],
+orange: [0.851, 0.349, 0.149],
+green: [0.098, 0.62, 0.439],
+yellow: [0.788, 0.522, 0],
+pink: [0.835, 0.318, 0.506],
+purple: [0.565, 0.522, 0.914],
+red: [0.902, 0.404, 0.404],
+; the box of a picture w × h units that its data fills, [left, right, top, bottom]: left of
+; it room for the y axis's numbers, below it for the x axis's, and above it for the y
+; axis's name when the axes have names
+DrawBox: { w, h, named | [68, w - 8, 8 + (18 * named), h - 24] },
+axes: DrawAxes: doc({ box, body, names, scales | { picture |
+  size: shape(picture) ÷ Density(), named: isList(names),
+  b: DrawBox(size_1, size_0, named), L: b_0, R: b_1, T: b_2, B: b_3,
+  ; each axis's scale – a logarithm, for one that spans powers of ten – and the box's
+  ; ends through it
+  f: cond(guard(isList(scales), { scales }), { ({ v | v }, { v | v }) }),
+  fx: f_0, fy: f_1, x: fx(box_0), y: fy(box_1),
+  at: { u, v | stack((fx(u) - x_0 ÷ (x_1 - x_0 ⌈ 1e-9) * (R - L) + L, y_1 - fy(v) ÷ (y_1 - y_0 ⌈ 1e-9) * (B - T) + T), -1) },
+  ; a range frame: each axis spans the box, labeled at its ends in the IDE's font at a
+  ; size of 12 – a character 7.2 wide, and a digit's middle 6.9 below the top
+  ends: DrawDigits([box_1_1, box_1_0, box_0_0, box_0_1]), n: Σ(ends ≠ 32, -1) * 7.2,
+  corners: [[L - 10 - n_0, T - 6.9], [L - 10 - n_1, B - 6.9], [L, B + 9], [R - n_3, B + 9]],
+  frame: picture
+    . draw(line([[L - 6, T], [L - 6, B]]), faint, 1)
+    . draw(line([[L, B + 6], [R, B + 6]]), faint, 1)
+    . paint(letters(unstack(ends), corners, 12), solid(faint)),
+  ; the x axis's name under its middle, the y axis's over its top
+  body(cond(guard(named, {
+    frame . paint(letters(names, [[L + R ÷ 2 - (StringLength(names_0) * 3.6), B + 9], [L - 6, T - 22]], 12), solid(ink))
+  }), { frame }), at)
+} }, "axes(box, body, names?, scales?)", "A step from picture to picture: a pair of axes over the data box [[x0, x1], [y0, y1]], each labeled at its ends, and what body draws between them. body(paper, at) is given the picture with its axes and at(x, y), which takes data to places on it – points [n, 2] in units, for dots, line and segments – and gives the finished picture. names is the axes' names, (x, y). scales is a function for each axis, (x, y), that its data goes through first: log10 for an axis that spans powers of ten, its ends still labeled with the box's own numbers.", "canvas(300, 200) . axes([[0, 4], [0, 16]], { paper, at | paper . draw(dots(at([1, 2, 3], [1, 4, 9])), blue, 6) })"),
+plot: DrawPlot: doc({ x, ys, names, axisNames, scales |
   rows: cond(guard(isList(ys), { stack(ys) }), guard((#shape(ys)) = 1, { ys ⍴ [1, -1] }), { ys }),
   k: #rows, n: shape(rows)_1,
-  ; the picture, and the box the data fills
-  W: 520, H: 160, L: 68, R: 404, T: 8, B: 136,
+  ; the picture: axes, and right of them room for the longest name and a value of 8
+  ; characters, each 7.2 wide
+  W: 520, H: 160,
+  room: ceil(cond(guard(isList(names), { max(stack(ListMap(names, StringLength))) + 1 }), { 0 }) + 8 * 7.2),
+  b: DrawBox(W - room, H, isList(axisNames)), L: b_0, R: b_1,
   cond(guard(n < 2, { canvas(W, H) }), {
     ; the points padded to a power of two with the last one again, their count as data: a
     ; plot that grows a point at a time keeps its plan until its length doubles
     pad: 0 ..< 2^ceil(log2(n)) ⌊ (shape(x) - 1),
     px: x_pad, N: #px,
     py: cond(guard(isList(ys), { stack(ListMap(ys, { y | y_pad })) }), { transpose(transpose(rows)_pad) }),
-    ink: [0.765, 0.761, 0.718], faint: [0.537, 0.529, 0.506],
-    colors: [[0.224, 0.529, 0.898], [0.851, 0.349, 0.149], [0.098, 0.62, 0.439], [0.788, 0.522, 0], [0.835, 0.318, 0.506], [0, 0.514, 0], [0.565, 0.522, 0.914], [0.902, 0.404, 0.404]],
-    lo: min(py), hi: max(py),
-    sx: { v | v - px_0 ÷ (px_(-1) - px_0 ⌈ 1e-9) × (R - L) + L },
-    sy: { v | hi - v ÷ (hi - lo ⌈ 1e-9) × (B - T) + T },
-    ; a range frame: each axis spans the data, labeled at its ends in Hyperlegible at a font
-    ; size of 12 – a label as wide as its characters, and a digit's middle mid below the top
-    font: Hyperlegible, mid: 7.4, ends: DrawDigits([hi, lo, px_0, px_(-1)]), w: Σ(font_1_(DrawGlyphs(font, ends)) × (ends ≠ 32), -1) × 12 ÷ 1000,
-    corners: [[L - 10 - w_0, T - mid], [L - 10 - w_1, B - mid], [L, B + 9], [R - w_3, B + 9]],
-    ; each line labeled at its end with its name and last value, the labels pushed apart
-    ; so they never overlap
-    last: slice(py, [0, N-1]) ⍴ [k],
-    order: argsort(sy(last)),
-    steps: 0..<k × 13,
-    at: (scan(sy(last)_order - steps, ⌈) + steps)_argsort(order),
-    values: DrawDigits(last),
-    words: ListMap(unstack(0..<k), { i |
-      cond(guard(isList(names), { concat((StringToCodes(names_i), [32], values_i)) }), { values_i })
-    }),
-    frame: canvas(W, H)
-      . draw(line([[L - 6, T], [L - 6, B]]), faint, 1)
-      . draw(line([[L, B + 6], [R, B + 6]]), faint, 1)
-      . paint(letters(unstack(ends), corners, 12, font), solid(faint)),
-    fold(0..<k, { pic, i | pic . draw(DrawTrace(sx(px), sy(py_i), L, R, 1.25), colors_(i % 8), 1.25) }, frame)
-      . paint(letters(words, stack((fill([k], R + 8), clamp(at - mid, 0, H - 14)), -1), 12, font), solid(ink))
+    hues: stack((blue, orange, green, yellow, pink, purple, red)),
+    canvas(W - room, H) . axes([[px_0, px_(-1)], [min(py), max(py)]], { paper, at |
+      ; each line labeled at its end with its name and last value, the labels pushed apart
+      ; so they never overlap
+      last: slice(py, [0, N-1]) ⍴ [k],
+      end: transpose(at(fill([k], 1) * px_(-1), last))_1,
+      order: argsort(end),
+      steps: 0..<k * 13,
+      spot: (scan(end_order - steps, ⌈) + steps)_argsort(order),
+      values: DrawDigits(last),
+      words: ListMap(unstack(0..<k), { i |
+        cond(guard(isList(names), { concat((StringToCodes(names_i), [32], values_i)) }), { values_i })
+      }),
+      lines: fold(0..<k, { pic, i | p: transpose(at(px, py_i)), pic . draw(DrawTrace(p_0, p_1, L, R, 1.25), hues_(i % 7), 1.25) }, paper),
+      concat((lines, canvas(room, H)), 1)
+        . paint(letters(words, stack((fill([k], R + 8), clamp(spot - 6.9, 0, H - 14)), -1), 12), solid(ink))
+    }, axisNames, scales)
   })
-}, "plot(x, ys, names?)", "Lines on one pair of axes, a picture 520 × 160 units: ys is a list of vectors, or a matrix of rows, each over the points x, in ascending order. Each axis spans the data and is labeled at its ends; each line is labeled at its end with its name and last value. However many points a line has, it costs what the picture's width does: in each column half a unit wide, it keeps its first, top, bottom and last points.", "plot(0..<10, (0..<10, 9 - 0..<10), (\"up\", \"down\"))"),
+}, "plot(x, ys, names?, axes?, scales?)", "Lines on one pair of axes, a picture 520 × 160 units: ys is a list of vectors, or a matrix of rows, each over the points x, in ascending order. Each axis spans the data and is labeled at its ends; each line is labeled at its end with its name and last value. axes names the two axes, (x, y), and scales gives each a function its data goes through first, as in axes: (log10, log10) for both logarithmic. However many points a line has, it costs what the picture's width does: in each column half a unit wide, it keeps its first, top, bottom and last points.", "plot(0..<10, (0..<10, 9 - 0..<10), (\"up\", \"down\"))"),
+; An axis as its caller describes it – its name, its ends, its scale, any of them in any
+; order, or the name alone – as (name, ends, scale), ◌ where it says nothing
+DrawAxis: { a |
+  given: cond(guard(isList(a), { a }), { (a,) }),
+  n: length(given),
+  parts: (given_0, cond(guard(n > 1, { given_1 }), { ◌ }), cond(guard(n > 2, { given_2 }), { ◌ })),
+  pick: { is | cond(guard(is(parts_0), { parts_0 }), guard(is(parts_1), { parts_1 }), guard(is(parts_2), { parts_2 }), { ◌ }) },
+  (pick(isString), pick(isTensor), pick(isFunction))
+},
+; dots, each in its own color: a pixel takes the color of the point nearest to it
+DrawTinted: { points, colors, width | { picture |
+  nearest: ({ p | argmin(norm(p - points, -1)) } ⍤ 1)(pixels(picture)),
+  picture . paint(dots(points), stroke(colors_nearest, width))
+} },
+; A mark is a value: the x and the y of its data, which an axis that names no ends spans,
+; and the step that draws it – given the picture, at from data to places on it, the way
+; back, which places lie between the axes, and whether the axes are plain, unscaled
+mark: DrawMark: doc({ shape, color, width, x, y, x2, y2 |
+  two: isTensor(x2),
+  (
+    cond(guard(two, { concat((flat(x), flat(x2))) }), { flat(x) }),
+    cond(guard(two, { concat((flat(y), flat(y2))) }), { flat(y) }),
+    { picture, at |
+      inked: cond(
+        guard(two, { draw(shape(at(x, y), at(x2, y2)), color, width) }),
+        guard((#TensorShape(color)) > 1, { DrawTinted(at(x, y), color, width) }),
+        { draw(shape(at(x, y)), color, width) }
+      ),
+      inked(picture)
+    },
+  )
+}, "mark(shape, color, width, x, y, x2?, y2?)", "A mark of a figure: a shape of points – dots, line – at the data x, y, stroked width units wide in color; with x2, y2 a shape between two sets of points, segments. The data is in the axes' units, not the picture's. For dots, color may be a color for each point, [n, 3] – a palette indexed by a class, palette_class. A mark is a list a figure reads: its x, its y, and a step { picture, at | … } that draws it, so a mark of your own is such a list.", "canvas(300, 200) . figure((mark(dots, blue, 6, [1, 2, 3], [1, 4, 9]),))"),
+contour: DrawContour: doc({ f, values, color, width |
+  ([], [], { picture, at, back, between, plain |
+    cond(guard(plain, {
+      fold(flat(values), { p, c |
+        curve: level({ q | f(back(q)) - c }),
+        p . draw({ q | where(between(q), curve(q), 1e9) }, color, width)
+      }, picture)
+    }), { Error("contour: an axis with a scale has no contours yet – leave the scale out") })
+  })
+}, "contour(f, values, color, width)", "A mark of a figure: the curves where f is each of values, between the axes. f is given data, points [.., 2] in the axes' units, and gives each a number: a loss over two parameters, or a classifier's score, whose contour at 0 is its boundary. It has no data of its own, so the axes take their ends from the other marks, or are told them.", "canvas(300, 200) . figure((contour({ z | norm(z, -1) }, [1, 2], faint, 1),), [-3, 3], [-2, 2])"),
+figure: DrawFigure: doc({ marks, x, y | { picture |
+  X: DrawAxis(x), Y: DrawAxis(y),
+  ; an axis that names no ends spans its marks' data
+  span: { axis, i | cond(guard(isTensor(axis_1), { axis_1 }), {
+    data: concat(ListMap(marks, { m | m_i })),
+    [min(data), max(data)]
+  }) },
+  xs: span(X, 0), ys: span(Y, 1),
+  named: isString(X_0) + isString(Y_0) > 0,
+  word: { name | cond(guard(isString(name), { name }), { "" }) },
+  plain: isFunction(X_2) + isFunction(Y_2) = 0,
+  same: { v | v },
+  picture . axes([xs, ys], { paper, at |
+    ; the way back from the box's two corners, and the places between them
+    a: at(xs_0, ys_0), b: at(xs_1, ys_1),
+    back: { q | q - a ÷ (b - a) * [xs_1 - xs_0, ys_1 - ys_0] + [xs_0, ys_0] },
+    between: { q | Σ((q > (a ⌊ b)) * (q < (a ⌈ b)), -1) > 1 },
+    fold(marks, { p, m | inked: m_2, inked(p, at, back, between, plain) }, paper)
+  }, cond(guard(named, { (word(X_0), word(Y_0)) }), { ◌ }),
+     cond(guard(plain, { ◌ }), { (cond(guard(isFunction(X_2), { X_2 }), { same }), cond(guard(isFunction(Y_2), { Y_2 }), { same })) }))
+} }, "figure(marks, x?, y?)", "A step from picture to picture: a pair of axes and the marks between them, each mark given in the axes' units – mark for dots, lines and segments, contour for the curves of a function. An axis is described by its name, its ends [lo, hi], its scale – log10 – or a list of any of them: \"price\", (\"price\", [0, 350]), (\"loss\", log10). What it leaves out comes from the data: an axis that names no ends spans its marks. The picture gives the size: canvas(480, 300) . figure(…).", "canvas(300, 200) . figure((mark(line, blue, 2, [0, 4], [0, 16]), mark(dots, ink, 6, [1, 2, 3], [1, 4, 9])), \"x\", (\"x²\", [0, 16]))"),
 
 ; Optimization
 ; Optimizers. A step differentiates the loss with respect to the variables it reads –

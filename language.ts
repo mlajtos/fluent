@@ -213,9 +213,31 @@ const failureMessage = (match: Match): string => {
 // getRightmostFailurePosition exists, but not in ohm's types
 const failureAt = (match: Match): number => (match as unknown as { getRightmostFailurePosition(): number }).getRightmostFailurePosition()
 
+// Where a call is written: the names of the definitions around it, outermost first, and
+// its place among the calls under the innermost one – f(…) counted apart from a + b, so
+// arithmetic added around a call moves it nowhere. An edit elsewhere leaves it alone.
+const places = new WeakMap<Origin, string>()
+const place = (node: any, under: string, count: { call: number, infix: number }): void => {
+  if (!node || typeof node !== "object") { return }
+  if (Array.isArray(node)) { node.forEach((n) => place(n, under, count)); return }
+  if (node.type === "Operation") {
+    const { operator, args } = node.content, [name, ...rest] = args.content.value
+    if (operator.type === "Symbol" && operator.content.value === ":" && name?.type === "Symbol") {
+      place(rest, `${under}/${name.content.value}`, { call: 0, infix: 0 })
+      return
+    }
+    places.set(node.origin, args.content.synthetic ? `${under}~${count.infix++}` : `${under}(${count.call++}`)
+  }
+  for (const key in node) { if (key !== "origin") { place(node[key], under, count) } }
+}
+
 const CodeParse = (program: string): SyntaxTreeNode => {
   const text = String(program), match = CodeGrammarCompiled.match(text)
-  if (match.succeeded()) { return ohmToAST(match, syntaxTreeMapping) as SyntaxTreeNode }
+  if (match.succeeded()) {
+    const tree = ohmToAST(match, syntaxTreeMapping) as SyntaxTreeNode
+    place(tree, "", { call: 0, infix: 0 })
+    return tree
+  }
   const start = lineAndColumn(text, failureAt(match))
   return {
     type: "Error",
@@ -267,6 +289,9 @@ const originMap = new WeakMap<object, Origin>()
 const isObject = (v: unknown): v is object => v !== null && (typeof v === "object" || typeof v === "function")
 const setOrigin = (value: unknown, origin: Origin | undefined): void => { if (origin && isObject(value)) { originMap.set(value, origin) } }
 const getOrigin = (value: unknown): Origin | undefined => isObject(value) ? originMap.get(value) : undefined
+// a quoted program's tree, by the value its literal gave – whatever the host draws it as
+const quoted = new WeakMap<object, SyntaxTreeNode>()
+const quoteOf = (value: unknown): SyntaxTreeNode | undefined => isObject(value) ? quoted.get(value) : undefined
 const located = <T,>(value: T, node: { origin: Origin }): T => { setOrigin(value, node.origin); return value }
 
 // A throw as an Error value. An engine error names the site of the op it is about – an op
@@ -335,6 +360,7 @@ function evaluateSyntaxTreeNode(node: SyntaxTreeNode, env: CurrentScope): Value 
       // the printer is IDE code (the AST viz): a bug there is an Error value, not an abort
       let value: Value
       try { value = codeNodePrinter(node.content.value) } catch (e) { value = asError(e) }
+      if (isObject(value)) { quoted.set(value, node.content.value) }
       return located(value, node)
     }
     case "Error": return located(new Error(node.content), node)
@@ -361,12 +387,13 @@ const operation = (node: SyntaxTreeNode & { type: "Operation" }, fn: Value, env:
 // In a block a statement before the last that fails fails the block, which stops there: its
 // Error would be dropped unseen. A decline (NoMatch) is no failure – a choice that had
 // nothing to do. A program's top level shows each statement, so there every statement runs,
-// and `dropped` hears each value it drops.
+// and `dropped` hears each value it drops. There a blank line ends a cell (notebook.ts),
+// and the statement before it is the cell's value, which the notebook shows: it is read.
 const statements = (nodes: SyntaxTreeNode[], env: CurrentScope, block: boolean, dropped?: (value: Value, node: SyntaxTreeNode) => void): Value => {
   let last: Value = null
   for (let i = 0; i < nodes.length; i++) {
     const node = nodes[i]!, final = i === nodes.length - 1
-    if (!final && node.type === "Operation") {
+    if (!final && node.type === "Operation" && !(!block && endsCell(node, nodes[i + 1]!))) {
       const head = evaluateSyntaxTreeNode(node.content.operator, env), held = settled(head)
       if (isTensor(held) || isText(held)) { return located(inert(node.content.operator, head, held), node) }
       last = operation(node, head, env)
@@ -377,6 +404,17 @@ const statements = (nodes: SyntaxTreeNode[], env: CurrentScope, block: boolean, 
     if (block && !final && isFailure(last)) { return last }
   }
   return last ?? null
+}
+// whether a blank line stands between two statements of a program, one after the other
+const linesOf = new Map<string, string[]>()
+const endsCell = (node: SyntaxTreeNode, next: SyntaxTreeNode): boolean => {
+  // a statement with no place in the text – ◌ – parts nothing
+  if (!node.origin || !next.origin) { return false }
+  const text = node.origin.document ?? ""
+  let lines = linesOf.get(text)
+  if (!lines) { linesOf.clear(); linesOf.set(text, lines = text.split("\n")) }
+  for (let l = node.origin.end.line; l <= next.origin.start.line - 2; l++) { if (lines[l]!.trim() === "") { return true } }
+  return false
 }
 // what a cell holds now, through any cells it holds
 const settled = (v: Value): Value => v instanceof Signal ? settled(v.peek()) : v
@@ -578,8 +616,10 @@ const scheduleRetirementFlush = () => {
 function evaluateGeneration<T>(evaluate: () => T): T {
   const previous = currentGeneration
   currentGeneration = { disposables: new Set() }
-  // every run draws the same random numbers, so the same program trains the same weights
+  // every run draws the same random numbers, so the same program trains the same weights:
+  // the draws count from none, and seed is the Prelude's again until the program writes it
   draws.clear()
+  if (prelude?.seed instanceof Signal) { prelude.seed.value = engine.tensor(0) }
   try {
     return evaluate()
   } finally {
@@ -601,15 +641,30 @@ const given = (fn: Value, args: Value[]): Value[] => isFn(fn) && !lambdas.has(fn
 
 // A definition's application, run now and watched: what it read, and whether it changed
 // state – wrote a cell it did not make, or made one. Its writes are the definition's.
-const watching = (run: () => Value): { value: Value, sources: [Signal, number][], effect: boolean } => {
+const watching = (run: () => Value): { value: Value, sources: [Signal, number][], effect: boolean, drew: Map<string, number> } => {
   const outer = reader, sources: [Signal, number][] = [], seen = { effect: false }
+  const around = tally, drew = tally = new Map<string, number>()
   reader = {
     read: (s) => { try { return s.peek() } finally { sources.push([s, s.at]) } },
     wrote: !outer || outer.wrote ? () => { seen.effect = true; outer?.wrote?.() } : undefined,
     made: () => { seen.effect = true },
     owner: ownerOf(outer),
   }
-  try { return { value: occurring(true, run), sources, effect: seen.effect } } finally { reader = outer }
+  try { return { value: occurring(true, run), sources, effect: seen.effect, drew } } finally {
+    reader = outer
+    tally = around
+    if (around) { drew.forEach((n, place) => around.set(place, (around.get(place) ?? 0) + n)) }
+  }
+}
+// A computed that drew runs again with its places counted from where its first run found
+// them: it draws the same numbers until seed changes, and no draw after it moves
+const redrawn = (again: () => Value, drew: Map<string, number>): () => Value => {
+  const first = [...drew].map(([place, n]) => [place, draws.get(place)! - n] as const)
+  return () => {
+    const now = first.map(([place]) => draws.get(place)!)
+    first.forEach(([place, n]) => draws.set(place, n))
+    try { return again() } finally { first.forEach(([place], i) => draws.set(place, now[i]!)) }
+  }
 }
 
 // The one way a function is applied. A cell applied is its value applied, and an array is
@@ -637,7 +692,7 @@ function safeApply(fn: Value, args: Value[], env: CurrentScope, node?: { origin:
   const again = at === node ? now : () => appliedAt(now, [], env, at)
   const run = watching(again)
   if (run.effect || !run.sources.length) { return run.value }
-  const live = new Computed(again, run)
+  const live = new Computed(run.drew.size ? redrawn(again, run.drew) : again, run)
   return at ? located(live, at) : live
 }
 const appliedAt = (fn: Value, args: Value[], env: CurrentScope, node?: { origin: Origin }): Value => {
@@ -792,7 +847,7 @@ function getAsSyncList(value: unknown) {
 // Run Fluent source in the scope it is called from
 // A program is a definition, wherever it is run
 const CodeEvaluate = function (this: CurrentScope, program: Value) {
-  return occurring(false, () => evaluateSyntaxTreeNode(CodeParse(String(program)), this))
+  return occurring(false, () => evaluateSyntaxTreeNode(quoteOf(program) ?? CodeParse(String(program)), this))
 }
 
 // The loop under ⍣. FunctionRepeat(f, n) is f applied n times; with a predicate p in
@@ -862,7 +917,7 @@ const FunctionRepeat = function (this: CurrentScope, f: Value, n: Value, invert?
 const loopStep = (step: Function, until: Value, value: Value, n: number, scope: CurrentScope): Value | undefined => {
   const list = Array.isArray(value), xs = list ? value : [value]
   if (!xs.length || !xs.every(isTensor)) { return undefined }
-  const outer = reader, before = new Map(draws), drawn = drawCount
+  const outer = reader, before = new Map(draws), tallied = new Map(tally), drawn = drawCount
   reader = { read: (s) => outer ? outer.read(s) : s.peek() }
   try {
     const out = engine.loop(xs, n, isFn(until), (cells) => {
@@ -880,6 +935,8 @@ const loopStep = (step: Function, until: Value, value: Value, n: number, scope: 
   }
   draws.clear()
   before.forEach((v, k) => draws.set(k, v))
+  tally?.clear()
+  tallied.forEach((v, k) => tally!.set(k, v))
   return undefined
 }
 
@@ -1569,19 +1626,31 @@ const TensorVariable = (init: Value) => {
   return isTensorish(a) ? new FluentVariable(operand(a)) : new Error(`\`~(init)\`: the initial value must be numbers, got ${describeArg(a)}`)
 }
 
-// A draw is keyed by where it is made – the reader's call that reached it – and by how
-// many draws that call has made in this run: the same program draws the same numbers,
-// and a value drawn elsewhere, looked at or not, moves no other draw
+// A draw is keyed by where it is written – the reader's call that reached it, by the names
+// it stands under – by how many draws that call has made in this run, and by the Prelude's
+// cell seed: the same program draws the same numbers, a line added elsewhere moves no
+// draw, and another seed gives every draw other numbers
 const draws = new Map<string, number>()
+// the draws of the application being watched, by place
+let tally: Map<string, number> | undefined
 let drawCount = 0
+const seedBits = new Uint32Array(1), seedValue = new Float32Array(seedBits.buffer)
+// every bit of h spread over all 32, so two keys that differ anywhere differ everywhere
+const mixed = (h: number): number => {
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b)
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35)
+  return h ^ (h >>> 16)
+}
 const TensorRandomUniform = (a: Value) => {
-  const site = engine.at.site, here = site ? `${site.start.line}:${site.start.column}:${site.source}` : ""
-  const n = draws.get(here) ?? 0
+  const site = engine.at.site as Origin | undefined, here = (site && places.get(site)) ?? ""
+  const n = draws.get(here) ?? 0, seed = sampled(prelude?.seed ?? null)
   draws.set(here, n + 1)
+  tally?.set(here, (tally.get(here) ?? 0) + 1)
   drawCount++
+  seedValue[0] = isTensor(seed) ? Number(seed.item()) : 0
   let key = 2166136261
   for (let i = 0; i < here.length; i++) { key = Math.imul(key ^ here.charCodeAt(i), 16777619) }
-  return engine.uniform(Math.imul(key ^ n, 0x9e3779b1) >>> 0, asWholeList(a))
+  return engine.uniform(mixed(mixed(key ^ mixed(seedBits[0]!)) + n) >>> 0, asWholeList(a))
 }
 
 // MARK: Strings
@@ -1612,6 +1681,7 @@ const StringLiteral = (v: Value): string => {
   // a one-element list needs its trailing comma, or the parens are just grouping
   if (Array.isArray(v)) { return v.length === 1 ? `(${StringLiteral(v[0]!)},)` : `(${v.map(StringLiteral).join(", ")})` }
   if (isFn(v)) { return getOrigin(v)?.source ?? ((!birth.has(v) && v.name) || "(function)") }
+  if (quoteOf(v)) { return getOrigin(v)!.source }
   // an Error has no literal form – it shows itself
   return String(v)
 }

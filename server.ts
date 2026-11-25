@@ -49,7 +49,9 @@ const server = serve({
   // the message below says localhost; without this the socket is *:PORT and
   // the proxy above is reachable from the whole network
   hostname: "127.0.0.1",
-  development: true,
+  // no hot reload: Bun's hands a text import that changed on disk to the page as an asset
+  // path, so an edited course/*.fl would open as "/_bun/asset/….fl"
+  development: { hmr: false },
 });
 
 console.log(`Listening on ${server.url}`);

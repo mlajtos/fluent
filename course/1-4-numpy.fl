@@ -1,0 +1,140 @@
+; # 1.4 Z numpy do Fluentu – tie isté polia, iný zápis
+
+; Prvé cvičenie zoznamuje s numpy. Tento zošit prejde jeho témy v tom istom poradí. Každý riadok je trojica: zápis v numpy, pod ním to isté vo Fluente a vedľa hodnota, ktorú Fluent vypočítal.
+
+; ## Riadok porovnania
+; Zápis vo Fluente stojí v spätných apostrofoch: to je program, ktorý ešte nebežal. `format` ho dá ako text, `execute` ho spustí. Riadok tak ukazuje presne ten kód, ktorý počíta jeho hodnotu.
+
+; Polia, na ktorých sa skúša:
+nový: CodesToString([10]),
+blok: { jazyk, kód | Text(StringConcat("```", jazyk, nový, kód, nový, "```")) },
+ako: { numpy, fluent |
+  zdroj: format(fluent),
+  zápis: StringTake(StringDrop(zdroj, 1), StringLength(zdroj) - 2),
+  Grid([3, 2])(Grid(1)(blok("python", numpy), blok("fluent", zápis)), execute(fluent))
+},
+a: [1, 2, 3, 4, 5],
+v: [2, 2, 3, 2, 3],
+A: [[1, 2, 3], [1, 2, 3]],
+B: [[2, 2, 2], [3, 3, 3]],
+X: [[1, 4, 3, 5], [1, 2, 3, 7], [5, 6, 2, 7]],
+w: [10, 100, 1000],
+Grid(6)(
+  Text("a"), Text("v"), Text("A"), Text("B"), Text("X"), Text("w"),
+  a, v, A, B, X, w,
+),
+
+; ## Ako sa číta
+
+; Operátory oddelené medzerou idú zľava doprava, bez priorít.
+ako("(1 + 2) * 3", `1 + 2 * 3`),
+
+; Operátor bez medzier viaže tesnejšie: zlepené patrí k sebe.
+ako("1 + 2 * 3", `1 + 2*3`),
+
+; Pole je v hranatých zátvorkách a meno dostane dvojbodkou.
+ako("a = np.array([1, 2, 3, 4, 5])", `a: [1, 2, 3, 4, 5]`),
+
+; Mocnina je `^`.
+ako("a ** 2 + 1", `a^2 + 1`),
+
+; ## Tvorba a tvar
+
+; Matica je pole polí.
+ako("A = np.array([[1, 2, 3], [1, 2, 3]])", `A: [[1, 2, 3], [1, 2, 3]]`),
+
+; Jej tvar je tiež pole.
+ako("A.shape", `shape(A)`),
+
+; Rozsah bez horného konca je `..<`.
+ako("np.arange(5)", `0 ..< 5`),
+
+; Začína tam, kde povie ľavé číslo.
+ako("np.arange(10, 15)", `10 ..< 15`),
+
+; Rozsah s horným koncom je `...`. Krok urobí násobenie.
+ako("np.arange(10, 50, 10)", `1...4 * 10`),
+
+; Pole danej hodnoty. Tvar je prvý argument.
+ako("np.zeros((2, 3))", `fill([2, 3], 0)`),
+
+; Náhodné čísla od 0 po 1.
+ako("np.random.rand(2, 3)", `rand([2, 3])`),
+
+; Náhodné čísla z normálneho rozdelenia.
+ako("np.random.randn(2, 3)", `randn([2, 3])`),
+
+; ## Počítanie
+
+; `+ - * ÷ ^` idú po prvkoch.
+ako("a + 5", `a + 5`),
+
+; Dve polia rovnakého tvaru sa násobia prvok po prvku.
+ako("a * v", `a * v`),
+
+; To isté platí pre matice.
+ako("A * B", `A * B`),
+
+; Matica je vo Fluente funkcia. `B(A)` pošle každý riadok A cez B: vynásobí ho s každým riadkom B a sčíta. To je maticový súčin A · Bᵀ.
+ako("A.dot(B.T)", `B(A)`),
+
+; Ten istý súčin má aj meno, `matmul`, a píše sa medzi matice.
+ako("A @ B.T", `A matmul transpose(B)`),
+
+; ## Tvar a osi
+
+; `⍴` dá číslam nový tvar.
+ako("np.reshape(np.arange(6), (2, 3))", `0..<6 ⍴ [2, 3]`),
+
+; Súčet cez všetko.
+ako("np.sum(X)", `Σ(X)`),
+
+; Os je druhý argument.
+ako("np.sum(X, axis=0)", `Σ(X, 0)`),
+
+; Priemer pozdĺž osi.
+ako("np.mean(X, axis=1)", `μ(X, 1)`),
+
+; ## Broadcasting
+
+; Tvary sa zarovnajú sprava: riadok B má 3 prvky a w tiež.
+ako("B * w", `B * w`),
+
+; Priemer stĺpcov, odčítaný od každého riadku.
+ako("B - B.mean(axis=0)", `B - μ(B, 0)`),
+
+; ## Výber a prepis
+
+; Index sa píše za podčiarkovník.
+ako("X[1]", `X_1`),
+
+; Dva indexy za sebou: riadok, potom prvok.
+ako("X[1, 2]", `X_1_2`),
+
+; Zoznam indexov vyberie viac riadkov.
+ako("X[[0, 2]]", `X_[0, 2]`),
+
+; Porovnanie dá pole núl a jednotiek.
+ako("X > 3", `X > 3`),
+
+; Hodnoty sa neprepisujú na mieste: vznikne nové pole a X ostane. `where` vyberá po prvkoch: kde platí podmienka, vezme prvú hodnotu, inde druhú.
+ako("X[X > 3] = 300", `where(X > 3, 300, X)`),
+
+; Podmienka `[[1], [0], [0]]` je stĺpec, takže platí pre celý prvý riadok.
+ako("X[0, :] = 0", `where([[1], [0], [0]], 0, X)`),
+
+; ## Cyklus a celé pole
+
+; Skalárny súčin dvakrát. `fold` je cyklus: nesie medzisúčet `s` cez indexy `i`. Posledný argument je, od čoho medzisúčet začína; bez neho by začal prvým indexom a súčin na ňom by vynechal.
+ako("s = 0
+for i in range(len(a)):
+    s += a[i] * v[i]", `fold(
+  0 ..< #(a),
+  { s, i | s + (a_i * v_i) },
+  0,
+)`),
+
+; Druhý zápis vynásobí polia naraz a sčíta. Tak sa vo Fluente aj v numpy píše skoro všetko: celé pole naraz, bez cyklu.
+ako("np.sum(a * v)", `Σ(a * v)`),
+
+; Ďalej: [2.1 Maticový počet a gradient](?example=ml-2-1) · [obsah](?example=ml)

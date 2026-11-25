@@ -2,13 +2,15 @@
 // both the IDE and the test suite can import the same corpus (tests.ts runs
 // them headless as a smoke suite).
 
+import { COURSE } from "./course/index"
+
 const GALLERY = {
   "no-precedence": `
-; Left-to-right evaluation – no operator precedence
+; # Left-to-right evaluation – no operator precedence
 1 + 2 * 3 - 4 / 5 ^ sin(2)
 `,
   "whitespace-precedence": `
-; Whitespace is precedence – a glued operator binds before a spaced one
+; # Whitespace is precedence – a glued operator binds before a spaced one
 (
   1 + 2 * 3, ; spaced: left-to-right = 9
   1 + 2*3, ; glued * binds first = 7
@@ -18,20 +20,20 @@ const GALLERY = {
 )
 `,
   "infix-lambda": `
-; Infix lambda – using a lambda as an infix operator
+; # Infix lambda – using a lambda as an infix operator
 1 { x, y | x + y } 2
 `,
   "broadcasting": `
-; Tensor broadcasting – scalar added to vector
+; # Tensor broadcasting – scalar added to vector
 [1, 2, 3] + 1
 `,
   "vector-addition": `
-; Vector addition – element-wise
+; # Vector addition – element-wise
 a: [1, 2, 3], b: [4, 5, 6],
 a + b
 `,
   "calling-conventions": `
-; Calling conventions – multiple ways to call functions
+; # Calling conventions – multiple ways to call functions
 (
   1 + 2,
   1 add 2,
@@ -42,7 +44,7 @@ a + b
 )
 `,
   "max-variations": `
-; Max variations – max/min reduce a tensor; ⌈/⌊ are APL ceiling/floor (one arg), max/min (two)
+; # Max variations – max/min reduce a tensor; ⌈/⌊ are APL ceiling/floor (one arg), max/min (two)
 (
   max([3, 1, 2]), ; 3 – the largest element
   max([[1, 2], [3, 4]], 0), ; [3, 4] – reduce along an axis, like sum
@@ -53,7 +55,7 @@ a + b
 )
 `,
   "gradient": `
-; Gradient – automatic differentiation with ∇
+; # Gradient – automatic differentiation with ∇
 f: { x | x^2 },
 g: ∇f,
 x: 1 ..< 10,
@@ -63,12 +65,12 @@ x: 1 ..< 10,
 )
 `,
   "ad-hoc-operators": `
-; Ad-hoc operators – defining custom operators
+; # Ad-hoc operators – defining custom operators
 (+-): { a, b | (a - b, a + b) },
 10 +- 3
 `,
   "combinators": `
-; Combinators – the songbirds of tacit programming.
+; # Combinators – the songbirds of tacit programming.
 ; Smullyan named them after birds ("To Mock a Mockingbird")
 ; honoring Haskell Curry, logician and avid birdwatcher.
 
@@ -88,7 +90,7 @@ Grid(3)(
 )
 `,
   "rank": `
-; ⍤ Rank – Iverson's rank conjunction. \`f ⍤ k\` applies f to each rank-k cell of
+; # ⍤ Rank – Iverson's rank conjunction. \`f ⍤ k\` applies f to each rank-k cell of
 ; its argument and maps over the leading frame. Write a function once, run it at
 ; any rank: the same code re-scopes itself. (Dyadic \`a (f ⍤ k) b\` zips cells,
 ; a lone cell broadcasting over the frame.)
@@ -111,7 +113,7 @@ nrm: { x | x - min(x) ÷ (max(x) - min(x)) }, ; scales an array to 0..1
 )
 `,
   "inner-product": `
-; ∙ Inner product – matrix multiply is just \`× ∙ +\`: multiply, then add up.
+; # ∙ Inner product – matrix multiply is just \`× ∙ +\`: multiply, then add up.
 ; Keep the contraction, swap the ring, and the same operation becomes something
 ; else. One combinator, every semiring – arithmetic, shortest paths, reachability.
 
@@ -140,7 +142,7 @@ hop: { M | M (+ ∙ ⌊) W }, ; one min-plus relaxation = allow one more edge
 )
 `,
   "under": `
-; ⍢ Around – the simple thing, in the right space.
+; # ⍢ Around – the simple thing, in the right space.
 ;   x (g ⍢ f) y = g⁻¹(f(g(x), g(y)))
 ; Fluent can differentiate any smooth g, so it can also run g backwards:
 ; Newton's method, with ∇ supplying the slope. No table of inverses.
@@ -193,7 +195,7 @@ diagonal: { m | Σ(m × 𝕀(#m), 1) },
 )
 `,
   "lerp": `
-; Lerp – linear interpolation with custom operators
+; # Lerp – linear interpolation with custom operators
 
 ; lerp: 0.5 ≻ [10, 30] = 20
 (≻): { t, v | v_0 × (1 - t) + v_1×t },
@@ -205,7 +207,7 @@ rescale: { x | [min(x), max(x)] ≺ x },
 [10, 20, 30] . rescale
 `,
   "reactive-slider": `
-; Reactive slider – with a computed value
+; # Reactive slider – with a computed value
 (
   x: $0.5,
   Slider(x),
@@ -213,7 +215,7 @@ rescale: { x | [min(x), max(x)] ≺ x },
 )
 `,
   "reactive-function-plot": `
-; Interactive sine wave – adjust the resolution with the slider
+; # Interactive sine wave – adjust the resolution with the slider
 
 resolution: $0.5,
 points: resolution × 90 + 10,
@@ -225,12 +227,11 @@ x: linspace([-π, π], points),
 )
 `,
   "drawing": `
-; Drawing as values – a picture is colors, a shape is a distance, an ink makes it light
+; # Drawing as values – a picture is colors, a shape is a distance, an ink makes it light
 W: 640, H: 400,
 t: Time(),
 
 ; the playground's own colors
-blue: [10, 129, 239] ÷ 255,
 magenta: [242, 56, 227] ÷ 255,
 gray: [68, 68, 68] ÷ 255,
 dark: [23, 23, 23] ÷ 255,
@@ -251,7 +252,7 @@ marks: curve_(0..<8 × 18),
 )
 `,
   "tasks": `
-; TODO App – reactive task management
+; # TODO App – reactive task management
 
 ; Helper operators
 (++=): { a, b | a← a ++ List(b) },
@@ -287,21 +288,22 @@ tasks: $List(),
 taskName: $"",taskCreate:{name|s: $name,f: $"🔴",Grid([1,10])(Button(f,{f← "✅"}),TextEditor(s))},tasks: $(()),(Text("# TODO"),Grid([5,1])(TextEditor(taskName),Button("Add",{tasks← tasks++List(taskCreate(taskName)),taskName← ""})),tasks)
 `,
   "tasks-mini": `
-; Minimal TODO app – type a task, add it to the list
+; # Minimal TODO app – type a task, add it to the list
 n: $"",
 tasks: $List(),
 (
   TextEditor(n),
   Button("Add", {
-    tasks← tasks ++ List(n),
-    n← ""
+    ; $n is a new cell holding the text n holds now; n itself would go on following the box
+    tasks:= tasks ++ List($n),
+    n:= ""
   }),
   tasks,
 )
 `
   ,
   "calculator": `
-; Calculator – builds an expression string and evaluates it
+; # Calculator – builds an expression string and evaluates it
 
 expr: $"",
 result: expr . CodeEvaluate,
@@ -320,7 +322,7 @@ btn: { c | Button(c, { x | x ++ c } . append) },
 )
 `,
   "linear-regression": `
-; Linear regression – with gradient descent
+; # Linear regression – with gradient descent
 ; Find θ that minimizes (f(x) - y)²
 
 ; Data: y = 0.23x + 0.47
@@ -361,7 +363,7 @@ losses: $[],
 { losses← losses concat [minimize(𝓛)] } ⟳ 400,
 (losses, θ)`,
   "REPL": `
-; Multi-cell REPL – each cell evaluates independently
+; # Multi-cell REPL – each cell evaluates independently
 
 cell: {
   code: $"1 + 1",
@@ -376,7 +378,7 @@ cell: {
 )
 `,
   "exponential-decay": `
-; Exponential decay – f(t) = b + c·e^(-k·t)
+; # Exponential decay – f(t) = b + c·e^(-k·t)
 ; Interactive visualization with slider
 
 b: 0.1, ; baseline
@@ -394,7 +396,7 @@ t: $0,
 )
 `,
   "box-cox": `
-; 📈 Box–Cox – one dial λ reshapes the data, and ln sits at its center.
+; # 📈 Box–Cox – one dial λ reshapes the data, and ln sits at its center.
 ; p_λ(x) = (x^λ − 1) / λ. Scrub λ: 0 → ln, ½ → √, 1 → linear, 2 → parabola.
 ; It's a family of powers (x^λ). exp is not in it – exp lives in the inverse
 ; transform, whose own λ→0 center is exp. So p₂(x) = (x²−1)/2 is a parabola, not eˣ.
@@ -407,7 +409,7 @@ x: linspace([0.05, 4], 240), ; Box–Cox is defined for x > 0
 p: { l | where(abs(l)<0.001 + x×0, log(x), x^l - 1 ÷ l) },
 
 ; wrap the plot in a computed so it re-draws as you scrub λ (like Scrubber does)
-curve: \${ PointPlot(x, p(λ)) },
+curve: \${ plot(x, p(λ)) },
 
 (
   Text("# 📈 Box–Cox transform"),
@@ -417,7 +419,7 @@ curve: \${ PointPlot(x, p(λ)) },
 )
 `,
   "half-exp": `
-; 🌗 The half of exp – a net φ trained on one rule: φ(φ(x)) = eˣ.
+; # 🌗 The half of exp – a net φ trained on one rule: φ(φ(x)) = eˣ.
 ; No labels. The only signal is self-consistency: apply φ twice, land on exp.
 ; φ settles halfway – it nudges each x partway toward eˣ, and twice completes the
 ; trip. This √exp has no elementary closed form (Kneser built it with complex
@@ -459,7 +461,7 @@ whole: \${ φ(φ(X)) ⍴ [96] }, ; φ(φ(x)) – snaps onto eˣ
 )
 `,
   "deep-delta-learning": `
-; Deep Delta Learning – a stack of delta blocks learns sin(x) from 24 points.
+; # Deep Delta Learning – a stack of delta blocks learns sin(x) from 24 points.
 ; A delta block edits its state x along one direction k, by the delta rule:
 ;   x' = x + β·k·(v − k·x)
 ; It reads from x where to write (k, a unit vector), what to write (v), and how
@@ -512,10 +514,8 @@ pred: \${ f(grid) },
 )
 `,
 "draw-and-slope": `
-; ⛰ Draw and differentiate – a hill, a contour on it, and the way uphill
+; # ⛰ Draw and differentiate – a hill, a contour on it, and the way uphill
 
-yellow: [1, 0.8, 0.2],
-blue: [0.35, 0.65, 1],
 
 ; a round bump, 1 high at its top and about w wide
 bump: { p, top, w |
@@ -531,7 +531,7 @@ c: $50, ; drag me
 spot: $[90, 130], ; drag me (orange)
 
 ; level(f) draws where f is 0: here, where the hill is c high
-contour: level({ p | hill(p) - c }),
+edge: level({ p | hill(p) - c }),
 
 ; the way uphill, longer where the hill is steeper
 up: grad(hill)(spot),
@@ -539,7 +539,7 @@ arrow: line(stack((spot, spot + up×25))),
 
 ; draw it
 picture: canvas(320, 200)
-  . draw(contour, yellow, 2)
+  . draw(edge, yellow, 2)
   . draw(arrow, blue, 2),
 
 ; the picture's corners, so the orange dot lands where it is drawn
@@ -553,10 +553,8 @@ view: [[0, 320], [0, 200]],
 )
 `,
 "fit-a-circle": `
-; ⭕ Fit a circle – the circle nearest five spots, found by walking downhill
+; # ⭕ Fit a circle – the circle nearest five spots, found by walking downhill
 
-yellow: [1, 0.8, 0.2],
-blue: [0.35, 0.65, 1],
 
 ; five spots on the edge of something round – drag us (orange)
 a: $[99, 78],
@@ -601,11 +599,10 @@ view: [[0, 320], [0, 200]],
 )
 `,
 "drag-list": `
-; ☰ Reorder a list – drag a row; the others make room
+; # ☰ Reorder a list – drag a row; the others make room
 
 W: 280,
 H: 200,
-ink: [0.9, 0.9, 0.9],
 dim: [0.2, 0.2, 0.2],
 gray: [0.5, 0.5, 0.5],
 
@@ -658,11 +655,10 @@ view: { s |
 )
 `,
 "drag-knob": `
-; 🎚 A volume knob – drag its dot around; it stops at 0 and at 11
+; # 🎚 A volume knob – drag its dot around; it stops at 0 and at 11
 
 W: 220,
 H: 200,
-ink: [0.9, 0.9, 0.9],
 dim: [0.25, 0.25, 0.25],
 gold: [1, 0.8, 0.2],
 
@@ -691,13 +687,11 @@ view: { v |
 )
 `,
 "drag-range": `
-; ⏱ Pick a time range – drag an end, or the bar between to move both
+; # ⏱ Pick a time range – drag an end, or the bar between to move both
 
 W: 300,
 H: 110,
-ink: [0.9, 0.9, 0.9],
 dim: [0.35, 0.35, 0.35],
-blue: [0.35, 0.65, 1],
 
 ; the model: from and to, in hours
 span: $[9, 13],
@@ -736,11 +730,10 @@ view: { s |
 )
 `,
 "drag-crop": `
-; ✂ Crop a picture – drag a corner to resize, the middle to move
+; # ✂ Crop a picture – drag a corner to resize, the middle to move
 
 W: 300,
 H: 200,
-ink: [0.95, 0.95, 0.95],
 sky: [[0.1, 0.2, 0.45], [0.35, 0.55, 0.8], [0.95, 0.85, 0.6]],
 
 ; a picture to crop: clouds, from fractal noise
@@ -782,12 +775,12 @@ view: { f |
 )
 `,
 "drag-graph": `
-; 🕸 Move the nodes – drag a node; it snaps to the grid, and its lines follow
+; # 🕸 Move the nodes – drag a node; it snaps to the grid, and its lines follow
 
 W: 300,
 H: 200,
 dim: [0.4, 0.4, 0.4],
-faint: [0.2, 0.2, 0.2],
+dim: [0.2, 0.2, 0.2],
 gold: [1, 0.8, 0.2],
 
 ; the model: where each node sits
@@ -801,7 +794,7 @@ ends: transpose(edges),
 grid: stack(meshgrid(0..<16 × 20, 0..<11 × 20), -1) ⍴ [-1, 2],
 
 ; the grid, drawn once
-paper: canvas(W, H) . draw(dots(grid), faint, 2),
+paper: canvas(W, H) . draw(dots(grid), dim, 2),
 
 ; draw a state: the lines, then the nodes
 view: { s |
@@ -820,7 +813,7 @@ wire: { s | Σ(norm(s_(ends_0) - s_(ends_1), -1)) },
 )
 `,
 "drag-tiles": `
-; 🧩 Tiles and a shelf – drag tiles anywhere; near the shelf they snap in
+; # 🧩 Tiles and a shelf – drag tiles anywhere; near the shelf they snap in
 
 W: 320,
 H: 200,
@@ -850,13 +843,11 @@ view: { s | fold(unstack(s), piece, shelf) },
 )
 `,
 "drag-curve": `
-; 〰 Pull a curve – grab it anywhere and pull; ∇ moves its handles to follow
+; # 〰 Pull a curve – grab it anywhere and pull; ∇ moves its handles to follow
 
 W: 320,
 H: 200,
-blue: [0.35, 0.65, 1],
 gray: [0.4, 0.4, 0.4],
-pink: [0.95, 0.4, 0.8],
 
 ends: [[30, 150], [290, 150]],
 
@@ -881,11 +872,10 @@ view: { h |
 )
 `,
 "drag-face": `
-; 🙂 A face between faces – drag the mouth's corner; the face blends three
+; # 🙂 A face between faces – drag the mouth's corner; the face blends three
 
 W: 240,
 H: 240,
-ink: [0.9, 0.9, 0.9],
 dim: [0.35, 0.35, 0.35],
 gold: [1, 0.8, 0.2],
 
@@ -936,7 +926,7 @@ view: { f |
 )
 `,
 "drag-beads": `
-; ⭕ Ring of beads – drag a bead around the ring, and the others make room
+; # ⭕ Ring of beads – drag a bead around the ring, and the others make room
 
 W: 240,
 H: 240,
@@ -983,7 +973,7 @@ view: { s |
 )
 `,
 "loss-landscape": `
-; Touch the Loss Landscape – one loss definition drives both the surface and the descent.
+; # Touch the Loss Landscape – one loss definition drives both the surface and the descent.
 ; Edit it live.
 
 𝓛: { p | (p_0^2 + p_1 - 11)^2 + (p_0 + p_1^2 - 7)^2 }, ; Himmelblau – four minima
@@ -1006,14 +996,14 @@ surface: log(linspace(view_1, n) (⊗ { y, x | 𝓛([x, y]) }) linspace(view_0, 
 )
 `,
 "descent-path": `
-; 🧭 The Descent Path – drag the start; the whole descent redraws
+; # 🧭 The Descent Path – drag the start; the whole descent redraws
 ; A loss over two numbers, drawn as a picture. Press or drag on it: an
 ; optimizer starts there and takes 60 steps, and each step's point is
 ; kept – the path, run again as you drag.
 
 W: 360, H: 360,
 white: [1, 1, 1],
-ink: [0.1, 0.04, 0.2],
+dark: [0.1, 0.04, 0.2],
 
 ; --- the loss: a valley bending down to its lowest point, the × ---
 target: [1.2, 0.9],
@@ -1085,7 +1075,7 @@ picture: \${
   land
     . draw(line(p), white, 1.5)
     . draw(dots(p), white, 4)
-    . draw(dots(s), ink, 16)
+    . draw(dots(s), dark, 16)
     . draw(dots(s), white, 10)
 },
 three: { v | round(v × 1000) ÷ 1000 }, ; to three decimals
@@ -1103,7 +1093,7 @@ lossText: \${ StringConcat(
 )
 `,
 "geometric-median": `
-; 📍 Geometric median – drag the three orange anchors. The blue point rolls
+; # 📍 Geometric median – drag the three orange anchors. The blue point rolls
 ; downhill on the total-distance field to the spot closest to all three,
 ; re-optimizing (adam) live as you drag. The field below is that distance,
 ; recomputed each frame; the blue point descends it.
@@ -1145,7 +1135,7 @@ field: \${ g (⊗ { y, x | F([x, y]) }) g },
 )
 `,
 "differentiable-reach": `
-; 🦾 Differentiable reach – gradient descent bends an arm to the target and away from the obstacle
+; # 🦾 Differentiable reach – gradient descent bends an arm to the target and away from the obstacle
 n: 16, ; joints
 len: 0.85 ÷ n, ; segment length
 θ: ~fill([n], 0.15), ; the only trainable thing
@@ -1191,7 +1181,7 @@ arm: \${ ; the arm as a lit line from its base, a bead at every joint
 )
 `,
 "differentiable-aim": `
-; 🎯 Aim by calculus – ∇ through a physics simulation finds the launch that lands on the target
+; # 🎯 Aim by calculus – ∇ through a physics simulation finds the launch that lands on the target
 T: 48, dt: 0.04, g: [0, 4.2], ; steps · timestep · gravity (down is +y on screen)
 p0: [-0.78, 0.55], ; the muzzle at the bottom-left (fixed)
 vel: ~[1.7, -2.3], ; launch velocity (up-and-right) – the only trainable thing
@@ -1223,11 +1213,10 @@ shot: \${ ; the trajectory as a lit trail, a bead at every step, the muzzle at i
 )
 `,
 "differentiable-bezier": `
-; 〰️ Differentiable Bézier – ∇ bends a curve until it runs through every ring
+; # 〰️ Differentiable Bézier – ∇ bends a curve until it runs through every ring
 ; The curve runs from the first gold ring to the last, and ∇ moves its two middle control
 ; points, 60 steps a second. Drag the orange points to bend the rings: the curve follows
 gray: [0.45, 0.45, 0.45],
-blue: [0.35, 0.65, 1],
 magenta: [0.95, 0.4, 0.8], gold: [1, 0.78, 0.3],
 
 bend: $[80, 20], twist: $[180, 150], ; drag me (orange)
@@ -1254,7 +1243,7 @@ view: [[0, 260], [0, 160]],
 )
 `,
 "gradient-paint": `
-; 🖌 Differentiable rasterisation – soft blobs rearrange so the picture they paint matches a target
+; # 🖌 Differentiable rasterisation – soft blobs rearrange so the picture they paint matches a target
 K: 14, blobW: 0.008,
 ; the loss is scored on a coarse grid (cheap ∇); the picture is drawn on a fine one
 lres: 40, vres: 100,
@@ -1290,7 +1279,7 @@ view: [[-1, 1], [-1, 1]],
 )
 `,
 "differentiable-cloth": `
-; 🧵 Differentiable cloth – a mass-spring sheet hangs from two corners and swings when you
+; # 🧵 Differentiable cloth – a mass-spring sheet hangs from two corners and swings when you
 ; drag one; ∇ descends its elastic energy, with momentum
 nx: 6, ny: 6,
 xs: linspace([-0.45, 0.45], nx),
@@ -1344,7 +1333,7 @@ mesh: \${ ; every spring across and down a lit thread, every node a bead
 )
 `,
 "caustics": `
-; 🔆 Caustics – ∇ shapes a sheet of glass until the light through it writes your word
+; # 🔆 Caustics – ∇ shapes a sheet of glass until the light through it writes your word
 ; Light falls through the glass onto a wall. Where the glass tilts it bends the light, and
 ; the bent rays crowd into bright lines – a caustic, like sunlight on the floor of a pool.
 ; ∇ of how far the light is from the goal reshapes the glass, 60 times a second.
@@ -1385,8 +1374,8 @@ goal: \${
     }),
     {
       n: length(word), size: H×0.4 ⌊ (W×0.9 ÷ 0.6 ÷ n),
-      ink: clamp(size×0.06 - letters(word, at - [0.3×size×n, 0.6×size], size)(p), 0, 1) + 0.05,
-      ink ÷ mean(ink)
+      lit: clamp(size×0.06 - letters(word, at - [0.3×size×n, 0.6×size], size)(p), 0, 1) + 0.05,
+      lit ÷ mean(lit)
     }
   )
 },
@@ -1419,7 +1408,7 @@ wall: \${
 )
 `,
 "moire-secret": `
-; 🔐 Moiré secrets – two sheets of noise, each meaningless alone: laid one on the other, they show a word
+; # 🔐 Moiré secrets – two sheets of noise, each meaningless alone: laid one on the other, they show a word
 ; Laid on each other, sheets multiply the light through them, and from afar the eye sees
 ; a blur of it. Every cell is to end up clear or dark, so the sheets could be printed.
 N: 128, ; cells across a sheet, a unit each
@@ -1490,7 +1479,7 @@ both: \${
 )
 `,
 "frequency-space": `
-; 🌊 Learning in frequencies – one picture rebuilt from its edges, by pixels and by waves
+; # 🌊 Learning in frequencies – one picture rebuilt from its edges, by pixels and by waves
 ; Both learners are given the same thing: the picture's edges – how much each cell differs
 ; from its neighbor to the right and below – and its average brightness. Both learn by
 ; gradient descent with Adam, step for step, each at the learning rate that suits it best.
@@ -1546,7 +1535,7 @@ curves: \${ s: 0..<T ⌊ (done - 1 ⌈ 0), plot(s + 1, log10(transpose(transpose
 )
 `,
 "growing-automata": `
-; 🌱 Morphogenesis – a learned local rule grows a global shape from one lit cell
+; # 🌱 Morphogenesis – a learned local rule grows a global shape from one lit cell
 
 H: 16, W: 16, S: H × W, ; grid
 C: 8, ; channels
@@ -1559,8 +1548,8 @@ xs: fill([H], 0) ⊗(+) 0..<W, ; column of each cell [H, W]
 dxc: xs - cx, dyc: rr - cy,
 targetG: dxc^2 + dyc^2 < rad^2, ; the disk as an [H, W] mask
 
-seedOne: oneHot(H×cy + cx, S), ; one lit cell in the middle …
-seed: seedOne ⊗(×) fill([C], 1) ⍴ [H, W, C], ; … all channels on [H, W, C]
+lit: oneHot(H×cy + cx, S), ; one lit cell in the middle …
+germ: lit ⊗(×) fill([C], 1) ⍴ [H, W, C], ; … all channels on [H, W, C]
 
 W1: ~(randn([4 × C, Hd]) × 0.5), ; the rule – a tiny per-cell MLP
 W2: ~(randn([Hd, C]) × 0.01), ; near-zero out ⇒ still self at start
@@ -1576,7 +1565,7 @@ step: { s |
   s + (0.2×delta ⍴ [H, W, C]) ; residual update – the cell nudges itself
 },
 
-grow: { transpose((step ⍣ N)(seed) ⍴ [S, C])_0 ⍴ [H, W] }, ; run N ticks, read the visible channel
+grow: { transpose((step ⍣ N)(germ) ⍴ [S, C])_0 ⍴ [H, W] }, ; run N ticks, read the visible channel
 𝓛: { Σ((grow() - targetG)^2) }, ; how far the grown shape is from the disk
 
 opt: adam(0.03), ; optimise the local rule …
@@ -1595,7 +1584,7 @@ field: \${ up(grid) + 0.18×up(targetG) }, ; grown shape over a faint target gho
 )
 `,
 "optimizer-race": `
-; ⚔️ adam vs sgd – same start, same landscape, different characters
+; # ⚔️ adam vs sgd – same start, same landscape, different characters
 
 𝓛: { p | (p_0^2 + p_1 - 11)^2 + (p_0 + p_1^2 - 7)^2 }, ; Himmelblau
 
@@ -1626,7 +1615,7 @@ surface: log(linspace(view_1, n) (⊗ { y, x | 𝓛([x, y]) }) linspace(view_0, 
 )
 `,
 "magnets-simulation": `
-; Animated Magnetic Field – spinning, pulsing magnets and their field lines
+; # Animated Magnetic Field – spinning, pulsing magnets and their field lines
 
 (≻): { t, v | v_0 × (1 - t) + v_1×t },
 (≺): { v, t | t - v_0 / (v_1 - v_0) },
@@ -1686,7 +1675,7 @@ lines: abs(sin(potential × 25))^0.25,
 )
 `,
 "magnets-minimal": `
-; Animated Magnetic Field – minimal
+; # Animated Magnetic Field – minimal
 ; a magnet is two opposite charges; ⊗ is the meshgrid
 
 (≻): { t, v | v_0 × (1 - t) + v_1×t }, ; lerp
@@ -1715,7 +1704,7 @@ potential: sum(q×k / r, 2),
 )
 `,
 "mandelbrot": `
-; Mandelbrot set – z ← z² + c until |z| escapes
+; # Mandelbrot set – z ← z² + c until |z| escapes
 ; complex numbers as (re, im) pairs, ⍣ iterates the whole plane at once
 ; scrub the depth and watch the set sharpen
 
@@ -1750,7 +1739,7 @@ render: { d |
 )
 `,
 "game-of-life": `
-; Conway's Game of Life – each cell lives or dies by counting its 8 neighbours
+; # Conway's Game of Life – each cell lives or dies by counting its 8 neighbours
 
 ; grid size
 n: 256,
@@ -1780,7 +1769,7 @@ step ⟳ 100000,
 )
 `,
   "game-of-life-tacit": `
-; Game of Life, tacitly – the whole rule as one point-free function
+; # Game of Life, tacitly – the whole rule as one point-free function
 
 next: ⊛ ⟜ (1 ⧉ [3, 3]) ⊸ Φ(= ⟜ 3, ∨, = ⟜ (3 ⊸ +)),
 board: $(⚄([256, 256]) < 0.3),
@@ -1791,7 +1780,7 @@ board: $(⚄([256, 256]) < 0.3),
 )
 `,
   "reaction-diffusion": `
-; Gray–Scott reaction–diffusion – two chemicals paint Turing patterns.
+; # Gray–Scott reaction–diffusion – two chemicals paint Turing patterns.
 ; v eats u and reproduces (u × v²); both diffuse; explicit Euler.
 
 n: 200,
@@ -1826,7 +1815,7 @@ tick ⟳ 100000,
 )
 `,
   "lenia": `
-; Lenia – continuous cellular automata (Bert Chan). A ring kernel convolves the
+; # Lenia – continuous cellular automata (Bert Chan). A ring kernel convolves the
 ; world; a bell-curve growth rule nudges each cell. Smooth, life-like blobs emerge.
 
 n: 128,
@@ -1864,7 +1853,7 @@ tick ⟳ 100000,
 )
 `,
   "attention": `
-; Scaled dot-product attention, built by hand – the core of a transformer.
+; # Scaled dot-product attention, built by hand – the core of a transformer.
 ; scores = Q·Kᵀ / √d, weights = softmax(scores). Drag the temperature knob
 ; and watch every token's attention go from uniform to one-hot, live.
 
@@ -1893,7 +1882,7 @@ weights: \${ softmax(scores × temp) },
 )
 `,
   "b-type": `
-; Turing's B-type unorganised machine (1948) – educated by gradient descent.
+; # Turing's B-type unorganised machine (1948) – educated by gradient descent.
 ; A network of soft NAND-ish gates learns XOR – which isn't in its toolbox,
 ; so it must compose it (XOR = OR ∧ ¬AND). "Education" is just backprop.
 
@@ -1940,7 +1929,7 @@ gates: \${ stack((softmax(t1), softmax(t2), softmax(to))) },
 )
 `,
   "mnist": `
-; 🔢 A differentiable logic-gate network learns MNIST – the B-type machine,
+; # 🔢 A differentiable logic-gate network learns MNIST – the B-type machine,
 ; scaled up. 512 → 200 soft boolean gates wired at random over 196 pixels;
 ; each gate's identity (which of the 16 two-input truth tables it computes) is
 ; a learnable softmax, educated by gradient descent. No neurons, just logic.
@@ -2017,7 +2006,7 @@ accuracy: \${
 )
 `,
   "error-diffusion": `
-; 🧠 A brain-plausible network learns MNIST – with no backpropagation.
+; # 🧠 A brain-plausible network learns MNIST – with no backpropagation.
 ; Dale's principle: every weight is non-negative, and each neuron is purely
 ; excitatory or purely inhibitory (four sub-matrices per layer, +p −n / +n −p).
 ; Credit is assigned by diffusing the output error straight to the hidden
@@ -2166,7 +2155,7 @@ amp: \${
 )
 `,
   "dreamer": `
-; 🔮 The Name Dreamer – a 12k-parameter transformer invents names, live.
+; # 🔮 The Name Dreamer – a 12k-parameter transformer invents names, live.
 ; The training data follows the corpus: pausing, editing the text and resuming
 ; re-trains on your data without resetting the weights.
 
@@ -2226,7 +2215,7 @@ grow: { choose | { s |
   l: model(ctx ⍴ [1, T]) ⍴ [T, V] _ T-1,
   s ++ (choose(l) ⍴ [1])
 } },
-gen: { seed, n, choose | (grow(choose) ⍣ n)(seed) },
+gen: { start, n, choose | (grow(choose) ⍣ n)(start) },
 dream: $"### …one moment, it is waking up…",
 dreamNow: { dream← StringConcat("### ", dec(slice(gen(fill([T], 0), 48, pick), T))) },
 
@@ -2300,7 +2289,7 @@ editable: \${ 1 - training },
 )
 `,
   "looped-dreamer": `
-; 🔁 The Looped Dreamer – a transformer that thinks in rounds.
+; # 🔁 The Looped Dreamer – a transformer that thinks in rounds.
 ; Two physical blocks, stored once, are revisited R=3 times, so the
 ; unrolled network is N = K·R = 6 blocks deep, for a third of the
 ; weights. Every sublayer visit is post-norm, x ← rms(α·x + f(x)),
@@ -2413,7 +2402,7 @@ grow: { choose | { s |
   l: modelAt(ctx ⍴ [1, T], 1 + rounds×5) ⍴ [T, V] _ T-1,
   s ++ (choose(l) ⍴ [1])
 } },
-gen: { seed, n, choose | (grow(choose) ⍣ n)(seed) },
+gen: { start, n, choose | (grow(choose) ⍣ n)(start) },
 dream: $"### …one moment, it is waking up…",
 dreamNow: { dream← StringConcat("### ", dec(slice(gen(fill([T], 0), 48, pick), T))) },
 
@@ -2502,7 +2491,7 @@ attn3: \${ attProbe(cycle(cycle(embed(probe ⍴ [1, T]), probeWall), probeWall))
 )
 `,
   "looped-sudoku": `
-; 🧩 The Looped Sudoku Solver – one block, thought over and over.
+; # 🧩 The Looped Sudoku Solver – one block, thought over and over.
 ; A cell reads only its row, its column and its box: the rules are the
 ; mask. Every round reads the puzzle again and answers, and training
 ; scores every round's answer – so rounds past the 8 it trains at keep
@@ -2661,8 +2650,6 @@ rules: { xs |
 shown: { d | unstack(where(d > 0, d + 48, 32) ⍴ [81, 1]) },
 ; the cells a cell must differ from: its peers, itself aside
 others: (peers = 0) - (0..<81 ⊗(=) 0..<81),
-green: [0.35, 0.8, 0.45],
-orange: [1, 0.55, 0.2],
 picture: \${
   p: puzzle_0 ⍴ [81],
   b: board,
@@ -2700,7 +2687,7 @@ roundsText: \${ StringConcat("**rounds of thought:** ", String(rounds)) },
 )
 `,
   "makemore": `
-; makemore, the nanoGPT way – a small transformer learns 32,033 names and makes up
+; # makemore, the nanoGPT way – a small transformer learns 32,033 names and makes up
 ; new ones, with what a real training run has: a dataset fetched and split, random
 ; minibatches, AdamW, warmup and cosine decay, gradient clipping, evaluation, a log,
 ; a checkpoint that survives a reload, sampling and a clock. A program draws the
@@ -2835,7 +2822,7 @@ rate: \${ schedule(step) },
 )
 `,
   "camera-edges": `
-; 📷 Live edge detection – your camera through a Laplacian kernel.
+; # 📷 Live edge detection – your camera through a Laplacian kernel.
 ; Allow camera access, then wave: flat areas cancel out, edges glow.
 
 cam: Camera(320, 240),
@@ -2852,7 +2839,7 @@ edges: \${ abs(conv(mean(cam, 2), k)) },
 )
 `,
   "spectrum": `
-; Live spectrum analyser – FFT the microphone waveform, plot the magnitude.
+; # Live spectrum analyser – FFT the microphone waveform, plot the magnitude.
 ; Allow mic access, then whistle or play a tone and watch the peak move.
 
 mic: Microphone(512),
@@ -2867,7 +2854,7 @@ spectrum: \${ f: fft(mic), √(f_0^2 + f_1^2) },
 )
 `,
   "pitch-detector": `
-; Pitch detector – FFT the mic, find the loudest note. Allow mic access,
+; # Pitch detector – FFT the mic, find the loudest note. Allow mic access,
 ; then whistle or hum a steady tone and watch the note lock on.
 
 size: 8192,
@@ -2900,7 +2887,7 @@ detect: \${
 )
 `,
   "recursion": `
-; Recursion – two ways.
+; # Recursion – two ways.
 
 ; Named – a binding is visible inside its own body, so it just calls its
 ; own name. This is the everyday way to recurse:
@@ -2926,15 +2913,16 @@ fib: { n | cond(guard(n < 2, { n }), { fib(n-1) + fib(n-2) }) },
 // The gallery is a program like the others: it reads every example from Examples, the
 // host's (name, source) pairs, itself among them
 const GALLERY_PAGE = `
-; 🗂 Gallery – every example, a row each, linked
+; # 🗂 Gallery – every example, a row each, linked
 ; Examples holds every example as (name, source). An example's first
-; line names it: "; title – what it shows".
+; line names it: "; title – what it shows", or as a heading, "; # title – …".
 
 newline: CodesToString([10]),
 ; the title and what it shows, from the first line under the newline
 ; a source opens with, past its "; "
 heading: { source |
-  text: StringDrop(StringSplit(source, newline)_1, 2),
+  first: StringDrop(StringSplit(source, newline)_1, 2),
+  text: cond(guard(StringTake(first, 2) ≡ "# ", { StringDrop(first, 2) }), { first }),
   at: StringFind(text, " – "),
   (StringTake(text, at), StringDrop(text, at + 3))
 },
@@ -2951,5 +2939,5 @@ Text(StringConcat(
 ))
 `
 
-export const EXAMPLES = { gallery: GALLERY_PAGE, ...GALLERY }
+export const EXAMPLES = { gallery: GALLERY_PAGE, ...GALLERY, ...COURSE }
 

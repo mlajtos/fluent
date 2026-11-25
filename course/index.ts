@@ -1,0 +1,40 @@
+// The machine-learning course's programs, one per lecture topic, as gallery examples:
+// ?example=ml opens their table of contents, ?example=ml-1-1 the first. Each is a Fluent
+// file beside this one.
+
+import obsah from "./0-obsah.fl" with { type: "text" }
+import ml11 from "./1-1-linearna-regresia.fl" with { type: "text" }
+import ml12 from "./1-2-parcialne-derivacie.fl" with { type: "text" }
+import ml13 from "./1-3-uzavrete-riesenie.fl" with { type: "text" }
+import ml14 from "./1-4-numpy.fl" with { type: "text" }
+import ml21 from "./2-1-maticovy-pocet.fl" with { type: "text" }
+import ml22 from "./2-2-normalne-rovnice.fl" with { type: "text" }
+import ml23 from "./2-3-chybove-funkcie.fl" with { type: "text" }
+import ml24 from "./2-4-gradientova-metoda.fl" with { type: "text" }
+import ml25 from "./2-5-stochasticka-gradientova-metoda.fl" with { type: "text" }
+import ml26 from "./2-6-linearne-programovanie.fl" with { type: "text" }
+import ml27 from "./2-7-generalizovana-regresia.fl" with { type: "text" }
+import ml28 from "./2-8-stredna-hodnota.fl" with { type: "text" }
+import ml29 from "./2-9-model-ucenia.fl" with { type: "text" }
+import kreslenie from "./x-kreslenie.fl" with { type: "text" }
+
+// a gallery example opens with a line break, as a template literal does
+const example = (source: string) => "\n" + source
+
+export const COURSE = {
+  "ml": example(obsah),
+  "ml-1-1": example(ml11),
+  "ml-1-2": example(ml12),
+  "ml-1-3": example(ml13),
+  "ml-1-4": example(ml14),
+  "ml-2-1": example(ml21),
+  "ml-2-2": example(ml22),
+  "ml-2-3": example(ml23),
+  "ml-2-4": example(ml24),
+  "ml-2-5": example(ml25),
+  "ml-2-6": example(ml26),
+  "ml-2-7": example(ml27),
+  "ml-2-8": example(ml28),
+  "ml-2-9": example(ml29),
+  "ml-kreslenie": example(kreslenie),
+}

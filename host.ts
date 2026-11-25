@@ -600,22 +600,6 @@ const Pointer = (target: Value, range?: Value, press?: Value, release?: Value) =
     ...(typeof release === "function" && { release: new Callback(release) as unknown as Value }),
   })
 
-// PointPlot(x, y) draws y against x with connecting lines and dots; PointPlot(y) alone
-// plots y against its index
-const PointPlot = (x: Value, y?: Value) => {
-  if (x instanceof Error) { return x }
-  if (y instanceof Error) { return y }
-  const axis = (v: Value, what: string): number[] | Error => {
-    const data = getAsSyncList(v)
-    if (typeof data === "number") { return [data] }
-    return Array.isArray(data) ? data as number[] : new Error(`\`PointPlot\`: ${what} must be a tensor – write a list as [ … ]`)
-  }
-  const ys = axis(y ?? x, y === undefined ? "the argument" : "y")
-  if (ys instanceof Error) { return ys }
-  const xs = y === undefined ? ys.map((_, i) => i) : axis(x, "x")
-  return xs instanceof Error ? xs : widget("PointPlot", { xs, ys })
-}
-
 const Code = (source: Value) => widget("Code", {}, { source })
 // CodeEditor(code) fills its container; CodeEditor(code, "auto") sizes itself to its
 // content and grows as you type – for editors in auto-sized rows
@@ -677,7 +661,8 @@ setMeta(Layers, { places: "cell" })
 
 // MARK: Running the program
 
-let source: string | null = null
+// the program's text – or, of a notebook, its code cells' texts
+let source: string | string[] | null = null
 // the last run's top-level scope: an edit keeps its cells by name
 let lastScope: CurrentScope | null = null
 let runScheduled = false
@@ -710,7 +695,10 @@ const run = () => {
     // the cells the last run trained are this run's, where the program still makes them
     // an Error that a statement before the last gives is shown nowhere, so it is marked where it is
     const dropped = (v: Value, statement: SyntaxTreeNode) => { if (v instanceof Error) { warn(v, statement.origin) } }
-    value = evaluateGeneration(() => keepingFrom(from, scope, () => evaluateProgram(CodeParse(code), scope, dropped)))
+    const whole = (text: string) => evaluateProgram(CodeParse(text), scope, dropped)
+    // a notebook's cell that fails is its own Error: the cells after it still run
+    const cell = (text: string) => { try { return whole(text) } catch (e) { return asError(e) } }
+    value = evaluateGeneration(() => keepingFrom(from, scope, () => typeof code === "string" ? whole(code) : code.map(cell)))
   } catch (e) {
     value = asError(e)
   }
@@ -737,6 +725,11 @@ const receive = (m: ToWorker) => {
       const now = (m.v ?? VERSION) < VERSION ? migrate(m.source) : m.source
       if (now !== m.source) { post({ t: "migrated", source: now }); return }
       source = m.source
+      scheduleRun()
+      return
+    }
+    case "cells": {
+      source = m.sources
       scheduleRun()
       return
     }
@@ -829,7 +822,7 @@ export const startHost = (postMessage: Post): ((message: ToWorker) => void) => {
     Documentation: Text(Documentation),
     Examples: Object.entries(EXAMPLES), // every example, a (name, source) pair
     CodePrint,
-    Button, Center, Checkbox, Grid, ImageUpload, Layers, MousePosition, Point2D, Pointer, PointPlot, Trail, Slider, Scrubber,
+    Button, Center, Checkbox, Grid, ImageUpload, Layers, MousePosition, Point2D, Pointer, Trail, Slider, Scrubber,
     Text, TextEditor, Code, CodeEditor,
     Fetch, LoadSafeTensorFromURL, LoadTensorFromImageUrl, Camera, Microphone, MicrophoneSpectrum, SampleRate, Time,
     Print, PrettyPrint,

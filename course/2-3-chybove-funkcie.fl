@@ -1,0 +1,77 @@
+; # 2.3 Iné chybové funkcie – L1 a L∞ vedľa najmenších štvorcov
+
+; Štvorec odchýlky nie je jediná voľba. Tri chyby tej istej priamky:
+;
+; - **L2**: priemer štvorcov odchýlok
+; - **L1**: priemer absolútnych odchýlok
+; - **L∞**: najväčšia absolútna odchýlka
+
+; ## Dáta
+
+; Byty z 1.1 a jeden luxusný, ktorý sa vymyká: 60 m² za 420 tisíc.
+x: [35, 48, 52, 61, 70, 78, 95, 110, 60],
+y: [112, 139, 155, 168, 205, 214, 262, 289, 420],
+kraje: [0, 130],
+plochy: ("plocha, m²", kraje),
+ceny: ("cena, tis. €", [0, 450]),
+canvas(480, 300) . figure((mark(dots, ink, 7, x, y),), plochy, ceny),
+
+; ## Tri chyby
+; Líšia sa len tým, čo urobia s odchýlkami.
+
+; Chyby priamky s posunom 50 a sklonom 2, tej z 1.1:
+h: { θ, x | θ_0 + θ_1*x },
+odchýlky: { θ | h(θ, x) - y },
+L2: { θ | μ(odchýlky(θ)^2) },
+L1: { θ | μ(abs(odchýlky(θ))) },
+Lmax: { θ | max(abs(odchýlky(θ))) },
+Grid(2)(
+  Text("L2"), L2([50, 2]),
+  Text("L1"), L1([50, 2]),
+  Text("L∞"), Lmax([50, 2]),
+),
+
+; ## Hrubá sila
+; Pre L1 a L∞ nie je vzorec ako v 1.3: absolútna hodnota a maximum majú zlomy, v ktorých derivácia neexistuje. Pri dvoch parametroch sa dá minimum nájsť aj hrubou silou: spočítame chybu každej priamky z mriežky a vyberieme najmenšiu. Mriežka má posun od -100 po 200 po 1 a sklon od 0 po 5 po 0.02.
+
+; Najlepšia priamka podľa každej chyby:
+posuny: linspace([-100, 200], 301),
+sklony: linspace([0, 5], 251),
+mriežka: stack(meshgrid(posuny, sklony), -1),
+najlepšia: { J |
+  chyby: (J ⍤ 1)(mriežka),
+  (mriežka ⍴ [-1, 2])_argmin(flat(chyby))
+},
+θ2: najlepšia(L2),
+θ1: najlepšia(L1),
+θmax: najlepšia(Lmax),
+Grid(3)(
+  Text(""), Text("posun"), Text("sklon"),
+  Text("L2, modrá"), unstack(θ2),
+  Text("L1, žltá"), unstack(θ1),
+  Text("L∞, červená"), unstack(θmax),
+),
+
+; ## Tri priamky
+
+; L1 si luxusný byt takmer nevšíma. L2 sa za ním zdvihne. L∞ sa postaví doprostred medzi neho a byty pod ním, lebo ju zaujíma len najväčšia odchýlka.
+priamka: { θ, farba | mark(line, farba, 2, kraje, h(θ, kraje)) },
+canvas(480, 300) . figure((
+  priamka(θ2, blue),
+  priamka(θ1, yellow),
+  priamka(θmax, red),
+  mark(dots, ink, 7, x, y),
+), plochy, ceny),
+
+; ## Rezy
+; Posun stojí v minime, sklon sa mení. L2 je hladká parabola (tu jej odmocnina, aby mali všetky tri krivky tie isté jednotky), L1 a L∞ sú lomené čiary.
+
+; Zlomy v L1 a L∞ sú miesta, kde niektorá odchýlka mení znamienko alebo sa strieda byt s najväčšou odchýlkou.
+rez: { J, θ | (J ⍤ 1)(stack((sklony * 0 + θ_0, sklony), -1)) },
+plot(
+  sklony,
+  (√rez(L2, θ2), rez(L1, θ1), rez(Lmax, θmax)),
+  ("odmocnina L2", "L1", "L∞"),
+),
+
+; Ďalej: [2.4 Gradientová metóda](?example=ml-2-4) · [obsah](?example=ml)

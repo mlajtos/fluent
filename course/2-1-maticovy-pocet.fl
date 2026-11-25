@@ -1,0 +1,114 @@
+; # 2.1 Maticový počet a gradient – pravidlá z Algebry 101, prepočítané
+
+; Handout Algebra 101 má šesť strán pravidiel. Tu je každé z nich výpočet: ľavá strana, pravá strana a `≡`, ktoré dá 1, keď sa zhodujú. `≡` nie je ozdoba: posledná bunka je pravidlo s chybou a dá 0.
+
+; ## Matice
+
+; A a B sú z handoutu. C a D sú ďalšie dve štvorcové: pravidlá, ktoré handout píše s B, potrebujú maticu rovnakého tvaru ako A.
+A: [[1, 3, 1],
+    [1, 1, 2],
+    [2, 3, 4]],
+B: [[2, 9],
+    [0, -2],
+    [-1, 2]],
+C: [[2, 0, 1],
+    [1, 1, 0],
+    [0, 3, 1]],
+D: [[1, 2, 0],
+    [0, 1, 1],
+    [4, 0, 1]],
+Grid(4)(
+  Text("A"), Text("B"), Text("C"), Text("D"),
+  A, B, C, D,
+),
+
+; ## Násobenie matíc
+; Prvok (i, j) súčinu je riadok i matice A krát stĺpec j matice B: ich prvky sa po dvojiciach vynásobia a sčítajú.
+
+; Súčin A · B z handoutu:
+AB: A matmul B,
+
+; To isté je `* ∙ +`: násob dvojice, potom sčítaj.
+A (* ∙ +) B ≡ AB,
+
+; ## Transponované matice
+; Riadky sa stanú stĺpcami.
+
+; Transponovaný súčin, (A · B)ᵀ:
+T: transpose,
+T(AB),
+
+; **(A · B)ᵀ = Bᵀ · Aᵀ**
+T(AB) ≡ (T(B) matmul T(A)),
+
+; ## Inverzné matice
+; Súčin matice a jej inverznej je jednotková matica. Handout inverznú maticu k A uvádza hotovú. Tu ju vypočíta Gaussova–Jordanova eliminácia: vedľa A postavíme jednotkovú maticu a upravujeme riadky, kým vľavo neostane jednotková; vpravo je potom A⁻¹. Jeden krok vynuluje stĺpec k všade okrem riadku k, kde nechá 1. Výmenu riadkov nerobí: stačí, kým na diagonále nevyjde nula.
+
+; Inverzná matica k A, tá istá ako v handoute:
+vynuluj: { M, k |
+  riadok: M_k ÷ M_k_k,
+  stĺpec: T(M)_k - eye(#M)_k,
+  M - (stĺpec (⊗ *) riadok)
+},
+inverzná: { M |
+  n: #M,
+  upravená: fold(0 ..< n, vynuluj, concat((M, eye(n)), 1)),
+  T(drop(T(upravená), n))
+},
+inverzná(A),
+
+; **A · A⁻¹ = I**
+A matmul inverzná(A) ≡ eye(3),
+
+; **(A · B)⁻¹ = B⁻¹ · A⁻¹**, tu s C na mieste B.
+inverzná(A matmul C) ≡ (inverzná(C) matmul inverzná(A)),
+
+; ## Vektor a skalárny súčin
+; Vektor je matica s jedným stĺpcom. Skalárny súčin ⟨x, y⟩ je súčet súčinov zložiek, a to isté ako xᵀ · y.
+
+; Skalárny súčin dvoch vektorov:
+u: [1, 2, 3],
+w: [4, 5, 6],
+Σ(u * w),
+
+; **⟨x, y⟩ = xᵀ · y**: `matmul` dvoch vektorov je ich skalárny súčin.
+Σ(u * w) ≡ (u matmul w),
+
+; ## Stopa
+; Stopa matice je súčet jej diagonály.
+
+; Stopa matice A:
+stopa: { M | Σ(M * eye(#M)) },
+stopa(A),
+
+; **tr(A + B) = tr A + tr B**, tu s C na mieste B.
+stopa(A + C) ≡ (stopa(A) + stopa(C)),
+
+; **tr Aᵀ = tr A**
+stopa(T(A)) ≡ stopa(A),
+
+; ## Gradient
+; f berie maticu a vracia číslo. ∇f v bode A je matica tvaru A, na mieste (i, j) s deriváciou f podľa prvku (i, j).
+
+; Gradient súčtu štvorcov prvkov, v bode A:
+f: { M | Σ(M^2) },
+(∇f)(A),
+
+; **Je to 2 · A**
+(∇f)(A) ≡ (2 * A),
+
+; ## Gradient stopy
+; Posledné dve pravidlá handoutu. Derivuje sa podľa A; ostatné matice sú konštanty.
+
+; **∇ tr(B · A) = Bᵀ**, tu s C na mieste B.
+stopaCM: { M | stopa(C matmul M) },
+(∇stopaCM)(A) ≡ T(C),
+
+; **∇ tr(Aᵀ · B · A · C) = Bᵀ · A · Cᵀ + B · A · C**, tu s C a D.
+stopaMCMD: { M | stopa(T(M) matmul C matmul M matmul D) },
+(∇stopaMCMD)(A) ≡ ((T(C) matmul A matmul T(D)) + (C matmul A matmul D)),
+
+; A pravidlo s chybou, bez transpozície: **∇ tr(B · A) = B**. Neplatí.
+(∇stopaCM)(A) ≡ C,
+
+; Ďalej: [2.2 Normálne rovnice](?example=ml-2-2) · [obsah](?example=ml)
