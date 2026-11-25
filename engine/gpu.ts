@@ -312,10 +312,12 @@ export function lowerMany(roots: UOp[]): UOp[] {
 }
 
 // ── the synchronous read: WebGPU has none, so a buffer is copied into the texture of a
-// WebGPU canvas, drawn onto a 2-D canvas and read with getImageData (TF.js's trick, which
-// jax-js uses too) — once as opaque RGB, once premultiplied for alpha. Slow: it holds the
-// thread it runs on, which is the worker's, never the page's. Each canvas is SIDE × SIDE
-// pixels.
+// WebGPU canvas, whose frame is taken, drawn onto a 2-D canvas and read with getImageData
+// (TF.js's trick, which jax-js uses too) — once as opaque RGB, once premultiplied for alpha.
+// The frame is taken, not drawn from the canvas: Safari draws a canvas as it was at the
+// first draw of a task, so a later read of that task would get the first one's numbers.
+// Slow: it holds the thread it runs on, which is the worker's, never the page's. Each canvas
+// is SIDE × SIDE pixels.
 const SIDE = 256;
 function syncReader(dev: GPUDevice): (buffer: GPUBuffer, bytes: number) => Uint8Array {
   let canvases: { canvas: OffscreenCanvas; context: GPUCanvasContext; alpha: "opaque" | "premultiplied" }[] | null = null, host: OffscreenCanvasRenderingContext2D;
@@ -340,7 +342,9 @@ function syncReader(dev: GPUDevice): (buffer: GPUBuffer, bytes: number) => Uint8
         enc.copyBufferToTexture({ buffer, offset: first * 4, bytesPerRow: SIDE * 4 }, { texture: context.getCurrentTexture() }, { width, height: rows });
         dev.queue.submit([enc.finish()]);
         host.clearRect(0, 0, width, rows);
-        host.drawImage(canvas, 0, 0);
+        const frame = canvas.transferToImageBitmap();
+        host.drawImage(frame, 0, 0);
+        frame.close();
         const px = host.getImageData(0, 0, width, rows).data;
         for (let k = 0; k < width * rows * 4; k += 4) {
           const o = first * 4 + k;
