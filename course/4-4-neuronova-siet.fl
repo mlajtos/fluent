@@ -8,12 +8,12 @@
 ; Aktivačná funkcia skrytej vrstvy je tanh: má tvar sigmoidy, len ide od −1 po 1.
 
 ; ## Dopredný prechod
-; Dáta sú štyri hlúčiky z konca 4.3, ktoré priamka nerozdelí. Parametre siete sú štyri polia: W₁, b₁, w₂, b₂. Tieto sú zvolené rukou.
+; Dáta sú štyri hlúčiky z konca 4.3, ktoré priamka nerozdelí. Parametre siete sú štyri polia v jednom zozname: W₁, b₁, w₂, b₂. Tieto sú zvolené rukou. Maticový súčin sa píše `@`. V x je riadok pre každý bod, preto sa W₁·x pre všetky body naraz píše `x @ transpose(W1)`.
 
 ; Stredy štyroch hlúčikov a čo z nich sieť počíta: výstupy skrytej vrstvy a₁, a₂ a odhad h(x).
 g: { z | 1 ÷ (1 + exp(-z)) },
-skrytá: { p, x | W1: p_0, b1: p_1, tanh(W1(x) + b1) },
-výstup: { p, x | w2: p_2, b2: p_3, w2(skrytá(p, x)) + b2 }, ; súčet výstupného neurónu, pred sigmoidou
+skrytá: { p, x | W1: p_0, b1: p_1, tanh(x @ transpose(W1) + b1) },
+výstup: { p, x | w2: p_2, b2: p_3, skrytá(p, x) @ w2 + b2 }, ; súčet výstupného neurónu, pred sigmoidou
 sieť: { p, x | g(výstup(p, x)) },
 ručná: ([[2, 2], [2, 2]], [-2, 2], [-4, 4], -6),
 rohy: [[-1, -1], [1, 1], [-1, 1], [1, -1]],
@@ -33,7 +33,7 @@ Grid(5)(
 štyri: randn([4, 20, 2]) * 0.4 + unsqueeze(rohy, 1) ⍴ [80, 2],
 trieda: concat((fill([40], 0), fill([40], 1))),
 paleta: stack((blue, orange)),
-neurón: { p, k | { x | W1: p_0, b1: p_1, Σ(x * W1_k, -1) + b1_k } }, ; súčet k-teho skrytého neurónu
+neurón: { p, k | { x | W1: p_0, b1: p_1, x @ W1_k + b1_k } }, ; súčet k-teho skrytého neurónu
 obrázok: { p |
   canvas(480, 340) . figure((
     contour(neurón(p, 0), 0, yellow, 1),
@@ -45,15 +45,16 @@ obrázok: { p |
 obrázok(ručná),
 
 ; ## Učenie
-; Parametre netreba voliť rukou. Chyba je krížová entropia z 4.2 a učenie gradientová metóda z 4.3; všetkých 9 parametrov je pri nej v jednom poli θ. Gradient dá ∇, a ako ho počíta, ukáže 4.5. Štart je náhodný: v θ = 0 je gradient siete nulový a gradientová metóda by sa nepohla.
+; Parametre netreba voliť rukou. Chyba je krížová entropia z 4.2 a učenie gradientová metóda z 4.3. θ je zoznam štyroch polí siete. ∇ dá gradient ako zoznam toho istého tvaru, pole za pole, a krok sa spraví na každom z nich. Ako ∇ gradient počíta, ukáže 4.5. Štart je náhodný: v θ = 0 je gradient siete nulový a gradientová metóda by sa nepohla.
 
 ; Ktorý z desiatich náhodných štartov, od 0 po 9. Ťahaj ho.
-štart: $0,
-časti: { θ | H: (#θ) - 1 ÷ 4, (θ_(0 ..< 2*H) ⍴ [H, 2], θ_(2*H ..< 3*H), θ_(3*H ..< 4*H), θ_(4*H)) }, ; θ na W₁, b₁, w₂, b₂
-J: { θ | z: výstup(časti(θ), štyri), -μ(trieda * log(g(z)) + (1 - trieda * log(g(-z)))) },
-správne: { θ | Σ((výstup(časti(θ), štyri) ≥ 0) = trieda) },
-štarty: randn([10, 9]),
-cesta: ${ $stack(ListScan(unstack(0 ..< 100), { θ, i | θ - (4 * (∇J)(θ)) }, štarty_clamp(round(štart), 0, 9))) }, ; [101, 9], 100 krokov s α = 4
+štart: $2,
+nový: { H | (randn([H, 2]), randn([H]), randn([H]), randn([])) }, ; náhodné W₁, b₁, w₂, b₂ siete s H skrytými neurónmi
+J: { θ | z: výstup(θ, štyri), -μ(trieda * log(g(z)) + (1 - trieda * log(g(-z)))) },
+správne: { θ | Σ((výstup(θ, štyri) ≥ 0) = trieda) },
+krok: { θ | gradient: (∇J)(θ), θ ' { w, k | w - (4 * gradient_k) } }, ; krok s α = 4 na každom poli
+štarty: unstack(0 ..< 10) ' { k | nový(2) },
+cesta: ${ $(ListScan(unstack(0 ..< 100), krok, štarty_clamp(round(štart), 0, 9))) }, ; θ po každom zo 100 krokov
 naučená: cesta_100,
 Grid(2)(
   Text("štart"), Scrubber(štart),
@@ -63,20 +64,20 @@ Grid(2)(
 ),
 
 ; Naučená sieť: jej hranica a priamky jej dvoch skrytých neurónov.
-obrázok(časti(naučená)),
+obrázok(naučená),
 
 ; J po každom kroku:
 canvas(480, 200) . figure((
-  mark(line, blue, 2, 0 ... 100, (J ⍤ 1)(cesta)),
-), ("krok", [0, 100]), ("J(θ)", [0, 1.2])),
+  mark(line, blue, 2, 0 ... 100, stack(cesta ' J)),
+), ("krok", [0, 100]), ("J(θ)", [0, 1.3])),
 
 ; ## Čo robí skrytá vrstva
 ; Skrytá vrstva dáva každému bodu dve nové čísla: a₁, a₂. Výstupný neurón je logistická regresia na nich, a jej hranica je priamka: nie v rovine vstupov, ale v rovine skrytej vrstvy.
 
 ; Tie isté body v rovine (a₁, a₂) naučenej siete, a hranica výstupného neurónu.
-a: skrytá(časti(naučená), štyri),
+a: skrytá(naučená, štyri),
 canvas(340, 340) . figure((
-  contour({ a | w2: časti(naučená)_2, Σ(a * w2, -1) + časti(naučená)_3 }, 0, ink, 2),
+  contour({ a | a @ naučená_2 + naučená_3 }, 0, ink, 2),
   mark(dots, paleta_trieda, 6, transpose(a)_0, transpose(a)_1),
 ), ("a₁", [-1.2, 1.2]), ("a₂", [-1.2, 1.2])),
 
@@ -86,9 +87,9 @@ canvas(340, 340) . figure((
 ; Krížová entropia siete už nie je údolie s jedným dnom ako pri logistickej regresii. Gradientová metóda skončí tam, kam ju štart pustí.
 
 ; Všetkých desať štartov po 100 krokoch, a desať štartov siete so štyrmi skrytými neurónmi:
-nauč: { š | fold(0 ..< 100, { θ, i | θ - (4 * (∇J)(θ)) }, š) },
-konce: ${ $(unstack(štarty) ' { š | θ: nauč(š), [J(θ), správne(θ)] }) },
-širšia: ${ $(unstack(randn([10, 17])) ' { š | správne(nauč(š)) }) },
+nauč: { š | fold(0 ..< 100, krok, š) },
+konce: ${ $(štarty ' { š | θ: nauč(š), [J(θ), správne(θ)] }) },
+širšia: ${ $(unstack(0 ..< 10) ' { k | správne(nauč(nový(4))) }) },
 Grid(11)(
   Text("štart"), unstack(0 ..< 10),
   Text("J(θ)"), konce ' { v | round(v_0 * 100) ÷ 100 },
@@ -96,6 +97,6 @@ Grid(11)(
   Text("so 4 neurónmi"), širšia,
 ),
 
-; Niektoré štarty uviaznu na sieti, ktorá správne zaradí len časť bodov, a ďalšie kroky ju odtiaľ nedostanú. Pomáha skúsiť viac štartov, alebo dať skrytej vrstve viac neurónov: so štyrmi tu každý z desiatich štartov zaradí správne aspoň 78 bodov z 80. Viac neurónov je viac priamok, z ktorých sa hranica skladá; cvičenie k tomuto týždňu mení ich počet v Kerase.
+; Niektoré štarty uviaznu na sieti, ktorá správne zaradí len časť bodov, a ďalšie kroky ju odtiaľ nedostanú. Pomáha skúsiť viac štartov, alebo dať skrytej vrstve viac neurónov: so štyrmi tu každý z desiatich štartov zaradí správne všetkých 80 bodov. Viac neurónov je viac priamok, z ktorých sa hranica skladá; cvičenie k tomuto týždňu mení ich počet v Kerase.
 ;
 ; Ďalej: [4.5 Spätná propagácia](?example=ml-4-5) · [obsah](?example=ml)

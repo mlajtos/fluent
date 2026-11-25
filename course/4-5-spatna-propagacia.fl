@@ -20,7 +20,7 @@ Grid(2)(
   Text("x₂"), Scrubber(vstup2, 0.05),
 ),
 
-; Parametre sú zvolené rukou. Medzivýsledky dopredného prechodu:
+; Parametre sú zvolené rukou. Maticový súčin sa píše `@`. Medzivýsledky dopredného prechodu:
 g: { z | 1 ÷ (1 + exp(-z)) },
 W1: [[0.5, -1], [1.5, 1]],
 b1: [0.5, -0.5],
@@ -28,9 +28,9 @@ w2: [1, -2],
 b2: 0.5,
 x: [vstup1, vstup2],
 y: 1,
-z1: W1(x) + b1,
+z1: W1 @ x + b1,
 a: tanh(z1),
-z2: w2(a) + b2,
+z2: w2 @ a + b2,
 h: g(z2),
 chyba: -(y * log(g(z2))) - (1 - y * log(g(-z2))), ; 1 - g(z) je g(-z)
 Grid(3)(
@@ -72,21 +72,20 @@ Grid(3)(
 ; Dopredný prechod išiel sieťou raz a spätný tiež raz, a máme deriváciu podľa každého z 9 parametrov. Veľa práce majú spoločnej: δ₂ je v každej z nich.
 
 ; ## Kontrola
-; ∇ dostane chybu ako funkciu všetkých parametrov v jednom poli θ, ako v 4.4.
+; ∇ dostane chybu ako funkciu zoznamu parametrov θ = (W₁, b₁, w₂, b₂), ako v 4.4, a vráti zoznam toho istého tvaru: deriváciu podľa každého poľa.
 
 ; Derivácie J podľa všetkých 9 parametrov, ručne a od ∇:
-časti: { θ | (θ_(0 ..< 4) ⍴ [2, 2], θ_(4 ..< 6), θ_(6 ..< 8), θ_8) }, ; θ na W₁, b₁, w₂, b₂
-súčet: { θ, x | p: časti(θ), W: p_0, b: p_1, v: p_2, c: p_3, v(tanh(W(x) + b)) + c }, ; z₂
+súčet: { θ, x | W: θ_0, b: θ_1, v: θ_2, c: θ_3, tanh(x @ transpose(W) + b) @ v + c }, ; z₂, pre jeden príklad aj pre riadok na príklad
 J1: { θ | z: súčet(θ, x), -(y * log(g(z))) - (1 - y * log(g(-z))) },
-θ: concat((flat(W1), b1, w2, [b2])),
-ručne: concat((flat(dW1), db1, dw2, [db2])),
+θ: (W1, b1, w2, b2),
+ručne: (dW1, db1, dw2, db2),
 strojom: (∇J1)(θ),
 Grid(5)(
-  Text("W₁, ručne"), unstack(ručne_(0 ..< 4)),
-  Text("W₁, od ∇"), unstack(strojom_(0 ..< 4)),
-  Text("b₁ a w₂, ručne"), unstack(ručne_(4 ..< 8)),
-  Text("b₁ a w₂, od ∇"), unstack(strojom_(4 ..< 8)),
-  Text("b₂, ručne a od ∇"), ručne_8, strojom_8, Text(""), Text(""),
+  Text("∂J/∂W₁, ručne"), unstack(flat(ručne_0)),
+  Text("∂J/∂W₁, od ∇"), unstack(flat(strojom_0)),
+  Text("∂J/∂b₁ a ∂J/∂w₂, ručne"), unstack(ručne_1), unstack(ručne_2),
+  Text("∂J/∂b₁ a ∂J/∂w₂, od ∇"), unstack(strojom_1), unstack(strojom_2),
+  Text("∂J/∂b₂, ručne a od ∇"), ručne_3, strojom_3, Text(""), Text(""),
 ),
 
 ; ## Všetky príklady naraz
@@ -98,32 +97,36 @@ rohy: [[-1, -1], [1, 1], [-1, 1], [1, -1]],
 trieda: concat((fill([40], 0), fill([40], 1))),
 J: { θ | z: súčet(θ, štyri), -μ(trieda * log(g(z)) + (1 - trieda * log(g(-z)))) },
 spätne: { θ |
-  p: časti(θ), W: p_0, b: p_1, v: p_2, c: p_3,
-  A: tanh(W(štyri) + b), ; [80, 2]
-  δv: g(v(A) + c) - trieda, ; δ₂ pre každý príklad: [80]
+  W: θ_0, b: θ_1, v: θ_2, c: θ_3,
+  A: tanh(štyri @ transpose(W) + b), ; [80, 2]
+  δv: g(A @ v + c) - trieda, ; δ₂ pre každý príklad: [80]
   δs: unsqueeze(δv, -1) * v * (1 - A^2), ; δ₁ pre každý príklad: [80, 2]
-  concat((flat(transpose(δs) · štyri), Σ(δs, 0), transpose(A) · δv, [Σ(δv)])) ÷ 80
+  (transpose(δs) @ štyri ÷ 80, μ(δs, 0), transpose(A) @ δv ÷ 80, μ(δv)) ; ∂J podľa W₁, b₁, w₂, b₂
 },
-štarty: randn([10, 9]),
-štart: štarty_0, ; štart 0 zo 4.4
+nový: { H | (randn([H, 2]), randn([H]), randn([H]), randn([])) },
+štarty: unstack(0 ..< 10) ' { k | nový(2) },
+štart: štarty_2, ; štart 2 zo 4.4
+najviac: { p | max(stack(p ' { w | max(abs(w)) })) }, ; najväčšie číslo v zozname polí
+rozdiel: { p, q | p ' { w, k | w - q_k } },
 Grid(3)(
   Text(""), Text("jeden príklad"), Text("80 príkladov"),
-  Text("najväčší rozdiel"), max(abs(ručne - strojom)), max(abs(spätne(štart) - (∇J)(štart))),
-  Text("najväčšia zložka gradientu"), max(abs(ručne)), max(abs(spätne(štart))),
+  Text("najväčší rozdiel"), najviac(rozdiel(ručne, strojom)), najviac(rozdiel(spätne(štart), (∇J)(štart))),
+  Text("najväčšia zložka gradientu"), najviac(ručne), najviac(spätne(štart)),
 ),
 
 ; Rozdiely sú nula alebo na úrovni zaokrúhľovania 32-bitových čísel: ∇ počíta to isté čo my.
 
 ; ## Spätná propagácia ako gradientová metóda
-; Gradient zo spätnej propagácie ide do toho istého kroku ako vždy: θ := θ − α · ∇J(θ). Sto krokov s α = 4 zo štartu 0 zo 4.4, raz s naším gradientom a raz s ∇.
+; Gradient zo spätnej propagácie ide do toho istého kroku ako vždy: θ := θ − α · ∇J(θ), na každom poli zoznamu. Sto krokov s α = 4 zo štartu 2 zo 4.4, raz s naším gradientom a raz s ∇.
 
 ; J po každom kroku. **Modrá** čiara je učenie s ∇, **žlté** body učenie so spätnou propagáciou, každý piaty krok.
-cestaRučne: ${ $stack(ListScan(unstack(0 ..< 100), { θ, i | θ - (4 * spätne(θ)) }, štart)) },
-cesta: ${ $stack(ListScan(unstack(0 ..< 100), { θ, i | θ - (4 * (∇J)(θ)) }, štart)) },
+krok: { θ, gradient | θ ' { w, k | w - (4 * gradient_k) } },
+cestaRučne: ${ $(ListScan(unstack(0 ..< 100), { θ | krok(θ, spätne(θ)) }, štart)) },
+cesta: ${ $(ListScan(unstack(0 ..< 100), { θ | krok(θ, (∇J)(θ)) }, štart)) },
 piate: 5 * (0 ... 20),
 canvas(480, 220) . figure((
-  mark(line, blue, 2, 0 ... 100, (J ⍤ 1)(cesta)),
-  mark(dots, yellow, 6, piate, (J ⍤ 1)(cestaRučne_piate)),
+  mark(line, blue, 2, 0 ... 100, stack(cesta ' J)),
+  mark(dots, yellow, 6, piate, stack(cestaRučne ' J)_piate),
 ), ("krok", [0, 100]), ("J(θ)", [0, 1.2])),
 
 ; Kde obe cesty skončili:
