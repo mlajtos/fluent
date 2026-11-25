@@ -439,6 +439,8 @@ describe("tensors", () => {
     // the whole numbers between the ends, whatever the ends are: 2 is below 2.5, 0 is below 0.5
     expect([value("0 ..< 2.5"), value("0.5 ..< 3"), value("5 ..< -0.5"), value("range(2.5)")]).toEqual([[0, 1, 2], [1, 2], [5, 4, 3, 2, 1, 0], [0, 1, 2]])
     expect([value("0.5 ... 2"), value("1 ... 2.5"), value("2.5 ... 1"), value("0.5 ... 0.7")]).toEqual([[1, 2], [1, 2], [2, 1], []])
+    // one number is the stop, and the start is 0
+    expect([value("..<(5)"), value("...(5)"), value("rangeInclusive(2.5)"), value("...(-2)"), value("...(0)"), value("0 ..< -2")]).toEqual([[0, 1, 2, 3, 4], [0, 1, 2, 3, 4, 5], [0, 1, 2], [0, -1, -2], [0], [0, -1]])
     // and a float literal still has its point
     expect(value("1.5 + 0.25")).toBeCloseTo(1.75, 5)
   })
