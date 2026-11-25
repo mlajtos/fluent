@@ -1833,15 +1833,14 @@ function Page(): JSX.Element {
   // the row a line of the source is in: its cell's, or the cell's above a blank line
   const rowAt = (line: number) => now.current.cells.findLastIndex((cell) => cell.from <= line)
 
-  // The source's side of what the rows show: a rule over each row's first line, a tint
-  // over the pointed row's lines and its gap, a bar beside the cursor's row
+  // The source's side of what the rows show: a tint over the pointed row's lines and its
+  // gap, a bar beside the cursor's row
   const mark = () => {
     const ed = source.current, model = ed?.getModel(), { cells, active, pointed } = now.current
     if (!ed || !model) { return }
     const lines = (i: number) => new monaco.Range(cells[i]!.from + 1, 1, i < cells.length - 1 ? cells[i + 1]!.from : model.getLineCount(), 1)
     marks.current ??= ed.createDecorationsCollection()
     marks.current.set([
-      ...cells.slice(1).map((cell) => ({ range: new monaco.Range(cell.from + 1, 1, cell.from + 1, 1), options: { isWholeLine: true, className: "row-rule" } })),
       ...(cells[pointed] ? [{ range: lines(pointed), options: { isWholeLine: true, className: "row-pointed", marginClassName: "row-pointed" } }] : []),
       ...(cells[active] ? [{ range: lines(active), options: { isWholeLine: true, linesDecorationsClassName: "row-active" } }] : []),
     ])
@@ -1959,7 +1958,7 @@ function Page(): JSX.Element {
             <div
               key={`${i}${cell.kind}`}
               data-cell={i}
-              className={`border-l-2 pl-1 pr-1 sm:pl-4 sm:pr-4 ${i === active ? "border-[#3987e5]" : "border-transparent"} ${i === pointed ? "row-pointed" : ""} ${i > 0 ? "row-rule" : ""}`}
+              className={`border-l-2 pl-1 pr-1 sm:pl-4 sm:pr-4 ${i === active ? "border-[#3987e5]" : "border-transparent"} ${i === pointed ? "row-pointed" : ""}`}
               onPointerEnter={() => setPointed(i)}
             >
               <div className="flow-root"><DrawnCell kind={cell.kind} source={cell.source} n={cell.kind === "code" ? ++n : 0} /></div>
