@@ -170,6 +170,25 @@ test("the examples' side opens any example, and prose shows Python in an editor'
   await expect(drawn.locator("[data-cell]").first()).toContainText("A text cell")
 })
 
+test("a program opened is not an edit of the one before: it has none of its values, and is read from its top", async ({ page }) => {
+  // `between` is a statement the second program has: a second of work before it has a value
+  const program = (words: string, between = "") => `n: $0,\n${between}(Button("more", { n← n + 5 }), n)\n\n${Array.from({ length: 40 }, (_, i) => `; ${words} ${i}`).join("\n\n")}`
+  await open(page, program("line"))
+  const drawn = page.getByTestId("split-drawn"), values = page.getByTestId("cell-value")
+  await drawn.getByRole("button", { name: "more" }).click()
+  await expect(values.first()).toContainText("5")
+  await drawn.evaluate((pane) => { pane.scrollTop = 500 })
+  // another program, with the cell written the same, comes by the browser's back
+  const other = `/?code=${Buffer.from(program("other", "slow: #(0 ..< (Σ(rand([700, 700]) · rand([700, 700])) > 0 + 2)),\n")).toString("base64url")}&v=${VERSION}`
+  await page.evaluate((url) => { history.pushState({}, "", url); history.pushState({}, "", "/?example=REPL"); history.back() }, other)
+  await expect(drawn).toContainText("other 3")
+  // while it runs the page draws no value: the last program's are not its own
+  await expect(values).toHaveCount(0)
+  await expect(values.first()).toContainText("0")
+  await expect(values.first()).not.toContainText("5")
+  await expect.poll(() => drawn.evaluate((pane) => pane.scrollTop)).toBe(0)
+})
+
 test("on a narrow screen the examples' side lies over the page, and closes when an example is chosen", async ({ page }) => {
   await page.setViewportSize({ width: 400, height: 700 })
   await open(page, "1 + 1")
@@ -356,7 +375,7 @@ test("a view that fails to draw says why", async ({ page }) => {
   await expect(panel(page)).toContainText("2")
   await page.evaluate(() => {
     const desc = { k: "list", items: [{ k: "tree", roots: [{ label: null, o: { s: [1, 1], e: [1, 2], d: 0 }, children: [] }] }] }
-    ;(globalThis as unknown as { __fluentWorker: Worker }).__fluentWorker.dispatchEvent(new MessageEvent("message", { data: { t: "lives", lives: [{ id: 0, desc, ack: 0 }] } }))
+    ;(globalThis as unknown as { __fluentWorker: Worker }).__fluentWorker.dispatchEvent(new MessageEvent("message", { data: { t: "lives", lives: [{ id: 0, desc, ack: 0 }], opened: 0 } }))
   })
   await expect(panel(page)).toContainText("This view failed")
   await expect(page.getByText("Something went wrong")).toHaveCount(0)

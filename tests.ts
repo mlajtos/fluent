@@ -3373,6 +3373,31 @@ describe("the evaluation host", () => {
     expect(desc.chain.at(-1).message).toContain("404")
   })
 
+  test("an edit keeps a cell that was written, and a program opened starts every cell afresh", async () => {
+    // the page's cells, and which of the programs it has opened they are of
+    const cells = async (opened: number, ...sources: string[]): Promise<any> => {
+      const start = inbox.length
+      toHost({ t: "cells", sources, opened })
+      return until(() => inbox.slice(start).flatMap((m) => m.t === "lives" ? [descOf(m, 0)] : []).find((d) => d?.k === "list"), "the cells' values")
+    }
+    const squared = (d: any) => numberIn(d.items[0].items[1].now)
+    const first = await cells(1, "x: $(0.5), (Slider(x), x ^ 2)", "1")
+    expect(squared(first)).toBe(0.25)
+    const target = first.items[0].items[0].slots.target, start = inbox.length
+    toHost({ t: "set", id: target.id, value: 0.8, seq: 1 })
+    await after(start, "lives")
+    // an edit elsewhere: the cell is the one that was written
+    expect(squared(await cells(1, "x: $(0.5), (Slider(x), x ^ 2)", "2"))).toBeCloseTo(0.64)
+    // another program with a cell written the same: its own
+    expect(squared(await cells(2, "x: $(0.5), (Slider(x), x ^ 2)", "3"))).toBe(0.25)
+    // and its value says which program it is of: the page draws no other's
+    expect(inbox.findLast((m) => m.t === "lives" && m.lives.some((l) => l.id === 0))).toMatchObject({ opened: 2 })
+    // and the same text opened again: afresh
+    const again = await cells(2, "x: $(0.5), (Slider(x), x ^ 2)", "3"), slider = again.items[0].items[0].slots.target, from = inbox.length
+    toHost({ t: "set", id: slider.id, value: 0.8, seq: 2 })
+    await after(from, "lives")
+    expect(squared(await cells(3, "x: $(0.5), (Slider(x), x ^ 2)", "3"))).toBe(0.25)
+  })
   test("a write is answered, and what depends on it follows", async () => {
     const d = await evaluate("x: $(0.5), (Slider(x), x ^ 2)")
     const [slider, squared] = d.items
@@ -4271,7 +4296,7 @@ describe("a program is seen cell by cell", () => {
   test("code cells run in one scope, a value each, and each value is named in its own cell", async () => {
     const cells = blocksOf('; text\n\nx: [1, 2, 3],\n\ns: "a \\"quoted\\" word",\n\nf: { a | a + 1 },\n\nnope + 1,\n\nf(x) + StringLength(s)')
     const start = inbox.length
-    toHost({ t: "cells", sources: sourcesOf(cells) })
+    toHost({ t: "cells", sources: sourcesOf(cells), opened: 0 })
     let d: any
     // the program's value, live 0: a list
     for (let i = 0; i < 500 && d?.k !== "list"; i++) {

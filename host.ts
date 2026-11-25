@@ -188,7 +188,7 @@ const flush = () => {
     if (stepsWaiting()) { live.quiet += 20 * (performance.now() - start) }
   }
   if (!batch.length) { return }
-  send({ t: "lives", lives: batch })
+  send({ t: "lives", lives: batch, opened: ran })
   pageDrawing = true
 }
 
@@ -665,6 +665,9 @@ setMeta(Layers, { places: "cell" })
 let source: string | string[] | null = null
 // the last run's top-level scope: an edit keeps its cells by name
 let lastScope: CurrentScope | null = null
+// which of the programs the page has opened its last message was of, and which the last
+// run was of
+let opened = 0, ran = 0
 let runScheduled = false
 
 // a burst of edits runs only the latest
@@ -690,6 +693,7 @@ const run = () => {
   sampleRateRead = false
   warnings.clear()
   const code = source, scope = createScope(), from = lastScope
+  ran = opened
   let value: Value
   try {
     // the cells the last run trained are this run's, where the program still makes them
@@ -728,6 +732,8 @@ const receive = (m: ToWorker) => {
       return
     }
     case "cells": {
+      // another program is no edit of the last one: it starts with none of its cells
+      if (m.opened !== opened) { opened = m.opened; lastScope = null }
       source = m.sources
       scheduleRun()
       return

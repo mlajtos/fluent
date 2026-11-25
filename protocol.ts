@@ -92,8 +92,10 @@ export type ToWorker =
   // a program to run whole – or, with the version it is written in when that is older than
   // VERSION, to send back as it is written now
   | { t: "code", source: string, v?: number }
-  // the program's code cells: each runs as a program, all in one scope, and the value is the list of theirs
-  | { t: "cells", sources: string[] }
+  // the program's code cells: each runs as a program, all in one scope, and the value is the list of theirs.
+  // `opened` counts the programs the page has opened – an example, a link gone back to: a run of the
+  // one that ran last is an edit, and keeps its cells; a run of another keeps none
+  | { t: "cells", sources: string[], opened: number }
   // parse a document for its editor's markers
   | { t: "parse", source: string }
   // write a live value: a number, numbers, text, or an image. `seq` comes back as the
@@ -128,8 +130,10 @@ export type ToPage =
   // what the program computed that nothing shows: an Error of a statement before the
   // last, a write a control couldn't make – all there are since the program last ran
   | { t: "warnings", warnings: { message: string, o: Where }[] }
-  // live values that changed, as they are now; `ack` is the page's last write each has seen
-  | { t: "lives", lives: { id: number, desc: Desc, ack: number }[] }
+  // live values that changed, as they are now; `ack` is the page's last write each has seen,
+  // and `opened` which of the programs the page opened the worker ran last: the program's
+  // value, live 0, is that one's
+  | { t: "lives", lives: { id: number, desc: Desc, ack: number }[], opened: number }
   // a tensor's values, or why they couldn't be computed
   | { t: "tensor", id: number, payload?: Float32Array, error?: string }
   // start or stop a source on the page: the camera, the microphone, the pointer

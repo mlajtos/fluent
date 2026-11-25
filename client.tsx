@@ -74,7 +74,7 @@
 
 // MARK: Imports
 
-import { signal, computed, effect } from "@preact/signals-core"
+import { signal, computed, effect, batch } from "@preact/signals-core"
 import {
   tensorView, labelled, heatScale, numberText, documentHash, VERSION, identifierRegexp, numberRegexp, stringRegexp, operatorRegexp, delimiterRegexp,
   connect, mirrors, payloads, root, update, write, call,
@@ -169,7 +169,11 @@ function receive({ data: m, target }: MessageEvent<ToPage>) {
     case "parsed": { showParseErrors(m); return }
     case "migrated": { migrated(m.source); return }
     case "warnings": { showWarnings(m); return }
-    case "lives": case "tensor": { update(m); return }
+    case "lives": case "tensor": {
+      // the program's value says which program it is of, as it is shown
+      batch(() => { if (m.t === "lives" && m.lives.some((l) => l.id === 0)) { valued.value = m.opened } update(m) })
+      return
+    }
     case "source": { startSource(m.id, m.kind, m.size, m.fps); return }
     case "stop": { pageSources.get(m.id)?.(); pageSources.delete(m.id); return }
     case "took": { taking.delete(m.id); return }
@@ -1664,9 +1668,13 @@ const setUrl = (key: string, value: string) => {
   if (key === "code") { url.searchParams.set("v", String(VERSION)) } else { url.searchParams.delete("v") }
   window.history.pushState({}, "", url.toString())
 }
-// an example by name, in an editor – the main one, when none is named
+// an example by name, in an editor – the main one, when none is named, where it is a
+// program opened
 const openExample = (name: string, into: editor.ICodeEditor | null = mainEditor) => {
-  into?.getModel()?.setValue(exampleSource(name))
+  batch(() => {
+    if (into === mainEditor) { opened.value++ }
+    into?.getModel()?.setValue(exampleSource(name))
+  })
   setUrl("example", name)
 }
 
@@ -1708,8 +1716,8 @@ const editorOnMount = (editor: editor.IStandaloneCodeEditor) => {
 // The two are laid out as rows, a cell a row (notebook.ts): the shorter side of a row is
 // padded to the taller – the drawn side by its own height, the source by a gap after the
 // cell's lines – so a cell and its source start at one height all the way down, and the two
-// sides scroll as one page. A rule parts the rows across both sides, the row under the
-// pointer is tinted across both, and the row the cursor is in is marked on both.
+// sides scroll as one page. The row under the pointer is tinted across both sides, and the
+// row the cursor is in is marked on both.
 //
 // A narrow screen shows one side at a time, and a button turns the page over, at the row
 // that was on top.
@@ -1747,9 +1755,16 @@ const linked = programInUrl()
 const program = signal(linked?.source ?? "Tour")
 let written = linked?.v ?? VERSION
 const blocks = computed(() => blocksOf(program.value))
+// How many programs the page has opened: an example, a link gone back to. A program opened
+// is not an edit of the one before – the worker keeps none of that one's cells for it, and
+// the page draws it anew, from its top – even when its text is the same.
+const opened = signal(0)
+// The program the value the page holds is of. While it is not the one open – the worker is
+// still running that – the page draws no values: the last program's are not this one's.
+const valued = signal(0)
 function sendProgram() {
   if (written < VERSION) { toWorker({ t: "code", source: program.value, v: written }); return }
-  toWorker({ t: "cells", sources: sourcesOf(blocks.value) })
+  toWorker({ t: "cells", sources: sourcesOf(blocks.value), opened: opened.value })
 }
 effect(sendProgram)
 const migrated = (source: string) => {
@@ -1808,7 +1823,7 @@ type Side = "drawn" | "source"
 // function: that prints as its source, which stands beside it.
 const CellValue = memo(function CellValue({ index }: { index: number }): JSX.Element | null {
   useSignals()
-  const all = resolve(root.desc.value), d = all?.k === "list" ? all.items[index] : undefined, now = resolve(d)
+  const all = valued.value === opened.value ? resolve(root.desc.value) : undefined, d = all?.k === "list" ? all.items[index] : undefined, now = resolve(d)
   if (!d || !now || now.k === "null" || (now.k === "function" && now.source !== undefined)) { return null }
   return (
     <div className="py-1.5 px-2 min-w-0 overflow-x-auto" data-testid="cell-value">
@@ -1844,7 +1859,7 @@ type Gap = { id: string, zone: editor.IViewZone & { marginDomNode: HTMLElement }
 
 function Page(): JSX.Element {
   useSignals()
-  const text = program.value, cells = blocks.value
+  const text = program.value, cells = blocks.value, which = opened.value
   // the row the cursor is in, and the row under the pointer
   const [active, setActive] = useState(-1), [pointed, setPointed] = useState(-1)
   const narrow = useNarrow(), [shown, setShown] = useState<Side>("drawn"), [listed, setListed] = useState(wasListed)
@@ -1855,7 +1870,7 @@ function Page(): JSX.Element {
   const leader = useRef<Side>("drawn"), sent = useRef<Record<Side, number | null>>({ drawn: null, source: null })
   const now = useRef({ cells, active, pointed, narrow })
   now.current = { cells, active, pointed, narrow }
-  const failed = resolve(root.desc.value)
+  const failed = valued.value === which ? resolve(root.desc.value) : undefined
   const example = new URLSearchParams(window.location.search).get("example") ?? ""
 
   // one page: the side that was scrolled leads, the other stands at the same height
@@ -1947,6 +1962,8 @@ function Page(): JSX.Element {
     return () => watch.disconnect()
   }, [cells, narrow])
   useEffect(mark, [cells, active, pointed])
+  // a program opened is read from its top
+  useEffect(() => { if (drawn.current) { drawn.current.scrollTop = 0 } source.current?.setScrollTop(0) }, [which])
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -1962,7 +1979,7 @@ function Page(): JSX.Element {
     // and the editor already holds that program. A program the editor already shows is
     // left as it is: nothing would be sent, and the link's version would wait for the
     // next edit.
-    const onPopState = () => { const l = programInUrl(); if (l && l.source !== program.peek()) { written = l.v; program.value = l.source } }
+    const onPopState = () => { const l = programInUrl(); if (l && l.source !== program.peek()) { batch(() => { opened.value++; written = l.v; program.value = l.source }) } }
     window.addEventListener("keydown", onKeyDown, true)
     window.addEventListener("popstate", onPopState)
     return () => {
@@ -1996,7 +2013,7 @@ function Page(): JSX.Element {
           {/* the room the examples' button stands over while the page is at its top; scrolled, a wide page's left margin is under it */}
           <div ref={lead} className="h-10" />
           {failed?.k === "error" && <div className="px-1 sm:pl-10 sm:pr-4"><ErrorView d={failed} /></div>}
-          <div data-testid="split-cells">{cells.map((cell, i) => (
+          <div key={which} data-testid="split-cells">{cells.map((cell, i) => (
             <div
               key={`${i}${cell.kind}`}
               data-cell={i}
