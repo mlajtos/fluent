@@ -1,0 +1,111 @@
+; # 4.3 Logistická regresia – gradientová metóda na krížovej entropii
+
+; Logistická regresia je hypotéza h(x) = g(θ₀ + θ₁·x₁ + θ₂·x₂) z 4.1 s parametrami, pri ktorých je krížová entropia J z 4.2 najmenšia. Napriek menu je to klasifikácia. Vzorec na minimum J nie je, ale J je hladká a jej gradient poznáme: dá sa ísť dolu kopcom ako v 2.4.
+
+; ## Dáta
+; Študenti z 4.1. Oba atribúty sú tu merané od svojho priemeru: príprava mínus priemerná príprava, cvičenia mínus priemerné cvičenia. Na triedach to nič nemení a gradientovej metóde to skráti cestu, podobne ako zmena jednotiek v 2.4.
+
+; 80 študentov, **oranžoví** skúšku urobili. Bod (0, 0) je študent s priemernou prípravou aj cvičeniami.
+body: concat((randn([40, 2]) * 0.6 + [1.6, 2], randn([40, 2]) * 0.6 + [3.2, 3.2])),
+trieda: concat((fill([40], 0), fill([40], 1))),
+x: body - μ(body, 0),
+paleta: stack((blue, orange)),
+x1: transpose(x)_0,
+x2: transpose(x)_1,
+príprava: ("príprava od priemeru, 10 h", [-3, 3]),
+cvičenia: ("cvičenia od priemeru, 10 bodov", [-3, 3]),
+canvas(480, 340) . figure((mark(dots, paleta_trieda, 6, x1, x2),), príprava, cvičenia),
+
+; ## Gradient
+; Dáta sú v matici X ako v 2.2: riadok je študent, prvý stĺpec samé jednotky pre θ₀. Odhady pre všetkých študentov naraz sú g(X·θ) a gradient krížovej entropie vyjde
+; ```text
+; ∇J(θ) = 1/n · Xᵀ · (g(X·θ) − y)
+; ```
+; Je to ten istý tvar ako pri štvorcovej chybe v 2.2: každý príklad ťahá parametre silou, ktorá je úmerná rozdielu medzi odhadom a skutočnosťou. Odhad je teraz sigmoida.
+
+; Vzorec a ∇ v θ = (0, 0, 0) dajú to isté:
+g: { z | 1 ÷ (1 + exp(-z)) },
+X: concat((fill([80, 1], 1), x), 1),
+J: { θ | z: X matmul θ, -μ(trieda * log(g(z)) + (1 - trieda * log(g(-z)))) }, ; 1 - g(z) je g(-z)
+vzorec: { θ | transpose(X) matmul (g(X matmul θ) - trieda) ÷ 80 },
+Grid(4)(
+  Text(""), Text("∂J/∂θ₀"), Text("∂J/∂θ₁"), Text("∂J/∂θ₂"),
+  Text("1÷n × Xᵀ·(g(X·θ) - y)"), unstack(vzorec([0, 0, 0])),
+  Text("∇J"), unstack((∇J)([0, 0, 0])),
+),
+
+; ## Učenie
+; Krok je ten z 2.4: θ := θ − α · ∇J(θ). Štart je θ = (0, 0, 0), hypotéza, ktorá o každom študentovi hovorí 0.5. Cesta má 60 krokov.
+
+; Dĺžka kroku α, od 0.1 po 20, a ktorý krok cesty ukazuje obrázok, od 0 po 60. Ťahaj oboje.
+α: $1,
+krok: $60,
+k: clamp(round(krok), 0, 60),
+cesta: ${ $stack(ListScan(unstack(0 ..< 60), { θ, i | θ - (clamp(α, 0.1, 20) * (∇J)(θ)) }, [0, 0, 0])) }, ; [61, 3], spočítaná raz na každé α
+správne: { θ | Σ((X matmul θ ≥ 0) = trieda) },
+Grid(2)(
+  Text("dĺžka kroku α"), Scrubber(α, 0.1),
+  Text("krok"), Scrubber(krok),
+  Text("J(θ) po tomto kroku"), J(cesta_k),
+  Text("správne zaradených z 80"), správne(cesta_k),
+),
+
+; **Biela** je rozhodovacia hranica po zvolenom kroku, sivé sú vrstevnice 0.1 a 0.9. Tenké modré čiary sú hranice po krokoch 1, 2, 4, 8 a 16.
+h: { θ | { b | g(θ_0 + Σ(b * θ_(1 ... 2), -1)) } },
+canvas(480, 340) . figure((
+  contour(h(cesta_1), 0.5, blue * 0.6, 1),
+  contour(h(cesta_2), 0.5, blue * 0.6, 1),
+  contour(h(cesta_4), 0.5, blue * 0.6, 1),
+  contour(h(cesta_8), 0.5, blue * 0.6, 1),
+  contour(h(cesta_16), 0.5, blue * 0.6, 1),
+  contour(h(cesta_k), [0.1, 0.9], faint, 1),
+  contour(h(cesta_k), 0.5, ink, 2),
+  mark(dots, paleta_trieda, 6, x1, x2),
+), príprava, cvičenia),
+
+; Už prvý krok postaví hranicu medzi triedy. Ďalšie ju len trochu natáčajú; vrstevnice 0.1 a 0.9 sa k nej pritom sťahujú, lebo parametre rastú a hypotéza je si istejšia.
+
+; J po každom kroku cesty. Žltý bod je zvolený krok.
+chyby: (J ⍤ 1)(cesta),
+canvas(480, 220) . figure((
+  mark(line, blue, 2, 0 ... 60, chyby),
+  mark(dots, yellow, 9, [k], [chyby_k]),
+), ("krok", [0, 60]), ("J(θ)", [0, 0.8])),
+
+; Pri α = 1 cesta po 60 krokoch ešte v minime nie je. Pri α = 10 je tam za 20 krokov: J sa zastaví na 0.176. Počet správne zaradených sa pritom od prvého kroku takmer nemení; J klesá ďalej, lebo meria aj to, ako veľmi si je hypotéza istá (4.2).
+
+; ## Naučená hypotéza
+; Hypotéza po 60 krokoch odpovedá na otázku, pre ktorú sme ju chceli: aká je pravdepodobnosť, že študent urobí skúšku.
+
+; Naučené parametre, a odhad pre troch nových študentov. Atribúty sú od priemeru: prvý je priemerný, druhý má o 10 hodín prípravy viac, tretí o 10 bodov z cvičení menej.
+naučená: cesta_60,
+noví: [[0, 0], [1, 0], [0, -1]],
+Grid(4)(
+  Text("θ₀, θ₁, θ₂"), unstack(naučená),
+  Text("pravdepodobnosť skúšky"), unstack(h(naučená)(noví)),
+),
+
+; ## Dáta, ktoré priamka nerozdelí
+; Rozhodovacia hranica logistickej regresie je vždy priamka. Tu sú štyri hlúčiky bodov; triedu 1 majú tie, kde má jeden atribút kladný a druhý záporný. Pre atribúty, ktoré sú len 0 alebo 1, sa tejto úlohe hovorí XOR.
+
+; Tá istá metóda na štyroch hlúčikoch: hranica po 60 krokoch s α = 1.
+rohy: [[-1, -1], [1, 1], [-1, 1], [1, -1]],
+štyri: randn([4, 20, 2]) * 0.4 + unsqueeze(rohy, 1) ⍴ [80, 2],
+X4: concat((fill([80, 1], 1), štyri), 1),
+J4: { θ | z: X4 matmul θ, -μ(trieda * log(g(z)) + (1 - trieda * log(g(-z)))) },
+θ4: ${ $fold(0 ..< 60, { θ, i | θ - (∇J4)(θ) }, [0, 0, 0]) },
+canvas(480, 340) . figure((
+  contour(h(θ4), 0.5, ink, 2),
+  mark(dots, paleta_trieda, 6, transpose(štyri)_0, transpose(štyri)_1),
+), ("x₁", [-2.5, 2.5]), ("x₂", [-2.5, 2.5])),
+
+; Čo sa naučila:
+Grid(2)(
+  Text("J(θ) na začiatku: log 2"), J4([0, 0, 0]),
+  Text("J(θ) po 60 krokoch"), J4(θ4),
+  Text("správne zaradených z 80"), Σ((X4 matmul θ4 ≥ 0) = trieda),
+),
+
+; Chyba sa takmer nepohla a správne je zaradená asi polovica bodov: toľko by trafilo aj hádzanie mincou. Nech priamka leží hocikde, na každej jej strane ostanú obe triedy. Nepomôže viac krokov ani viac dát; treba bohatšiu množinu hypotéz. 4.4 ju poskladá z niekoľkých logistických regresií.
+;
+; Ďalej: [4.4 Neurónová sieť](?example=ml-4-4) · [obsah](?example=ml)

@@ -1,0 +1,141 @@
+; # 4.6 Automatické derivovanie – čo robí ∇
+
+; Deriváciu funkcie, ktorú vieme naprogramovať, možno získať tromi cestami. **Symbolicky**: upravovať vzorec podľa pravidiel ako na papieri; pre väčší program je výsledný vzorec neúnosne dlhý. **Numericky**: vyhodnotiť funkciu v dvoch blízkych bodoch a rozdiel vydeliť ich vzdialenosťou. **Automaticky**: rozložiť program na jednoduché kroky, z ktorých každý má známu deriváciu, a tie zložiť reťazovým pravidlom. To robí ∇, a spätná propagácia zo 4.5 je toho zvláštny prípad.
+
+; ## Program ako graf
+; Príklad je malá funkcia dvoch premenných, f(x₁, x₂) = log x₁ + x₁ · x₂ − sin x₂. Počítač ju vyhodnotí po krokoch, každý s jednou operáciou:
+; ```text
+; v₁ = log x₁
+; v₂ = x₁ · x₂
+; v₃ = sin x₂
+; v₄ = v₁ + v₂
+; f  = v₄ − v₃
+; ```
+; Kroky tvoria **výpočtový graf**: vrcholy sú vstupy a medzivýsledky, hrana vedie od každého vstupu kroku k jeho výsledku.
+
+; Výpočtový graf funkcie f. Počíta sa zľava doprava.
+vrcholy: [[40, 80], [40, 180], [170, 40], [170, 130], [170, 220], [290, 85], [380, 150]], ; x₁, x₂, v₁, v₂, v₃, v₄, f
+odkiaľ: [0, 0, 1, 1, 2, 3, 5, 4],
+kam: [2, 3, 3, 4, 5, 5, 6, 6],
+mená: ("x₁", "x₂", "v₁ = log x₁", "v₂ = x₁ · x₂", "v₃ = sin x₂", "v₄ = v₁ + v₂", "f = v₄ − v₃"),
+vedľa: [[-22, -24], [-22, 10], [-30, -24], [-34, 10], [-30, 10], [-20, -24], [12, -6]], ; kde je meno voči vrcholu
+canvas(480, 260)
+  . draw(segments(vrcholy_odkiaľ, vrcholy_kam), faint, 1.5)
+  . draw(dots(vrcholy), blue, 10)
+  . paint(letters(mená, vrcholy + vedľa, 12), solid(ink)),
+
+; Bod, v ktorom derivujeme. Ťahaj x₁ od 0.5 po 5 a x₂ od −5 po 8.
+bod1: $2,
+bod2: $5,
+x1: clamp(bod1, 0.5, 5),
+x2: clamp(bod2, -5, 8),
+Grid(2)(
+  Text("x₁"), Scrubber(bod1, 0.05),
+  Text("x₂"), Scrubber(bod2, 0.05),
+),
+
+; ## Dopredný režim
+; Spolu s každou hodnotou sa počíta aj jej derivácia podľa jedného zvoleného vstupu. Vstup, podľa ktorého derivujeme, začína s deriváciou 1, ostatné s 0, a každý krok použije svoje pravidlo:
+; ```text
+; ∂v₁ = ∂x₁ / x₁
+; ∂v₂ = ∂x₁ · x₂ + x₁ · ∂x₂
+; ∂v₃ = cos x₂ · ∂x₂
+; ∂v₄ = ∂v₁ + ∂v₂
+; ∂f  = ∂v₄ − ∂v₃
+; ```
+; Jeden prechod dá derivácie všetkého podľa jedného vstupu. Pre druhý vstup treba ísť grafom znova.
+
+; Hodnoty krokov, a dva dopredné prechody: derivácie podľa x₁ a podľa x₂.
+v1: log(x1),
+v2: x1 * x2,
+v3: sin(x2),
+v4: v1 + v2,
+f: v4 - v3,
+dopredu: { dx1, dx2 |
+  dv1: dx1 ÷ x1,
+  dv2: dx1 * x2 + (x1 * dx2),
+  dv3: cos(x2) * dx2,
+  dv4: dv1 + dv2,
+  (dx1, dx2, dv1, dv2, dv3, dv4, dv4 - dv3)
+},
+na3: { v | unstack(round(stack(v) * 1000) ÷ 1000) }, ; na tri desatinné miesta
+Grid(8)(
+  Text(""), Text("x₁"), Text("x₂"), Text("v₁"), Text("v₂"), Text("v₃"), Text("v₄"), Text("f"),
+  Text("hodnota"), na3((x1, x2, v1, v2, v3, v4, f)),
+  Text("∂ podľa x₁"), na3(dopredu(1, 0)),
+  Text("∂ podľa x₂"), na3(dopredu(0, 1)),
+),
+
+; ## Spätný režim
+; Hodnoty sa najprv vypočítajú dopredu a zapamätajú. Potom sa ide grafom odzadu a pri každom vrchole sa počíta, ako od neho závisí výsledok f. Začína sa pri f s číslom 1; vrchol, z ktorého vedie viac hrán, sčíta, čo po nich príde.
+; ```text
+; ∂f/∂v₄ = 1               ∂f/∂v₃ = −1
+; ∂f/∂v₁ = ∂f/∂v₄          ∂f/∂v₂ = ∂f/∂v₄
+; ∂f/∂x₁ = ∂f/∂v₁ / x₁ + ∂f/∂v₂ · x₂
+; ∂f/∂x₂ = ∂f/∂v₂ · x₁ + ∂f/∂v₃ · cos x₂
+; ```
+; Jeden prechod späť dá derivácie f podľa všetkých vstupov naraz.
+
+; Spätný prechod, od f k vstupom:
+pv4: 1,
+pv3: -1,
+pv1: pv4,
+pv2: pv4,
+px1: pv1 ÷ x1 + (pv2 * x2),
+px2: pv2 * x1 + (pv3 * cos(x2)),
+Grid(8)(
+  Text(""), Text("f"), Text("v₄"), Text("v₃"), Text("v₂"), Text("v₁"), Text("x₂"), Text("x₁"),
+  Text("∂f podľa vrcholu"), na3((1, pv4, pv3, pv2, pv1, px2, px1)),
+),
+
+; Gradient f tromi cestami: dva dopredné prechody, jeden spätný, a ∇.
+F: { x | log(x_0) + (x_0 * x_1) - sin(x_1) },
+Grid(3)(
+  Text(""), Text("∂f/∂x₁"), Text("∂f/∂x₂"),
+  Text("dopredný režim, 2 prechody"), dopredu(1, 0)_6, dopredu(0, 1)_6,
+  Text("spätný režim, 1 prechod"), px1, px2,
+  Text("∇"), unstack((∇F)([x1, x2])),
+),
+
+; Dopredný režim potrebuje jeden prechod na každý vstup, spätný jeden na každý výstup. Učenie má veľa vstupov, parametre, a jediný výstup, chybu J: preto sa siete učia spätným režimom, a preto ním počíta aj ∇. Cenou je pamäť: všetky medzivýsledky dopredného prechodu treba držať, kým sa neprejde späť.
+
+; ## Numerická derivácia
+; Pre porovnanie najjednoduchšia cesta: (f(x + h) − f(x − h)) ÷ 2h. Stačia na ňu dve vyhodnotenia f, ale výsledok je len približný, a ako veľmi, závisí od h.
+
+; Chyba numerickej derivácie ∂f/∂x₁ podľa dĺžky kroku h. Obe osi sú logaritmické.
+posunuté: { h | (F ⍤ 1)([x1, x2] + (unsqueeze(h, -1) * [1, 0])) },
+numericky: { h | posunuté(h) - posunuté(-h) ÷ (2 * h) },
+presne: 1 ÷ x1 + x2,
+chyba: { h | abs(numericky(h) - presne) },
+kroky: 10^linspace([-5, -0.5], 37),
+canvas(480, 240) . figure((
+  mark(line, blue, 2, kroky, chyba(kroky) ⌈ 1e-7),
+), ("krok h", log10), ("chyba", log10)),
+
+; Tá istá chyba pre päť dĺžok kroku, a chyba ∇:
+päť: chyba([0.00001, 0.0001, 0.001, 0.01, 0.1]),
+Grid(2)(
+  Text("h = 0.00001"), päť_0,
+  Text("h = 0.0001"), päť_1,
+  Text("h = 0.001"), päť_2,
+  Text("h = 0.01"), päť_3,
+  Text("h = 0.1"), päť_4,
+  Text("∇"), abs((∇F)([x1, x2])_0 - presne),
+),
+
+; Pri veľkom h je chybou sám vzorec: zanedbáva, že f sa medzi dvoma bodmi ohýba. Pri malom h sa dve takmer rovnaké čísla odčítajú a zo siedmich platných cifier ostane pár. Automatické derivovanie túto dilemu nemá, lebo nič neodčítava: počíta presné derivácie krokov. A na gradient podľa milióna parametrov by numerická cesta potrebovala dva milióny vyhodnotení siete.
+
+; ## Program, nie vzorec
+; Automatické derivovanie nepotrebuje vzorec, len kroky, ktoré program naozaj vykonal. Odmocninu tu počíta cyklus: päťkrát zopakuje r := (r + x ÷ r) ÷ 2.
+
+; Odmocnina z 2 cyklom, jej derivácia od ∇, a derivácia zo vzorca 1 ÷ (2 · √x):
+odmocnina: { x | fold(0 ..< 5, { r, i | r + (x ÷ r) ÷ 2 }, 1) },
+Grid(2)(
+  Text("odmocnina(2)"), odmocnina(2),
+  Text("∇ odmocnina v bode 2"), (∇odmocnina)(2),
+  Text("1 ÷ (2 × √2)"), 1 ÷ (2 * √(2)),
+),
+
+; ∇ prešlo späť všetkých päť kôl cyklu. Rovnako prechádza späť sieť zo 4.4: stačí, že každý krok programu má známu deriváciu.
+;
+; Koniec. [Obsah](?example=ml)

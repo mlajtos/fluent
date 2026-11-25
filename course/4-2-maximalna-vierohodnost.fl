@@ -1,0 +1,124 @@
+; # 4.2 Maximálna vierohodnosť – chybová funkcia z pravdepodobnosti
+
+; Hypotéza z 4.1 hovorí, s akou pravdepodobnosťou patrí príklad do triedy 1. O parametroch θ potom rozhoduje otázka: aké pravdepodobné sú pri nich dáta, ktoré naozaj máme? Tá pravdepodobnosť, braná ako funkcia θ, sa volá **vierohodnosť**. Metóda maximálnej vierohodnosti vyberie θ, pri ktorých je najväčšia.
+
+; ## Pravdepodobnosť jedného príkladu
+; Dáta sú z 4.1: 80 študentov, o každom príprava a cvičenia. Hypotéza h(x) = g(θ₀ + θ₁·x₁ + θ₂·x₂) dáva triede 1 pravdepodobnosť h(x) a triede 0 zvyšok, 1 − h(x). Skutočnej triede y príkladu teda dáva
+; ```text
+; Pr(y | x) = h(x)ʸ · (1 − h(x))¹⁻ʸ
+; ```
+; čo je h(x) pre y = 1 a 1 − h(x) pre y = 0.
+
+; Šesť z 80 študentov pri θ = (−10, 2, 2): atribúty, skutočná trieda, odhad hypotézy a pravdepodobnosť, ktorú hypotéza dáva skutočnej triede.
+body: concat((randn([40, 2]) * 0.6 + [1.6, 2], randn([40, 2]) * 0.6 + [3.2, 3.2])),
+trieda: concat((fill([40], 0), fill([40], 1))),
+g: { z | 1 ÷ (1 + exp(-z)) },
+skóre: { θ | θ_0 + Σ(body * θ_(1 ... 2), -1) },
+h: { θ | g(skóre(θ)) },
+Pr: { θ | g(skóre(θ))^trieda * (g(-skóre(θ))^(1 - trieda)) }, ; 1 - g(z) je g(-z)
+θ: [-10, 2, 2],
+šesť: [0, 1, 2, 40, 41, 42],
+na3: { v | unstack(round(v_šesť * 1000) ÷ 1000) }, ; šesť študentov, na tri desatinné miesta
+Grid(7)(
+  Text("príprava x₁"), na3(transpose(body)_0),
+  Text("cvičenia x₂"), na3(transpose(body)_1),
+  Text("trieda y"), na3(trieda),
+  Text("h(x)"), na3(h(θ)),
+  Text("Pr(y | x)"), na3(Pr(θ)),
+),
+
+; ## Vierohodnosť
+; Študenti sú nezávislí, takže pravdepodobnosť všetkých 80 tried naraz je súčin: L(θ) = Π Pr(yᵢ | xᵢ). Súčin 80 čísel menších než 1 je veľmi malý a pri tisíckach príkladov by sa do 32-bitového čísla nezmestil. Počíta sa preto jeho logaritmus. Zo súčinu sa stane súčet, a kde bola najväčšia vierohodnosť, tam je najväčší aj jej logaritmus, lebo logaritmus je rastúca funkcia.
+
+; Vierohodnosť θ = (−10, 2, 2), jej logaritmus ako súčet, a ten istý súčet na jedného študenta:
+logL: { θ | Σ(log(Pr(θ))) },
+Grid(2)(
+  Text("L(θ): súčin 80 pravdepodobností"), Π(Pr(θ)),
+  Text("log L(θ): súčet ich logaritmov"), logL(θ),
+  Text("log L(θ) ÷ 80"), logL(θ) ÷ 80,
+),
+
+; ## Krížová entropia
+; Učenie doteraz chybu zmenšovalo. Z hľadania maxima preto urobíme hľadanie minima: otočíme znamienko a vydelíme počtom príkladov n, aby chyba nerástla s veľkosťou dát.
+; ```text
+; J(θ) = −1/n · Σ ( yᵢ · log h(xᵢ) + (1 − yᵢ) · log(1 − h(xᵢ)) )
+; ```
+; Táto chybová funkcia sa volá **krížová entropia**. Chyba jedného príkladu je −log pravdepodobnosti jeho skutočnej triedy.
+
+; Chyba jedného príkladu podľa toho, čo hypotéza povedala: **modrá** pre príklad triedy 1, **oranžová** pre príklad triedy 0.
+odhady: linspace([0.01, 0.99], 99),
+plot(odhady, (-log(odhady), -log(1 - odhady)), ("y = 1", "y = 0"), ("h(x)", "chyba príkladu")),
+
+; Istá a správna odpoveď nestojí takmer nič: pri h(x) = 0.99 je chyba príkladu triedy 1 jedna stotina. Istá a nesprávna stojí veľa: príklad triedy 0 má pri tom istom odhade chybu 4.6, a ako sa h(x) blíži k 1, rastie bez hraníc.
+
+; ## Tri hypotézy
+; Počet správne zaradených z 4.1 a krížová entropia nemerajú to isté.
+
+; Hypotéza, s ktorou začínal obrázok v 4.1, lepšia hranica, a tá istá hranica so štyrikrát väčšími parametrami:
+J: { θ | z: skóre(θ), -μ(trieda * log(g(z)) + (1 - trieda * log(g(-z)))) },
+správne: { θ | Σ((skóre(θ) ≥ 0) = trieda) },
+Grid(4)(
+  Text(""), Text("(−5, 2, 0)"), Text("(−10, 2, 2)"), Text("(−40, 8, 8)"),
+  Text("správne zaradených z 80"), správne([-5, 2, 0]), správne(θ), správne(4 * θ),
+  Text("log L(θ)"), logL([-5, 2, 0]), logL(θ), logL(4 * θ),
+  Text("J(θ)"), J([-5, 2, 0]), J(θ), J(4 * θ),
+),
+
+; Tretia hypotéza zaradí každého študenta rovnako ako druhá, len je si všade istejšia: aj tam, kde sa mýli. Krížová entropia ju za to trestá.
+
+; Strmosť: koľkokrát sú parametre väčšie než (−10, 2, 2). Hranica ostáva na mieste. Ťahaj ju od 0.1 po 6.
+strmosť: $1,
+s: clamp(strmosť, 0.1, 6),
+Grid(2)(
+  Text("strmosť"), Scrubber(strmosť, 0.05),
+  Text("J(θ)"), J(s * θ),
+  Text("správne zaradených z 80"), správne(s * θ),
+),
+
+; J pozdĺž tej istej hranice. Žltý bod je zvolená strmosť.
+strmosti: linspace([0.1, 6], 60),
+pozdĺž: strmosti ' { k | J(k * θ) },
+canvas(480, 240) . figure((
+  mark(line, blue, 2, strmosti, pozdĺž),
+  mark(dots, yellow, 9, [s], [J(s * θ)]),
+), ("strmosť", [0, 6]), ("J(θ)", [0, 0.8])),
+
+; Počet správne zaradených sa so strmosťou nemení, J áno: najmenšia je pri strmosti medzi 1 a 2. Krížová entropia teda vyberá nielen hranicu, ale aj to, ako veľmi si má byť hypotéza istá.
+
+; ## Regresia: štvorcová chyba je tiež vierohodnosť
+; Tá istá úvaha pre regresiu. Model hovorí, že y je h(x) plus šum, a šum je normálne rozdelený so stredom 0 a smerodajnou odchýlkou σ. Hustota (2.8) hodnoty y pri danom x a logaritmus vierohodnosti n príkladov sú
+; ```text
+; p(y | x) = exp(−(y − h(x))² / 2σ²) / (σ·√(2π))
+; log L(θ) = −n · log(σ·√(2π)) − n · J(θ) / 2σ²
+; ```
+; kde J je priemerná štvorcová chyba z 1.1. Prvý člen od θ nezávisí. Druhý je J s opačným znamienkom, vynásobená kladným číslom: najväčšia vierohodnosť je tam, kde je najmenšia štvorcová chyba.
+
+; Sto náhodných priamok cez byty z 1.1, σ je 10 tisíc eur. Každá bodka je jedna priamka: jej štvorcová chyba a logaritmus jej vierohodnosti, sčítaný z hustôt. Žltý bod je najlepšia priamka z 1.3.
+plocha: [35, 48, 52, 61, 70, 78, 95, 110],
+cena: [112, 139, 155, 168, 205, 214, 262, 289],
+šum: 10,
+odhad: { t | unsqueeze(t_0, -1) + (unsqueeze(t_1, -1) * plocha) }, ; t: [2] jedna priamka, alebo [2, k] priamok
+štvorce: { t | μ((odhad(t) - cena)^2, -1) },
+hustota: { t | exp(-((odhad(t) - cena)^2 ÷ 2 ÷ šum^2)) ÷ (šum * √(2*π)) },
+zHustôt: { t | Σ(log(hustota(t)), -1) },
+odX: plocha - μ(plocha),
+sklon: μ(odX * (cena - μ(cena))) ÷ μ(odX^2),
+najlepšia: [μ(cena) - sklon*μ(plocha), sklon],
+priamky: stack((rand([100]) - 0.5 * 20 + najlepšia_0, rand([100]) - 0.5 * 0.3 + najlepšia_1)), ; [2, 100]
+canvas(480, 260) . figure((
+  mark(dots, ink, 4, štvorce(priamky), zHustôt(priamky)),
+  mark(dots, yellow, 9, [štvorce(najlepšia)], [zHustôt(najlepšia)]),
+), "štvorcová chyba J(θ)", "log L(θ)"),
+
+; Tri priamky presne. Posledný riadok je log L(θ) zo vzorca vyššie:
+zoVzorca: { t | -(8 * log(šum * √(2*π))) - (8 * štvorce(t) ÷ 2 ÷ šum^2) },
+Grid(4)(
+  Text(""), Text("(50, 2)"), Text("(40, 2.2)"), Text("najlepšia z 1.3"),
+  Text("J(θ)"), štvorce([50, 2]), štvorce([40, 2.2]), štvorce(najlepšia),
+  Text("log L(θ) z hustôt"), zHustôt([50, 2]), zHustôt([40, 2.2]), zHustôt(najlepšia),
+  Text("log L(θ) zo vzorca"), zoVzorca([50, 2]), zoVzorca([40, 2.2]), zoVzorca(najlepšia),
+),
+
+; Bodky ležia na priamke, ktorá klesá: čím menšia chyba, tým väčšia vierohodnosť. Najmenšie štvorce z prvého týždňa sú teda maximálna vierohodnosť pre normálne rozdelený šum, a krížová entropia je to isté pre triedy. Na jej minimum vzorec ako v 1.3 nie je; 4.3 ho nájde gradientovou metódou.
+;
+; Ďalej: [4.3 Logistická regresia](?example=ml-4-3) · [obsah](?example=ml)

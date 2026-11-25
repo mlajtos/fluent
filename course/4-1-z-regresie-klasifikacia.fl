@@ -1,0 +1,118 @@
+; # 4.1 Z regresie klasifikácia – sigmoida a rozhodovacia hranica
+
+; Pri klasifikácii nie je y číslo, ale trieda: jedna z niekoľkých možností. Tu sú triedy dve a značíme ich 0 a 1. Hypotéza h má z x odhadnúť triedu aj tam, kde ju nepoznáme, tak ako pri regresii odhadovala číslo (1.1).
+
+; ## Dáta
+; Desať študentov. O každom vieme, koľko hodín sa pripravoval na skúšku a či ju urobil. Vymyslené.
+
+; **Oranžoví** skúšku urobili, y = 1; **modrí** nie, y = 0.
+hodiny: [3, 5, 6, 8, 9, 11, 12, 14, 15, 17],
+skúška: [0, 0, 0, 0, 0, 1, 1, 1, 1, 1],
+paleta: stack((blue, orange)),
+kraje: [0, 62],
+príprava: ("príprava, h", kraje),
+výsledok: ("skúška", [-0.5, 1.5]),
+canvas(480, 220) . figure((mark(dots, paleta_skúška, 8, hodiny, skúška),), príprava, výsledok),
+
+; ## Priamka cez nuly a jednotky
+; Triedy sú čísla 0 a 1, takže regresia sa dá použiť hneď: priamka s najmenšou štvorcovou chybou podľa 1.3, a trieda 1 tam, kde je priamka nad 0.5. Miesto, kde priamka pretne 0.5, je prah. K desiatim študentom pridáme jedenásteho, ktorý sa pripravoval dlho a skúšku urobil.
+
+; Koľko hodín sa pripravoval jedenásty študent: ťahaj ich od 20 po 60. Pod nimi prah priamky, počet zle zaradených študentov a odhad priamky pre jedenásteho.
+jedenásty: $20,
+x: concat((hodiny, [clamp(jedenásty, 18, 60)])),
+y: concat((skúška, [1])),
+odX: x - μ(x),
+sklon: μ(odX * (y - μ(y))) ÷ μ(odX^2),
+posun: μ(y) - sklon*μ(x),
+priamka: { x | posun + sklon*x },
+prah: 0.5 - posun ÷ sklon,
+Grid(2)(
+  Text("príprava jedenásteho, h"), Scrubber(jedenásty),
+  Text("prah, h"), prah,
+  Text("zle zaradených z 11"), Σ((x > prah) ≠ y),
+  Text("odhad pre jedenásteho"), priamka(x_(-1)),
+),
+
+; Priamka najmenších štvorcov. Zvislá čiara je jej prah: vpravo od neho priamka hovorí trieda 1.
+pokiaľ: 1.5 - posun ÷ sklon ⌊ 62, ; kde priamka opustí obrázok
+canvas(480, 220) . figure((
+  mark(segments, faint, 1, [prah], [-0.5], [prah], [1.5]),
+  mark(line, blue, 2, [0, pokiaľ], priamka([0, pokiaľ])),
+  mark(dots, paleta_y, 8, x, y),
+), príprava, výsledok),
+
+; Jedenásty študent je zaradený správne, nech sa pripravoval hocikoľko, a predsa priamkou hýbe: štvorcová chyba ho trestá za to, že je od priamky ďaleko, hoci je na správnej strane. Od 32 hodín je prah nad 11 a študent, ktorý skúšku po 11 hodinách urobil, je zaradený zle. Odhady priamky navyše vychádzajú aj pod 0 a nad 1, takže sa nedajú čítať ako pravdepodobnosť.
+
+; ## Sigmoida
+; Odhad preto prevedieme cez funkciu, ktorá každé číslo stlačí medzi 0 a 1. Volá sa sigmoida, alebo logistická funkcia:
+; ```text
+; g(z) = 1 / (1 + e⁻ᶻ)
+; ```
+
+; Sigmoida: v nule je ½, ďaleko vľavo sa blíži k 0, ďaleko vpravo k 1.
+g: { z | 1 ÷ (1 + exp(-z)) },
+os: linspace([-8, 8], 81),
+canvas(480, 220) . figure((
+  mark(segments, faint, 1, [-8, 0], [0.5, 0], [8, 0], [0.5, 1]),
+  mark(line, blue, 2, os, g(os)),
+), ("z", [-8, 8]), ("g(z)", [0, 1])),
+
+; Niekoľko hodnôt. Posledný riadok je 1 − g(−z): sigmoida je súmerná okolo bodu (0, ½).
+z: [-4, -2, 0, 2, 4],
+Grid(6)(
+  Text("z"), unstack(z),
+  Text("g(z)"), unstack(g(z)),
+  Text("1 - g(-z)"), unstack(1 - g(-z)),
+),
+
+; Posledné dva riadky sú rovnaké, teda 1 − g(z) je g(−z): otočiť znamienko z je to isté ako pýtať sa na opačnú triedu.
+
+; ## Hypotéza
+; Hypotéza je sigmoida priamky: h(x) = g(θ₀ + θ₁·x). Jej hodnotu čítame ako pravdepodobnosť, že príklad patrí do triedy 1. Trieda 1 je tam, kde h(x) ≥ 0.5, teda kde θ₀ + θ₁·x ≥ 0. Prah je −θ₀ ÷ θ₁ a θ₁ hovorí, ako strmo h pri prahu stúpa.
+
+; Prah a strmosť hypotézy. Ťahaj oboje.
+kde: $10,
+strmosť: $1,
+Grid(2)(
+  Text("prah −θ₀ ÷ θ₁, h"), Scrubber(kde, 0.1),
+  Text("strmosť θ₁"), Scrubber(strmosť, 0.01),
+),
+
+; Hypotéza na všetkých jedenástich študentoch. Jedenásty ňou nehýbe: jeho odhad je 1, nech je akokoľvek ďaleko vpravo.
+h: { x | g(x - kde * strmosť) },
+hustá: linspace(kraje, 249),
+canvas(480, 220) . figure((
+  mark(segments, faint, 1, [kde], [-0.5], [kde], [1.5]),
+  mark(line, blue, 2, hustá, h(hustá)),
+  mark(dots, paleta_y, 8, x, y),
+), príprava, výsledok),
+
+; ## Dva atribúty
+; O každom z 80 študentov teraz vieme dve čísla: hodiny prípravy a body z cvičení, oboje v desiatkach. Príklad je bod v rovine a hypotéza má o parameter viac: h(x) = g(θ₀ + θ₁·x₁ + θ₂·x₂).
+;
+; Trieda 1 je tam, kde θ₀ + θ₁·x₁ + θ₂·x₂ ≥ 0. Miesta, kde je h(x) práve 0.5, tvoria **rozhodovaciu hranicu**: pre túto hypotézu je to priamka. Na obrázku je to vrstevnica funkcie h, a vedľa nej vrstevnice 0.1 a 0.9.
+
+; Parametre hypotézy, a koľko študentov je na správnej strane jej hranice. Ťahaj parametre a hľadaj hranicu, ktorá delí triedy čo najlepšie.
+body: concat((randn([40, 2]) * 0.6 + [1.6, 2], randn([40, 2]) * 0.6 + [3.2, 3.2])),
+trieda: concat((fill([40], 0), fill([40], 1))),
+t0: $(-5),
+t1: $2,
+t2: $0,
+h2: { b | g(t0 + Σ(b * [t1, t2], -1)) },
+Grid(2)(
+  Text("θ₀"), Scrubber(t0, 0.1),
+  Text("θ₁"), Scrubber(t1, 0.1),
+  Text("θ₂"), Scrubber(t2, 0.1),
+  Text("správne zaradených z 80"), Σ((h2(body) ≥ 0.5) = trieda),
+),
+
+; **Biela** čiara je rozhodovacia hranica, sivé sú vrstevnice 0.1 a 0.9: medzi nimi si hypotéza nie je istá.
+canvas(480, 340) . figure((
+  contour(h2, [0.1, 0.9], faint, 1),
+  contour(h2, 0.5, ink, 2),
+  mark(dots, paleta_trieda, 6, transpose(body)_0, transpose(body)_1),
+), ("príprava, 10 h", [0, 5]), ("cvičenia, 10 bodov", [0, 5.5])),
+
+; Počet správne zaradených sa ťahaním mení po skokoch a medzi skokmi nehovorí, ktorým smerom je lepšie: gradientová metóda sa ho nemá ako chytiť. Chybovú funkciu, ktorá sa mení plynulo a vychádza z toho, že h je pravdepodobnosť, odvodí 4.2.
+;
+; Ďalej: [4.2 Maximálna vierohodnosť](?example=ml-4-2) · [obsah](?example=ml)

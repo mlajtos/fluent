@@ -122,4 +122,4 @@ Grid(2)(
 
 ; Validačná chyba víťaza je najmenší zo siedmich kolísavých odhadov, a preto vyzerá lepšie, než víťaz naozaj je. Kto chce poctivý odhad chyby výslednej hypotézy, musí si odložiť ešte tretiu časť dát, **testovaciu množinu**, a nepoužiť ju ani pri trénovaní, ani pri validácii: až celkom na konci, raz.
 ;
-; Koniec. [Obsah](?example=ml)
+; Ďalej: [4.1 Z regresie klasifikácia](?example=ml-4-1) · [obsah](?example=ml)

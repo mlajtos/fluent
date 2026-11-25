@@ -34,3 +34,14 @@
 ; | [3.3 Ridge regresia](?example=ml-3-3) | pokuta za veľké váhy namiesto menšej množiny hypotéz |
 ; | [3.4 Lasso](?example=ml-3-4) | pokuta, ktorá nepotrebné váhy vynuluje |
 ; | [3.5 Holdout testing](?example=ml-3-5) | výber množiny hypotéz na dátach, ktoré učenie nevidelo |
+
+; ## Týždeň 4: klasifikácia, logistická regresia, neurónové siete
+;
+; | Zošit | Čo ukazuje |
+; |---|---|
+; | [4.1 Z regresie klasifikácia](?example=ml-4-1) | sigmoida a rozhodovacia hranica |
+; | [4.2 Maximálna vierohodnosť](?example=ml-4-2) | chybová funkcia z pravdepodobnosti |
+; | [4.3 Logistická regresia](?example=ml-4-3) | gradientová metóda na krížovej entropii |
+; | [4.4 Neurónová sieť](?example=ml-4-4) | skrytá vrstva oddelí, čo priamka nevie |
+; | [4.5 Spätná propagácia](?example=ml-4-5) | gradient siete reťazovým pravidlom |
+; | [4.6 Automatické derivovanie](?example=ml-4-6) | čo robí ∇ |

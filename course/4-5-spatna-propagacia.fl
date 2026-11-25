@@ -1,0 +1,138 @@
+; # 4.5 Spätná propagácia – gradient siete reťazovým pravidlom
+
+; V 4.4 dal gradient chyby podľa všetkých parametrov siete ∇. Tu ho vypočítame ručne. Sieť je zložená funkcia, a deriváciu zloženej funkcie dáva **reťazové pravidlo**: derivácie jednotlivých krokov sa násobia. **Spätná propagácia** ho používa od chyby späť k vstupu: každá vrstva dostane, ako chyba závisí od jej výstupu, a pošle ďalej, ako závisí od jej vstupu.
+
+; ## Dopredný prechod
+; Sieť z 4.4 a jeden príklad triedy y = 1. Dopredu sa počíta päť krokov, a každý medzivýsledok si treba nechať:
+; ```text
+; z₁ = W₁·x + b₁        súčty skrytej vrstvy
+; a  = tanh(z₁)         jej výstupy
+; z₂ = w₂·a + b₂        súčet výstupného neurónu
+; h  = g(z₂)            odhad
+; J  = −y · log h − (1 − y) · log(1 − h)
+; ```
+
+; Príklad x. Ťahaj jeho dva atribúty; všetky čísla nižšie sa prepočítajú.
+vstup1: $1,
+vstup2: $0.5,
+Grid(2)(
+  Text("x₁"), Scrubber(vstup1, 0.05),
+  Text("x₂"), Scrubber(vstup2, 0.05),
+),
+
+; Parametre sú zvolené rukou. Medzivýsledky dopredného prechodu:
+g: { z | 1 ÷ (1 + exp(-z)) },
+W1: [[0.5, -1], [1.5, 1]],
+b1: [0.5, -0.5],
+w2: [1, -2],
+b2: 0.5,
+x: [vstup1, vstup2],
+y: 1,
+z1: W1(x) + b1,
+a: tanh(z1),
+z2: w2(a) + b2,
+h: g(z2),
+chyba: -(y * log(g(z2))) - (1 - y * log(g(-z2))), ; 1 - g(z) je g(-z)
+Grid(3)(
+  Text("z₁"), unstack(z1),
+  Text("a"), unstack(a),
+  Text("z₂"), z2, Text(""),
+  Text("h"), h, Text(""),
+  Text("J"), chyba, Text(""),
+),
+
+; ## Spätný prechod
+; Teraz od konca. Pri každom kroku stačí poznať jeho vlastnú deriváciu a to, čo prišlo zozadu. Derivácia chyby podľa súčtu neurónu sa značí δ.
+; ```text
+; δ₂ = ∂J/∂z₂ = h − y               chyba a sigmoida spolu
+; ∂J/∂w₂ = δ₂ · a    ∂J/∂b₂ = δ₂    výstupný neurón
+; ∂J/∂a  = δ₂ · w₂                  späť cez váhy w₂
+; δ₁ = ∂J/∂z₁ = ∂J/∂a · (1 − a²)    späť cez tanh
+; ∂J/∂W₁ = δ₁ ⊗ x    ∂J/∂b₁ = δ₁    skrytá vrstva
+; ```
+; Prvý riadok skladá deriváciu krížovej entropie s deriváciou sigmoidy; po úprave ostane rozdiel odhadu a triedy, ten istý ako v gradiente logistickej regresie v 4.3. Derivácia tanh(z) je 1 − tanh²(z), teda 1 − a². δ₁ ⊗ x je tabuľka súčinov: riadok pre každý skrytý neurón, stĺpec pre každý vstup, ako W₁.
+
+; Spätný prechod, riadok po riadku:
+δ2: h - y,
+dw2: δ2 * a,
+db2: δ2,
+da: δ2 * w2,
+δ1: da * (1 - a^2),
+dW1: unsqueeze(δ1, -1) * x,
+db1: δ1,
+Grid(3)(
+  Text("δ₂"), δ2, Text(""),
+  Text("∂J/∂w₂"), unstack(dw2),
+  Text("∂J/∂a"), unstack(da),
+  Text("δ₁"), unstack(δ1),
+  Text("∂J/∂W₁, prvý neurón"), unstack(dW1_0),
+  Text("∂J/∂W₁, druhý neurón"), unstack(dW1_1),
+),
+
+; Dopredný prechod išiel sieťou raz a spätný tiež raz, a máme deriváciu podľa každého z 9 parametrov. Veľa práce majú spoločnej: δ₂ je v každej z nich.
+
+; ## Kontrola
+; ∇ dostane chybu ako funkciu všetkých parametrov v jednom poli θ, ako v 4.4.
+
+; Derivácie J podľa všetkých 9 parametrov, ručne a od ∇:
+časti: { θ | (θ_(0 ..< 4) ⍴ [2, 2], θ_(4 ..< 6), θ_(6 ..< 8), θ_8) }, ; θ na W₁, b₁, w₂, b₂
+súčet: { θ, x | p: časti(θ), W: p_0, b: p_1, v: p_2, c: p_3, v(tanh(W(x) + b)) + c }, ; z₂
+J1: { θ | z: súčet(θ, x), -(y * log(g(z))) - (1 - y * log(g(-z))) },
+θ: concat((flat(W1), b1, w2, [b2])),
+ručne: concat((flat(dW1), db1, dw2, [db2])),
+strojom: (∇J1)(θ),
+Grid(5)(
+  Text("W₁, ručne"), unstack(ručne_(0 ..< 4)),
+  Text("W₁, od ∇"), unstack(strojom_(0 ..< 4)),
+  Text("b₁ a w₂, ručne"), unstack(ručne_(4 ..< 8)),
+  Text("b₁ a w₂, od ∇"), unstack(strojom_(4 ..< 8)),
+  Text("b₂, ručne a od ∇"), ručne_8, strojom_8, Text(""), Text(""),
+),
+
+; ## Všetky príklady naraz
+; Chyba na množine je priemer chýb príkladov, takže aj jej gradient je priemer. Vzorce ostávajú; z vektorov sa stanú matice s riadkom pre každý príklad a súčin δ ⊗ x sa sčíta cez príklady.
+
+; Najväčší rozdiel medzi spätnou propagáciou a ∇, a pre porovnanie najväčšia zložka gradientu: pre príklad vyššie, a pre 80 bodov zo 4.4 v náhodnom θ.
+rohy: [[-1, -1], [1, 1], [-1, 1], [1, -1]],
+štyri: randn([4, 20, 2]) * 0.4 + unsqueeze(rohy, 1) ⍴ [80, 2],
+trieda: concat((fill([40], 0), fill([40], 1))),
+J: { θ | z: súčet(θ, štyri), -μ(trieda * log(g(z)) + (1 - trieda * log(g(-z)))) },
+spätne: { θ |
+  p: časti(θ), W: p_0, b: p_1, v: p_2, c: p_3,
+  A: tanh(W(štyri) + b), ; [80, 2]
+  δv: g(v(A) + c) - trieda, ; δ₂ pre každý príklad: [80]
+  δs: unsqueeze(δv, -1) * v * (1 - A^2), ; δ₁ pre každý príklad: [80, 2]
+  concat((flat(transpose(δs) matmul štyri), Σ(δs, 0), transpose(A) matmul δv, [Σ(δv)])) ÷ 80
+},
+štarty: randn([10, 9]),
+štart: štarty_0, ; štart 0 zo 4.4
+Grid(3)(
+  Text(""), Text("jeden príklad"), Text("80 príkladov"),
+  Text("najväčší rozdiel"), max(abs(ručne - strojom)), max(abs(spätne(štart) - (∇J)(štart))),
+  Text("najväčšia zložka gradientu"), max(abs(ručne)), max(abs(spätne(štart))),
+),
+
+; Rozdiely sú nula alebo na úrovni zaokrúhľovania 32-bitových čísel: ∇ počíta to isté čo my.
+
+; ## Spätná propagácia ako gradientová metóda
+; Gradient zo spätnej propagácie ide do toho istého kroku ako vždy: θ := θ − α · ∇J(θ). Sto krokov s α = 4 zo štartu 0 zo 4.4, raz s naším gradientom a raz s ∇.
+
+; J po každom kroku. **Modrá** čiara je učenie s ∇, **žlté** body učenie so spätnou propagáciou, každý piaty krok.
+cestaRučne: ${ $stack(ListScan(unstack(0 ..< 100), { θ, i | θ - (4 * spätne(θ)) }, štart)) },
+cesta: ${ $stack(ListScan(unstack(0 ..< 100), { θ, i | θ - (4 * (∇J)(θ)) }, štart)) },
+piate: 5 * (0 ... 20),
+canvas(480, 220) . figure((
+  mark(line, blue, 2, 0 ... 100, (J ⍤ 1)(cesta)),
+  mark(dots, yellow, 6, piate, (J ⍤ 1)(cestaRučne_piate)),
+), ("krok", [0, 100]), ("J(θ)", [0, 1.2])),
+
+; Kde obe cesty skončili:
+Grid(3)(
+  Text(""), Text("J(θ) po 100 krokoch"), Text("správne zaradených z 80"),
+  Text("spätná propagácia"), J(cestaRučne_100), Σ((súčet(cestaRučne_100, štyri) ≥ 0) = trieda),
+  Text("∇"), J(cesta_100), Σ((súčet(cesta_100, štyri) ≥ 0) = trieda),
+),
+
+; Učenie neurónovej siete je teda gradientová metóda, a spätná propagácia je spôsob, ako pre ňu lacno získať gradient: jeden prechod dopredu, jeden späť. Pre každú novú sieť by sme ju museli odvodiť znova. 4.6 ukáže, ako to ∇ robí za nás pre ľubovoľný program.
+;
+; Ďalej: [4.6 Automatické derivovanie](?example=ml-4-6) · [obsah](?example=ml)
