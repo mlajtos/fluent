@@ -17,6 +17,9 @@ Grid(2)(
   Text("`5 ... 1`"), 5 ... 1,
 ),
 
+; `@` is the matrix product: every row of the first with every column of the second.
+[[1, 2], [3, 4]] @ [[0, 1], [1, 0]],
+
 ; `_` takes an element, counted from 0, or from the end with a negative number. `#` is the length, `shape` the length of every axis:
 t: [[1, 2, 3], [4, 5, 6]],
 Grid(2)(
@@ -37,13 +40,13 @@ Grid(2)(
 ; ## Names
 ; `name: value` binds a name to everything on its right. A comma ends a line, and `;` starts a comment.
 θ: [3, 4],
-length: √(θ_0^2 + θ_1^2),
-length,
+hypotenuse: √(θ_0^2 + θ_1^2),
+hypotenuse,
 
 ; ## Functions
 ; A function is written in braces: its arguments, a bar, its lines. The last line is its value.
-square: { x | x^2 },
-square(1 ... 5),
+cube: { x | x^3 },
+cube(1 ... 5),
 
 ; A glyph and a word are two names of one function, and a function of two arguments can stand between them, before them, or after them:
 Grid(2)(
@@ -67,7 +70,7 @@ Grid(2)(
 things: (1, [2, 3], "four"),
 Grid(2)(
   Text("`#things`"), #things,
-  Text("`(1, 2, 3) ' square`"), (1, 2, 3) ' square,
+  Text("`(1, 2, 3) ' cube`"), (1, 2, 3) ' cube,
   Text("`fold((1, 2, 3), +, 0)`"), fold((1, 2, 3), +, 0),
 ),
 
@@ -89,11 +92,11 @@ fix({ gcd | { a, b | cond(guard(b = 0, { a }), { gcd(b, a % b) }) } })(48, 36),
 (Σ ⍤ 1)(t),
 
 ; ## Slopes
-; `∇f` is the function that gives the slope of `f`. The slope of x² at x is 2x:
-(∇square)(1 ... 5),
+; `∇f` is the function that gives the slope of `f`. The slope of x³ at x is 3x²:
+(∇cube)(1 ... 5),
 
-; `⍣ -1` runs a function backwards: the number whose square is 49.
-(square ⍣ -1)(49),
+; `⍣ -1` runs a function backwards: the number whose cube is 64.
+(cube ⍣ -1)(64),
 
 ; `g ⍢ f` goes into another space with g, does f there, and comes back. Squares, added, and the root of the sum – Pythagoras:
 3 (square ⍢ +) 4,
@@ -105,8 +108,8 @@ Grid(1)(
   Slider(x),
   Grid(2)(
     Text("`x`"), x,
-    Text("`square(x)`"), square(x),
-    Text("`(∇square)(x)`"), (∇square)(x),
+    Text("`cube(x)`"), cube(x),
+    Text("`(∇cube)(x)`"), (∇cube)(x),
   ),
   Button("Back to 0.5", { x:= 0.5 }),
 ),
