@@ -3,7 +3,7 @@
 // backend (Bun has no WebGPU). `bun test` runs this file.
 
 import { describe, test, expect, beforeAll, afterAll } from "bun:test"
-import { CodeParse, getParseErrors, evaluateSyntaxTreeNode, evaluateGeneration, flushRetirements, createScope, engine, FluentVariable, setCodeNodePrinter, setMeta, extendEnvironment, SignalCreate, CodeEvaluate, DefaultEnvironment, NoMatch, getOrigin, PRELUDE, Signal, occurrence, keepingFrom, type Value } from "./language"
+import { CodeParse, getParseErrors, evaluateSyntaxTreeNode, evaluateCells, evaluateGeneration, flushRetirements, createScope, engine, FluentVariable, setCodeNodePrinter, setMeta, extendEnvironment, SignalCreate, CodeEvaluate, DefaultEnvironment, NoMatch, getOrigin, PRELUDE, Signal, occurrence, keepingFrom, type Value } from "./language"
 import { startHost } from "./host"
 import { numberText, tensorView, connect, update, call, write, mirrors, documentHash, type ToPage, type ToWorker } from "./protocol"
 import { EXAMPLES } from "./examples"
@@ -4292,6 +4292,12 @@ describe("a program is seen cell by cell", () => {
       { kind: "code", source: "f: { a |\n\n  a + 1\n}" },
       { kind: "code", source: 's: "a\n\nb",\nf(x)' },
     ])
+  })
+  test("the cells are one program: a line waits for a name a later cell binds, and a cell that fails is its own Error", () => {
+    const cells = evaluateGeneration(() => evaluateCells(sourcesOf(blocksOf("a + 1\n\na: 2\n\nb: nowhere + 1,\n7\n\nnowhere + 1\n\n)\n\na × 10")), createScope()) as unknown as Value) as unknown as Value[]
+    expect(cells.map((v) => v instanceof Error ? "Error" : unwrap(v))).toEqual([3, 2, 7, "Error", "Error", 20])
+    // a line that waited for a name no cell bound is what it was at first
+    expect((cells[3] as Error).message).toContain("unknown name: nowhere")
   })
   test("a cell knows the lines of the program it stands on", () => {
     expect(blocksOf(program).map(({ from, to }) => [from, to])).toEqual([[0, 1], [3, 3], [5, 8], [10, 13]])

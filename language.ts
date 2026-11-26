@@ -400,9 +400,12 @@ const operation = (node: SyntaxTreeNode & { type: "Operation" }, fn: Value, env:
 // nothing to do. A program's top level shows each statement, so there every statement runs,
 // and `dropped` hears each value it drops. There a blank line ends a cell (notebook.ts),
 // and the statement before it is the cell's value, which the page shows: it is read.
-const statements = (nodes: SyntaxTreeNode[], env: CurrentScope, block: boolean, dropped?: (value: Value, node: SyntaxTreeNode) => void): Value => {
+// `later` is given by a program that goes on after these statements – a page's next cell:
+// the lines that wait are left on it, for the program's end.
+type Late = [node: SyntaxTreeNode, value: Value, final: boolean]
+const statements = (nodes: SyntaxTreeNode[], env: CurrentScope, block: boolean, dropped?: (value: Value, node: SyntaxTreeNode) => void, later?: Late[]): Value => {
   let last: Value = null
-  const late: [node: SyntaxTreeNode, value: Value, final: boolean][] = []
+  const late = later ?? []
   for (let i = 0; i < nodes.length; i++) {
     const node = nodes[i]!, final = i === nodes.length - 1, outer = unbound
     if (!block) { unbound = false }
@@ -421,6 +424,10 @@ const statements = (nodes: SyntaxTreeNode[], env: CurrentScope, block: boolean, 
     // a line of a program is an instant: what it worked out stands for the lines after it
     if (!block) { engine.instant() }
   }
+  return later ? last ?? null : ended(late, last, dropped)
+}
+// the program's last line has run: a line still waiting is its Error
+const ended = (late: Late[], last: Value, dropped?: (value: Value, node: SyntaxTreeNode) => void): Value => {
   for (const [node, value, final] of late) {
     if (final) { last = unwaited(value) } else { dropped?.(unwaited(value), node) }
   }
@@ -465,8 +472,18 @@ const inert = (head: SyntaxTreeNode, cell: Value, held: Value): Error => {
   const write = name && cell instanceof Signal && !(cell instanceof Computed) ? ` – to give ${name} a new value, write ${name}← …` : ""
   return new Error(`${what} and changes nothing, and nothing reads this line${write}`)
 }
+const linesOfProgram = (tree: SyntaxTreeNode): SyntaxTreeNode[] => tree.type === "Program" ? tree.content : [tree]
 const evaluateProgram = (tree: SyntaxTreeNode, env: CurrentScope, dropped?: (value: Value, node: SyntaxTreeNode) => void): Value =>
-  statements(tree.type === "Program" ? tree.content : [tree], env, false, dropped)
+  statements(linesOfProgram(tree), env, false, dropped)
+// A page's cells are one program, and each has a value: a line waits for a name through
+// the cells after it. A cell that fails is its own Error: the cells after it still run.
+const evaluateCells = (texts: string[], env: CurrentScope, dropped?: (value: Value, node: SyntaxTreeNode) => void): Value[] => {
+  const late: Late[][] = []
+  const values = texts.map((text, i) => {
+    try { return statements(linesOfProgram(CodeParse(text)), env, false, dropped, late[i] = []) } catch (e) { return asError(e) }
+  })
+  return values.map((value, i) => late[i]?.length ? ended(late[i]!, value, dropped) : value)
+}
 
 engine.Tensor.prototype.toString = function () {
   return this.size <= 32 ? `${getAsSyncList(this)}` : `Tensor [${this.shape.join(" ")}]`
@@ -2107,7 +2124,7 @@ const createScope = (): CurrentScope => {
 export {
   engine, FluentVariable, isTensor, TensorScalarLive,
   CodeParse, getParseErrors,
-  evaluateSyntaxTreeNode, evaluateProgram, CodeEvaluate, getAsSyncList, getMeta, setMeta, getOrigin,
+  evaluateSyntaxTreeNode, evaluateProgram, evaluateCells, CodeEvaluate, getAsSyncList, getMeta, setMeta, getOrigin,
   evaluateGeneration, flushRetirements, registerDisposable, nextFrame, stepsWaiting, asError,
   NoMatch, StringLiteral,
   DefaultEnvironment, extendEnvironment, setCodeNodePrinter, PRELUDE, createScope,

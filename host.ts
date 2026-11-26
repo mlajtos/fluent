@@ -5,7 +5,7 @@
 // back through ids.
 
 import {
-  CodeParse, getParseErrors, evaluateProgram, CodeEvaluate, createScope, DefaultEnvironment,
+  CodeParse, getParseErrors, evaluateProgram, evaluateCells, CodeEvaluate, createScope, DefaultEnvironment,
   extendEnvironment, setCodeNodePrinter, evaluateGeneration, registerDisposable,
   getAsSyncList, getMeta, setMeta, getOrigin, SignalCreate, SignalUpdate, StringLiteral,
   Signal, computed, signal, onWrite, awaiting, occurrence, keepingFrom, density,
@@ -700,10 +700,7 @@ const run = () => {
     // the cells the last run trained are this run's, where the program still makes them
     // an Error that a statement before the last gives is shown nowhere, so it is marked where it is
     const dropped = (v: Value, statement: SyntaxTreeNode) => { if (v instanceof Error) { warn(v, statement.origin) } }
-    const whole = (text: string) => evaluateProgram(CodeParse(text), scope, dropped)
-    // a cell that fails is its own Error: the cells after it still run
-    const cell = (text: string) => { try { return whole(text) } catch (e) { return asError(e) } }
-    value = evaluateGeneration(() => keepingFrom(from, scope, () => typeof code === "string" ? whole(code) : code.map(cell)))
+    value = evaluateGeneration(() => keepingFrom(from, scope, () => typeof code === "string" ? evaluateProgram(CodeParse(code), scope, dropped) : evaluateCells(code, scope, dropped)))
   } catch (e) {
     value = asError(e)
   }
