@@ -1,5 +1,50 @@
 # Changelog
 
+## 2026-11-26 – A program reads as a document, and a course is written in it
+
+From 2026-11-06 to 2026-11-26. The commit messages say each change in detail; this is the map.
+
+### Changes that touch existing programs
+
+- `·` and `@` are the matrix product: `A @ B`. `·` was a third name of `×`, and `@` applied a function, which is `apply(f, x)` now.
+- A blank line ends a cell. The line before it is the cell's value, and the page shows it.
+- A line that reads a name bound further down waits for it, so the lines of a program may name each other in any order.
+- `${ … }` draws the same random numbers each time it runs. A draw is named by the definitions around it, and the cell `seed` moves them all.
+- Twelve examples of one line each are one page, `?example=fluent`; their own links are gone.
+- In the page's source ⌘F is the browser's, and finds in the prose and the source alike.
+
+### Language
+
+- A line of a program is an instant: what it worked out is computed once, for every later line that reads it. No `${ $… }` is needed to hold a value.
+- `∇` at a list of arrays gives the gradients as a list of the same shape.
+- `...` of one number counts from 0, as `..<` does; `through` is its name.
+- `⍴` of one argument is `shape`.
+- Figures draw data in the data's own units: `figure`, `mark`, `contour` and `axes`.
+
+### IDE
+
+- One page: the program as it draws, beside its source. Each cell's prose and value stand at the height of its lines, and both sides scroll as one sheet.
+- The examples open from a side beside the page.
+- A program opened is not an edit of the one before: it keeps none of its cells and is read from its top.
+- Pages for a pen: a copybook, a canvas and the hand's forms (`?copybook`, `?canvas`, `?hand`). The ink is read by readers of one hand, written in Fluent in [ink/reader.fl](ink/reader.fl).
+
+### Engine
+
+- ∇ through steps that stack and unstack is planned in tens of ms, where it took seconds.
+- Safari: two synchronous reads in one task no longer give the first one's numbers twice, and a loop of a thousand steps no longer loses the device.
+
+### Course, gallery
+
+- A machine-learning course, 73 lessons in Slovak over 13 weeks, in [course/](course/): each lesson is a program that reads as a document.
+- Each example is a file in [examples/](examples/), and every one reads as a document: an introduction, a caption over each cell, and each cell ends in what it shows.
+- `?example=fluent` walks the whole language on one page, and `?example=style` is [Style.md](Style.md) with every line computed.
+- The gallery and the course write `*`, `@`, `'` and `:=`.
+- The tacit Game of Life wraps around its edges, as the plain one does.
+
+### Deploy
+
+- The build runs in Playwright's own image, with both browsers in it; a run on another branch tests and builds, and deploys nothing.
+
 ## 2026-11-05 – Fluent runs on its own engine
 
 324 commits, from 2026-10-15 to 2026-11-05. The commit messages say each change in detail; this is the map.
