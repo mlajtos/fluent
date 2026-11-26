@@ -157,7 +157,7 @@ test("the examples' side opens any example, and prose shows Python in an editor'
   expect(side! + left! + right!).toBe(page.viewportSize()!.width)
   await expect.poll(() => page.getByTestId("split-source").locator(".monaco-editor").first().evaluate((e) => Math.round(e.getBoundingClientRect().width))).toBe(right)
   // its button stays in the corner when the page is scrolled
-  await drawn.evaluate((pane) => { pane.scrollTop = 300 })
+  await page.getByTestId("split-sheet").evaluate((pane) => { pane.scrollTop = 300 })
   const corner = (await toggle.boundingBox())!
   expect(corner.x).toBeLessThan(16)
   expect(corner.y).toBeLessThan(16)
@@ -177,7 +177,7 @@ test("a program opened is not an edit of the one before: it has none of its valu
   const drawn = page.getByTestId("split-drawn"), values = page.getByTestId("cell-value")
   await drawn.getByRole("button", { name: "more" }).click()
   await expect(values.first()).toContainText("5")
-  await drawn.evaluate((pane) => { pane.scrollTop = 500 })
+  await page.getByTestId("split-sheet").evaluate((pane) => { pane.scrollTop = 500 })
   // another program, with the cell written the same, comes by the browser's back
   const other = `/?code=${Buffer.from(program("other", "slow: #(0 ..< (Σ(rand([700, 700]) · rand([700, 700])) > 0 + 2)),\n")).toString("base64url")}&v=${VERSION}`
   await page.evaluate((url) => { history.pushState({}, "", url); history.pushState({}, "", "/?example=REPL"); history.back() }, other)
@@ -186,7 +186,7 @@ test("a program opened is not an edit of the one before: it has none of its valu
   await expect(values).toHaveCount(0)
   await expect(values.first()).toContainText("0")
   await expect(values.first()).not.toContainText("5")
-  await expect.poll(() => drawn.evaluate((pane) => pane.scrollTop)).toBe(0)
+  await expect.poll(() => page.getByTestId("split-sheet").evaluate((pane) => pane.scrollTop)).toBe(0)
 })
 
 test("on a narrow screen the examples' side lies over the page, and closes when an example is chosen", async ({ page }) => {
@@ -218,15 +218,32 @@ test("the page shows a program's prose and values beside its source, row by row,
   }, [cell, line] as const)
   await expect.poll(() => apart(0, "; ## Part 0")).toBeLessThan(2)
   await expect.poll(() => apart(3, "x1: 1 + 100,")).toBeLessThan(2)
-  // the drawn side scrolled: the source goes with it, still row by row
-  await drawn.evaluate((pane) => { pane.scrollTop = (pane.querySelector('[data-cell="20"]') as HTMLElement).offsetTop - 40 })
-  await expect.poll(() => apart(20, "; ## Part 10")).toBeLessThan(2)
+  // Both sides stand on one sheet, which is all that scrolls: scrolled, a row's two sides are
+  // together at once – measured in the task that scrolled, before any script could follow
+  const sheet = page.getByTestId("split-sheet")
+  expect(await sheet.evaluate((pane) => {
+    pane.scrollTop = (pane.querySelector('[data-cell="20"]') as HTMLElement).offsetTop - 40
+    const line = [...document.querySelectorAll('[data-testid="split-source"] .view-line')].find((l) => (l.textContent ?? "").replace(/\u00a0/g, " ") === "; ## Part 10")!
+    return [pane.scrollTop > 0, Math.abs(line.getBoundingClientRect().top - pane.querySelector('[data-cell="20"]')!.getBoundingClientRect().top) < 2]
+  })).toEqual([true, true])
   await expect.poll(() => apart(23, "x11: 11 + 100,")).toBeLessThan(2)
-  // the source back at its top, by the cursor: the drawn side follows
+  // the wheel scrolls the sheet from either side, over a value too
+  for (const side of [drawn.getByTestId("cell-value").nth(11), source.locator(".view-line", { hasText: "x11: 11 + 100," })]) {
+    const from = await sheet.evaluate((pane) => pane.scrollTop)
+    await side.hover()
+    await page.mouse.wheel(0, 100)
+    await expect.poll(() => sheet.evaluate((pane) => pane.scrollTop)).toBe(from + 100)
+  }
+  // the source takes the cursor where it is pressed, and the sheet stays where it stands
+  const stood = await sheet.evaluate((pane) => pane.scrollTop)
+  await source.locator(".view-line", { hasText: "x11: 11 + 100," }).click()
+  await page.waitForTimeout(100)
+  expect(await sheet.evaluate((pane) => pane.scrollTop)).toBe(stood)
+  // the source back at its top, by the cursor: the sheet goes there
   await source.locator(".view-line").nth(5).click()
   // Monaco reads a Macintosh user agent as macOS, and Playwright's WebKit reports one on every OS
   await page.keyboard.press(await page.evaluate(() => navigator.userAgent.includes("Macintosh")) ? "Meta+ArrowUp" : "Control+Home")
-  await expect.poll(() => drawn.evaluate((pane) => pane.scrollTop)).toBe(0)
+  await expect.poll(() => page.getByTestId("split-sheet").evaluate((pane) => pane.scrollTop)).toBe(0)
   // an edit of the source redraws its cell, and the cursor's row is marked on both sides
   await source.locator(".view-line", { hasText: "x0: 0 + 100," }).click()
   await page.keyboard.press("End")
@@ -272,14 +289,14 @@ test("a narrow screen shows one side at a time, and turns the page over at the r
   await expect(source).toBeHidden()
   // no row is padded for a side that is not there
   expect(await drawn.locator('[data-cell="1"]').evaluate((row) => row.style.height)).toBe("")
-  await drawn.evaluate((pane) => { pane.scrollTop = (pane.querySelector('[data-cell="20"]') as HTMLElement).offsetTop })
+  await page.getByTestId("split-sheet").evaluate((pane) => { pane.scrollTop = (pane.querySelector('[data-cell="20"]') as HTMLElement).offsetTop })
   await page.getByTestId("turn").click()
   await expect(drawn).toBeHidden()
   const first = () => source.locator(".view-line").evaluateAll((lines) => lines.map((l) => [l.getBoundingClientRect().top, l.textContent] as const).sort((a, b) => a[0] - b[0]).find(([top]) => top >= 0)?.[1]?.replace(/\u00a0/g, " "))
   await expect.poll(first).toBe("; ## Part 10")
   await page.getByTestId("turn").click()
   await expect(source).toBeHidden()
-  await expect.poll(() => drawn.evaluate((pane) => Math.abs(pane.scrollTop - (pane.querySelector('[data-cell="20"]') as HTMLElement).offsetTop))).toBeLessThan(2)
+  await expect.poll(() => page.getByTestId("split-sheet").evaluate((pane) => Math.abs(pane.scrollTop - (pane.querySelector('[data-cell="20"]') as HTMLElement).offsetTop))).toBeLessThan(2)
 })
 
 test("the minimal TODO keeps each task's text as it was when added", async ({ page }) => {

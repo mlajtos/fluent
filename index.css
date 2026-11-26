@@ -21,9 +21,9 @@
 }
 
 
-/* No rubber-band bounce: the page stays put, and a panel scrolled to its end doesn't
-   pass the scroll on to the page */
-* {
+/* No rubber-band bounce: the page stays put. A panel scrolled to its end, or with nothing to
+   scroll, passes the scroll on to what it stands in. */
+html, body {
   overscroll-behavior: none;
 }
 

@@ -1263,6 +1263,9 @@ const exampleSource = (name: string) =>
 
 // MARK: Editor
 
+// a context of the page's source alone, for its keys
+const PAGE_SOURCE = "pageSource"
+
 const EDITOR_OPTIONS: editor.IStandaloneEditorConstructionOptions = {
   minimap: { enabled: false },
   wordWrap: "on",
@@ -1534,13 +1537,16 @@ symbolFont.load()
   .then(() => monaco.editor.remeasureFonts())
   .catch(() => console.warn("BQN386 failed to load – symbol glyphs fall back to system fonts"))
 
-// ⌘⇧F formats, ⌘K and ⌘P open the command palette, and F1 doesn't
+// ⌘⇧F formats, ⌘K and ⌘P open the command palette, and F1 doesn't. In the page's source
+// ⌘F, ⌘G and ⌘⌥F are the browser's: every line of it is on the page, which is searched as a
+// page is, prose and source alike – its own find box would stand at its top, off the screen.
 for (const [keybinding, command, when] of [
   [monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyF, "editor.action.formatDocument"],
   [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyK, "editor.action.quickCommand", "editorTextFocus"],
   [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyP, "editor.action.quickCommand", "editorTextFocus"],
   [monaco.KeyCode.F1, "-editor.action.quickCommand", "editorTextFocus"],
-] as [number, string, string?][]) {
+  ...[monaco.KeyCode.KeyF, monaco.KeyCode.KeyG, monaco.KeyMod.Shift | monaco.KeyCode.KeyG, monaco.KeyMod.Alt | monaco.KeyCode.KeyF].map((key) => [monaco.KeyMod.CtrlCmd | key, null, PAGE_SOURCE]),
+] as [number, string | null, string?][]) {
   monaco.editor.addKeybindingRule({ keybinding, command, when })
 }
 
@@ -1787,9 +1793,13 @@ const migrated = (source: string) => {
   if (source === program.peek()) { sendProgram() } else { program.value = source }
 }
 
-// the source scrolls past its last line, as the drawn side scrolls past its last cell
-// the page's source: the cursor's row is marked by its bar, not by a frame around its line
-const SOURCE_OPTIONS: editor.IStandaloneEditorConstructionOptions = { ...EDITOR_OPTIONS, scrollBeyondLastLine: true, renderLineHighlight: "none" }
+// The page's source: the cursor's row is marked by its bar, not by a frame around its line.
+// It is as tall as its text and scrolls nothing itself: the page scrolls it, with the
+// drawn side.
+const SOURCE_OPTIONS: editor.IStandaloneEditorConstructionOptions = {
+  ...EDITOR_OPTIONS, renderLineHighlight: "none", stickyScroll: { enabled: false }, overviewRulerLanes: 0,
+  scrollbar: { vertical: "hidden", handleMouseWheel: false, alwaysConsumeMouseWheel: false },
+}
 
 // Every example by the head of its first line, the gallery's and then the course's
 const LISTED = Object.entries(EXAMPLES).map(([name, code]) => {
@@ -1879,29 +1889,34 @@ function Page(): JSX.Element {
   const [active, setActive] = useState(-1), [pointed, setPointed] = useState(-1)
   const narrow = useNarrow(), [shown, setShown] = useState<Side>("drawn"), [listed, setListed] = useState(wasListed)
   const list = (open: boolean) => { setListed(open); try { localStorage.setItem(LISTED_KEY, open ? "open" : "closed") } catch { /* nowhere to keep it */ } }
-  const drawn = useRef<HTMLDivElement>(null), lead = useRef<HTMLDivElement>(null), source = useRef<editor.IStandaloneCodeEditor | null>(null)
+  // one sheet scrolls both sides: the drawn side, and the source as tall as its text
+  const sheet = useRef<HTMLDivElement>(null), drawn = useRef<HTMLDivElement>(null), lead = useRef<HTMLDivElement>(null)
+  const box = useRef<HTMLDivElement>(null), source = useRef<editor.IStandaloneCodeEditor | null>(null)
   const gaps = useRef<Gap[]>([]), marks = useRef<editor.IEditorDecorationsCollection | null>(null), queued = useRef(false)
-  // the side scrolled last, and where this put each side: a side's scroll to there is its echo
-  const leader = useRef<Side>("drawn"), sent = useRef<Record<Side, number | null>>({ drawn: null, source: null })
   const now = useRef({ cells, active, pointed, narrow })
   now.current = { cells, active, pointed, narrow }
   const failed = valued.value === which ? resolve(root.desc.value) : undefined
   const example = new URLSearchParams(window.location.search).get("example") ?? ""
 
-  // one page: the side that was scrolled leads, the other stands at the same height
-  const topOf = (side: Side) => side === "drawn" ? drawn.current!.scrollTop : source.current!.getScrollTop()
-  const put = (side: Side, top: number) => {
-    if (Math.abs(topOf(side) - top) < 1) { return }
-    sent.current[side] = top
-    if (side === "drawn") { drawn.current!.scrollTop = top } else { source.current!.setScrollTop(top) }
+  // the source is as tall as its text, gaps and all
+  const fit = () => { if (box.current && source.current) { box.current.style.height = `${source.current.getContentHeight()}px` } }
+  // What takes focus in the source – its input, its find box – the browser scrolls the sheet
+  // to, before the cursor is there: the sheet stays where it stood when it was last drawn.
+  const stood = useRef(0), held = useRef<number | null>(null)
+  const stay = () => {
+    const pane = sheet.current
+    if (pane && held.current !== null) { pane.scrollTop = held.current }
+    held.current = null
   }
-  const follow = (side: Side) => {
-    if (!drawn.current || !source.current || now.current.narrow) { return }
-    const echo = sent.current[side]
-    sent.current[side] = null
-    if (echo !== null && Math.abs(topOf(side) - echo) < 2) { return }
-    leader.current = side
-    put(side === "drawn" ? "source" : "drawn", topOf(side))
+  const hold = () => { held.current = stood.current; queueMicrotask(stay) }
+  // The source scrolls nothing itself, so the sheet goes where the cursor does: to its
+  // line when that is off the screen, and to the top with the first line.
+  const reveal = (line: number) => {
+    const pane = sheet.current, ed = source.current
+    if (!pane || !ed) { return }
+    stay()
+    const top = line === 1 ? 0 : ed.getTopForLineNumber(line), bottom = ed.getBottomForLineNumber(line)
+    if (top < pane.scrollTop) { pane.scrollTop = top } else if (bottom > pane.scrollTop + pane.clientHeight) { pane.scrollTop = bottom - pane.clientHeight }
   }
 
   // the row a line of the source is in: its cell's, or the cell's above a blank line
@@ -1961,7 +1976,6 @@ function Page(): JSX.Element {
       })
       mark()
     }
-    if (!narrow) { put(leader.current === "drawn" ? "source" : "drawn", topOf(leader.current)) }
   }
   const realign = () => {
     if (queued.current) { return }
@@ -1978,7 +1992,7 @@ function Page(): JSX.Element {
   }, [cells, narrow])
   useEffect(mark, [cells, active, pointed])
   // a program opened is read from its top
-  useEffect(() => { if (drawn.current) { drawn.current.scrollTop = 0 } source.current?.setScrollTop(0) }, [which])
+  useEffect(() => { if (sheet.current) { sheet.current.scrollTop = 0 } }, [which])
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -2005,25 +2019,30 @@ function Page(): JSX.Element {
 
   // the page turned over: the row on top of the side that was shown is on top of the other
   const turn = () => {
-    const pane = drawn.current, ed = source.current, to: Side = shown === "drawn" ? "source" : "drawn"
-    if (!pane || !ed) { return }
-    const rows = [...pane.querySelectorAll<HTMLElement>("[data-cell]")]
-    const row = shown === "drawn" ? rows.findIndex((r) => r.offsetTop + r.offsetHeight > pane.scrollTop) : rowAt((ed.getVisibleRanges()[0]?.startLineNumber ?? 1) - 1)
+    const pane = sheet.current, ed = source.current, to: Side = shown === "drawn" ? "source" : "drawn"
+    if (!pane || !drawn.current || !ed) { return }
+    const rows = [...drawn.current.querySelectorAll<HTMLElement>("[data-cell]")]
+    const lineTop = (row: number) => ed.getTopForLineNumber(now.current.cells[row]!.from + 1)
+    const row = shown === "drawn" ? rows.findIndex((r) => r.offsetTop + r.offsetHeight > pane.scrollTop) : now.current.cells.findLastIndex((_, i) => lineTop(i) <= pane.scrollTop + 1)
     setShown(to)
     // the side is laid out once it is on the page
     requestAnimationFrame(() => requestAnimationFrame(() => {
-      if (to === "drawn") { pane.scrollTop = rows[row]?.offsetTop ?? 0 } else { ed.setScrollTop(row < 0 ? 0 : ed.getTopForLineNumber(now.current.cells[row]!.from + 1)) }
+      // the source was not on the page: it wraps to its width, and is as tall as that makes it
+      if (to === "source") { ed.layout(); fit() }
+      pane.scrollTop = to === "drawn" ? rows[row]?.offsetTop ?? 0 : row < 0 ? 0 : lineTop(row)
     }))
   }
   const hidden = (side: Side) => narrow && shown !== side ? "hidden" : ""
 
   let n = 0
   return (
-    <div className="absolute inset-0 z-50 bg-neutral-900 text-white grid" style={{ gridTemplateColumns: narrow ? "minmax(0, 1fr)" : `${listed ? "15rem " : ""}minmax(0, 1fr) minmax(0, 1fr)` }} data-split>
+    <div className="absolute inset-0 z-50 bg-neutral-900 text-white grid" style={{ gridTemplateColumns: `${listed && !narrow ? "15rem " : ""}minmax(0, 1fr)` }} data-split>
       {/* in the corner, whatever is scrolled: every example, by name – the editor's ⌘O for a pointer, and for a phone */}
       <button className="fixed left-2 top-2 z-40 w-7 h-7 rounded bg-neutral-900/80 text-neutral-400 hover:bg-neutral-800 hover:text-neutral-100 cursor-pointer" onClick={() => list(!listed)} aria-label="examples" aria-expanded={listed} data-testid="examples-toggle">☰</button>
       {listed && <Examples current={example} over={narrow} close={() => list(false)} />}
-      <div ref={drawn} className={`relative overflow-auto min-h-0 ${hidden("drawn")}`} onScroll={() => follow("drawn")} onPointerLeave={() => setPointed(-1)} data-testid="split-drawn">
+      <div ref={sheet} className="overflow-y-auto overscroll-none min-h-0" onScroll={() => { stood.current = sheet.current!.scrollTop }} data-testid="split-sheet">
+      <div className="grid" style={{ gridTemplateColumns: narrow ? "minmax(0, 1fr)" : "minmax(0, 1fr) minmax(0, 1fr)" }}>
+      <div ref={drawn} className={`relative min-w-0 overflow-x-auto ${hidden("drawn")}`} onPointerLeave={() => setPointed(-1)} data-testid="split-drawn">
         <div className="pb-[100vh]">
           {/* the room the examples' button stands over while the page is at its top; scrolled, a wide page's left margin is under it */}
           <div ref={lead} className="h-10" />
@@ -2040,7 +2059,9 @@ function Page(): JSX.Element {
           ))}</div>
         </div>
       </div>
-      <div className={`min-h-0 grid grid-cols-[minmax(0,1fr)] ${hidden("source")}`} data-testid="split-source">
+      {/* either side scrolls a screen past its end */}
+      <div className={`min-w-0 pb-[100vh] ${hidden("source")}`} onFocusCapture={hold} data-testid="split-source">
+        <div ref={box}>
         <CodeEditorView
           value={text}
           onChange={(next) => { program.value = next }}
@@ -2049,8 +2070,10 @@ function Page(): JSX.Element {
           frame=""
           mounted={(ed) => {
             source.current = ed
-            ed.onDidScrollChange((e) => { if (e.scrollTopChanged) { follow("source") } })
-            ed.onDidChangeCursorPosition((e) => setActive(rowAt(e.position.lineNumber - 1)))
+            ed.createContextKey(PAGE_SOURCE, true)
+            ed.onDidContentSizeChange(fit)
+            fit()
+            ed.onDidChangeCursorPosition((e) => { setActive(rowAt(e.position.lineNumber - 1)); reveal(e.position.lineNumber) })
             // over a gap the pointer is on the row the gap pads
             ed.onMouseMove(({ target }) => {
               const line = target.type === monaco.editor.MouseTargetType.CONTENT_VIEW_ZONE ? target.detail.afterLineNumber : target.position?.lineNumber
@@ -2061,6 +2084,9 @@ function Page(): JSX.Element {
             realign()
           }}
         />
+        </div>
+      </div>
+      </div>
       </div>
       {narrow && (
         <button className="fixed right-3 bottom-3 z-10 px-3 py-1.5 rounded-full bg-neutral-800 text-neutral-200 text-xs font-mono shadow-lg cursor-pointer" onClick={turn} data-testid="turn">
