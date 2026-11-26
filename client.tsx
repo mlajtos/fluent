@@ -1879,12 +1879,14 @@ const CellValue = memo(function CellValue({ index }: { index: number }): JSX.Ele
   const all = valued.value === opened.value ? resolve(root.desc.value) : undefined, at = valueAt.value[index] ?? -1
   const d = all?.k === "list" && at >= 0 ? all.items[at] : undefined, now = resolve(d)
   if (!d || !now || now.k === "null" || (now.k === "function" && now.source !== undefined)) { return null }
+  return <div className="py-1.5 px-2 min-w-0 overflow-x-auto" data-testid="cell-value"><Drawn d={d} /></div>
+})
+// a value as it is drawn: drawn again when it is another value, not when a cell elsewhere is edited
+const Drawn = memo(function Drawn({ d }: { d: Desc }): JSX.Element {
   return (
-    <div className="py-1.5 px-2 min-w-0 overflow-x-auto" data-testid="cell-value">
-      <ErrorBoundary fallbackRender={({ error }) => <ErrorView d={{ k: "error", chain: [{ message: `This view failed: ${(error as Error)?.message ?? error}` }] }} />} resetKeys={[d]}>
-        <View d={d} />
-      </ErrorBoundary>
-    </div>
+    <ErrorBoundary fallbackRender={({ error }) => <ErrorView d={{ k: "error", chain: [{ message: `This view failed: ${(error as Error)?.message ?? error}` }] }} />} resetKeys={[d]}>
+      <View d={d} />
+    </ErrorBoundary>
   )
 })
 
@@ -1922,8 +1924,8 @@ function Page(): JSX.Element {
   const sheet = useRef<HTMLDivElement>(null), drawn = useRef<HTMLDivElement>(null), lead = useRef<HTMLDivElement>(null)
   const box = useRef<HTMLDivElement>(null), source = useRef<editor.IStandaloneCodeEditor | null>(null)
   const gaps = useRef<Gap[]>([]), marks = useRef<editor.IEditorDecorationsCollection | null>(null), queued = useRef(false)
-  // the version of the source the gaps were last placed for
-  const measured = useRef(-1)
+  // the version of the source the gaps were last placed for, and the rows they were placed beside
+  const measured = useRef(-1), rowsMeasured = useRef("")
   const now = useRef({ cells, active, pointed, narrow })
   now.current = { cells, active, pointed, narrow }
   const failed = valued.value === which ? resolve(root.desc.value) : undefined
@@ -1970,7 +1972,9 @@ function Page(): JSX.Element {
   // Each row as tall as its taller side. The source is measured line by line, each as tall as
   // it wraps to, so no gap is in the measure: an edit moves the gaps before this hears of
   // it. A side shown alone has no rows to keep: each is as tall as it is.
-  const align = () => {
+  // `atOnce` is for the gaps the editor's own frame would draw too late – it has drawn its
+  // frame already, or the rows themselves have changed: it draws them now.
+  const align = (atOnce = false) => {
     const pane = drawn.current, ed = source.current, model = ed?.getModel(), { cells, narrow } = now.current
     const rows = pane ? [...pane.querySelectorAll<HTMLElement>("[data-cell]")] : []
     if (!pane || !ed || !model || !lead.current || rows.length !== cells.length) { return }
@@ -2015,23 +2019,26 @@ function Page(): JSX.Element {
         gaps.current = now
       })
       mark()
-      // the editor draws its gaps now, with the rows: left to its next frame, the source
-      // would stand a frame behind the drawn side
-      ed.render()
+      // left to the editor's next frame, the source would stand a frame behind the drawn side
+      if (atOnce) { ed.render() }
     }
   }
   const realign = () => {
     if (queued.current) { return }
     queued.current = true
-    requestAnimationFrame(() => { queued.current = false; align() })
+    requestAnimationFrame(() => { queued.current = false; align(true) })
   }
   // The rows are measured again when the source changes, in the task that changed it: the
   // editor draws its new line and the gap that makes room for it in one frame, so nothing
   // under a line typed or taken away moves. And when anything drawn changes size, before
-  // that size is painted.
-  useLayoutEffect(align, [cells, narrow])
+  // that size is painted – which is after the editor's frame.
   useLayoutEffect(() => {
-    const watch = new ResizeObserver(align)
+    const rows = keys.join()
+    align(rows !== rowsMeasured.current)
+    rowsMeasured.current = rows
+  }, [text, narrow])
+  useLayoutEffect(() => {
+    const watch = new ResizeObserver(() => align(true))
     drawn.current?.querySelectorAll("[data-cell] > *").forEach((cell) => watch.observe(cell))
     if (drawn.current) { watch.observe(drawn.current) }
     return () => watch.disconnect()
