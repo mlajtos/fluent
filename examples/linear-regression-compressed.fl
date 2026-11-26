@@ -5,5 +5,5 @@ f: { x | x × θ_0 + θ_1 },
 𝓛: { μ((y - f(x))^2) },
 minimize: adam(0.03),
 losses: $[],
-{ losses← losses concat [minimize(𝓛)] } ⟳ 400,
+{ losses:= losses ++ [minimize(𝓛)] } ⟳ 400,
 (losses, θ)
