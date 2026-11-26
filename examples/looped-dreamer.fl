@@ -115,7 +115,7 @@ Grid(1)(
 
 ; **loss** – on names it trains on, and on the tenth it never sees. When held out climbs as train falls, it is memorizing:
 B: 128, ; windows a step: enough for the GPU to work through, not to wait
-batch: { d | d_floor(⚄([B]) * (#d)) }, ; B windows of d, at random
+batch: { d | d_floor(rand([B]) * (#d)) }, ; B windows of d, at random
 lossOn: { d | crossEntropy(slice(d, [0, 1], [-1, T]), model(slice(d, [0, 0], [-1, T]))) },
 lossRounds: { d |
   x: slice(d, [0, 0], [-1, T]),

@@ -75,7 +75,7 @@ Grid(1)(
 B: 64,
 cut: { floor((#D) * 0.9) }, ; windows past the cut are held out
 lossOn: { d | crossEntropy(slice(d, [0, 1], [-1, T]), model(slice(d, [0, 0], [-1, T]))) },
-loss: { lossOn(D_floor(⚄([B]) * cut())) },
+loss: { lossOn(D_floor(rand([B]) * cut())) },
 score: { from, n | lossOn(D_(from + floor(linspace([0, n - 1], 256)))) }, ; 256 windows spread evenly over n windows from from: steady, at a bounded cost
 opt: adamw(0.03, 0.001),
 step: $0,

@@ -23,7 +23,7 @@ streams: ${ when(loaded(), {
 }) }, ; once the text has arrived, its two token streams: trained on, held out
 train: { window(streams_0, [T + 1]) }, ; a window is T+1 characters in a row: each of the first T is followed by the next
 val: { window(streams_1, [T + 1]) },
-batch: { d | d_floor(⚄([B]) * (#d)) }, ; B windows of d, at random
+batch: { d | d_floor(rand([B]) * (#d)) }, ; B windows of d, at random
 about: ${ cond(
   guard(isError(text), { text }),
   guard(isList(streams), {
@@ -85,7 +85,7 @@ plot(ts, (schedule(ts),), ("learning rate",)),
 next: { s |
   l: model(slice(s, [-T]) ⍴ [1, T]) ⍴ [T, V] _ T-1, ; scores for the next character
   ; the Gumbel trick: the largest of l ÷ τ plus noise is a draw from softmax(l ÷ τ)
-  s ++ (argmax(l ÷ (τ ⌈ 0.05) - log(-log(⚄([V])))) ⍴ [1])
+  s ++ (argmax(l ÷ (τ ⌈ 0.05) - log(-log(rand([V])))) ⍴ [1])
 },
 samples: $"",
 sample: { samples:= decode(slice((next ⍣ 64)(fill([T], 0)), [T])) },

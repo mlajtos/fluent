@@ -17,21 +17,21 @@ peers_40 = 0 ⍴ [9, 9],
 
 ; One of the 16 puzzles it is measured on, 45% of its cells blank. A cell's color is its digit, and the darkest cells are the blank ones:
 grouped: { n |
-  bands: ⍋(⚄([n, 3])), ; the groups' order
-  within: ⍋(⚄([n, 3, 3])) ⍴ [n, 9], ; each group's own order
+  bands: ⍋(rand([n, 3])), ; the groups' order
+  within: ⍋(rand([n, 3, 3])) ⍴ [n, 9], ; each group's own order
   3 * transpose(transpose(bands)_[0, 0, 0, 1, 1, 1, 2, 2, 2]) + within
 }, ; 0…8 in an order that keeps three groups of three together
 solved: { n |
   r: grouped(n) ⍴ [n, 9, 1],
   c: grouped(n) ⍴ [n, 1, 9],
   g: (3 * (r % 3) + floor(r ÷ 3) + c) % 9,
-  digits: ⍋(⚄([n, 9])) ⍴ [n, 1, 1, 9],
+  digits: ⍋(rand([n, 9])) ⍴ [n, 1, 1, 9],
   (Σ(oneHot(g, 9) * digits, -1) + 1) ⍴ [n, 81]
 }, ; the grid (3·(r mod 3) + ⌊r/3⌋ + c) mod 9, its rows, columns and digits shuffled: n solved grids, [n, 81], digits 1…9
 puzzles: { n, lo, hi |
   s: solved(n),
-  p: ⚄([n, 1]) * (hi - lo) + lo,
-  blank: ⚄([n, 81]) < p,
+  p: rand([n, 1]) * (hi - lo) + lo,
+  blank: rand([n, 81]) < p,
   (where(blank, 0, s), s, blank)
 }, ; n puzzles, each with a share from lo to hi of its cells blank: (the puzzle, 0 where blank; its solution; where it is blank)
 mid: puzzles(16, 0.45, 0.45), ; 16 puzzles to measure it on, 45% blank – small sets: a measurement is one step of work, and fits in memory

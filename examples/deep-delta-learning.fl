@@ -9,7 +9,7 @@
 ; ## The data
 
 ; 24 points of sin(x) to learn from, and the curve between them, which the model never sees:
-xs: ⚄([24]) * 2*π,
+xs: rand([24]) * 2*π,
 grid: linspace([0, 2*π], 200),
 canvas(480, 300) . figure((
   mark(line, faint, 1.5, grid, sin(grid)),
