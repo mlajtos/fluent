@@ -1284,6 +1284,11 @@ const EDITOR_OPTIONS: editor.IStandaloneEditorConstructionOptions = {
   padding: { top: 8, bottom: 8 },
   automaticLayout: true,
   scrollbar: { alwaysConsumeMouseWheel: false },
+  // Where the editor types through a text area – Safari – its text for screen readers holds a
+  // selection made backwards as (end, start), which a text area takes as no selection: the
+  // next key went in beside the selected text, and the editor, finding what it did not
+  // expect, took nothing. Without that text the area holds the selection alone, forwards.
+  accessibilitySupport: "off",
 }
 // a source shown, not edited: no gutter, cursor, hover, suggestions or scrollbars
 const READONLY_OPTIONS: editor.IStandaloneEditorConstructionOptions = {

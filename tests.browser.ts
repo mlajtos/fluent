@@ -346,6 +346,21 @@ test("an edit keeps what the page has drawn for the cells it did not touch: a pi
   expect(await kept()).toBe(2)
 })
 
+test("a key typed over text selected backwards, by the keyboard, replaces it at the first press", async ({ page }) => {
+  await open(page, "; a number\nabc: 12345,\n\nabc + 1")
+  const source = page.getByTestId("split-source"), line = source.locator(".view-line").nth(1)
+  await expect(page.getByTestId("cell-value").first()).toHaveText("12345")
+  await line.click()
+  await page.keyboard.press("End")
+  await page.keyboard.press("ArrowLeft")
+  // ⇧← three times selects 345 from its end, and ⇧ is still down for the key – a digit on a Slovak keyboard
+  await page.keyboard.down("Shift")
+  for (let i = 0; i < 3; i++) { await page.keyboard.press("ArrowLeft") }
+  await page.keyboard.press("KeyA")
+  await page.keyboard.up("Shift")
+  await expect(line).toHaveText("abc: 12A,")
+})
+
 test("the row under the pointer is tinted on both sides, from either side", async ({ page }) => {
   await open(page, "; ## One\n\ncanvas(200, 120) . draw(dots([[50, 50]]), [1, 0.8, 0.2], 20),\n\n; ## Two\n\n2 + 2")
   const drawn = page.getByTestId("split-drawn"), source = page.getByTestId("split-source")
