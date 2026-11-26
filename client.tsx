@@ -77,7 +77,7 @@
 import { signal, computed, effect, batch } from "@preact/signals-core"
 import {
   tensorView, labelled, heatScale, numberText, documentHash, VERSION, identifierRegexp, numberRegexp, numberRules, stringRegexp, operatorRegexp, delimiterRegexp,
-  connect, mirrors, payloads, root, update, write, call, told,
+  connect, mirrors, payloads, root, update, write, call, told, cellsBefore,
   type Desc, type Doc, type SourceKind, type ToPage, type ToWorker, type Tree as SyntaxTree, type Where,
 } from "./protocol"
 import { EXAMPLES } from "./examples"
@@ -175,7 +175,7 @@ function receive({ data: m, target }: MessageEvent<ToPage>) {
     case "warnings": { showWarnings(m); return }
     case "lives": case "tensor": {
       // the program's value says which program it is of, as it is shown
-      batch(() => { if (m.t === "lives" && m.lives.some((l) => l.id === 0)) { valued.value = m.opened } update(m) })
+      batch(() => { if (m.t === "lives" && m.lives.some((l) => l.id === 0)) { valued.value = m.opened; valuesOf(m.sent) } update(m) })
       return
     }
     case "told": { told(m); return }
@@ -1783,9 +1783,32 @@ const opened = signal(0)
 // The program the value the page holds is of. While it is not the one open – the worker is
 // still running that – the page draws no values: the last program's are not this one's.
 const valued = signal(0)
+// The cells each message to the worker carried, by its number, and the cells the values the
+// page holds were computed for: until the values of an edit arrive, the page holds the ones
+// of the cells before it.
+let sends = 0
+const sentCells = new Map<number, string[]>()
+const computedFor = signal<string[]>([])
+const valuesOf = (sent: number) => {
+  computedFor.value = sentCells.get(sent) ?? computedFor.peek()
+  for (const earlier of sentCells.keys()) { if (earlier < sent) { sentCells.delete(earlier) } }
+}
+// which of the values the page holds is each code cell's: none, -1, for a cell not computed yet
+const valueAt = computed(() => cellsBefore(computedFor.value, sourcesOf(blocks.value)))
+// Each cell's key on the page: the one it had before the edit, where it stands as it was. A
+// cell put in, or taken out, leaves the others' rows – and what is drawn in them – in place.
+let keyed: { cells: string[], keys: number[] } = { cells: [], keys: [] }, cellsKeyed = 0
+const cellKeys = computed(() => {
+  const cells = blocks.value.map((cell) => `${cell.kind} ${cell.source}`)
+  const keys = cellsBefore(keyed.cells, cells).map((had) => had >= 0 ? keyed.keys[had]! : ++cellsKeyed)
+  keyed = { cells, keys }
+  return keys
+})
 function sendProgram() {
   if (written < VERSION) { toWorker({ t: "code", source: program.value, v: written }); return }
-  toWorker({ t: "cells", sources: sourcesOf(blocks.value), opened: opened.value })
+  const sources = sourcesOf(blocks.value)
+  sentCells.set(++sends, sources)
+  toWorker({ t: "cells", sources, opened: opened.value, sent: sends })
 }
 effect(sendProgram)
 const migrated = (source: string) => {
@@ -1848,7 +1871,8 @@ type Side = "drawn" | "source"
 // function: that prints as its source, which stands beside it.
 const CellValue = memo(function CellValue({ index }: { index: number }): JSX.Element | null {
   useSignals()
-  const all = valued.value === opened.value ? resolve(root.desc.value) : undefined, d = all?.k === "list" ? all.items[index] : undefined, now = resolve(d)
+  const all = valued.value === opened.value ? resolve(root.desc.value) : undefined, at = valueAt.value[index] ?? -1
+  const d = all?.k === "list" && at >= 0 ? all.items[at] : undefined, now = resolve(d)
   if (!d || !now || now.k === "null" || (now.k === "function" && now.source !== undefined)) { return null }
   return (
     <div className="py-1.5 px-2 min-w-0 overflow-x-auto" data-testid="cell-value">
@@ -1884,7 +1908,7 @@ type Gap = { id: string, zone: editor.IViewZone & { marginDomNode: HTMLElement }
 
 function Page(): JSX.Element {
   useSignals()
-  const text = program.value, cells = blocks.value, which = opened.value
+  const text = program.value, cells = blocks.value, keys = cellKeys.value, which = opened.value
   // the row the cursor is in, and the row under the pointer
   const [active, setActive] = useState(-1), [pointed, setPointed] = useState(-1)
   const narrow = useNarrow(), [shown, setShown] = useState<Side>("drawn"), [listed, setListed] = useState(wasListed)
@@ -1986,6 +2010,9 @@ function Page(): JSX.Element {
         gaps.current = now
       })
       mark()
+      // the editor draws its gaps now, with the rows: left to its next frame, the source
+      // would stand a frame behind the drawn side
+      ed.render()
     }
   }
   const realign = () => {
@@ -1995,10 +2022,11 @@ function Page(): JSX.Element {
   }
   // The rows are measured again when the source changes, in the task that changed it: the
   // editor draws its new line and the gap that makes room for it in one frame, so nothing
-  // under a line typed or taken away moves. And when anything drawn changes size.
+  // under a line typed or taken away moves. And when anything drawn changes size, before
+  // that size is painted.
   useLayoutEffect(align, [cells, narrow])
-  useEffect(() => {
-    const watch = new ResizeObserver(realign)
+  useLayoutEffect(() => {
+    const watch = new ResizeObserver(align)
     drawn.current?.querySelectorAll("[data-cell] > *").forEach((cell) => watch.observe(cell))
     if (drawn.current) { watch.observe(drawn.current) }
     return () => watch.disconnect()
@@ -2062,7 +2090,7 @@ function Page(): JSX.Element {
           {failed?.k === "error" && <div className="px-1 sm:pl-10 sm:pr-4"><ErrorView d={failed} /></div>}
           <div key={which} data-testid="split-cells">{cells.map((cell, i) => (
             <div
-              key={`${i}${cell.kind}`}
+              key={keys[i]}
               data-cell={i}
               className={`border-l-2 pl-1 pr-1 sm:pl-10 sm:pr-4 ${i === active ? "border-[#3987e5]" : "border-transparent"} ${i === pointed ? "row-pointed" : ""}`}
               onPointerEnter={() => setPointed(i)}

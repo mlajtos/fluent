@@ -60,6 +60,16 @@ export const tensorView = (shape: readonly number[]): TensorView =>
 // Bars, or the cells of one map, this few are labelled with their values, which cross as
 // numbers
 const FEW = 20
+// Which of the cells a program had is each cell it has now, by index: none, -1, for a cell
+// with none. The cells that stand as they were keep their place, from the top; under the
+// first that does not, the cells are counted from the end – a cell's value is its last
+// line's, and that line stays last in a cell cut in two, and in two made one.
+export const cellsBefore = (had: readonly string[], now: readonly string[]): number[] => {
+  let same = 0
+  while (same < had.length && same < now.length && had[same] === now[same]) { same++ }
+  return now.map((_, i) => { const fromEnd = had.length - (now.length - i); return i < same ? i : fromEnd >= same ? fromEnd : -1 })
+}
+
 export const labelled = (shape: readonly number[]): boolean => shape.length <= 2 && shape.reduce((a, b) => a * b, 1) < FEW
 // A picture shows at its size in units, a CSS pixel each. A heatmap's cells are magnified
 // by a whole number of units, to about 256 a side; an image under 128 units – a raster of
@@ -98,8 +108,9 @@ export type ToWorker =
   | { t: "code", source: string, v?: number }
   // the program's code cells: each runs as a program, all in one scope, and the value is the list of theirs.
   // `opened` counts the programs the page has opened – an example, a link gone back to: a run of the
-  // one that ran last is an edit, and keeps its cells; a run of another keeps none
-  | { t: "cells", sources: string[], opened: number }
+  // one that ran last is an edit, and keeps its cells; a run of another keeps none. `sent` numbers
+  // the message: the values that answer it say so
+  | { t: "cells", sources: string[], opened: number, sent: number }
   // parse a document for its editor's markers
   | { t: "parse", source: string }
   // write a live value: a number, numbers, text, or an image. `seq` comes back as the
@@ -138,9 +149,9 @@ export type ToPage =
   // last, a write a control couldn't make – all there are since the program last ran
   | { t: "warnings", warnings: { message: string, o: Where }[] }
   // live values that changed, as they are now; `ack` is the page's last write each has seen,
-  // and `opened` which of the programs the page opened the worker ran last: the program's
-  // value, live 0, is that one's
-  | { t: "lives", lives: { id: number, desc: Desc, ack: number }[], opened: number }
+  // and `opened` which of the programs the page opened the worker ran last, `sent` which of
+  // its messages: the program's value, live 0, is of those cells
+  | { t: "lives", lives: { id: number, desc: Desc, ack: number }[], opened: number, sent: number }
   // a tensor's values, or why they couldn't be computed
   | { t: "tensor", id: number, payload?: Float32Array, error?: string }
   // start or stop a source on the page: the camera, the microphone, the pointer

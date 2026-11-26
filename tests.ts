@@ -3390,7 +3390,7 @@ describe("the evaluation host", () => {
     // the page's cells, and which of the programs it has opened they are of
     const cells = async (opened: number, ...sources: string[]): Promise<any> => {
       const start = inbox.length
-      toHost({ t: "cells", sources, opened })
+      toHost({ t: "cells", sources, opened, sent: 0 })
       return until(() => inbox.slice(start).flatMap((m) => m.t === "lives" ? [descOf(m, 0)] : []).find((d) => d?.k === "list"), "the cells' values")
     }
     const squared = (d: any) => numberIn(d.items[0].items[1].now)
@@ -4315,7 +4315,7 @@ describe("a program is seen cell by cell", () => {
   test("code cells run in one scope, a value each, and each value is named in its own cell", async () => {
     const cells = blocksOf('; text\n\nx: [1, 2, 3],\n\ns: "a \\"quoted\\" word",\n\nf: { a | a + 1 },\n\nnope + 1,\n\nf(x) + StringLength(s)')
     const start = inbox.length
-    toHost({ t: "cells", sources: sourcesOf(cells), opened: 0 })
+    toHost({ t: "cells", sources: sourcesOf(cells), opened: 0, sent: 0 })
     let d: any
     // the program's value, live 0: a list
     for (let i = 0; i < 500 && d?.k !== "list"; i++) {

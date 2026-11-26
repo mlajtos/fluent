@@ -289,6 +289,63 @@ test("a line added to the source beside a taller drawing, or taken from it, move
   expect([Math.max(...tops) - Math.min(...tops) < 2, Math.max(...seen.map(([, apart]) => apart)) < 2]).toEqual([true, true])
 })
 
+test("a blank line taken from the source, and put back, shows no value under a cell it was not computed for", async ({ page }) => {
+  await open(page, "; draggable a\na: $23, Scrubber(a),\n\n; draggable b\nb: $47, Scrubber(b),\n\na + b")
+  const drawn = page.getByTestId("split-drawn"), source = page.getByTestId("split-source")
+  await expect(drawn.getByTestId("cell-value")).toHaveText(["23", "47", "70"])
+  // after each frame is painted: every cell's value, in the page's order, and how far the last
+  // cell's row stands from its line
+  await page.evaluate(() => {
+    const seen = new Set<string>(), apart: number[] = []
+    Object.assign(window, { seen, apart })
+    const painted = new MessageChannel()
+    painted.port1.onmessage = () => {
+      const rows = [...document.querySelectorAll('[data-testid="split-drawn"] [data-cell]')]
+      seen.add(rows.map((row) => row.querySelector('[data-testid="cell-value"]')?.textContent ?? "").join(" | "))
+      const line = [...document.querySelectorAll('[data-testid="split-source"] .view-line')].find((l) => (l.textContent ?? "").replace(/\u00a0/g, " ") === "a + b")
+      if (line) { apart.push(Math.abs(line.getBoundingClientRect().top - rows.at(-1)!.getBoundingClientRect().top)) }
+    }
+    const frame = () => { painted.port2.postMessage(0); requestAnimationFrame(frame) }
+    requestAnimationFrame(frame)
+  })
+  // the two cells become one, whose value is its last line's, and two again
+  await source.locator(".view-line", { hasText: "draggable b" }).click()
+  await page.keyboard.press("Home")
+  for (const key of ["Backspace", "Enter", "Backspace", "Enter"]) {
+    await page.keyboard.press(key)
+    await page.waitForTimeout(300)
+  }
+  await expect(drawn.getByTestId("cell-value")).toHaveText(["23", "47", "70"])
+  const { seen, apart } = await page.evaluate(() => { const w = window as unknown as { seen: Set<string>, apart: number[] }; return { seen: [...w.seen], apart: w.apart } })
+  // a cell whose value is not computed yet shows none: never another cell's
+  expect(seen.filter((values) => !["23 | 47 | 70", "47 | 70", " | 47 | 70"].includes(values))).toEqual([])
+  expect(Math.max(...apart)).toBeLessThan(2)
+})
+
+test("an edit keeps what the page has drawn for the cells it did not touch: a picture is painted over, not taken away", async ({ page }) => {
+  await open(page, "; a table\nGrid(1)([[1, 2], [3, 4]]),\n\n; a picture\n[[4, 3], [2, 1]],\n\nn: 1,\nn + 1")
+  const drawn = page.getByTestId("split-drawn"), source = page.getByTestId("split-source")
+  await expect(drawn.locator("canvas")).toHaveCount(2)
+  const kept = () => drawn.locator("canvas").evaluateAll((all) => { const n = all.filter((c) => (c as HTMLElement).dataset.seen).length; all.forEach((c) => { (c as HTMLElement).dataset.seen = "1" }); return n })
+  expect(await kept()).toBe(0)
+  // a cell under the pictures is edited: the program runs again, and the canvases are the ones that were there
+  await source.locator(".view-line", { hasText: "n + 1" }).click()
+  await page.keyboard.press("End")
+  await page.keyboard.type("0")
+  await expect(drawn.getByTestId("cell-value").last()).toHaveText("11")
+  expect(await kept()).toBe(2)
+  // a cell put in above them: they are still the ones
+  await source.locator(".view-line", { hasText: "; a table" }).click()
+  await page.keyboard.press("Home")
+  await page.keyboard.press("Enter")
+  await page.keyboard.press("Enter")
+  await page.keyboard.press("ArrowUp")
+  await page.keyboard.press("ArrowUp")
+  await page.keyboard.type("7,")
+  await expect(drawn.getByTestId("cell-value").first()).toHaveText("7")
+  expect(await kept()).toBe(2)
+})
+
 test("the row under the pointer is tinted on both sides, from either side", async ({ page }) => {
   await open(page, "; ## One\n\ncanvas(200, 120) . draw(dots([[50, 50]]), [1, 0.8, 0.2], 20),\n\n; ## Two\n\n2 + 2")
   const drawn = page.getByTestId("split-drawn"), source = page.getByTestId("split-source")

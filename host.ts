@@ -13,7 +13,7 @@ import {
   type Value, type SyntaxTreeNode, type Origin, type CurrentScope,
 } from "./language"
 import {
-  tensorView, labelled, heatScale, documentHash, VERSION,
+  tensorView, labelled, heatScale, documentHash, cellsBefore, VERSION,
   type Desc, type Doc, type Given, type SourceKind, type TensorView, type ToPage, type ToWorker, type Tree, type Where,
 } from "./protocol"
 import { Documentation } from "./documentation"
@@ -45,6 +45,19 @@ class CodeTree { constructor(readonly node: SyntaxTreeNode) { } }
 
 const widget = (type: string, props?: Record<string, unknown>, slots?: Record<string, Value>, children?: Value[]) =>
   new Widget(type, props, slots, children) as unknown as Value
+
+// An edit's widgets are the last run's, where one of the same kind stands in the same place:
+// each takes the number the page knows the earlier one by, so the page keeps what it has
+// mounted for it – a canvas, an editor – and paints over a picture where it would take it
+// away and put another.
+const inherit = (was: Value, now: Value, depth = 0): void => {
+  if (depth > 64 || was === now) { return }
+  if (Array.isArray(was) && Array.isArray(now)) { now.forEach((item, i) => inherit(was[i] ?? null, item, depth + 1)); return }
+  if (!(was instanceof Widget) || !(now instanceof Widget) || was.type !== now.type) { return }
+  ids.set(now, idOf(was))
+  now.children.forEach((child, i) => inherit(was.children[i] ?? null, child, depth + 1))
+  for (const [slot, value] of Object.entries(now.slots)) { inherit(was.slots[slot] ?? null, value, depth + 1) }
+}
 
 // MARK: Pixels
 // Pixels enter the language as float32 RGB in 0–1 of light, as pictures hold it: a screen's
@@ -188,7 +201,7 @@ const flush = () => {
     if (stepsWaiting()) { live.quiet += 20 * (performance.now() - start) }
   }
   if (!batch.length) { return }
-  send({ t: "lives", lives: batch, opened: ran })
+  send({ t: "lives", lives: batch, opened: ran, sent: answered })
   pageDrawing = true
 }
 
@@ -666,9 +679,11 @@ setMeta(Layers, { places: "cell" })
 let source: string | string[] | null = null
 // the last run's top-level scope: an edit keeps its cells by name
 let lastScope: CurrentScope | null = null
+// the cells' texts the last run ran, when it ran cells
+let lastCells: string[] | null = null
 // which of the programs the page has opened its last message was of, and which the last
-// run was of
-let opened = 0, ran = 0
+// run was of; and the same of the page's messages themselves
+let opened = 0, ran = 0, sent = 0, answered = 0
 let runScheduled = false
 
 // a burst of edits runs only the latest
@@ -695,6 +710,7 @@ const run = () => {
   warnings.clear()
   const code = source, scope = createScope(), from = lastScope
   ran = opened
+  answered = sent
   let value: Value
   try {
     // the cells the last run trained are this run's, where the program still makes them
@@ -704,7 +720,15 @@ const run = () => {
   } catch (e) {
     value = asError(e)
   }
+  // an edit's value is the last run's, edited: cell by cell where both ran cells
+  const before = program.peek()
+  if (from && Array.isArray(code) && lastCells && Array.isArray(before) && Array.isArray(value)) {
+    cellsBefore(lastCells, code).forEach((had, i) => { if (had >= 0) { inherit(before[had] ?? null, (value as Value[])[i] ?? null) } })
+  } else if (from) {
+    inherit(before, value)
+  }
   lastScope = scope
+  lastCells = Array.isArray(code) ? code : null
   // the value goes at once if the page may take it, before any loop's first frame
   program.value = value
   dirty.add(root)
@@ -740,6 +764,7 @@ const receive = (m: ToWorker) => {
     case "cells": {
       // another program is no edit of the last one: it starts with none of its cells
       if (m.opened !== opened) { opened = m.opened; lastScope = null }
+      sent = m.sent
       source = m.sources
       scheduleRun()
       return
