@@ -36,7 +36,7 @@ type XY = readonly [x: number, y: number, ...rest: number[]]
 // where it pressed harder, thinner where it went faster, thin over `taper` units at a
 // stroke's ends – each by a share from 0, not at all, to 1.
 type Tip = { width: number, curved?: boolean, pressure?: number, speed?: number, taper?: number }
-export const TIPS: Record<string, Tip> = {
+const TIPS: Record<string, Tip> = {
   line: { width: 2.4 },
   fine: { width: 1.7, curved: true },
   bold: { width: 3.2, curved: true },
@@ -368,7 +368,7 @@ export const touched = (hear: (e: Event, made: string) => void) => (e: TouchEven
 // the value each text of the program shows now, by its id
 export const values = signal(new Map<number, Desc>())
 // a text's parse error, or null when it parses, by the text's hash
-export const verdicts = signal(new Map<number, string | null>())
+const verdicts = signal(new Map<number, string | null>())
 
 // A text without its strings and comments, which hold no names and no statements
 const bare = (text: string) => text.replace(new RegExp(stringRegexp.source, "g"), '""').replace(/;[^\n]*/g, "")

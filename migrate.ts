@@ -26,7 +26,7 @@ const hoist = (n: SyntaxTreeNode, scope: Scope): void => {
 
 // The edits, by offset into src; `cells` names what is known to hold a cell – a lambda's
 // parameter, a name from around the program
-export const migrations = (src: string, cells: string[] = []): Edit[] => {
+const migrations = (src: string, cells: string[] = []): Edit[] => {
   const tree = CodeParse(src), edits: Edit[] = []
   if (tree.type === "Error") { return edits }
   const starts = [0]

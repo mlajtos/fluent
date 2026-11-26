@@ -59,7 +59,7 @@ export const tensorView = (shape: readonly number[]): TensorView =>
     : shape.length === 3 && (shape[2] === 3 || shape[2] === 4) ? "image" : "heat"
 // Bars, or the cells of one map, this few are labelled with their values, which cross as
 // numbers
-export const FEW = 20
+const FEW = 20
 export const labelled = (shape: readonly number[]): boolean => shape.length <= 2 && shape.reduce((a, b) => a * b, 1) < FEW
 // A picture shows at its size in units, a CSS pixel each. A heatmap's cells are magnified
 // by a whole number of units, to about 256 a side; an image under 128 units – a raster of
@@ -327,7 +327,7 @@ export const OPERATOR_RANGES: Record<string, [string, string]> = {
   VARIATION_SELECTORS: ["︀", "️"],
 }
 
-export const RESERVED_SYMBOLS = "[|,{}()\\[\\];]"
+const RESERVED_SYMBOLS = "[|,{}()\\[\\];]"
 
 export const IDENTIFIER_RANGES: Record<string, [string, string]> = {
   MATHEMATICAL_ALPHANUMERIC_SYMBOLS: [String.fromCodePoint(0x1D400), String.fromCodePoint(0x1D7FF)],

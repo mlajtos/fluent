@@ -36,7 +36,7 @@ const JS: Syntax = {
 type Compiled = (ins: Float32Array[], out: Float32Array) => void;
 const MATH_JS = Object.fromEntries(Object.entries(MATHS).map(([k, m]) => [k, m.js]));
 const compiled = new Map<string, Compiled>();
-export function printKernel(k: UOp): string {
+function printKernel(k: UOp): string {
   const c = nest(JS, new Map([[k.src[0]!.id, "i"]]));
   planUses(k.src[1]!, c);
   const body = render(k.src[1]!, c), loads = kInputs(k).map((_, i) => `const a${i} = ins[${i}];`).join(" ");

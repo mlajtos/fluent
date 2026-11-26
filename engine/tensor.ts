@@ -3,7 +3,7 @@
 
 import type { UOp } from "./ir.ts";
 import * as ir from "./ir.ts";
-import { CPU, type HostData } from "./cpu.ts";
+import { CPU } from "./cpu.ts";
 import { GPU } from "./gpu.ts";
 import { vjp as graphVjp } from "./grad.ts";
 import { batch } from "./batch.ts";
@@ -504,7 +504,7 @@ const held = (d: Float32Array, shape: readonly number[]): UOp => (shape.length ?
 export const scalar = (v: number): Tensor => new Tensor(held(Float32Array.of(v), []));
 
 // ── elementwise ─────────────────────────────────────────────────────────────────
-export const nodeOf = (v: Like): UOp => (v instanceof Tensor ? v.node : typeof v === "number" || typeof v === "boolean" ? ir.konst(Number(v)) : tensor(v).node);
+const nodeOf = (v: Like): UOp => (v instanceof Tensor ? v.node : typeof v === "number" || typeof v === "boolean" ? ir.konst(Number(v)) : tensor(v).node);
 const wrap = (n: UOp) => new Tensor(n);
 const un = (f: (x: UOp) => UOp) => (a: Like): Tensor => wrap(f(nodeOf(a)));
 const bin = (f: (x: UOp, y: UOp) => UOp) => (a: Like, b: Like): Tensor => wrap(f(nodeOf(a), nodeOf(b)));

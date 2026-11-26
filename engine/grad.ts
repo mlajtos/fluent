@@ -131,7 +131,7 @@ const finite = (f: UOp): boolean =>
 const times = (ct: UOp, f: UOp): UOp => (finite(f) ? mul(ct, f) : math("mul0", ct, f));
 
 type Tr = (u: UOp, ct: UOp, isLin: (s: UOp) => boolean) => (UOp | null)[];
-export const TRANSPOSE: Partial<Record<UOp["op"], Tr>> = {
+const TRANSPOSE: Partial<Record<UOp["op"], Tr>> = {
   ADD: (_u, ct) => [ct, ct],                                                   // T[copy] = add, so T[add] = copy
   MULTIPLY: (u, ct, isLin) => (isLin(u.src[0]!) ? [times(ct, u.src[1]!), null] : [null, times(ct, u.src[0]!)]),
   WHERE: (u, ct) => { const z = zeros(u.shape); return [null, where(u.src[0]!, ct, z), where(u.src[0]!, z, ct)]; },

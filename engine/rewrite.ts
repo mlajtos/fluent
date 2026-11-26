@@ -3,7 +3,7 @@
 // fixpoints — recompute-vs-materialize needs a cost model, reverse accumulation sums
 // cotangents at forks, and neither has a normal form.
 
-import type { UOp, Op } from "./ir.ts";
+import type { UOp } from "./ir.ts";
 import { node, at } from "./ir.ts";
 
 export type Rule = (u: UOp) => UOp | null;
