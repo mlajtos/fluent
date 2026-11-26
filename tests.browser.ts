@@ -224,7 +224,8 @@ test("the page shows a program's prose and values beside its source, row by row,
   await expect.poll(() => apart(23, "x11: 11 + 100,")).toBeLessThan(2)
   // the source back at its top, by the cursor: the drawn side follows
   await source.locator(".view-line").nth(5).click()
-  await page.keyboard.press(process.platform === "darwin" ? "Meta+ArrowUp" : "Control+Home")
+  // Monaco reads a Macintosh user agent as macOS, and Playwright's WebKit reports one on every OS
+  await page.keyboard.press(await page.evaluate(() => navigator.userAgent.includes("Macintosh")) ? "Meta+ArrowUp" : "Control+Home")
   await expect.poll(() => drawn.evaluate((pane) => pane.scrollTop)).toBe(0)
   // an edit of the source redraws its cell, and the cursor's row is marked on both sides
   await source.locator(".view-line", { hasText: "x0: 0 + 100," }).click()
