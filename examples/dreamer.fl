@@ -33,17 +33,17 @@ rms: { x | x ÷ √(mean(x * x, -1, 1) + 0.001) }, ; the 1 keeps the reduced axi
 quickGelu: { x | x * sigmoid(x * 1.702) }, ; GELU, through a sigmoid
 nmask: where(0..<T ⊗(≥) 0..<T, fill([T, T], 0), fill([T, T], -9999)),
 att: { x |
-  q: matmul(x, Wq),
-  k: matmul(x, Wk),
-  v: matmul(x, Wv),
+  q: x @ Wq,
+  k: x @ Wk,
+  v: x @ Wv,
   a: softmax(einsum("btc,bsc->bts", q, k) ÷ (√C) + nmask),
-  matmul(matmul(a, v), Wo)
+  a @ v @ Wo
 },
 model: { ids |
-  x0: matmul(oneHot(ids, V), E) + P,
+  x0: oneHot(ids, V) @ E + P,
   x1: x0 + att(rms(x0)),
-  x2: x1 + matmul(quickGelu(matmul(rms(x1), W1)), W2),
-  matmul(rms(x2), Wu) ; [batch, T, V] logits
+  x2: x1 + (quickGelu(rms(x1) @ W1) @ W2),
+  rms(x2) @ Wu ; [batch, T, V] logits
 },
 E,
 
@@ -127,6 +127,6 @@ Grid(1)(
 probeS: fill([T], 0) ++ enc("sophia"),
 probe: slice(probeS, [-T]),
 attn: ${
-  x: rms(matmul(oneHot(probe ⍴ [1, T], V), E) + P),
-  softmax(einsum("btc,bsc->bts", matmul(x, Wq), matmul(x, Wk)) ÷ (√C) + nmask) ⍴ [T, T]
+  x: rms(oneHot(probe ⍴ [1, T], V) @ E + P),
+  softmax(einsum("btc,bsc->bts", x @ Wq, x @ Wk) ÷ (√C) + nmask) ⍴ [T, T]
 }

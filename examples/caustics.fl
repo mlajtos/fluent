@@ -25,7 +25,7 @@ caustic: { x, y, r | ; the light at the points (x, y) of the wall, each ray's gl
   dx: roll(glass, -1, 1) - glass, dy: roll(glass, -1, 0) - glass,
   X: flat(xs ⍴ [1, -1] + (depth * dx ÷ gap)), Y: flat(ys ⍴ [-1, 1] + (depth * dy ÷ gap)),
   glow: { p, P | exp(-((p ⊗(-) P)^2 ÷ r^2)) },
-  matmul(glow(y, Y), transpose(glow(x, X))) * gap^2 ÷ π ÷ r^2
+  glow(y, Y) @ transpose(glow(x, X)) * gap^2 ÷ π ÷ r^2
 },
 x2: 0 ..< 2*W÷gap + 0.5 * gap÷2, y2: 0 ..< 2*H÷gap + 0.5 * gap÷2,
 tent: { p, P | 1 - abs(p ⊗(-) P ÷ gap÷2) ⌈ 0 },
@@ -33,7 +33,7 @@ sun: [[0.09, 0.09, 0.09], [0.55, 0.22, 0.05], [1, 0.7, 0.3], [1, 1, 0.9]],
 wall: ${ ; the light stretched to the display's pixels – a stretch is a matrix product too
   canvas(W, H) . paint({ p |
     q: unstack(p, -1), x: q_0_0, y: transpose(q_1)_0,
-    matmul(matmul(tent(y, y2), caustic(x2, y2, r*0.7)), transpose(tent(x, x2))) ÷ 5
+    tent(y, y2) @ caustic(x2, y2, r*0.7) @ transpose(tent(x, x2)) ÷ 5
   }, ramp(sun))
 },
 Layers(wall, Point2D(at, [[0, W], [0, H]], "orange")),

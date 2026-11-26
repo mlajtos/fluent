@@ -7,11 +7,11 @@ n: 16, ; joints
 len: 0.85 ÷ n, ; segment length
 θ: ~fill([n], 0.15), ; the angle at each joint – the only trainable thing
 tril: 0..<n ⊗(≥) 0..<n, ; prefix-sum matrix
-cumsum: { v | matmul(tril, v ⍴ [n, 1]) ⍴ [n] }, ; scan
+cumsum: { v | tril @ (v ⍴ [n, 1]) ⍴ [n] }, ; scan
 fk: { a | ; forward kinematics
   ang: cumsum(a), ; cumulative angle
   step: len * stack((cos(ang), sin(ang)), 1), ; xy step
-  matmul(tril, step) - [0.45, 0] ; joint positions
+  tril @ step - [0.45, 0] ; joint positions
 },
 target: $[0.55, 0.35],
 obstacle: $[-0.1, -0.3],

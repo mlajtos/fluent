@@ -26,7 +26,7 @@ gate: { A, B, W |
     + reshape(Wt_2, [#A, 1])*(A*(1 - B))
     + reshape(Wt_3, [#A, 1])*(A*B)
 },
-sm: { th | matmul(softmax(th), TT) }, ; each gate's expected truth table
+sm: { th | softmax(th) @ TT }, ; each gate's expected truth table
 TT,
 
 ; ## The network
@@ -44,7 +44,7 @@ t2: ~(randn([G2, 16]) * 0.1),
 model: { X |
   h1: gate(gather(X, IA1), gather(X, IB1), sm(t1)),
   h2: gate(gather(h1, IA2), gather(h1, IB2), sm(t2)),
-  matmul(GROUP, h2) ; [10, examples] logits
+  GROUP @ h2 ; [10, examples] logits
 },
 ${ Σ(oneHot(argmax(t1, -1), 16), 0) },
 

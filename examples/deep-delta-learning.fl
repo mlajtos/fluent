@@ -30,7 +30,7 @@ wβ: ~(randn([depth, d]) ÷ √(d)), ; how hard
 u: ~(randn([d]) ÷ √(d)), ; the readout
 Δ: { x, i |
   ; delta block i, on a batch of states x [n, d]
-  q: matmul(x, Wk_i),
+  q: x @ Wk_i,
   k: q ÷ (norm(q, -1, 1) + 1e-6),
   v: Σ(x * wv_i, -1, 1),
   β: 2 * sigmoid(Σ(x * wβ_i, -1, 1)),

@@ -32,7 +32,6 @@ Text(about),
 ; Two blocks are all the depth there is. A round goes through both, and three rounds make a network six blocks deep. Each of its twelve steps – attention or a small network, in turn – adds to what came in and is then normed, by the DeepLoop scaling rule: what came in counts α = √(2N) times, and a matrix is drawn with gain β = 1 ÷ √(8N), where N is the unrolled depth. Strong skips and gentle starts keep the twelve steps stable.
 
 ; The numbers of the scaling rule:
-(⊡): matmul, ; the matrix product, as an operator
 K: 2, R: 3, N: K * R, ; blocks stored, rounds, and the depth unrolled
 α: √(2 * N), β: 1 ÷ √(8 * N),
 E: ~(randn([V, C]) * 0.1),
@@ -58,31 +57,31 @@ rms: { x | x ÷ √(mean(x * x, -1, 1) + 0.001) }, ; the 1 keeps the reduced axi
 quickGelu: { x | x * sigmoid(x * 1.702) }, ; GELU, through a sigmoid
 nmask: where(0..<T ⊗(≥) 0..<T, fill([T, T], 0), fill([T, T], -9999)),
 wall: { ids |
-  n: (ids = 0) ⊡ (0..<T ⊗(≤) 0..<T), ; the spaces up to each place
+  n: (ids = 0) @ (0..<T ⊗(≤) 0..<T), ; the spaces up to each place
   apart: (n ⍴ [#ids, T, 1]) - (n ⍴ [#ids, 1, T]), ; spaces between places
   where(apart = 0, nmask, -9999)
 }, ; the mask of a window: no reading ahead, and no reading past a name's end
 att: { x, b, m |
-  q: x ⊡ Wq_b,
-  k: x ⊡ Wk_b,
-  v: x ⊡ Wv_b,
+  q: x @ Wq_b,
+  k: x @ Wk_b,
+  v: x @ Wv_b,
   a: softmax(einsum("btc,bsc->bts", q, k) ÷ (√C) + m),
-  a ⊡ v ⊡ Wo_b
+  a @ v @ Wo_b
 },
 block: { x, b, m |
   h: rms(x*α + att(x, b, m)),
-  f: quickGelu(h ⊡ Wf_b) ⊡ Wg_b,
+  f: quickGelu(h @ Wf_b) @ Wg_b,
   rms(h*α + f)
 },
 cycle: { x, m | block(block(x, 0, m), 1, m) }, ; one round: the whole stack
-embed: { ids | oneHot(ids, V) ⊡ E }, ; letters only: a place in the window says nothing about a name
+embed: { ids | oneHot(ids, V) @ E }, ; letters only: a place in the window says nothing about a name
 model: { ids |
   m: wall(ids),
-  cycle(cycle(cycle(embed(ids), m), m), m) ⊡ Wu
+  cycle(cycle(cycle(embed(ids), m), m), m) @ Wu
 }, ; training unrolls its 3 rounds
 modelAt: { ids, r |
   m: wall(ids),
-  ({ x | cycle(x, m) } ⍣ r)(embed(ids)) ⊡ Wu
+  ({ x | cycle(x, m) } ⍣ r)(embed(ids)) @ Wu
 }, ; dreaming picks its own r
 wall(enc("emma olivia ava ") ⍴ [1, T]) ⍴ [T, T] = 0,
 
@@ -124,7 +123,7 @@ lossRounds: { d |
   m: wall(x),
   turn: { st |
     h: cycle(st_0, m),
-    (h, st_1 + crossEntropy(y, h ⊡ Wu))
+    (h, st_1 + crossEntropy(y, h @ Wu))
   },
   (turn ⍣ R)((embed(x), 0))_1 ÷ R
 },
@@ -186,7 +185,7 @@ probeS: fill([T], 0) ++ enc("sophia"),
 probe: slice(probeS, [-T]),
 probeWall: wall(probe ⍴ [1, T]),
 attProbe: { x |
-  softmax(einsum("btc,bsc->bts", x ⊡ Wq_0, x ⊡ Wk_0) ÷ (√C) + probeWall) ⍴ [T, T]
+  softmax(einsum("btc,bsc->bts", x @ Wq_0, x @ Wk_0) ÷ (√C) + probeWall) ⍴ [T, T]
 },
 attn1: ${ attProbe(embed(probe ⍴ [1, T])) },
 attn3: ${ attProbe(cycle(cycle(embed(probe ⍴ [1, T]), probeWall), probeWall)) },

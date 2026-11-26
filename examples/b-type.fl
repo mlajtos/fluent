@@ -29,9 +29,9 @@ t1: ~(randn([12]) * 0.3),
 t2: ~(randn([12]) * 0.3),
 to: ~(randn([12]) * 0.3),
 fwd: {
-  h1: matmul(softmax(t1), basis(a, b)),
-  h2: matmul(softmax(t2), basis(a, b)),
-  matmul(softmax(to), basis(h1, h2))
+  h1: softmax(t1) @ basis(a, b),
+  h2: softmax(t2) @ basis(a, b),
+  softmax(to) @ basis(h1, h2)
 },
 output: ${ fwd() },
 

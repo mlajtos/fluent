@@ -16,7 +16,7 @@ W2: ~(randn([d, d]) * 0.15),
 b2: ~fill([d], 0),
 W3: ~fill([d, 1], 0),
 b3: ~[0],
-φ: { z | z + (matmul(silu(matmul(silu(matmul(z, W1) + b1), W2) + b2), W3) + b3) },
+φ: { z | z + (silu(silu(z @ W1 + b1) @ W2 + b2) @ W3 + b3) },
 half: ${ φ(X) ⍴ [96] },
 plot(x, (x, half, exp(x)), ("x", "phi(x)", "exp(x)")),
 

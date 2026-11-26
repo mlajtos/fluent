@@ -50,15 +50,15 @@ g1: ~fill([C], 1), g2: ~fill([C], 1), g3: ~fill([C], 1), ; the norms' gains
 rms: { x, g | x ÷ √(mean(x * x, -1, 1) + 1e-5) * g },
 causal: where(0..<T ⊗(≥) 0..<T, 0, -1e9), ; each position sees itself and before
 attend: { x |
-  q: matmul(x, Wq), k: matmul(x, Wk), v: matmul(x, Wv),
-  a: softmax(matmul(q, permute(k, [0, 2, 1])) ÷ √(C) + causal),
-  matmul(matmul(a, v), Wo)
+  q: x @ Wq, k: x @ Wk, v: x @ Wv,
+  a: softmax(q @ permute(k, [0, 2, 1]) ÷ √(C) + causal),
+  a @ v @ Wo
 },
 model: { ids |
   x0: E_ids + P,
   x1: x0 + attend(rms(x0, g1)),
-  x2: x1 + matmul(gelu(matmul(rms(x1, g2), W1)), W2),
-  matmul(rms(x2, g3), Wu) ; [windows, T, V] scores for each next character
+  x2: x1 + (gelu(rms(x1, g2) @ W1) @ W2),
+  rms(x2, g3) @ Wu ; [windows, T, V] scores for each next character
 },
 lossOn: { d | crossEntropy(slice(d, [0, 1], [-1, T]), model(slice(d, [0, 0], [-1, T]))) },
 loss: { lossOn(batch(train())) },

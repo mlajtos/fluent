@@ -37,7 +37,7 @@ Wnn2: $(ini(H1, H2) * 1.5), Wpn2: $(ini(H1, H2) * 0.5),
 Wppo: $ini(H2, C), Wnpo: $ini(H2, C), ; the output layer starts even, so it does not saturate
 Wnno: $ini(H2, C), Wpno: $ini(H2, C),
 fwd: { p, n, Wpp, Wnp, Wnn, Wpn |
-  (φ(matmul(p, Wpp) - matmul(n, Wnp)), φ(matmul(n, Wnn) - matmul(p, Wpn)))
+  (φ(p @ Wpp - (n @ Wnp)), φ(n @ Wnn - (p @ Wpn)))
 },
 eibal: ${
   mean(Wpp1) + mean(Wnn1) + mean(Wpp2) + mean(Wnn2)
@@ -50,7 +50,7 @@ eibal: ${
 ; **The blame left to diffuse** – the mean size of the output error, as training goes:
 route: { H | 0..<H % C ⊗(=) 0..<C }, ; [H, C]: 1 where hidden unit i is wired to class i mod C
 M1: route(H1), M2: route(H2),
-edUp: { W, A, U | W + (matmul(transpose(A), U) * (lr ÷ B)) ⌈ 0.0001 }, ; the activity before, A, times the drive after, U
+edUp: { W, A, U | W + (transpose(A) @ U * (lr ÷ B)) ⌈ 0.0001 }, ; the activity before, A, times the drive after, U
 train: {
   idx: floor(rand([B]) * 6000),
   X: Xtr()_idx, Y: Ytr()_idx,
@@ -65,8 +65,8 @@ train: {
   E: Y - po,
   S: E - mean(E, 0, 1),
   ; the same output error, routed to each hidden layer – no backward pass
-  R1: matmul(S, transpose(M1)),
-  R2: matmul(S, transpose(M2)),
+  R1: S @ transpose(M1),
+  R2: S @ transpose(M2),
   ; postsynaptic drives: positive stream chases +R, negative stream chases −R
   Up1: dφ(p1) * R1,
   Un1: dφ(n1) * (-R1),
@@ -109,7 +109,7 @@ Grid(1)(
 model: { X |
   l1: fwd(X, X, Wpp1, Wnp1, Wnn1, Wpn1),
   l2: fwd(l1_0, l1_1, Wpp2, Wnp2, Wnn2, Wpn2),
-  matmul(l2_0, Wppo) - matmul(l2_1, Wnpo) ; [n, 10]
+  l2_0 @ Wppo - (l2_1 @ Wnpo) ; [n, 10]
 },
 accuracy: ${
   cond(guard(loaded(), {

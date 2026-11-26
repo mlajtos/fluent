@@ -42,7 +42,6 @@ mid_0_0 ⍴ [9, 9],
 ; A cell's digit, or its blank, becomes a vector of 64 numbers. A round adds the puzzle to what the cells hold and runs the block: attention among a cell's peers, then a small network, each normed by the Looped Dreamer's scaling rule. After any round, a cell's vector is read out as scores for its nine digits.
 
 ; **The embeddings**, learning – a row for a blank and for each digit, 1 to 9:
-(⊡): matmul, ; the matrix product, as an operator
 C: 64, F: 192, ; width, hidden width
 R: 8, ; rounds it trains at
 B: 8, ; puzzles a step
@@ -58,22 +57,22 @@ Wu: ~(randn([C, 9]) * 0.1), ; a cell's state to its 9 digits
 rms: { x | x ÷ √(mean(x * x, -1, 1) + 0.001) }, ; the 1 keeps the axis
 quickGelu: { x | x * sigmoid(x * 1.702) }, ; GELU, through a sigmoid
 att: { x |
-  q: x ⊡ Wq,
-  k: x ⊡ Wk,
-  v: x ⊡ Wv,
+  q: x @ Wq,
+  k: x @ Wk,
+  v: x @ Wv,
   a: softmax(einsum("bic,bjc->bij", q, k) ÷ (√C) + peers),
-  a ⊡ v ⊡ Wo
+  a @ v @ Wo
 },
 block: { x |
   h: rms(x*α + att(x)),
-  f: quickGelu(h ⊡ Wf) ⊡ Wg,
+  f: quickGelu(h @ Wf) @ Wg,
   rms(h*α + f)
 }, ; attention among a cell's peers only
-embed: { p | oneHot(p, 10) ⊡ E },
+embed: { p | oneHot(p, 10) @ E },
 think: { x, e | block(x + e) }, ; a round: the puzzle again, then the block
 answer: { p, r |
   e: embed(p),
-  argmax(({ x | think(x, e) } ⍣ r)(e * 0) ⊡ Wu, -1) + 1
+  argmax(({ x | think(x, e) } ⍣ r)(e * 0) @ Wu, -1) + 1
 }, ; each cell's digit after r rounds, from a blank slate
 E,
 
@@ -86,7 +85,7 @@ lossOf: { z |
   y: oneHot(z_1 - 1, 9),
   w: z_2 ÷ Σ(z_2),
   ; the log-chance it gives each cell's right digit
-  sure: { x | Σ(y * logSoftmax(x ⊡ Wu), -1) },
+  sure: { x | Σ(y * logSoftmax(x @ Wu), -1) },
   turn: { st |
     x: think(st_0, e),
     (x, st_1 - Σ(sure(x) * w))

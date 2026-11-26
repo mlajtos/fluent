@@ -30,8 +30,8 @@ step: { s | ; one synchronous CA tick, [H, W, C] → [H, W, C]
   lap: l + r + u + d - 4*s, ; a Laplacian stencil, per channel
   gx: r - l, gy: d - u, ; Sobel-ish gradients
   per: concat((s ⍴ [S, C], gx ⍴ [S, C], gy ⍴ [S, C], lap ⍴ [S, C]), 1), ; perceive: [S, 4C]
-  h: relu(matmul(per, W1)), ; hidden layer
-  delta: matmul(h, W2), ; per-cell state delta
+  h: relu(per @ W1), ; hidden layer
+  delta: h @ W2, ; per-cell state delta
   s + (0.2*delta ⍴ [H, W, C]) ; residual update – the cell nudges itself
 },
 grow: { transpose((step ⍣ N)(germ) ⍴ [S, C])_0 ⍴ [H, W] }, ; run N ticks, read the visible channel
