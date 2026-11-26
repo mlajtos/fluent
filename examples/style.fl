@@ -1,0 +1,84 @@
+; # Fluent style – layout is grammar, and every line here runs
+
+; A glued operator binds tighter than a spaced one, and spaced operators run left to right, with no precedence. Writing Fluent well means choosing what to glue.
+
+; A line as it is written, and what it gives:
+shown: { code | Text(StringConcat(format(code), " → ", String(execute(code)))) },
+shown(`1 + 2*3`),
+
+; ## Glue a term, space a step
+; Glue what you would write without spaces in mathematics – `x^2`, `θ_0`, `2*π`, `n-1`, `0..<n` – and space the steps between them. The line then reads left to right:
+θ: [3, 4],
+√(θ_0^2 + θ_1^2),
+
+; xW over 2π:
+x: 3, W: 4,
+x*W ÷ 2*π,
+
+; The same numbers, glued and spaced. A glued run reads left to right too – the last one is 1 − x, squared – so keep it short:
+Grid(3)(shown(`1 + 2*3`), shown(`1 + 2 * 3`), shown(`1-x^2`)),
+
+; Use one space or none, and never pad to line things up: the rows of a matrix or a table are the exception. Never glue one side only, as in `a ^2` – it hides how the line groups.
+
+; ## Parentheses
+; Use a parenthesis only when it changes the parse. The second line needs none: it is the sum, multiplied.
+y: 2,
+Grid(2)(shown(`x * (y + 1)`), shown(`x + y * 2`)),
+
+; Gluing often does the job instead. Spaced, the rate is taken from w before the product is made; glued, the product is taken from w:
+w: 10, lr: 0.1,
+slope: { t | 2 * t },
+Grid(2)(shown(`w - lr * slope(w)`), shown(`w - lr*slope(w)`)),
+
+; Teaching material is the exception. There, a parenthesis that helps a reader used to school precedence is welcome: `(x + y) * 2`.
+
+; ## Calling a function
+; `f(x)` calls f. A function of one argument can also stand next to its argument: `(√x)` is `√(x)`. There it takes the whole glued run that follows, and it stands alone only as a whole argument, a list element or a right side. Inside a longer line it is wrapped; bare, it is an error:
+Grid(2)(shown(`(√x*12)`), shown(`abs(-x)`), shown(`(√x) + 1`), shown(`√x + 1`)),
+
+; ## Bindings and lines
+; `name: value` binds the name to everything on its right. Keep the colon glued to the name: spaced, it binds the name to the first number alone. The same holds for a write, `θ:= …`.
+glued: 1 + 2,
+spaced : 1 + 2,
+(glued, spaced),
+
+; One binding a line; related constants with short names may share one, as `x: 3, W: 4,` above. Every statement ends with a comma, and a line break does not end one. A long line breaks before a spaced operator, never after a glued one:
+total: 1 + 2
+  + 3,
+total,
+
+; ## Your own operators
+; Define an operator whenever an operation of two arguments recurs, or has a sign of its own. Bind the glyph in parentheses and write it between its arguments: it follows the spacing rules of `+`. Any function stands there, words too.
+(∥): ÷ ⍢ +, ; resistors in parallel
+(≻): { t, ends | ends_0 * 1-t + ends_1*t }, ; the way from one end to the other, at t
+Grid(3)(shown(`6 ∥ 3`), shown(`0.25 ≻ [0, 8]`), shown(`7 mod 3`)),
+
+; ## Names and constants
+; Short names for mathematics in a small scope – `x`, `θ`, `i` – and words for the things a whole program talks about: `curve`, `losses`. Never reuse a built-in name for something else. Write the signs a keyboard has: `*` to multiply, `@` for the matrix product, `'` for each, `:=` to write a cell. Write a constant as what it means, `2*π` and not 6.28. Fluent has no `τ` or `e`: an unknown name is a symbol, and it fails only when arithmetic reaches it.
+Grid(2)(shown(`2*π`), shown(`(1, 2, 3) ' { k | k * 2 }`)),
+
+; ## Layout
+; Indent two spaces. In a long function, one binding a line and the `}` on a line of its own. A pipe goes on to the next line with a leading `.`, and a program ends with its value:
+canvas(240, 80)
+  . draw(line([[20, 60], [220, 20]]), faint, 1)
+  . draw(line([[20, 20], [220, 60]]), blue, 2.5),
+
+; ## Comments
+; A comment starts one space after the code, and comments are never aligned. It says why, or gives what a reader can check – a shape, a unit – and describes the code as it is now. A program opens with its title: `; # Title – what it shows`.
+
+; ## Traps
+; What a line looks like, what it is, and what to write – each with what it gives:
+v: [1, 2], h: 0.5,
+Grid(3)(
+  Text("**looks like**"), Text("**is**"), Text("**write**"),
+  shown(`1-x^2`), shown(`(1-x)^2`), shown(`1 - x^2`),
+  shown(`0..<x+1`), shown(`(0..<x) + 1`), shown(`0 ..< x+1`),
+  shown(`v*θ_0`), shown(`(v*θ)_0`), shown(`v * θ_0`),
+  shown(`w - lr * slope(w)`), shown(`(w - lr) * slope(w)`), shown(`w - lr*slope(w)`),
+  shown(`h < 1 ∧ x > 2`), shown(`((h < 1) ∧ x) > 2`), shown(`h<1 ∧ x>2`),
+  shown(`0 < h < 1`), shown(`(0 < h) < 1`), shown(`0<h ∧ h<1`),
+  shown(`2^3^2`), shown(`(2^3)^2`), shown(`2^(3^2)`),
+  shown(`√x + 1`), Text("a call of `x`"), shown(`(√x) + 1`),
+  shown(`3*-2`), Text("one unknown glyph, `*-`"), shown(`3 * -2`),
+  shown(`2π`), Text("a call of the number 2"), shown(`2*π`),
+),

@@ -6,6 +6,7 @@
 import { COURSE } from "./course/index"
 import xgallery from "./examples/gallery.fl" with { type: "text" }
 import xfluent from "./examples/fluent.fl" with { type: "text" }
+import xstyle from "./examples/style.fl" with { type: "text" }
 import xcombinators from "./examples/combinators.fl" with { type: "text" }
 import xrank from "./examples/rank.fl" with { type: "text" }
 import xinner_product from "./examples/inner-product.fl" with { type: "text" }
@@ -72,6 +73,7 @@ const example = (source: string) => "\n" + source
 export const EXAMPLES = {
   "gallery": example(xgallery),
   "fluent": example(xfluent),
+  "style": example(xstyle),
   "combinators": example(xcombinators),
   "rank": example(xrank),
   "inner-product": example(xinner_product),

@@ -126,4 +126,4 @@ xs: linspace([0, 6.28], 200),
 canvas(440, 160) . figure((mark(line, blue, 2, xs, sin(xs)), mark(line, orange, 2, xs, (∇sin)(xs))), "x", "sin and its slope"),
 
 ; ## Further
-; The rest of the gallery takes one idea each: [combinators](?example=combinators), [rank](?example=rank), [inner product](?example=inner-product), [under](?example=under), [drawing](?example=drawing). Every name the language knows has a card: point at it in the code.
+; The rest of the gallery takes one idea each: [combinators](?example=combinators), [rank](?example=rank), [inner product](?example=inner-product), [under](?example=under), [drawing](?example=drawing). How to lay a line out, and the traps of doing it wrongly: [style](?example=style). Every name the language knows has a card: point at it in the code.

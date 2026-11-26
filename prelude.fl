@@ -641,7 +641,7 @@ unstack: doc(TensorUnstack, "unstack(x, axis?)", "A tensor taken apart along an 
 ; Drawing – a picture is a tensor of colors, [height, width, 3]; a shape is the
 ; distance from a point to it, a function; an ink turns a distance into light.
 ; paint(shape, ink) takes a picture to a picture, so a drawing reads as a pipe:
-;   canvas(640, 400) . draw(axis, gray, 1) . paint(curve, stroke(blue, 2) above halo(blue, 8))
+;   canvas(640, 400) . draw(axis, faint, 1) . paint(curve, stroke(blue, 2) above halo(blue, 8))
 ; Sizes, places and widths are in units, a CSS pixel each. A picture has the display's own
 ; pixels, Density() of them a unit, so its edges are as sharp as the screen can show –
 ; and its shape depends on the display: canvas(520, 160) is [320, 1040, 3] at Density 2.
