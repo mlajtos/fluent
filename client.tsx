@@ -85,7 +85,7 @@ import { COURSE } from "./course/index"
 import { blocksOf, notesOf, sourcesOf, type NotebookCell } from "./notebook"
 import { useSignals } from "@preact/signals-react/runtime"
 import { ErrorBoundary } from "react-error-boundary"
-import { useEffect, type CSSProperties, type JSX, memo, useMemo, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, type CSSProperties, type JSX, memo, useMemo, useRef, useState } from "react"
 import { createRoot } from "react-dom/client"
 import { type OnMount, Editor, loader } from "@monaco-editor/react"
 import * as monaco from "monaco-editor"
@@ -1893,6 +1893,8 @@ function Page(): JSX.Element {
   const sheet = useRef<HTMLDivElement>(null), drawn = useRef<HTMLDivElement>(null), lead = useRef<HTMLDivElement>(null)
   const box = useRef<HTMLDivElement>(null), source = useRef<editor.IStandaloneCodeEditor | null>(null)
   const gaps = useRef<Gap[]>([]), marks = useRef<editor.IEditorDecorationsCollection | null>(null), queued = useRef(false)
+  // the version of the source the gaps were last placed for
+  const measured = useRef(-1)
   const now = useRef({ cells, active, pointed, narrow })
   now.current = { cells, active, pointed, narrow }
   const failed = valued.value === which ? resolve(root.desc.value) : undefined
@@ -1936,9 +1938,9 @@ function Page(): JSX.Element {
     for (const { zone, row } of gaps.current) { zone.domNode.className = zone.marginDomNode.className = row >= 0 && row === pointed ? "row-pointed" : "" }
   }
 
-  // Each row as tall as its taller side. A line's top without the gaps this put in is its
-  // top less the gaps above it, so the source is measured as it wraps. A side shown alone
-  // has no rows to keep: each is as tall as it is.
+  // Each row as tall as its taller side. The source is measured line by line, each as tall as
+  // it wraps to, so no gap is in the measure: an edit moves the gaps before this hears of
+  // it. A side shown alone has no rows to keep: each is as tall as it is.
   const align = () => {
     const pane = drawn.current, ed = source.current, model = ed?.getModel(), { cells, narrow } = now.current
     const rows = pane ? [...pane.querySelectorAll<HTMLElement>("[data-cell]")] : []
@@ -1947,32 +1949,41 @@ function Page(): JSX.Element {
     if (narrow) {
       for (const row of rows) { row.style.height = "" }
     } else if (cells.length) {
-      const above = (line: number) => gaps.current.reduce((sum, { zone }) => zone.afterLineNumber < line ? sum + (zone.heightInPx ?? 0) : sum, 0)
-      const top = (line: number) => ed.getTopForLineNumber(line) - above(line)
-      const last = model.getLineCount(), end = ed.getBottomForLineNumber(last) - above(last)
+      // through[l]: how tall the first l lines are together
+      const last = model.getLineCount(), through = [0]
+      for (let line = 1; line <= last; line++) { through.push(through[line - 1]! + ed.getBottomForLineNumber(line) - ed.getTopForLineNumber(line)) }
       // the first cell's source stands where its drawing does, under the drawn side's header
       const inset = ed.getDomNode()!.getBoundingClientRect().top - pane.getBoundingClientRect().top
-      const head = lead.current.offsetHeight - (inset + top(cells[0]!.from + 1))
+      const head = lead.current.offsetHeight - (inset + ed.getOption(monaco.editor.EditorOption.padding).top + through[cells[0]!.from]!)
       if (head > 0.5) { want.push({ after: 0, height: head, row: -1 }) }
       cells.forEach((cell, i) => {
-        const written = (i < cells.length - 1 ? top(cells[i + 1]!.from + 1) : end) - top(cell.from + 1)
+        const written = through[i < cells.length - 1 ? cells[i + 1]!.from : last]! - through[cell.from]!
         const row = rows[i]!, height = Math.ceil(Math.max(written, (row.firstElementChild as HTMLElement).offsetHeight))
         row.style.height = `${height}px`
         if (height - written > 0.5) { want.push({ after: i < cells.length - 1 ? cells[i + 1]!.from : last, height: height - written, row: i }) }
       })
     }
-    const same = want.length === gaps.current.length && want.every((w, i) => w.after === gaps.current[i]!.zone.afterLineNumber && w.row === gaps.current[i]!.row)
-    if (!same || want.some((w, i) => Math.abs(w.height - (gaps.current[i]!.zone.heightInPx ?? 0)) > 0.5)) {
+    // A row's gap stays the gap it is, moved and resized where it stands: a gap taken out and
+    // put back is not there for a frame, and all under it jumps.
+    // After an edit every gap is put where it belongs: the editor has moved some by its own rules.
+    const had = new Map(gaps.current.map((gap) => [gap.row, gap])), edited = model.getVersionId() !== measured.current
+    measured.current = model.getVersionId()
+    const kept = (w: typeof want[number]) => { const gap = had.get(w.row); return gap && gap.zone.afterLineNumber === w.after && Math.abs((gap.zone.heightInPx ?? 0) - w.height) <= 0.5 }
+    if (edited || want.length !== gaps.current.length || !want.every(kept)) {
       ed.changeViewZones((to) => {
-        if (same) {
-          want.forEach((w, i) => { gaps.current[i]!.zone.heightInPx = w.height; to.layoutZone(gaps.current[i]!.id) })
-        } else {
-          gaps.current.forEach(({ id }) => to.removeZone(id))
-          gaps.current = want.map(({ after, height, row }) => {
+        const now = want.map(({ after, height, row }) => {
+          const gap = had.get(row)
+          had.delete(row)
+          if (!gap) {
             const zone = { afterLineNumber: after, heightInPx: height, domNode: document.createElement("div"), marginDomNode: document.createElement("div") }
             return { id: to.addZone(zone), zone, row }
-          })
-        }
+          }
+          Object.assign(gap.zone, { afterLineNumber: after, heightInPx: height })
+          to.layoutZone(gap.id)
+          return gap
+        })
+        for (const { id } of had.values()) { to.removeZone(id) }
+        gaps.current = now
       })
       mark()
     }
@@ -1982,9 +1993,11 @@ function Page(): JSX.Element {
     queued.current = true
     requestAnimationFrame(() => { queued.current = false; align() })
   }
-  // the rows are measured again when the source changes, and when anything drawn changes size
+  // The rows are measured again when the source changes, in the task that changed it: the
+  // editor draws its new line and the gap that makes room for it in one frame, so nothing
+  // under a line typed or taken away moves. And when anything drawn changes size.
+  useLayoutEffect(align, [cells, narrow])
   useEffect(() => {
-    realign()
     const watch = new ResizeObserver(realign)
     drawn.current?.querySelectorAll("[data-cell] > *").forEach((cell) => watch.observe(cell))
     if (drawn.current) { watch.observe(drawn.current) }

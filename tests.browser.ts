@@ -255,6 +255,40 @@ test("the page shows a program's prose and values beside its source, row by row,
   await expect.poll(() => apart(3, "x1: 1 + 100,")).toBeLessThan(2)
 })
 
+test("a line added to the source beside a taller drawing, or taken from it, moves nothing under it in any frame painted", async ({ page }) => {
+  // each code cell draws a picture taller than its one line: the source has room under it
+  await open(page, Array.from({ length: 15 }, (_, i) => `; ## Part ${i}\n; words\n\nx${i}: [[${i}, 2], [3, 4]],`).join("\n\n"))
+  const drawn = page.getByTestId("split-drawn"), source = page.getByTestId("split-source"), sheet = page.getByTestId("split-sheet")
+  await expect(drawn.getByTestId("cell-value")).toHaveCount(15)
+  await page.waitForTimeout(500)
+  // the cell that is edited stands in the middle of the screen: the cursor's new line needs no scroll
+  await sheet.evaluate((pane) => { pane.scrollTop = (pane.querySelector('[data-cell="5"]') as HTMLElement).offsetTop - 200 })
+  // after each frame is painted: where a row under the edit stands, and how far from the line it starts with
+  await page.evaluate(() => {
+    const seen: [top: number, apart: number][] = []
+    ;(window as unknown as { seen: typeof seen }).seen = seen
+    const painted = new MessageChannel()
+    painted.port1.onmessage = () => {
+      const row = document.querySelector('[data-testid="split-drawn"] [data-cell="6"]')
+      const line = [...document.querySelectorAll('[data-testid="split-source"] .view-line')].find((l) => (l.textContent ?? "").replace(/\u00a0/g, " ") === "; ## Part 3")
+      if (row && line) { seen.push([row.getBoundingClientRect().top, Math.abs(line.getBoundingClientRect().top - row.getBoundingClientRect().top)]) }
+    }
+    const frame = () => { painted.port2.postMessage(0); requestAnimationFrame(frame) }
+    requestAnimationFrame(frame)
+  })
+  await source.locator(".view-line", { hasText: "x2: [[2, 2], [3, 4]]," }).click()
+  await page.keyboard.press("End")
+  await page.evaluate(() => { (window as unknown as { seen: unknown[] }).seen.length = 0 })
+  for (const key of ["Enter", "Enter", "Backspace", "Backspace"]) {
+    await page.keyboard.press(key)
+    await page.waitForTimeout(250)
+  }
+  const seen = await page.evaluate(() => (window as unknown as { seen: [number, number][] }).seen)
+  expect(seen.length).toBeGreaterThan(20)
+  const tops = seen.map(([top]) => top)
+  expect([Math.max(...tops) - Math.min(...tops) < 2, Math.max(...seen.map(([, apart]) => apart)) < 2]).toEqual([true, true])
+})
+
 test("the row under the pointer is tinted on both sides, from either side", async ({ page }) => {
   await open(page, "; ## One\n\ncanvas(200, 120) . draw(dots([[50, 50]]), [1, 0.8, 0.2], 20),\n\n; ## Two\n\n2 + 2")
   const drawn = page.getByTestId("split-drawn"), source = page.getByTestId("split-source")
