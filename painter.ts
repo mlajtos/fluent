@@ -2,8 +2,11 @@
 // A picture the page shows is painted by the worker into a canvas the page handed over. A
 // picture is an image, [h, w, 3] or [h, w, 4] in 0–1 as the screen shows it – the host
 // makes it from light with the Prelude's screen: RGB or RGBA. A NaN is a hole, and the
-// canvas stays clear there. On the GPU the image's buffer goes straight to the screen. An
-// image larger than the canvas allows shows every n-th pixel.
+// canvas stays clear there. On the GPU the image's buffer is drawn on a canvas of the
+// painter's own, and the canvas on the page takes what was drawn as a bitmap: a canvas the
+// GPU presents from a worker shows, in Safari, another canvas's picture for a frame now
+// and then (WebKit bug 330786). An image larger than the canvas allows shows every n-th
+// pixel.
 
 import * as engine from "./engine/tensor.ts"
 import { MATHS } from "./engine/ir.ts"
@@ -80,15 +83,20 @@ struct Image { width: u32, channels: u32, step: u32 }
 }
 `
 
-type GpuTarget = { canvas: OffscreenCanvas, context: GPUCanvasContext, uniform: GPUBuffer }
+type GpuTarget = { canvas: OffscreenCanvas, context: ImageBitmapRenderingContext, uniform: GPUBuffer }
 export class GpuPainter extends Painter<GpuTarget> {
   #device: GPUDevice
   #format = navigator.gpu.getPreferredCanvasFormat()
   #pipeline: GPURenderPipeline
+  // where every picture is drawn, as large as the one being drawn
+  #stage = new OffscreenCanvas(1, 1)
+  #drawn: GPUCanvasContext
 
   constructor(device: GPUDevice) {
     super(device.limits.maxTextureDimension2D)
     this.#device = device
+    this.#drawn = this.#stage.getContext("webgpu") as GPUCanvasContext
+    this.#drawn.configure({ device, format: this.#format, alphaMode: "premultiplied" })
     const module = device.createShaderModule({ code: SHADER })
     this.#pipeline = device.createRenderPipeline({
       layout: "auto",
@@ -98,23 +106,20 @@ export class GpuPainter extends Painter<GpuTarget> {
   }
 
   attach(slot: number, canvas: OffscreenCanvas): void {
-    const context = canvas.getContext("webgpu") as GPUCanvasContext
-    context.configure({ device: this.#device, format: this.#format, alphaMode: "premultiplied" })
     const uniform = this.#device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST })
-    this.targets.set(slot, { canvas, context, uniform })
+    this.targets.set(slot, { canvas, context: canvas.getContext("bitmaprenderer")!, uniform })
   }
 
   override detach(slot: number): void {
-    const target = this.targets.get(slot)
-    target?.context.unconfigure()
-    target?.uniform.destroy()
+    this.targets.get(slot)?.uniform.destroy()
     super.detach(slot)
   }
 
   // a validation error is the painting's failure, not a silent blank canvas
-  protected async draw({ context, uniform }: GpuTarget, image: engine.Tensor, { w, channels, step }: Layout): Promise<void> {
-    const device = this.#device
+  protected async draw({ context, uniform }: GpuTarget, image: engine.Tensor, { w, channels, step, width, height }: Layout): Promise<void> {
+    const device = this.#device, stage = this.#stage
     const values = await image.gpuBuffer()
+    if (stage.width !== width || stage.height !== height) { Object.assign(stage, { width, height }) }
     device.pushErrorScope("validation")
     device.queue.writeBuffer(uniform, 0, Uint32Array.of(w, channels, step, 0))
     const bindings = device.createBindGroup({
@@ -123,13 +128,15 @@ export class GpuPainter extends Painter<GpuTarget> {
     })
     const encoder = device.createCommandEncoder()
     const pass = encoder.beginRenderPass({
-      colorAttachments: [{ view: context.getCurrentTexture().createView(), loadOp: "clear", storeOp: "store", clearValue: [0, 0, 0, 0] }],
+      colorAttachments: [{ view: this.#drawn.getCurrentTexture().createView(), loadOp: "clear", storeOp: "store", clearValue: [0, 0, 0, 0] }],
     })
     pass.setPipeline(this.#pipeline)
     pass.setBindGroup(0, bindings)
     pass.draw(3)
     pass.end()
     device.queue.submit([encoder.finish()])
+    // what was drawn goes to the page in the task it was drawn in, while the stage holds it
+    context.transferFromImageBitmap(stage.transferToImageBitmap())
     const failed = device.popErrorScope()
     await device.queue.onSubmittedWorkDone()
     const error = await failed
