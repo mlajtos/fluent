@@ -44,6 +44,10 @@ From 2026-11-06 to 2026-11-27. The commit messages say each change in detail; th
 - The gallery and the course write `*`, `@`, `'` and `:=`.
 - The tacit Game of Life wraps around its edges, as the plain one does.
 
+### Documents
+
+- The design documents – the engine, time, the arity plan – are in [docs/](docs/).
+
 ### Deploy
 
 - The build runs in Playwright's own image, with both browsers in it; a run on another branch tests and builds, and deploys nothing.
@@ -65,7 +69,7 @@ From 2026-11-06 to 2026-11-27. The commit messages say each change in detail; th
 
 ### Engine
 
-- Fluent computes on its own engine, in `engine/`, on the CPU and on WebGPU; jax-js is gone. [OwnEngine.md](OwnEngine.md) describes it.
+- Fluent computes on its own engine, in `engine/`, on the CPU and on WebGPU; jax-js is gone. [OwnEngine.md](docs/OwnEngine.md) describes it.
 - Kernels are fused and planned: a value read twice is computed once, contractions are tiled, a reduction to few outputs splits over workgroups, and small inputs share a binding.
 - `⍣` runs as one engine loop step, and as one loop over a `⍤` frame.
 - `∇` grows linearly through `⍢`, `⍣` and gathers under `⍤`. A maximum's derivative is its winner's, and 0 × ∞ is 0, so higher derivatives hold at 0.
@@ -84,7 +88,7 @@ From 2026-11-06 to 2026-11-27. The commit messages say each change in detail; th
 - An array applied is its linear map.
 - Errors are values. `◌` is an argument not given; an unknown name fails with its name; a failing statement fails its block; `cascade`, `cond` and `try` choose between candidates that answer or decline.
 - An optimizer is a value, `optimizer(init, rule)`, and it trains what its loss reads. sgd, adam, adamw, adagrad, rmsprop, adadelta, adamax, nadam, radam, amsgrad, adabelief, yogi, lion, lamb and muon are built on it. `opt()` is its memory, so a checkpoint can hold it.
-- Cells, computeds and occurrences make one model of state; [Time.md](Time.md) describes it. `Storage(key)` keeps a value in the browser across reloads.
+- Cells, computeds and occurrences make one model of state; [Time.md](docs/Time.md) describes it. `Storage(key)` keeps a value in the browser across reloads.
 - `memo` keeps a function's answers; a function carries its identity element, and folding nothing gives it.
 - `StringFind` and `StringSplit`.
 

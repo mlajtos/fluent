@@ -741,7 +741,7 @@ const watching = (run: () => Value): { value: Value, sources: [Signal, number][]
 // is its value; the engine fuses whatever a chain of computeds builds, at the read. Called
 // for a node, the result is named by it, and the engine ops it builds carry its site – a
 // reader's call only: inside the prelude the reader's call that reached it stays the site.
-// KNOWN WART: arity is not checked, so +(1, 2, 4) is 3 – see arity-plan.md.
+// KNOWN WART: arity is not checked, so +(1, 2, 4) is 3 – see docs/arity-plan.md.
 function safeApply(fn: Value, args: Value[], env: CurrentScope, node?: { origin: Origin }): Value {
   if (isFn(fn) && lambdas.has(fn)) { return appliedAt(fn, args, env, node) }
   const now = (): Value => {
