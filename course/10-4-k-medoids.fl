@@ -124,7 +124,7 @@ Grid(2)(
 
 ; Tri medoidy, ich zhluky, a súčet odlišností krajín od ich medoidov:
 spoj: { a, b | cond(guard(StringLength(a) * StringLength(b) > 0, { StringConcat(a, ", ", b) }), { StringConcat(a, b) }) },
-členovia: { k | ListReduce(krajiny ' { meno, j | cond(guard(zhluk_j = k, { meno }), "") }, spoj) },
+členovia: { k | ListReduce(ListMap(krajiny, { meno, j | cond(guard(zhluk_j = k, { meno }), "") }), spoj) },
 t: 0 ..< 12^3,
 trojice: stack((floor(t ÷ 144), floor(t ÷ 12) % 12, t % 12), 1), ; [1728, 3]: každá trojica krajín
 Grid(2)(

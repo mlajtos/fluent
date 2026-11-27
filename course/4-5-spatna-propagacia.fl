@@ -107,7 +107,7 @@ nový: { H | (randn([H, 2]), randn([H]), randn([H]), randn([])) },
 štarty: unstack(0 ..< 10) ' { k | nový(2) },
 štart: štarty_2, ; štart 2 zo 4.4
 najviac: { p | max(stack(p ' { w | max(abs(w)) })) }, ; najväčšie číslo v zozname polí
-rozdiel: { p, q | p ' { w, k | w - q_k } },
+rozdiel: { p, q | ListMap(p, { w, k | w - q_k }) },
 Grid(3)(
   Text(""), Text("jeden príklad"), Text("80 príkladov"),
   Text("najväčší rozdiel"), najviac(rozdiel(ručne, strojom)), najviac(rozdiel(spätne(štart), (∇J)(štart))),
@@ -120,7 +120,7 @@ Grid(3)(
 ; Gradient zo spätnej propagácie ide do toho istého kroku ako vždy: θ := θ − α · ∇J(θ), na každom poli zoznamu. Sto krokov s α = 4 zo štartu 2 zo 4.4, raz s naším gradientom a raz s ∇.
 
 ; J po každom kroku. **Modrá** čiara je učenie s ∇, **žlté** body učenie so spätnou propagáciou, každý piaty krok.
-krok: { θ, gradient | θ ' { w, k | w - (4 * gradient_k) } },
+krok: { θ, gradient | ListMap(θ, { w, k | w - (4 * gradient_k) }) },
 cestaRučne: ({ θ | krok(θ, spätne(θ)) } ⍣ (0 ... 100))(štart),
 cesta: ({ θ | krok(θ, (∇J)(θ)) } ⍣ (0 ... 100))(štart),
 piate: 5 * (0 ... 20),

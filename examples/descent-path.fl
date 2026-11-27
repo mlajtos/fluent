@@ -52,7 +52,7 @@ walkers: (
 which: $1,
 steps: 60,
 Grid(1)(
-  walkers ' { w, i | Button(w_0, { which:= i }) } . Grid(5),
+  ListMap(walkers, { w, i | Button(w_0, { which:= i }) }) . Grid(5),
   Grid([1, 5])(Text("**step**"), Slider(pace)),
 ),
 

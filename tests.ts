@@ -1149,7 +1149,7 @@ describe("training: ∇ follows what the loss reads", () => {
     expect(plain(value("(∇{ p | Σ(p_0_0 × p_1) + p_0_1 })((([1, 2], 5), [3, 4]))"))).toEqual([[[3, 4], 1], [1, 2]])
     expect(plain(value("(∇{ p | Σ(p_0) })(([1, 2], [3]))"))).toEqual([[1, 1], [0]])
     // a step along each gradient
-    expect(plain(value("θ: ([1, 2], [3]), g: (∇{ p | Σ(p_0 × p_0) + Σ(p_1) })(θ), θ ' { w, i | w - g_i }"))).toEqual([[-1, -2], [2]])
+    expect(plain(value("θ: ([1, 2], [3]), g: (∇{ p | Σ(p_0 × p_0) + Σ(p_1) })(θ), ListMap(θ, { w, i | w - g_i })"))).toEqual([[-1, -2], [2]])
     expect(value("(∇{ p | Σ(p_0) })(([1, 2], \"a\"))")).toBeInstanceOf(Error)
     // one array, as ever
     expect(value("(∇{ x | Σ(x × x) })([1, 2, 3])")).toEqual([2, 4, 6])
@@ -1831,6 +1831,14 @@ describe("a condition is one number", () => {
 })
 
 describe("inverse and ⍢ around", () => {
+  test("≈ holds two values to the scale of the whole: what a solved system gives back is near its right side", () => {
+    // each of these elements is within float rounding of the value's size, and one is 30 of its own roundings away
+    expect(value("A: rand([4, 4]), b: rand(4), x: (A ⍣ -1)(b), stack((A @ x ≡ b, A @ x ≈ b))")).toEqual([0, 1])
+    expect([value("[1, 2] ≈ [1.0001, 2]"), value("[1, 2] ≈ [1.01, 2]"), value("1 near 1.0001"), value("0 ≈ 0")]).toEqual([1, 0, 1, 1])
+    // another shape is another value, and what is not numbers is matched
+    expect([value("[1, 2] ≈ [1, 2, 3]"), value("[1, 2] ≈ [[1, 2]]"), value('"ab" ≈ "ab"'), value('(1, "a") ≈ (1, "b")')]).toEqual([0, 0, 1, 0])
+    expect(value("[1, NaN] ≈ [1, NaN]")).toBe(0)
+  })
   test("an array runs backwards exactly: (A ⍣ -1)(b) is the x with A @ x = b", () => {
     const near = (got: number[], want: number[], within = 1e-5) => got.forEach((g, i) => expect(Math.abs(g - want[i]!)).toBeLessThan(within))
     near(value("A: [[4, 1, 2], [1, 3, 0], [2, 0, 5]], A((A ⍣ -1)([1, 2, 3]))"), [1, 2, 3])
@@ -2196,8 +2204,12 @@ describe("one vocabulary for items: a tensor's rows, a list's elements, a string
     }
   })
   test("¨ ⌿ ⍀ walk the items, data first; given only f, each is the function that does it", () => {
-    expect([value("[1, 2, 3] ¨ { v | v × 2 }"), value("[[1, 2], [3, 4]] ¨ { r, i | Σ(r) + i }"), value("5 ¨ { v | v × 2 }")]).toEqual([[2, 4, 6], [3, 8], 10])
-    expect(value('(1, "a", [2]) ¨ { v, i | i } ≡ (0, 1, 2)')).toBe(1)
+    expect([value("[1, 2, 3] ¨ { v | v × 2 }"), value("[[1, 2], [3, 4]] ¨ { r | Σ(r) }"), value("5 ¨ { v | v × 2 }")]).toEqual([[2, 4, 6], [3, 7], 10])
+    // f is given the item alone: one with a second argument of its own is not handed a place in the list for it
+    expect([value("[[1, 2], [3, 4]] ¨ Σ"), value("stack((1.26, 5.678) ¨ round)")]).toEqual([[3, 7], [1, 6]])
+    expect(value("stack((5, 6) ¨ { v, i | identical(i, ◌) })")).toEqual([1, 1])
+    // the place comes with ListMap
+    expect(value('ListMap((1, "a", [2]), { v, i | i }) ≡ (0, 1, 2)')).toBe(1)
     expect(value('"abc" ¨ { c | StringConcat(c, c) } ≡ ("aa", "bb", "cc")')).toBe(1)
     expect([value("(1, 2, 3) ⌿ +"), value("[[1, 2], [3, 4]] ⌿ +"), value("() ⌿ +"), value("reduce((1, 2), { a, b | a + b }, 10)")]).toEqual([6, [4, 6], 0, 13])
     expect([value("[1, 2, 3, 4] ⍀ +"), value("(1, 2, 3) ⍀ + ≡ (1, 3, 6)")]).toEqual([[1, 3, 6, 10], 1])
@@ -4283,7 +4295,7 @@ describe("the engine", () => {
 
 describe("doc cards", () => {
   // every example on every card runs, and the ones that state a value hold:
-  // `a = b` as a whole-value match, `a ≈ b` to 1%. An example that binds a name is
+  // `a = b` as a whole-value match, `a ≈ b` as it is written. An example that binds a name is
   // one program, its last statement the claim; otherwise each statement is its own
   const scope = createScope(), groups = new Map<Function, string[]>()
   for (const k in scope) { const v = scope[k]; if (typeof v === "function") { if (!groups.has(v)) { groups.set(v, []) } groups.get(v)!.push(k) } }
@@ -4302,7 +4314,7 @@ describe("doc cards", () => {
   const claim = (s: string): string => {
     const eq = split(s, " = "), approx = split(s, " ≈ ")
     return eq.length === 2 ? `(${eq[0]}) ≡ (${eq[1]})`
-      : approx.length === 2 ? `max(abs((${approx[0]}) - (${approx[1]}))) ≤ (0.01 × (1 + max(abs(${approx[1]}))))`
+      : approx.length === 2 ? `(${approx[0]}) ≈ (${approx[1]})`
         : s
   }
   for (const [fn, names] of groups) {

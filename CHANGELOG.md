@@ -8,6 +8,7 @@ From 2026-11-06 to 2026-11-27. The commit messages say each change in detail; th
 
 - `·` and `@` are the matrix product: `A @ B`. `·` was a third name of `×`, and `@` applied a function, which is `apply(f, x)` now.
 - A blank line ends a cell. The line before it is the cell's value, and the page shows it.
+- Each – `x ' f` – gives f the item alone: its place in the list is no longer handed to f as a second argument, where `xs ' round` and `xs ' Σ` took it for their places and their axis. `ListMap(list, { item, i | … })` gives the place.
 - Reading order is meaning: a line reads the names bound above it, in a program, a list and a function alike, and a name bound further down is unknown there. A function's body is read when it is called, so functions still name each other in any order. From 2026-11-19 to 2026-11-27 a line that read a name bound further down waited for it.
 - `${ … }` draws the same random numbers each time it runs. A draw is named by the definitions around it, and the cell `seed` moves them all.
 - Twelve examples of one line each are one page, `?example=fluent`; their own links are gone.
@@ -19,6 +20,7 @@ From 2026-11-06 to 2026-11-27. The commit messages say each change in detail; th
 - `∇` at a list of arrays gives the gradients as a list of the same shape.
 - An array runs backwards exactly: `(A ⍣ -1)(b)` is the x with `A @ x = b`, by elimination, for one right side or a table of them. Newton's method, element by element, could not solve these.
 - `round(x, places)` keeps that many decimal places.
+- `x ≈ y` is 1 when two values are the same numbers on the scale of the whole – what a solved system gives back is near its right side, where `≡` holds every element to its own size. The doc cards' `≈` examples run as they are written.
 - `⍣` with a list of counts gives the value after each of them – the path of an iteration: `(step ⍣ (0 ... 60))(start)`. It is written in the Prelude.
 - `...` of one number counts from 0, as `..<` does; `through` is its name.
 - `⍴` of one argument is `shape`.

@@ -54,7 +54,7 @@ strom: memo({ väzba | ; spojenia [n-1, 3]: a, b, výška; značky [n, n]: zhluk
   kroky: ListScan(unstack(0 ..< n-1), spoj, (D + (eye(n) * veľa), 0 ..< n, fill([n], 1), 0 ..< n, [0, 0, 0])),
   (stack(drop(kroky, 1) ' { s | s_4 }), stack(kroky ' { s | s_1 }), kroky_(-1)_3)
 }),
-meno: { maska | ListReduce(písmená ' { c, i | cond(guard(maska_i, { c }), "") }, StringConcat) },
+meno: { maska | ListReduce(ListMap(písmená, { c, i | cond(guard(maska_i, { c }), "") }), StringConcat) },
 riadok: { v, t |
   s: strom(v),
   z: s_0_t,

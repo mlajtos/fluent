@@ -178,6 +178,15 @@ under: FunctionUnder: doc(⍨ around, "x (f under g) y", "APL's Under, in APL's 
     { identical(a, b) }
   )
 }, "x ≡ y", "Match: 1 if x and y are the same value whole – same shape and every element, numbers within a few units of float rounding – else 0. Where = compares element by element and exactly, ≡ answers once. (f ⍣ ≡) iterates f until nothing changes.", "[1, 2] ≡ [1, 2] = 1, [1, 2] ≡ [1, 3] = 0"),
+(≈): near: Near: doc({ a, b |
+  cond(
+    guard(isTensor(a) ∧ isTensor(b), {
+      sa: shape(a), sb: shape(b),
+      cond(guard((#sa) ≠ (#sb), { 0 }), guard(Σ(sa ≠ sb) > 0, { 0 }), { max(abs(a - b)) ≤ (2^(-12) × max(abs(a) ⌈ abs(b))) })
+    }),
+    { match(a, b) }
+  )
+}, "x ≈ y", "Near: 1 if x and y are the same numbers as far as a computation can tell – same shape, and no element further from its pair than a part in four thousand of the largest number among them – else 0. ≡ holds each element to its own size; ≈ holds all of them to the value's, as the error of a sum or of a solved system is. Half of the digits a number holds agree.", "[1, 2] ≈ [1.0001, 2] = 1, [1, 2] ≈ [1.01, 2] = 0"),
 
 apply: doc(FunctionApply, "apply(f, x)", "Apply the function to the argument. A list spreads as multiple arguments.", "apply(∇{ x | x^2 }, 3) = 6"),
 ; Choosing – a candidate answers or declines (returns NoMatch). A choice takes
@@ -229,8 +238,10 @@ TensorEach: TensorOnly({ x, f |
 StringEach: { s, f | cond(guard(isString(s), { ListMap(StringSplit(s, ""), f) }), { NoMatch }) },
 ItemsEach: cascade((TensorEach, StringEach, ListMap)),
 (¨): ('): each: doc({ x, f |
-  cond(guard(identical(f, ◌), { { y | each(y, x) } }), { ItemsEach(x, f) })
-}, "x ¨ f · x ' f · each(x, f) · ¨(f)", "Each: f on every item with its index – a list's elements, a tensor's rows, a string's characters. A list gives a list, a tensor the results stacked, a string the list of them. Given only f, the function that maps with it.", "[1, 2, 3] ¨ { v | v × 2 } = [2, 4, 6], (\"a\", \"b\") ¨ { s, i | i } ≡ (0, 1)"),
+  ; f is given the item and nothing more: a function with a second argument of its own –
+  ; round's places, Σ's axis – is not handed a place in the list for it
+  cond(guard(identical(f, ◌), { { y | each(y, x) } }), { ItemsEach(x, { item | f(item) }) })
+}, "x ¨ f · x ' f · each(x, f) · ¨(f)", "Each: f on every item – a list's elements, a tensor's rows, a string's characters. A list gives a list, a tensor the results stacked, a string the list of them. Given only f, the function that maps with it. f is given the item alone: ListMap(list, { item, i | … }) also gives its place.", "[1, 2, 3] ¨ { v | v × 2 } = [2, 4, 6], (1.26, 5.678) ¨ round ≡ (1, 6)"),
 associativeScan: TensorAssociativeScan: doc(TensorOnly({ x, f, k |
   ax: cond(guard(identical(k, ◌), { 0 }), { k }),
   y: moveaxis(x, ax, 0), n: #y,
@@ -445,9 +456,9 @@ deg2rad: TensorDegreesToRadians: doc({ x | x × (π ÷ 180) }, "deg2rad(x)", "De
 rad2deg: TensorRadiansToDegrees: doc({ x | x × (180 ÷ π) }, "rad2deg(x)", "Radians to degrees.", "rad2deg(π) ≈ 180"),
 
 ; Activations – sigmoid, relu and silu are under Math
-softplus: TensorSoftplus: doc({ x | log1p(exp(-abs(x))) + (x ⌈ 0) }, "softplus(x)", "A smooth, always-positive ReLU: log(1 + exp x). Differentiable everywhere.", "softplus([-2, 0, 2]) ≈ [0.13, 0.69, 2.13]"),
-gelu: TensorGelu: doc({ x | 0.5 × x × (1 + tanh(0.7978845608 × (x + (0.044715 × x^3)))) }, "gelu(x)", "Gaussian Error Linear Unit – a smooth ReLU that gates x by a Gaussian. The transformer default.", "gelu([-1, 0, 1]) ≈ [-0.16, 0, 0.84]"),
-mish: TensorMish: doc({ x | x × tanh(softplus(x)) }, "mish(x)", "A self-gated activation, x · tanh(softplus x) – smooth and non-monotonic.", "mish([-1, 0, 1]) ≈ [-0.30, 0, 0.87]"),
+softplus: TensorSoftplus: doc({ x | log1p(exp(-abs(x))) + (x ⌈ 0) }, "softplus(x)", "A smooth, always-positive ReLU: log(1 + exp x). Differentiable everywhere.", "softplus([-2, 0, 2]) ≈ [0.1269, 0.6931, 2.1269]"),
+gelu: TensorGelu: doc({ x | 0.5 × x × (1 + tanh(0.7978845608 × (x + (0.044715 × x^3)))) }, "gelu(x)", "Gaussian Error Linear Unit – a smooth ReLU that gates x by a Gaussian. The transformer default.", "gelu([-1, 0, 1]) ≈ [-0.1588, 0, 0.8412]"),
+mish: TensorMish: doc({ x | x × tanh(softplus(x)) }, "mish(x)", "A self-gated activation, x · tanh(softplus x) – smooth and non-monotonic.", "mish([-1, 0, 1]) ≈ [-0.3034, 0, 0.8651]"),
 
 ; Comparison
 (<): less: doc(TensorLess, "x < y", "Element-wise less-than: 1 where x is below y, else 0; shapes broadcast.", "([1, 2, 3] < 2) = [1, 0, 0]"),
@@ -491,7 +502,7 @@ argmax: TensorArgMax: doc({ x, k |
 argmin: TensorArgMin: doc({ x, k | argmax(-x, k) }, "argmin(x, axis?)", "The index of the smallest element – the first, on a tie; the first NaN, if there is one.", "argmin([3, 9, 2]) = 2"),
 
 ; Statistics
-𝕍: variance: TensorVariance: doc({ x, k, keep | d: x - μ(x, k, 1), μ(d × d, k, keep) }, "𝕍(x, axis?)", "Mean squared deviation from the mean, μ((x - μx)²), over one axis or the whole tensor.", "variance([1, 2, 3]) ≈ 0.667"),
+𝕍: variance: TensorVariance: doc({ x, k, keep | d: x - μ(x, k, 1), μ(d × d, k, keep) }, "𝕍(x, axis?)", "Mean squared deviation from the mean, μ((x - μx)²), over one axis or the whole tensor.", "variance([1, 2, 3]) ≈ 0.6667"),
 σ: std: TensorStandardDeviation: doc({ x, k, keep | √variance(x, k, keep) }, "σ(x, axis?)", "Standard deviation, √variance – how far x spreads around its mean, over one axis or the whole tensor.", "σ([2, 4, 4, 4, 5, 5, 7, 9]) = 2"),
 norm: TensorL2Norm: doc({ x, k, keep | √Σ(x × x, k, keep) }, "norm(x, axis?)", "Euclidean (L2) norm, √(Σ x²) – the length of x as a vector, or of each vector along an axis.", "norm([3, 4]) = 5"),
 normalize: TensorNormalize: doc({ x | x ÷ norm(x) }, "normalize(x)", "x scaled to unit length, x ÷ norm(x) – same direction, length 1.", "normalize([3, 4]) = [0.6, 0.8]"),

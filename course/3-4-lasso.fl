@@ -96,7 +96,7 @@ cestyLasso: lasso(∇chyba, mnohé ⍴ [-1, 1]), ; [16, n]
 cestyRidge: ridge(∇chyba, mnohé ⍴ [-1, 1]),
 cesty: { θ |
   canvas(330, 240) . figure(
-    unstack(transpose(θ)) ' { váha, j | mark(line, cond(guard(j < 3, { yellow }), { blue }), 1.5, mnohé, váha) },
+    ListMap(unstack(transpose(θ)), { váha, j | mark(line, cond(guard(j < 3, { yellow }), { blue }), 1.5, mnohé, váha) }),
     "λ", ("váha", [-1.2, 1.7]))
 },
 Grid(2)(cesty(cestyLasso), cesty(cestyRidge)),

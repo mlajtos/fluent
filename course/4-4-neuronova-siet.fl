@@ -52,7 +52,7 @@ obrázok(ručná),
 nový: { H | (randn([H, 2]), randn([H]), randn([H]), randn([])) }, ; náhodné W₁, b₁, w₂, b₂ siete s H skrytými neurónmi
 J: { θ | z: výstup(θ, štyri), -μ(trieda * log(g(z)) + (1 - trieda * log(g(-z)))) },
 správne: { θ | Σ((výstup(θ, štyri) ≥ 0) = trieda) },
-krok: { θ | gradient: (∇J)(θ), θ ' { w, k | w - (4 * gradient_k) } }, ; krok s α = 4 na každom poli
+krok: { θ | gradient: (∇J)(θ), ListMap(θ, { w, k | w - (4 * gradient_k) }) }, ; krok s α = 4 na každom poli
 štarty: unstack(0 ..< 10) ' { k | nový(2) },
 cesta: ListScan(unstack(0 ..< 100), krok, štarty_round(štart)), ; θ po každom zo 100 krokov
 naučená: cesta_100,
