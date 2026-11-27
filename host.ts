@@ -576,10 +576,12 @@ const Button = (label?: Value, onClick?: Value) =>
 const TextEditor = (target: Value, enabled?: Value) => widget("TextEditor", {}, { target, ...(enabled !== undefined && { enabled }) })
 const Slider = (target: Value) => widget("Slider", {}, { target })
 const Checkbox = (target: Value) => widget("Checkbox", {}, { target })
-// sensitivity: 0 is stuck, negative is flipped
-const Scrubber = (target: Value, sensitivity?: Value) => {
-  const step = numberOr(sensitivity, 1)
-  return widget("Scrubber", { step, decimals: Math.max(0, Math.ceil(-Math.log10(Math.abs(step) || 1))) }, { target })
+// sensitivity: 0 is stuck, negative is flipped. within: [lo, hi], the ends the hand does not
+// take the value past.
+const Scrubber = (target: Value, sensitivity?: Value, within?: Value) => {
+  const step = numberOr(sensitivity, 1), ends = isTensor(within) ? [getAsSyncList(within)].flat() as number[] : []
+  if (within != null && ends.length !== 2) { return new Error("Scrubber: the ends are two numbers, [lo, hi]") }
+  return widget("Scrubber", { step, decimals: Math.max(0, Math.ceil(-Math.log10(Math.abs(step) || 1))), ...(ends.length && { lo: ends[0], hi: ends[1] }) }, { target })
 }
 // Image picker and drop zone: writes the image into `target` as a [h, w, 3] tensor
 const ImageUpload = (target: Value) => widget("ImageUpload", {}, { target })

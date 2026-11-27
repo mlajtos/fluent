@@ -21,7 +21,7 @@ stĺpec: bunky % 4,
 stena: bunky = 5,
 koniec: (bunky = 3) + (bunky = 7),
 hrá: 1 - koniec - stena, ; stavy, v ktorých sa rozhoduje
-R: where(bunky = 3, 1, where(bunky = 7, -1, clamp(zaPolíčko, -2, 0))) * (1 - stena),
+R: where(bunky = 3, 1, where(bunky = 7, -1, zaPolíčko)) * (1 - stena),
 smery: [[-1, 0], [0, 1], [1, 0], [0, -1]], ; hore, vpravo, dole, vľavo: o koľko riadkov a stĺpcov
 oRiadok: riadok + unsqueeze(transpose(smery)_0, -1), ; [akcia, stav]
 oStĺpec: stĺpec + unsqueeze(transpose(smery)_1, -1),
@@ -31,7 +31,7 @@ P: rovno * (1 - šum) + (roll(rovno, 1, 0) + roll(rovno, -1, 0) * (šum ÷ 2)) *
 Grid(3)(
   Text("diskontný faktor γ"), Scrubber(diskont, 0.01), γ,
   Text("šum: pravdepodobnosť kroku bokom"), Scrubber(bokom, 0.01), šum,
-  Text("odmena za políčko"), Scrubber(zaPolíčko, 0.01), R_8,
+  Text("odmena za políčko"), Scrubber(zaPolíčko, 0.01, [-2, 0]), R_8,
 ),
 
 ; ## Jeden krok

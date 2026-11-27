@@ -27,8 +27,8 @@ h: concat((jedna, -jedna)), ; [36, 10]: a k nim pne, ktoré pod prahom hovoria �
 zlých: Σ(h ≠ y, 1), ; [36]: koľko príkladov peň zaradí zle
 prah: $2,
 Grid(2)(
-  Text("prah"), Scrubber(prah, 0.05),
-  Text("zle zaradených príkladov z 10"), Σ(where(x1 < clamp(prah, 0, 10), 1, -1) ≠ y),
+  Text("prah"), Scrubber(prah, 0.05, [0, 10]),
+  Text("zle zaradených príkladov z 10"), Σ(where(x1 < prah, 1, -1) ≠ y),
   Text("najmenej zle zaradených, zo všetkých pňov"), min(zlých),
   Text("koľko pňov ich má tak málo"), Σ(zlých = min(zlých)),
 ),

@@ -19,7 +19,7 @@ canvas(480, 220) . figure((mark(dots, paleta_skúška, 8, hodiny, skúška),), p
 
 ; Koľko hodín sa pripravoval jedenásty študent: ťahaj ich od 20 po 60. Pod nimi prah priamky, počet zle zaradených študentov a odhad priamky pre jedenásteho.
 jedenásty: $20,
-x: concat((hodiny, [clamp(jedenásty, 18, 60)])),
+x: concat((hodiny, [jedenásty])),
 y: concat((skúška, [1])),
 odX: x - μ(x),
 sklon: μ(odX * (y - μ(y))) ÷ μ(odX^2),
@@ -27,7 +27,7 @@ posun: μ(y) - sklon*μ(x),
 priamka: { x | posun + sklon*x },
 prah: 0.5 - posun ÷ sklon,
 Grid(2)(
-  Text("príprava jedenásteho, h"), Scrubber(jedenásty),
+  Text("príprava jedenásteho, h"), Scrubber(jedenásty, 1, [18, 60]),
   Text("prah, h"), prah,
   Text("zle zaradených z 11"), Σ((x > prah) ≠ y),
   Text("odhad pre jedenásteho"), priamka(x_(-1)),

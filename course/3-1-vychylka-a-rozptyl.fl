@@ -54,13 +54,13 @@ Grid(5)(
 stupeň: $1,
 t: $10,
 d: clamp(round(stupeň), 0, 3),
-T: vzorka([1000, clamp(round(t), 6, 100)]),
+T: vzorka([1000, round(t)]),
 naučené: uč(T_0, T_1, d),
 hviezda: naOsi(najlepšia(d))_0,
 výchylka: Err(hviezda),
 Grid(2)(
   Text("stupeň d"), Scrubber(stupeň),
-  Text("t: príkladov v trénovacej množine"), Scrubber(t),
+  Text("t: príkladov v trénovacej množine"), Scrubber(t, 1, [6, 100]),
 ),
 
 ; **Biela** krivka je stred sveta, **žltá** je h\*, **modré** sú hypotézy naučené z 30 trénovacích množín. Bodky je 300 príkladov zo sveta. Výchylka hovorí, ako ďaleko je žltá od sveta; rozptyl, ako ďaleko sú modré od žltej.

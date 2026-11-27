@@ -55,9 +55,9 @@ uč: { x, y |
 },
 h: { θ, x | θ_0 + θ_1*x },
 t: $10,
-T: vzorka([1000, clamp(round(t), 2, 200)]),
+T: vzorka([1000, round(t)]),
 naučené: uč(T_0, T_1),
-Grid(2)(Text("t: príkladov v trénovacej množine"), Scrubber(t)),
+Grid(2)(Text("t: príkladov v trénovacej množine"), Scrubber(t, 1, [2, 200])),
 
 ; Najlepšia priamka h\* má najmenšiu Err_P spomedzi priamok. Nájdeme ju učením na všetkých 5000 nových príkladoch.
 hviezda: uč(nové_0 ⍴ [1, -1], nové_1 ⍴ [1, -1]),

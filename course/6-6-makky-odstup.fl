@@ -48,14 +48,14 @@ uč: { C | fold(0 ..< 200, { α, i | ; krok z 6.3 so stropom: αᵢ ostáva medz
   clamp(α + (y * d * (t ⌊ min(where(d = 0, 1e30, where(y * d > 0, C - α, α))) ⌈ 0)), 0, C)
 }, fill([30], 0)) },
 mocnina: $0,
-C: 10^clamp(mocnina, -1.5, 1),
+C: 10^mocnina,
 α: uč(C),
 w: α * y @ body,
 b: max(hore(α, C)) + min(dole(α, C)) ÷ 2,
 ξ: 1 - (y * (body @ w + b)) ⌈ 0,
 na4: { v | round(v, 4) }, ; na štyri desatinné miesta
 Grid(2)(
-  Text("mocnina: C je 10 umocnené na ňu"), Scrubber(mocnina, 0.05),
+  Text("mocnina: C je 10 umocnené na ňu"), Scrubber(mocnina, 0.05, [-1.5, 1]),
   Text("cena C"), na4(C),
   Text("odstup 1 ÷ ‖w‖"), na4(1 ÷ norm(w)),
   Text("podporných vektorov: αᵢ > 0"), Σ(α > (C * 0.00001)),

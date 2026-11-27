@@ -73,10 +73,10 @@ Grid(2)(
 
 ; Ťahaj log₁₀ λ od -5 po 1: od takmer žiadnej pokuty po takú, že z polynómu ostane skoro konštanta.
 mocnina: $(-2),
-λ: 10^clamp(mocnina, -5, 1),
+λ: 10^mocnina,
 θ: ridge(x, y, λ ⍴ [1]),
 Grid(2)(
-  Text("log₁₀ λ"), Scrubber(mocnina, 0.1),
+  Text("log₁₀ λ"), Scrubber(mocnina, 0.1, [-5, 1]),
   Text("λ"), λ,
 ),
 

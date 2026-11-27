@@ -54,10 +54,10 @@ J: { θ | z: výstup(θ, štyri), -μ(trieda * log(g(z)) + (1 - trieda * log(g(-
 správne: { θ | Σ((výstup(θ, štyri) ≥ 0) = trieda) },
 krok: { θ | gradient: (∇J)(θ), θ ' { w, k | w - (4 * gradient_k) } }, ; krok s α = 4 na každom poli
 štarty: unstack(0 ..< 10) ' { k | nový(2) },
-cesta: ListScan(unstack(0 ..< 100), krok, štarty_clamp(round(štart), 0, 9)), ; θ po každom zo 100 krokov
+cesta: ListScan(unstack(0 ..< 100), krok, štarty_round(štart)), ; θ po každom zo 100 krokov
 naučená: cesta_100,
 Grid(2)(
-  Text("štart"), Scrubber(štart),
+  Text("štart"), Scrubber(štart, 1, [0, 9]),
   Text("J(θ) na štarte"), J(cesta_0),
   Text("J(θ) po 100 krokoch"), J(naučená),
   Text("správne zaradených z 80"), správne(naučená),

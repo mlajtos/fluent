@@ -55,10 +55,10 @@ Grid(3)(
 ; Jedno priloženie filtra: riadok a stĺpec jeho ľavého horného rohu, oboje od 0 po 2. Ťahaj ich.
 riadok: $0,
 stĺpec: $0,
-pod: window(obrázok, [3, 3])_clamp(round(riadok), 0, 2)_clamp(round(stĺpec), 0, 2),
+pod: window(obrázok, [3, 3])_round(riadok)_round(stĺpec),
 Grid(3)(
-  Text("riadok"), Scrubber(riadok), Text(""),
-  Text("stĺpec"), Scrubber(stĺpec), Text(""),
+  Text("riadok"), Scrubber(riadok, 1, [0, 2]), Text(""),
+  Text("stĺpec"), Scrubber(stĺpec, 1, [0, 2]), Text(""),
   Text("pod filtrom"), Text("krát filter"), Text("súčet"),
   pod, pod * kríž, Σ(pod * kríž),
 ),

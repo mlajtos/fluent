@@ -41,10 +41,10 @@ Grid(4)(
 α: $1,
 krok: $60,
 k: clamp(round(krok), 0, 60),
-cesta: stack(ListScan(unstack(0 ..< 60), { θ, i | θ - (clamp(α, 0.1, 20) * (∇J)(θ)) }, [0, 0, 0])), ; [61, 3], spočítaná raz na každé α
+cesta: stack(ListScan(unstack(0 ..< 60), { θ, i | θ - (α * (∇J)(θ)) }, [0, 0, 0])), ; [61, 3], spočítaná raz na každé α
 správne: { θ | Σ((X @ θ ≥ 0) = trieda) },
 Grid(2)(
-  Text("dĺžka kroku α"), Scrubber(α, 0.1),
+  Text("dĺžka kroku α"), Scrubber(α, 0.1, [0.1, 20]),
   Text("krok"), Scrubber(krok),
   Text("J(θ) po tomto kroku"), J(cesta_k),
   Text("správne zaradených z 80"), správne(cesta_k),

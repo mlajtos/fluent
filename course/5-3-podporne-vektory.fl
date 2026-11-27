@@ -62,12 +62,12 @@ canvas(426, 400) . figure((
 ; Koľký najbližší študent sa vynechá, od 0 po 29. Ťahaj ho.
 blízkosť: argsort(A @ z), ; čísla študentov od najbližšieho k hranici
 koľký: $3,
-k: blízkosť_clamp(round(koľký), 0, 29),
+k: blízkosť_round(koľký),
 ostatní: mask(0 ..< 30, (0 ..< 30) ≠ k),
 zBez: nauč(body_ostatní, y_ostatní),
 otočenie: { z, z2 | abs(atan2(z2_1, z2_0) - atan2(z_1, z_0)) * 180 ÷ π },
 Grid(2)(
-  Text("vynechaný: koľký najbližší k hranici"), Scrubber(koľký),
+  Text("vynechaný: koľký najbližší k hranici"), Scrubber(koľký, 1, [0, 29]),
   Text("jeho vzdialenosť od hranice"), (A @ z)_k * odstup(z),
   Text("odstup hranice so všetkými"), odstup(z),
   Text("odstup hranice bez neho"), odstup(zBez),
@@ -108,14 +108,14 @@ Grid(5)(
 ; Koľkým najbližším študentom pohnúť a o koľko ho posunúť k hranici; záporné číslo ho vzdiali. Ťahaj oboje.
 ktorý: $12,
 bližšie: $0.5,
-j: blízkosť_clamp(round(ktorý), 0, 29),
+j: blízkosť_round(ktorý),
 vzdialenosť: (A @ z)_j * odstup(z), ; študenta j od hranice
 o: clamp(bližšie, -1, vzdialenosť),
 kHranici: (-y_j) * z_[0, 1] * odstup(z), ; krok dĺžky 1 smerom k hranici
 posunuté: body + (unsqueeze((0 ..< 30) = j, 1) * (o * kHranici)),
 zPo: nauč(posunuté, y),
 Grid(2)(
-  Text("posunutý: koľký najbližší k hranici"), Scrubber(ktorý),
+  Text("posunutý: koľký najbližší k hranici"), Scrubber(ktorý, 1, [0, 29]),
   Text("o koľko bližšie k hranici"), Scrubber(bližšie, 0.01),
   Text("jeho vzdialenosť od pôvodnej hranice"), vzdialenosť - o,
   Text("odstup pôvodnej hranice"), odstup(z),

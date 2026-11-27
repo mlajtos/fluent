@@ -68,9 +68,9 @@ Grid(8)(
 ; Veľkosť trénovacej množiny, od 12 po 60. Ťahaj ju.
 t: $20,
 stupne: 0 ... 5,
-podľaD: transpose(stupne ' { d | meraj(d, clamp(round(t), 12, 60)) }), ; [2, 6]
+podľaD: transpose(stupne ' { d | meraj(d, round(t)) }), ; [2, 6]
 výchylky: stupne ' výchylka,
-Grid(2)(Text("t: príkladov v trénovacej množine"), Scrubber(t)),
+Grid(2)(Text("t: príkladov v trénovacej množine"), Scrubber(t, 1, [12, 60])),
 
 ; Štyri krivky z obrázka 2 v poznámkach. Os chyby je logaritmická.
 plot(stupne, (podľaD_1, podľaD_1 - výchylky, výchylky, podľaD_0), ("OTeCh", "rozptyl", "výchylka", "OTrCh"), ("stupeň d", "chyba"), ({ x | x }, log10)),

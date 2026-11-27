@@ -428,6 +428,26 @@ test("a source shown on the page leaves the page's source its ground: the editor
   expect(await ground(source)).toBe("rgb(28, 28, 28)")
 })
 
+test("a scrubber given its ends does not take its value past them, by the hand or by the keys", async ({ page }) => {
+  await open(page, "n: $(5), Scrubber(n, 1, [2, 8]),\n\nn")
+  const knob = page.getByRole("slider", { name: "Scrubber" }), shown = page.getByTestId("cell-value").nth(1)
+  await expect(shown).toHaveText("5")
+  // 10 pixels are a step: 200 to the right would be 25
+  const at = (await knob.boundingBox())!
+  await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(at.x + at.width / 2 + 200, at.y + at.height / 2, { steps: 5 })
+  await expect(shown).toHaveText("8")
+  await page.mouse.move(at.x + at.width / 2 - 400, at.y + at.height / 2, { steps: 5 })
+  await expect(shown).toHaveText("2")
+  await page.mouse.up()
+  await knob.focus()
+  for (let i = 0; i < 3; i++) { await page.keyboard.press("ArrowLeft") }
+  await expect(shown).toHaveText("2")
+  await page.keyboard.press("ArrowRight")
+  await expect(shown).toHaveText("3")
+})
+
 test("a narrow screen shows one side at a time, and turns the page over at the row on top", async ({ page }) => {
   await page.setViewportSize({ width: 400, height: 700 })
   await open(page, Array.from({ length: 15 }, (_, i) => `; ## Part ${i}\n; words\n\nx${i}: ${i} + 100,`).join("\n\n"))

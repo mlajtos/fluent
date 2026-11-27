@@ -114,10 +114,10 @@ Grid(7)(
 
 ; Najväčšia hĺbka stromu, od 0 po 2. Ťahaj ju.
 hĺbka: $2,
-nízky: nauč(stĺpce, hrať, clamp(round(hĺbka), 0, 2)),
+nízky: nauč(stĺpce, hrať, round(hĺbka)),
 odhad: { strom, deň | cond(guard(isTensor(strom), { strom }), { odhad(strom_1_(deň_(strom_0)), deň) }) },
 Grid(2)(
-  Text("najväčšia hĺbka"), Scrubber(hĺbka),
+  Text("najväčšia hĺbka"), Scrubber(hĺbka, 1, [0, 2]),
   Text("zle zaradených dní zo 14"), Σ(stack(unstack(dni) ' { deň | odhad(nízky, deň) }) ≠ hrať),
 ),
 
@@ -134,12 +134,12 @@ p: $0,
 t: $2,
 v: $0,
 f: $1,
-deň: [clamp(round(p), 0, 2), clamp(round(t), 0, 2), clamp(round(v), 0, 1), clamp(round(f), 0, 1)],
+deň: [round(p), round(t), round(v), round(f)],
 Grid(3)(
-  Text("počasie"), Scrubber(p), Text(tenisové_1_0_(deň_0)),
-  Text("teplota"), Scrubber(t), Text(tenisové_1_1_(deň_1)),
-  Text("vlhkosť"), Scrubber(v), Text(tenisové_1_2_(deň_2)),
-  Text("vietor"), Scrubber(f), Text(nieÁno_(deň_3)),
+  Text("počasie"), Scrubber(p, 1, [0, 2]), Text(tenisové_1_0_(deň_0)),
+  Text("teplota"), Scrubber(t, 1, [0, 2]), Text(tenisové_1_1_(deň_1)),
+  Text("vlhkosť"), Scrubber(v, 1, [0, 1]), Text(tenisové_1_2_(deň_2)),
+  Text("vietor"), Scrubber(f, 1, [0, 1]), Text(nieÁno_(deň_3)),
   Text("hrať?"), Text(""), Text(nieÁno_(odhad(tenis, deň))),
 ),
 

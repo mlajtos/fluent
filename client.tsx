@@ -511,12 +511,13 @@ const CheckboxView = ({ d }: { d: UIDesc }) => {
   )
 }
 
-// a number you drag sideways, `step` per 10 pixels, or step with the arrow keys
+// a number you drag sideways, `step` per 10 pixels, or step with the arrow keys – no further
+// than its ends, when it has them
 const ScrubberView = ({ d }: { d: UIDesc }) => {
   useSignals()
-  const { step, decimals } = d.props as { step: number, decimals: number }
+  const { step, decimals, lo = -Infinity, hi = Infinity } = d.props as { step: number, decimals: number, lo?: number, hi?: number }
   const { value, write } = useNumber(d.slots.target)
-  const set = (v: number) => write(Math.round(v * 10 ** decimals) / 10 ** decimals)
+  const set = (v: number) => write(Math.min(hi, Math.max(lo, Math.round(v * 10 ** decimals) / 10 ** decimals)))
   const onPointerDown = (e: React.PointerEvent<HTMLSpanElement>) => {
     e.preventDefault()
     const startX = e.clientX, startValue = value
@@ -534,7 +535,7 @@ const ScrubberView = ({ d }: { d: UIDesc }) => {
   }
   return (
     <span
-      role="slider" tabIndex={0} aria-label="Scrubber" aria-valuenow={value}
+      role="slider" tabIndex={0} aria-label="Scrubber" aria-valuenow={value} aria-valuemin={Number.isFinite(lo) ? lo : undefined} aria-valuemax={Number.isFinite(hi) ? hi : undefined}
       style={{ color: `#${tokenColors.number}`, cursor: "ew-resize", userSelect: "none" }}
       onPointerDown={onPointerDown} onKeyDown={onKeyDown}
     >
