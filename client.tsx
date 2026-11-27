@@ -1873,12 +1873,19 @@ type Side = "drawn" | "source"
 // A code cell's value: the item of the program's value that is its. A cell that gives
 // nothing – it is empty, or all comment – shows nothing, and so does one that gives a
 // function: that prints as its source, which stands beside it.
-const CellValue = memo(function CellValue({ index }: { index: number }): JSX.Element | null {
+const CellValue = memo(function CellValue({ index, source }: { index: number, source: string }): JSX.Element | null {
   useSignals()
   const all = valued.value === opened.value ? resolve(root.desc.value) : undefined, at = valueAt.value[index] ?? -1
   const d = all?.k === "list" && at >= 0 ? all.items[at] : undefined, now = resolve(d)
-  if (!d || !now || now.k === "null" || (now.k === "function" && now.source !== undefined)) { return null }
-  return <div className="py-1.5 px-2 min-w-0 overflow-x-auto" data-testid="cell-value"><Drawn d={d} /></div>
+  // A function the cell itself wrote is not drawn again beside it: its doc card is. One that
+  // another cell wrote, or the Prelude, is drawn whole.
+  const card = useMemo(() => {
+    if (now?.k !== "function" || now.source === undefined || !source.includes(now.source)) { return undefined }
+    const { source: _, ...rest } = now
+    return rest
+  }, [now, source])
+  if (!d || !now || now.k === "null" || (card && !card.doc)) { return null }
+  return <div className="py-1.5 px-2 min-w-0 overflow-x-auto" data-testid="cell-value"><Drawn d={card ?? d} /></div>
 })
 // a value as it is drawn: drawn again when it is another value, not when a cell elsewhere is edited
 const Drawn = memo(function Drawn({ d }: { d: Desc }): JSX.Element {
@@ -1895,7 +1902,7 @@ const Prose = ({ text }: { text: string }) => text === "" ? null : <div classNam
 const DrawnCell = memo(({ kind, source, n }: { kind: NotebookCell["kind"], source: string, n: number }) => {
   if (kind === "text") { return <Prose text={source} /> }
   const { above, below } = notesOf(source)
-  return <><Prose text={above} /><CellValue index={n - 1} /><Prose text={below} /></>
+  return <><Prose text={above} /><CellValue index={n - 1} source={source} /><Prose text={below} /></>
 })
 
 const NARROW = "(max-width: 767px)"

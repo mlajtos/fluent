@@ -119,6 +119,21 @@ test("a - glued after a value is colored as the operator it is", async ({ page }
   await expect.poll(colored).toContainEqual(["-0.01", "rgb(10, 129, 239)"])
 })
 
+test("a function is drawn by what its cell does not say of it: its doc card, and its source when another cell or the Prelude wrote that", async ({ page }) => {
+  await open(page, 'f: { a | a + 1 },\n\ndouble: doc({ x | x * 2 }, "double(x)", "x twice", "double(2) = 4"),\n\nf\n\nsoftmax')
+  const values = page.getByTestId("cell-value")
+  // the first cell wrote its function, and there is nothing more to say of it
+  await expect(values).toHaveCount(3)
+  // the second wrote its function too: the card is what the page adds
+  await expect(values.nth(0)).toContainText("x twice")
+  await expect(values.nth(0)).not.toContainText(/x\s*\*\s*2/)
+  // a function another cell wrote is drawn as it was written
+  await expect(values.nth(1)).toContainText(/a\s*\+\s*1/)
+  // one of the Prelude's: its card, and its source
+  await expect(values.nth(2)).toContainText("softmax(x, axis?)")
+  await expect(values.nth(2)).toContainText("exp")
+})
+
 test("a cell that defines a function draws nothing, and a cell's Error marks its own text in the source", async ({ page }) => {
   await open(page, "f: { a | a + 1 },\n\nnope + 1,\n\nf(2)")
   const values = page.getByTestId("cell-value"), source = page.getByTestId("split-source")
