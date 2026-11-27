@@ -13,6 +13,7 @@ Fluent is the working end of *[New Kind of Paper](https://mlajtos.mu/posts/new-k
 | 🌀 | **Mandelbrot** — the Mandelbrot set over the whole plane, sharper as you drag the depth | [▶&nbsp;run](https://mlajtos.github.io/fluent/?example=mandelbrot) |
 | 🦠 | **Game of Life** — Conway's Game of Life on a large grid | [▶&nbsp;run](https://mlajtos.github.io/fluent/?example=game-of-life) |
 | ✏️ | **Drawing as values** — a curve and its marks, where every shape is a distance | [▶&nbsp;run](https://mlajtos.github.io/fluent/?example=drawing) |
+| 🌊 | **Turbulence** — water from sixteen sines, each wave pushed aside by the waves before it | [▶&nbsp;run](https://mlajtos.github.io/fluent/?example=turbulence) |
 | 🔮 | **The Name Dreamer** — a small transformer that invents new names from a word list | [▶&nbsp;run](https://mlajtos.github.io/fluent/?example=dreamer) |
 | 🐦 | **Combinators** — combine functions without naming their arguments | [▶&nbsp;run](https://mlajtos.github.io/fluent/?example=combinators) |
 | 📷 | **Live edge detection** — your webcam, edge-detected in real time | [▶&nbsp;run](https://mlajtos.github.io/fluent/?example=camera-edges) |

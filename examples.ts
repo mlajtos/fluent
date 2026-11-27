@@ -13,6 +13,7 @@ import xinner_product from "./examples/inner-product.fl" with { type: "text" }
 import xunder from "./examples/under.fl" with { type: "text" }
 import xreactive_function_plot from "./examples/reactive-function-plot.fl" with { type: "text" }
 import xdrawing from "./examples/drawing.fl" with { type: "text" }
+import xturbulence from "./examples/turbulence.fl" with { type: "text" }
 import xtasks from "./examples/tasks.fl" with { type: "text" }
 import xtasks_compressed from "./examples/tasks-compressed.fl" with { type: "text" }
 import xtasks_mini from "./examples/tasks-mini.fl" with { type: "text" }
@@ -80,6 +81,7 @@ export const EXAMPLES = {
   "under": example(xunder),
   "reactive-function-plot": example(xreactive_function_plot),
   "drawing": example(xdrawing),
+  "turbulence": example(xturbulence),
   "tasks": example(xtasks),
   "tasks-compressed": example(xtasks_compressed),
   "tasks-mini": example(xtasks_mini),
