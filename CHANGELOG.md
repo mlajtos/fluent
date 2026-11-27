@@ -1,8 +1,8 @@
 # Changelog
 
-## 2026-11-26 – A program reads as a document, and a course is written in it
+## 2026-11-27 – A program reads as a document, and a course is written in it
 
-From 2026-11-06 to 2026-11-26. The commit messages say each change in detail; this is the map.
+From 2026-11-06 to 2026-11-27. The commit messages say each change in detail; this is the map.
 
 ### Changes that touch existing programs
 
@@ -24,6 +24,9 @@ From 2026-11-06 to 2026-11-26. The commit messages say each change in detail; th
 ### IDE
 
 - One page: the program as it draws, beside its source. Each cell's prose and value stand at the height of its lines, and both sides scroll as one sheet.
+- An edit keeps what the page has drawn for the cells it did not touch – their values, their pictures and their rows – and a line typed or taken away moves nothing under it.
+- The row under the pointer is tinted on both sides, and stays tinted when the pointer crosses from one side to the other.
+- Safari: a picture no longer shows another canvas's picture for a frame while the page scrolls, and a key typed over text selected backwards by the keyboard replaces it at the first press.
 - The examples open from a side beside the page.
 - A program opened is not an edit of the one before: it keeps none of its cells and is read from its top.
 - Pages for a pen: a copybook, a canvas and the hand's forms (`?copybook`, `?canvas`, `?hand`). The ink is read by readers of one hand, written in Fluent in [ink/reader.fl](ink/reader.fl).
