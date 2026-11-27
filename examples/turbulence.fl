@@ -1,4 +1,4 @@
-; # 🌊 Turbulence – water from sixteen sines, each wave pushed aside by the waves before it
+; # 🧫 Turbulence – living tissue from sixteen sines, each wave pushed aside by the waves before it
 
 ; A shader of a few lines, of the kind people pass around. A shader runs its loop once for every pixel; here each step of the loop is the whole picture at once.
 
@@ -6,22 +6,22 @@
 ; A wave in two directions: the cosine of where a pixel is, across and down. Time moves it on.
 W: 320, H: 320,
 t: Time(),
-water: ramp([[0, 0.02, 0.1], [0.02, 0.2, 0.5], [0.3, 0.75, 0.95], [1, 1, 1]]),
+flesh: ramp([[0.22, 0.02, 0.08], [0.7, 0.16, 0.26], [0.97, 0.62, 0.58], [1, 0.93, 0.86]]),
 place: { p | p ÷ [W, H] - 0.5 }, ; where a pixel is, with the picture's middle at [0, 0]
 wave: { q | Σ(cos(q), -1) }, ; how high the wave stands where its two phases are q
-canvas(W, H) . paint({ p | wave(place(p)*9 + (4*t)) * 0.25 + 0.5 }, water),
+canvas(W, H) . paint({ p | wave(place(p)*9 + (4*t)) * 0.25 + 0.5 }, flesh),
 
 ; ## Sixteen waves
 ; The next wave is the picture turned by 5 radians, so that no two waves run the same way; it is a fifth finer, and as much fainter. Turning is a matrix, and a matrix applied is its map: `turn(u)` turns every pixel's place at once.
 
-; Added up, sixteen such waves are only clouds. The water comes from one thing more: each wave is pushed aside by all the waves before it. Drag **push** down to 0 for the clouds, and up for a rougher sea:
+; Added up, sixteen such waves are only clouds. The tissue comes from one thing more: each wave is pushed aside by all the waves before it. Drag **push** down to 0 for the clouds, and up to 2, where the cells fold over one another:
 turn: [[cos(5), -sin(5)], [sin(5), cos(5)]],
 push: $(1),
 at: $[W÷2, H÷2],
 Grid([1, 6])(Text("**push**"), Scrubber(push, 0.05, [0, 2])),
 
 ; `n` carries the push from wave to wave, and a ripple runs through them all, out from the **orange** dot. Drag the dot:
-sea: { p |
+tissue: { p |
   d: Σ((p - at ÷ [W, H])^2, -1, 1), ; how far a pixel is from the dot, squared
   drift: 4*t + (0.8 * sin(4*t - 6*d)), ; the waves move on, and the ripple runs out
   next: { was, j |
@@ -32,4 +32,4 @@ sea: { p |
   },
   fold(1 ... 16, next, (place(p), place(p) * 0, 0))_2 * 0.3 + 0.5
 },
-Layers(canvas(W, H) . paint(sea, water), Point2D(at, [[0, W], [0, H]], "orange"))
+Layers(canvas(W, H) . paint(tissue, flesh), Point2D(at, [[0, W], [0, H]], "orange"))
