@@ -460,13 +460,13 @@ function Canvases(): JSX.Element {
   )
 }
 
-export function Canvas({ View, colorsOf, run, parse }: Look & { run: (source: string) => void, parse: (source: string) => void }): JSX.Element {
+export function Canvas({ View, colorsOf, run, parse, ran }: Look & { run: (source: string) => void, parse: (source: string) => void, ran: () => string[] }): JSX.Element {
   useSignals()
   const ground = useRef<HTMLDivElement>(null), wetInk = useRef<SVGGElement>(null), rule = useRef<HTMLDivElement>(null)
   useEffect(() => {
     // the program is the lines as the plane has them: top to bottom, then left to right
     const texts = () => [...lines.value].sort((a, b) => a.y - b.y || a.x - b.x)
-    const stops = [mount(ground.current!, wetInk.current!, rule.current!), reading(lines), program(texts, run, parse), keep()]
+    const stops = [mount(ground.current!, wetInk.current!, rule.current!), reading(lines), program(texts, run, parse, ran), keep()]
     return () => { for (const stop of stops) { stop() } }
   }, [])
   const { x, y, k } = camera.value, whole = root.desc.value

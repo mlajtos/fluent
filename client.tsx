@@ -2152,6 +2152,6 @@ function Page(): JSX.Element {
   )
 }
 
-// what a page of the pen needs of the playground: a value's view, the editor's colors, and the worker to run and to parse
-const toPage = { View, colorsOf, run: (source: string) => { program.value = source }, parse: (source: string) => toWorker({ t: "parse", source }) }
+// what a page of the pen needs of the playground: a value's view, the editor's colors, the worker to run and to parse, and the cells its values are of
+const toPage = { View, colorsOf, run: (source: string) => { program.value = source }, parse: (source: string) => toWorker({ t: "parse", source }), ran: () => computedFor.value }
 createRoot(document.getElementById("root")!).render(onCopybook ? <Copybook /> : onHand ? <Hand /> : onCanvas ? <Canvas {...toPage} /> : <Page />)

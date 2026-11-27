@@ -1324,3 +1324,27 @@ test("quoted-code trees are not clipped at their edges", async ({ page }) => {
   })
   expect(verdict).toBe("ok")
 })
+
+// The pen's canvas with its server stood in for: a canvas of lines of ink, and readers that
+// say what each line's ink reads as – here by how many strokes the line has
+const penCanvas = async (page: Page, texts: string[]) => {
+  const stroke = (i: number) => ({ at: i, points: [[10 + 20 * i, 30, 0.5, 0], [20 + 20 * i, 50, 0.5, 10], [30 + 20 * i, 30, 0.5, 20]] })
+  const lines = texts.map((_, n) => ({ id: n + 1, x: 200, y: 120 + 150 * n, k: 1, strokes: Array.from({ length: n + 1 }, (_, i) => stroke(i)) }))
+  await page.route("**/canvas/t", (route) => route.request().method() === "GET" ? route.fulfill({ json: { lines }, headers: { ETag: "1" } }) : route.fulfill({ headers: { ETag: "2" }, body: "" }))
+  await page.route("**/heard", (route) => route.fulfill({ body: "heard" }))
+  await page.route("**/reading", (route) => {
+    const ink = JSON.parse(route.request().postData() ?? "[]") as unknown[]
+    return route.fulfill({ json: ink.length ? { text: texts[ink.length - 1], of: ink.map(() => 0), sure: [1], to: ink.map(() => null) } : {} })
+  })
+  await page.goto("/?canvas=t")
+  await hideDevOverlay(page)
+}
+
+test("the pen's lines are the cells of one program: each shows its own value, one waits for a name a later one binds, and one that does not parse stays out", async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 1100 })
+  await penCanvas(page, ["a + 1", "a: 2", "f: 1,", "f + 1", "(1 +", "[1, 2, 3] . Σ"])
+  // a line's value under it, in the order of the lines; the fifth has none, and says why
+  await expect(page.locator("[data-value]")).toHaveText(["3", "2", "1", "2", "6"])
+  await expect(page.locator(".text-red-500")).toHaveCount(1)
+})
+

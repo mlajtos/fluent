@@ -9,6 +9,7 @@ import { useEffect, useRef, type JSX } from "react"
 import { useSignals } from "@preact/signals-react/runtime"
 import { type Desc, type ToPage, documentHash, stringRegexp, root } from "./protocol"
 import { read as readHere } from "./readers"
+import { blocksOf, sourcesOf } from "./notebook"
 
 // MARK: Ink
 
@@ -373,30 +374,16 @@ const verdicts = signal(new Map<number, string | null>())
 // A text without its strings and comments, which hold no names and no statements
 const bare = (text: string) => text.replace(new RegExp(stringRegexp.source, "g"), '""').replace(/;[^\n]*/g, "")
 
-// the statements of a text: one, and one more for each comma outside brackets
-const statements = (text: string): number => {
-  let depth = 0, count = 1
-  for (const c of bare(text)) {
-    if ("([{".includes(c)) { depth++ } else if (")]}".includes(c)) { depth-- } else if (c === "," && depth === 0) { count++ }
-  }
-  return count
-}
-
-// What each program sent shows where: its texts in order, and how many of the list's
-// values each one gives. A program's last value is its number, so a result names the
-// layout it was computed for.
-const layouts = new Map<number, { id: number, count: number }[]>()
-let serial = 0, sent = ""
-
 export const parsed = (m: Extract<ToPage, { t: "parsed" }>) => {
   verdicts.value = new Map(verdicts.value).set(m.d, m.errors[0]?.message ?? null)
 }
 
 // The program of a page's texts: those that parse and say something – a comment alone
-// says nothing – are one list, in the order the page has them, and `values` has what each
-// shows
-export const program = (texts: () => { id: number, text: string }[], run: (source: string) => void, parse: (source: string) => void) => {
+// says nothing – are its cells, in the order the page has them, and `values` has what each
+// shows. `ran` gives the cells the page's values were computed for.
+export const program = (texts: () => { id: number, text: string }[], run: (source: string) => void, parse: (source: string) => void, ran: () => string[]) => {
   const asked = new Set<number>()
+  const cells = () => texts().filter(({ text }) => bare(text).trim() && verdicts.value.get(documentHash(text)) === null)
   const stops = [
     // every text is parsed on its own: one that fails stays out of the program
     effect(() => {
@@ -405,24 +392,12 @@ export const program = (texts: () => { id: number, text: string }[], run: (sourc
         if (text.trim() && !asked.has(hash)) { asked.add(hash); parse(text) }
       }
     }),
+    // a blank line parts two cells: a text that parses is one line, and one cell
+    effect(() => { run(cells().map(({ text }) => text).join("\n\n")) }),
+    // a value is a text's when it was computed for that text, in that place
     effect(() => {
-      const runs = texts().filter(({ text }) => bare(text).trim() && verdicts.value.get(documentHash(text)) === null)
-      const key = runs.map(({ id, text }) => `${id} ${text}`).join("\n")
-      if (key === sent && serial > 0) { return }
-      sent = key
-      layouts.set(++serial, runs.map(({ id, text }) => ({ id, count: statements(text) })))
-      // a comma has a line of its own: a comment ends with its text's line
-      run(`(\n${[...runs.map(({ text }) => text), `"${serial}"`].join("\n,\n")}\n)`)
-    }),
-    effect(() => {
-      const d = root.desc.value, shown = new Map<number, Desc>()
-      const results = d?.k === "list" ? d.items : d ? [d] : []
-      const mark = results.at(-1), layout = mark?.k === "string" ? layouts.get(Number(mark.v)) : undefined
-      if (layout) {
-        let at = 0
-        for (const { id, count } of layout) { at += count; shown.set(id, results[at - 1]!) }
-        for (const older of layouts.keys()) { if (older < Number((mark as { v: string }).v)) { layouts.delete(older) } }
-      }
+      const d = root.desc.value, results = d?.k === "list" ? d.items : [], valued = ran(), shown = new Map<number, Desc>()
+      cells().forEach(({ id, text }, i) => { if (results[i] && valued[i] === sourcesOf(blocksOf(text))[0]) { shown.set(id, results[i]!) } })
       values.value = shown
     }),
   ]
