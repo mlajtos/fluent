@@ -1077,11 +1077,10 @@ const SourceView = ({ source }: { source: string }) => {
   return <div ref={ref} className="text-sm font-mono whitespace-pre-wrap [overflow-wrap:anywhere]">{source}</div>
 }
 
-// a built-in shows its doc card; a Fluent lambda its source
+// a function shows its doc card; one that has none, its source
 function FunctionView({ d }: { d: Extract<Desc, { k: "function" }> }): JSX.Element {
-  const source = d.source !== undefined ? <SourceView source={d.source} /> : null
-  if (d.doc) { return <><Markdown text={docCard(d.doc)} />{source}</> }
-  return source ?? <Markdown text={`\`${d.name}\` — a built-in without a doc card yet`} />
+  if (d.doc) { return <Markdown text={docCard(d.doc)} /> }
+  return d.source !== undefined ? <SourceView source={d.source} /> : <Markdown text={`\`${d.name}\` — a built-in without a doc card yet`} />
 }
 
 function ErrorView({ d }: { d: Extract<Desc, { k: "error" }> }): JSX.Element {
@@ -1879,12 +1878,11 @@ const CellValue = memo(function CellValue({ index }: { index: number }): JSX.Ele
   const all = valued.value === opened.value ? resolve(root.desc.value) : undefined, at = valueAt.value[index] ?? -1
   const d = all?.k === "list" && at >= 0 ? all.items[at] : undefined, now = resolve(d)
   if (!d || !now || now.k === "null") { return null }
-  // A function the cell itself wrote is not drawn again beside it: its doc card is. One that
-  // another cell wrote, or the Prelude, is drawn whole. Only a cell that gives a function
-  // reads its source here, and is drawn again as that is typed.
-  const own = now.k === "function" && now.source !== undefined && (sourcesOf(blocks.value)[index] ?? "").includes(now.source)
-  if (own && !now.doc) { return null }
-  return <div className="py-1.5 px-2 min-w-0 overflow-x-auto" data-testid="cell-value">{own ? <Markdown text={docCard(now.doc!)} /> : <Drawn d={d} />}</div>
+  // A function with no doc card is drawn as its source – not beside the cell that wrote it.
+  // Only a cell that gives such a function reads its source here, and is drawn again as that
+  // is typed.
+  if (now.k === "function" && !now.doc && now.source !== undefined && (sourcesOf(blocks.value)[index] ?? "").includes(now.source)) { return null }
+  return <div className="py-1.5 px-2 min-w-0 overflow-x-auto" data-testid="cell-value"><Drawn d={d} /></div>
 })
 // a value as it is drawn: drawn again when it is another value, not when a cell elsewhere is edited
 const Drawn = memo(function Drawn({ d }: { d: Desc }): JSX.Element {
