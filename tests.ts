@@ -4293,11 +4293,18 @@ describe("a program is seen cell by cell", () => {
       { kind: "code", source: 's: "a\n\nb",\nf(x)' },
     ])
   })
-  test("the cells are one program: a line waits for a name a later cell binds, and a cell that fails is its own Error", () => {
-    const cells = evaluateGeneration(() => evaluateCells(sourcesOf(blocksOf("a + 1\n\na: 2\n\nb: nowhere + 1,\n7\n\nnowhere + 1\n\n)\n\na × 10")), createScope()) as unknown as Value) as unknown as Value[]
-    expect(cells.map((v) => v instanceof Error ? "Error" : unwrap(v))).toEqual([3, 2, 7, "Error", "Error", 20])
-    // a line that waited for a name no cell bound is what it was at first
-    expect((cells[3] as Error).message).toContain("unknown name: nowhere")
+  test("the cells are one program, read from its top: a cell knows the names bound above it, and a cell that fails is its own Error", () => {
+    const cells = evaluateGeneration(() => evaluateCells(sourcesOf(blocksOf("a + 1\n\na: 2\n\na + 1\n\n)\n\na × 10")), createScope()) as unknown as Value) as unknown as Value[]
+    expect(cells.map((v) => v instanceof Error ? "Error" : unwrap(v))).toEqual(["Error", 2, 3, "Error", 20])
+    // a name bound further down is not known yet: reading order is meaning
+    expect((cells[0] as Error).message).toContain("unknown name: a")
+  })
+  test("a line reads the names bound before it, in a program, a list and a function alike; a function's body is read when it is called", () => {
+    for (const forward of ["total: count + 1, count: 5, total", "(a + 1, a: 2)_0", "{ b: a + 1, a: 2, b }()"]) {
+      expect(String(evaluateGeneration(() => { try { return run(forward) } catch (e) { return e as Value } }))).toContain("unknown name")
+    }
+    expect(value("count: 5, total: count + 1, total")).toBe(6)
+    expect(value("f: { x | g(x) + 1 }, g: { x | x * 2 }, f(3)")).toBe(7)
   })
   test("a cell knows the lines of the program it stands on", () => {
     expect(blocksOf(program).map(({ from, to }) => [from, to])).toEqual([[0, 1], [3, 3], [5, 8], [10, 13]])

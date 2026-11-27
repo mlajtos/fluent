@@ -1340,11 +1340,12 @@ const penCanvas = async (page: Page, texts: string[]) => {
   await hideDevOverlay(page)
 }
 
-test("the pen's lines are the cells of one program: each shows its own value, one waits for a name a later one binds, and one that does not parse stays out", async ({ page }) => {
-  await page.setViewportSize({ width: 1200, height: 1100 })
-  await penCanvas(page, ["a + 1", "a: 2", "f: 1,", "f + 1", "(1 +", "[1, 2, 3] . Σ"])
-  // a line's value under it, in the order of the lines; the fifth has none, and says why
-  await expect(page.locator("[data-value]")).toHaveText(["3", "2", "1", "2", "6"])
+test("the pen's lines are the cells of one program, read from its top: each shows its own value, knows the names bound above it, and one that does not parse stays out", async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 1250 })
+  await penCanvas(page, ["a: 2", "a + 1", "f: 1,", "f + 1", "(1 +", "[1, 2, 3] . Σ", "late + 1", "late: 5"])
+  // a line's value under it, in the order of the lines; the fifth has none, and says why;
+  // the seventh reads a name bound under it, which it does not know
+  await expect(page.locator("[data-value]")).toHaveText(["2", "3", "1", "2", "6", /unknown name: late/, "5"])
   await expect(page.locator(".text-red-500")).toHaveCount(1)
 })
 

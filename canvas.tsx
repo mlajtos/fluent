@@ -2,8 +2,8 @@
 // open, a line is ruled for it, as large on the screen as the copybook's lines are: ink
 // written zoomed in is finer on the plane, and the readers see every line at the hand's
 // size. A line is read by the readers of this hand (ink.tsx), and the lines' texts, top
-// to bottom, are one program – a line that reads a name bound further down waits for it,
-// as any line of a program does; under a line is its value.
+// to bottom, are one program – a line knows the names bound above it, as any line of a
+// program does; under a line is its value.
 //
 // The pen writes, and a scratch of it over ink erases the ink. A finger on a line's ink
 // moves the line, and anywhere else the plane; two zoom, a tap of two takes the last act

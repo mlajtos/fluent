@@ -341,18 +341,7 @@ function evaluateSyntaxTreeNode(node: SyntaxTreeNode, env: CurrentScope): Value 
       // KNOWN WART: a lone (a: 2) is grouping, not a list, so its binding is not local;
       // the intended fix is the unit axiom (x) ≡ x – a singleton scopes, then demotes.
       const local = Object.create(env) as CurrentScope
-      // an element that read a name nothing had bound yet waits for it, as a program's line does
-      const late: number[] = []
-      const values = node.content.value.map((e, i) => {
-        const outer = unbound
-        unbound = false
-        const value = evaluateSyntaxTreeNode(e, local), waits = unbound
-        unbound = outer
-        if (waits) { late.push(i) }
-        return waits ? waiting(e, local) : value
-      })
-      for (const i of late) { values[i] = unwaited(values[i]!) }
-      return located(values, node)
+      return located(node.content.value.map((e) => evaluateSyntaxTreeNode(e, local)), node)
     }
     case "Lambda": {
       const params = node.content.args.map((arg) => (arg as { content: { value: string } }).content.value)
@@ -400,15 +389,11 @@ const operation = (node: SyntaxTreeNode & { type: "Operation" }, fn: Value, env:
 // nothing to do. A program's top level shows each statement, so there every statement runs,
 // and `dropped` hears each value it drops. There a blank line ends a cell (notebook.ts),
 // and the statement before it is the cell's value, which the page shows: it is read.
-// `later` is given by a program that goes on after these statements – a page's next cell:
-// the lines that wait are left on it, for the program's end.
-type Late = [node: SyntaxTreeNode, value: Value, final: boolean]
-const statements = (nodes: SyntaxTreeNode[], env: CurrentScope, block: boolean, dropped?: (value: Value, node: SyntaxTreeNode) => void, later?: Late[]): Value => {
+// A statement reads the names bound before it: reading order is meaning.
+const statements = (nodes: SyntaxTreeNode[], env: CurrentScope, block: boolean, dropped?: (value: Value, node: SyntaxTreeNode) => void): Value => {
   let last: Value = null
-  const late = later ?? []
   for (let i = 0; i < nodes.length; i++) {
-    const node = nodes[i]!, final = i === nodes.length - 1, outer = unbound
-    if (!block) { unbound = false }
+    const node = nodes[i]!, final = i === nodes.length - 1
     if (!final && node.type === "Operation" && !(!block && endsCell(node, nodes[i + 1]!))) {
       const head = evaluateSyntaxTreeNode(node.content.operator, env), held = settled(head)
       if (isTensor(held) || isText(held)) { return located(inert(node.content.operator, head, held), node) }
@@ -416,22 +401,12 @@ const statements = (nodes: SyntaxTreeNode[], env: CurrentScope, block: boolean, 
     } else {
       last = evaluateSyntaxTreeNode(node, env)
     }
-    const waits = !block && unbound
-    if (waits) { late.push([node, last = waiting(node, env), final]) }
-    if (!block) { unbound = outer }
-    if (!final && !waits) { dropped?.(last, node) }
+    if (!final) { dropped?.(last, node) }
     if (block && !final && isFailure(last)) { return last }
     // a line of a program is an instant: what it worked out stands for the lines after it
     if (!block) { engine.instant() }
   }
-  return later ? last ?? null : ended(late, last, dropped)
-}
-// the program's last line has run: a line still waiting is its Error
-const ended = (late: Late[], last: Value, dropped?: (value: Value, node: SyntaxTreeNode) => void): Value => {
-  for (const [node, value, final] of late) {
-    if (final) { last = unwaited(value) } else { dropped?.(unwaited(value), node) }
-  }
-  return last ?? null
+  return last
 }
 // whether a blank line stands between two statements of a program, one after the other
 const linesOf = new Map<string, string[]>()
@@ -444,26 +419,6 @@ const endsCell = (node: SyntaxTreeNode, next: SyntaxTreeNode): boolean => {
   for (let l = node.origin.end.line; l <= next.origin.start.line - 2; l++) { if (lines[l]!.trim() === "") { return true } }
   return false
 }
-// A line of a program that read a name nothing had bound yet waits for it: its value is
-// live, and runs – with the names as they are then – where it is read. So a program's
-// lines may name each other in any order. What the line binds, it binds at once, to the
-// value that waits. When the program's last line has run, a line still waiting for a name
-// nothing bound is what it was at first – its Error (`unwaited`).
-const waiting = (node: SyntaxTreeNode, env: CurrentScope): Value => {
-  const [name, value] = node.type === "Operation" ? node.content.args.content.value : []
-  return name?.type === "Symbol" && value && settled(evaluateSyntaxTreeNode((node as SyntaxTreeNode & { type: "Operation" }).content.operator, env)) === SymbolAssign
-    ? SymbolAssign.call(env, Symbol.for(name.content.value), waiting(value, env))
-    : located(computed(() => evaluateSyntaxTreeNode(node, env)), node)
-}
-const unwaited = (value: Value): Value => {
-  const outer = unbound
-  unbound = false
-  let now: Value
-  try { now = settled(value) } catch (e) { now = asError(e) }
-  const still = unbound
-  unbound = outer
-  return still || now instanceof Error ? now : value
-}
 // what a cell holds now, through any cells it holds
 const settled = (v: Value): Value => v instanceof Signal ? settled(v.peek()) : v
 const inert = (head: SyntaxTreeNode, cell: Value, held: Value): Error => {
@@ -475,15 +430,12 @@ const inert = (head: SyntaxTreeNode, cell: Value, held: Value): Error => {
 const linesOfProgram = (tree: SyntaxTreeNode): SyntaxTreeNode[] => tree.type === "Program" ? tree.content : [tree]
 const evaluateProgram = (tree: SyntaxTreeNode, env: CurrentScope, dropped?: (value: Value, node: SyntaxTreeNode) => void): Value =>
   statements(linesOfProgram(tree), env, false, dropped)
-// A page's cells are one program, and each has a value: a line waits for a name through
-// the cells after it. A cell that fails is its own Error: the cells after it still run.
-const evaluateCells = (texts: string[], env: CurrentScope, dropped?: (value: Value, node: SyntaxTreeNode) => void): Value[] => {
-  const late: Late[][] = []
-  const values = texts.map((text, i) => {
-    try { return statements(linesOfProgram(CodeParse(text)), env, false, dropped, late[i] = []) } catch (e) { return asError(e) }
+// A page's cells are one program, in one scope, and each has a value. A cell that fails is
+// its own Error: the cells after it still run.
+const evaluateCells = (texts: string[], env: CurrentScope, dropped?: (value: Value, node: SyntaxTreeNode) => void): Value[] =>
+  texts.map((text) => {
+    try { return evaluateProgram(CodeParse(text), env, dropped) } catch (e) { return asError(e) }
   })
-  return values.map((value, i) => late[i]?.length ? ended(late[i]!, value, dropped) : value)
-}
 
 engine.Tensor.prototype.toString = function () {
   return this.size <= 32 ? `${getAsSyncList(this)}` : `Tensor [${this.shape.join(" ")}]`
@@ -652,8 +604,7 @@ const operand = (v: any): any => {
 }
 // whether a name nothing had bound was read as a value, since the line of a program or the
 // element of a list that is running began
-let unbound = false
-const unknownName = (s: symbol): string => { unbound = true; return `unknown name: ${Symbol.keyFor(s) ?? s.description}` }
+const unknownName = (s: symbol): string => `unknown name: ${Symbol.keyFor(s) ?? s.description}`
 
 const shapeOf = (v: Value): number[] => (v instanceof FluentVariable ? v.value : (v as engine.Tensor)).shape
 

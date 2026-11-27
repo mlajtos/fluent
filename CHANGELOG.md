@@ -8,7 +8,7 @@ From 2026-11-06 to 2026-11-27. The commit messages say each change in detail; th
 
 - `·` and `@` are the matrix product: `A @ B`. `·` was a third name of `×`, and `@` applied a function, which is `apply(f, x)` now.
 - A blank line ends a cell. The line before it is the cell's value, and the page shows it.
-- A line that reads a name bound further down waits for it, so the lines of a program may name each other in any order.
+- Reading order is meaning: a line reads the names bound above it, in a program, a list and a function alike, and a name bound further down is unknown there. A function's body is read when it is called, so functions still name each other in any order. From 2026-11-19 to 2026-11-27 a line that read a name bound further down waited for it.
 - `${ … }` draws the same random numbers each time it runs. A draw is named by the definitions around it, and the cell `seed` moves them all.
 - Twelve examples of one line each are one page, `?example=fluent`; their own links are gone.
 - In the page's source ⌘F is the browser's, and finds in the prose and the source alike.
