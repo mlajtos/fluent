@@ -1,31 +1,31 @@
-; # 🧫 Turbulence – living tissue from sixteen sines, each wave pushed aside by the waves before it
+; # 🧫 Turbulence – sixteen sine waves, each displaced by the ones before
 
-; A shader of a few lines, of the kind people pass around. A shader runs its loop once for every pixel; here each step of the loop is the whole picture at once.
+; A short shader, ported. Its loop runs once per pixel; here each step is the whole picture.
 
 ; ## One wave
-; A wave in two directions: the cosine of where a pixel is, across and down. Time moves it on.
+; The cosine of a pixel's position, in x and in y, moving with time.
 W: 320, H: 320,
 t: Time(),
 flesh: ramp([[0.22, 0.02, 0.08], [0.7, 0.16, 0.26], [0.97, 0.62, 0.58], [1, 0.93, 0.86]]),
-place: { p | p ÷ [W, H] - 0.5 }, ; where a pixel is, with the picture's middle at [0, 0]
-wave: { q | Σ(cos(q), -1) }, ; how high the wave stands where its two phases are q
+place: { p | p ÷ [W, H] - 0.5 }, ; a pixel's position, the middle at [0, 0]
+wave: { q | Σ(cos(q), -1) },
 canvas(W, H) . paint({ p | wave(place(p)*9 + (4*t)) * 0.25 + 0.5 }, flesh),
 
 ; ## Sixteen waves
-; The next wave is the picture turned by 5 radians, so that no two waves run the same way; it is a fifth finer, and as much fainter. Turning is a matrix, and a matrix applied is its map: `turn(u)` turns every pixel's place at once.
+; Each wave is the one before it turned by 5 radians, 1.2 times finer and 1.2 times fainter. `turn(u)` applies the matrix to every pixel.
 
-; Added up, sixteen such waves are only clouds. The tissue comes from one thing more: each wave is pushed aside by all the waves before it. Drag **push** down to 0 for the clouds, and up to 2, where the cells fold over one another:
+; **push** is how far each wave is displaced by the waves before it. At 0 the sum is plain noise.
 turn: [[cos(5), -sin(5)], [sin(5), cos(5)]],
 push: $(1),
 at: $[W÷2, H÷2],
 Grid([1, 6])(Text("**push**"), Scrubber(push, 0.05, [0, 2])),
 
-; `n` carries the push from wave to wave, and a ripple runs through them all, out from the **orange** dot. Drag the dot:
+; The orange dot is the middle of a ripple. Drag it.
 tissue: { p |
-  d: Σ((p - at ÷ [W, H])^2, -1, 1), ; how far a pixel is from the dot, squared
-  drift: 4*t + (0.8 * sin(4*t - 6*d)), ; the waves move on, and the ripple runs out
+  d: Σ((p - at ÷ [W, H])^2, -1, 1), ; squared distance from the dot
+  drift: 4*t + (0.8 * sin(4*t - 6*d)),
   next: { was, j |
-    u: turn(was_0), n: turn(was_1),
+    u: turn(was_0), n: turn(was_1), ; n: the displacement so far
     fine: 9 * 1.2^(j-1),
     q: u*fine + n + j + drift,
     (u, n - (push * sin(q)), was_2 + (wave(q) * 2 ÷ fine))
