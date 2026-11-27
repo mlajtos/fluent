@@ -378,6 +378,12 @@ test("the row under the pointer is tinted on both sides, from either side", asyn
   const picture = (await drawn.locator("canvas").boundingBox())!, lines = (await source.boundingBox())!
   await page.mouse.move(lines.x + lines.width / 2, picture.y + picture.height - 10)
   await expect.poll(tinted).toEqual(["1"])
+  // straight across, from the source to the drawing and back, a row stays tinted
+  await page.mouse.move(picture.x + picture.width / 2, picture.y + picture.height - 10, { steps: 8 })
+  await expect.poll(tinted).toEqual(["1"])
+  await expect(source.locator(".view-overlays .row-pointed").first()).toBeVisible()
+  await page.mouse.move(lines.x + lines.width / 2, picture.y + picture.height - 10, { steps: 8 })
+  await expect.poll(tinted).toEqual(["1"])
   // off the page's rows nothing is tinted
   await page.mouse.move(0, 0)
   await page.getByTestId("examples-toggle").hover()

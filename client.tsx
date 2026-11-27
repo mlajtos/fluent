@@ -2095,7 +2095,10 @@ function Page(): JSX.Element {
       {listed && <Examples current={example} over={narrow} close={() => list(false)} />}
       <div ref={sheet} className="overflow-y-auto overscroll-none min-h-0" onScroll={() => { stood.current = sheet.current!.scrollTop }} data-testid="split-sheet">
       <div className="grid" style={{ gridTemplateColumns: narrow ? "minmax(0, 1fr)" : "minmax(0, 1fr) minmax(0, 1fr)" }}>
-      <div ref={drawn} className={`relative min-w-0 overflow-x-auto ${hidden("drawn")}`} onPointerLeave={() => setPointed(-1)} data-testid="split-drawn">
+      {/* The pointer is heard as the editor hears it, by the mouse's events, and on every move:
+          a browser sends the pointer's enter before the mouse's leave, and the editor's leave
+          would take the tint from the row the pointer has come to. */}
+      <div ref={drawn} className={`relative min-w-0 overflow-x-auto ${hidden("drawn")}`} onMouseLeave={() => setPointed(-1)} data-testid="split-drawn">
         <div className="pb-[100vh]">
           {/* the room the examples' button stands over while the page is at its top; scrolled, a wide page's left margin is under it */}
           <div ref={lead} className="h-10" />
@@ -2105,7 +2108,7 @@ function Page(): JSX.Element {
               key={keys[i]}
               data-cell={i}
               className={`border-l-2 pl-1 pr-1 sm:pl-10 sm:pr-4 ${i === active ? "border-[#3987e5]" : "border-transparent"} ${i === pointed ? "row-pointed" : ""}`}
-              onPointerEnter={() => setPointed(i)}
+              onMouseMove={() => setPointed(i)}
             >
               <div className="flow-root"><DrawnCell kind={cell.kind} source={cell.source} n={cell.kind === "code" ? ++n : 0} /></div>
             </div>
