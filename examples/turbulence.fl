@@ -2,14 +2,25 @@
 
 ; A short shader, ported. Its loop runs once per pixel; here each step is the whole picture.
 
+; Pick the colors:
+names: ("tissue", "water", "fire", "gray"),
+scales: [
+  [[0.22, 0.02, 0.08], [0.7, 0.16, 0.26], [0.97, 0.62, 0.58], [1, 0.93, 0.86]],
+  [[0, 0.02, 0.1], [0.02, 0.2, 0.5], [0.3, 0.75, 0.95], [1, 1, 1]],
+  [[0, 0, 0], [0.6, 0.05, 0], [1, 0.55, 0.05], [1, 1, 0.8]],
+  [[0, 0, 0], [0.33, 0.33, 0.33], [0.67, 0.67, 0.67], [1, 1, 1]],
+],
+which: $(0),
+colors: ramp(scales_which),
+ListMap(names, { name, i | Button(name, { which:= i }) }) . Grid(4),
+
 ; ## One wave
 ; The cosine of a pixel's position, in x and in y, moving with time.
 W: 320, H: 320,
 t: Time(),
-flesh: ramp([[0.22, 0.02, 0.08], [0.7, 0.16, 0.26], [0.97, 0.62, 0.58], [1, 0.93, 0.86]]),
 place: { p | p ÷ [W, H] - 0.5 }, ; a pixel's position, the middle at [0, 0]
 wave: { q | Σ(cos(q), -1) },
-canvas(W, H) . paint({ p | wave(place(p)*9 + (4*t)) * 0.25 + 0.5 }, flesh),
+canvas(W, H) . paint({ p | wave(place(p)*9 + (4*t)) * 0.25 + 0.5 }, colors),
 
 ; ## Sixteen waves
 ; Each wave is the one before it turned by 5 radians, 1.2 times finer and 1.2 times fainter. `turn(u)` applies the matrix to every pixel.
@@ -32,4 +43,4 @@ tissue: { p |
   },
   fold(1 ... 16, next, (place(p), place(p) * 0, 0))_2 * 0.3 + 0.5
 },
-Layers(canvas(W, H) . paint(tissue, flesh), Point2D(at, [[0, W], [0, H]], "orange"))
+Layers(canvas(W, H) . paint(tissue, colors), Point2D(at, [[0, W], [0, H]], "orange"))
