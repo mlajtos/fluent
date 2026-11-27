@@ -6,7 +6,7 @@ SymbolAssign(:, doc(SymbolAssign, "name: value", "Bind a name in the current sco
 ; Functions
 (.): pipe: FunctionPipe: doc({ x, f | apply(f, x) }, "args . f", "Pipe: apply the function on the right to the value on the left; a list spreads as arguments.", "[3, 1, 2] . sort = [1, 2, 3]"),
 (⟳): iter: doc(FunctionIterate, "step ⟳ n", "Run a thunk n times, paced between display frames so the UI stays live – the loop for training and simulation. Async: a re-evaluation cancels it. Its value is a signal: ◌ while the steps succeed, the Error of the first step that fails, which stops the loop.", "opt: sgd(0.1), { opt(𝓛) } ⟳ 100"),
-(⍣): power: FunctionPower: doc({ f, n | FunctionRepeat(f, n, FunctionInverse) }, "(f ⍣ n)(x)", "Power: f applied n times – f(f(…f(x))). A negative n runs f backwards, through its inverse. A predicate in place of n runs f until predicate(new, old) holds – (f ⍣ ≡) iterates to a fixed point. The predicate gives one number for the whole value: min(…) waits for all, max(…) stops at the first, and (f ⍣ p) ⍤ 0 lets each element stop on its own. Dyadic x (f ⍣ n) y iterates f(x, ·), as in APL. Synchronous; for a frame-paced loop use ⟳.", "({ x | x × 2 } ⍣ 5)(1) = 32, 2 (^ ⍣ -1) 8 = 3, (cos ⍣ ≡)(1) ≈ 0.739"),
+(⍣): power: FunctionPower: doc({ f, n | FunctionRepeat(f, n, FunctionInverse) }, "(f ⍣ n)(x)", "Power: f applied n times – f(f(…f(x))). A negative n runs f backwards, through its inverse – an array, which is its linear map, exactly: (A ⍣ -1)(b) solves A @ x = b. A predicate in place of n runs f until predicate(new, old) holds – (f ⍣ ≡) iterates to a fixed point. The predicate gives one number for the whole value: min(…) waits for all, max(…) stops at the first, and (f ⍣ p) ⍤ 0 lets each element stop on its own. Dyadic x (f ⍣ n) y iterates f(x, ·), as in APL. Synchronous; for a frame-paced loop use ⟳.", "({ x | x × 2 } ⍣ 5)(1) = 32, 2 (^ ⍣ -1) 8 = 3, (cos ⍣ ≡)(1) ≈ 0.739"),
 
 ; Combinators – glyph, array-language name, mainstream name
 (∘): then: doc(FunctionThen, "(f ∘ g)", "Then: apply f to the arguments, then g to the result – (f ∘ g)(x, y) = g(f(x, y)). Reading order is evaluation order. The Queer bird – APL's atop, swapped to read left-to-right.", "(+ ∘ √)(9, 16) = 5"),
@@ -95,7 +95,22 @@ FunctionSolve: solve: doc({ g, y, seed |
     { Error(FunctionSolveMissed, seed) }
   )
 }, "solve(g, y, seed)", "The x nearest seed where g(x) = y – Newton's method, with ∇ supplying the slope. When g works element by element, it runs g backwards (the seed picks the branch). When g picks out part of its input – a gather, a slice, the diagonal – it changes that part of seed and keeps the rest. Its element-by-element step may not undo a g that mixes its inputs – a running sum, a matrix product. A search that doesn't land is an Error, never a wrong number.", "solve(cos, 0, 1) ≈ 1.5708"),
-FunctionInverse: inverse: doc({ g | FunctionArity((
+; A x = b for each row b of the right side, exactly: Gauss–Jordan elimination, at each
+; column the row with the largest number in it brought to the diagonal
+TensorSolve: doc({ A, b |
+  n: #A, rows: 0..<n,
+  step: { M, k |
+    ; the rows k and p change places, with no index read: the step is one graph
+    here: rows = k, p: rows = argmax(where(rows ≥ k, abs(transpose(M)_k), -1)),
+    S: M + ((here - p) (⊗ ×) (p @ M - M_k)),
+    S - ((transpose(S)_k - here) (⊗ ×) (S_k ÷ S_k_k))
+  },
+  cond(
+    guard(¬(shape(A) ≡ [n, n]), { Error("`TensorSolve(A, b)`, `(A ⍣ -1)(b)`: only a square matrix runs backwards", shape(A)) }),
+    { drop(transpose(fold(rows, step, concat((A, transpose(b ⍴ [-1, n])), 1))), n) ⍴ shape(b) }
+  )
+}, "TensorSolve(A, b)  ·  (A ⍣ -1)(b)", "The x that A takes to b – A @ x = b, solved exactly, by elimination; each row of b, when b is a table of them. A matrix that loses a direction has no way back: the answer is NaN, or infinite.", "TensorSolve([[2, 0], [0, 4]], [2, 4]) = [1, 1]"),
+FunctionInverse: inverse: doc({ g | cond(guard(isFunction(g), { FunctionArity((
   { x, y | FunctionInverse({ z | g(x, z) })(y) },
   { y |
     ; each element starts from whichever of y, 0 and 1 lands closest – g runs on each
@@ -121,7 +136,7 @@ FunctionInverse: inverse: doc({ g | FunctionArity((
     first: FunctionNewton(g, y, seedAt(0)),
     attempt(1, first, first=seedAt(0) ∧ (¬landed(first)))
   }
-)) }, "inverse(g)", "g run backwards – the same as g ⍣ -1. Each element starts from whichever of y, 0 and 1 lands closest; where Newton can't take a step from it (no slope there), from the next, then from -1. Dyadic x inverse(g) y solves g(x, ?) = y.", "inverse({ x | x^3 + x })(10) = 2"),
+)) }), { { y | TensorSolve(g, y) } }) }, "inverse(g)", "g run backwards – the same as g ⍣ -1. An array runs backwards exactly: it is its linear map, and its inverse solves A @ x = y (TensorSolve). For a function, each element starts from whichever of y, 0 and 1 lands closest; where Newton can't take a step from it (no slope there), from the next, then from -1. Dyadic x inverse(g) y solves g(x, ?) = y.", "inverse({ x | x^3 + x })(10) = 2"),
 (⍢): around: FunctionAround: doc({ g, f |
   ; the answer is the point nearest the argument – the right one, dyadically –
   ; where g lands on f's result; when f changed the shape (it reduced), the

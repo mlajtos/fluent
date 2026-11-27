@@ -44,18 +44,12 @@ Grid(1)(
 ; Potom sa V týmto cieľom prispôsobí: θ je riešenie najmenších štvorcov pre dvojice (φ(s⁽ⁱ⁾), y⁽ⁱ⁾), normálne rovnice z 2.2. Začína sa od θ = 0 a kolá sa opakujú.
 
 ; Parametre θ po 1, 2, 5, 20 a 60 kolách:
-vynuluj: { M, j |
-  riadok: M_j ÷ M_j_j,
-  stĺpec: transpose(M)_j - eye(#M)_j,
-  M - (stĺpec (⊗ *) riadok)
-},
-vyrieš: { M, b | transpose(fold(0 ..< (#M), vynuluj, concat((M, unsqueeze(b, -1)), 1)))_(#M) },
 uč: { stavy | ; šesťdesiat kôl na vzorke stavov: θ po každom z nich, [61, 6]
   X: črty(stavy), ; [m, 6]: riadok sú črty jedného stavu, ako matica X v 2.2
   poKroku: črty(krok(stavy, sily ⍴ [3, 1])), ; [sila, m, 6]: črty stavu po každej akcii
   kolo: { θ, i |
     ciele: R(stavy) + (γ * max(poKroku @ θ, 0)),
-    $vyrieš(transpose(X) @ X, transpose(X) @ ciele) ; $ drží hotové kolo
+    $((transpose(X) @ X ⍣ -1)(transpose(X) @ ciele)) ; $ drží hotové kolo
   },
   stack(ListScan(unstack(0 ..< 60), kolo, fill([6], 0)))
 },

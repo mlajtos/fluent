@@ -33,19 +33,9 @@ canvas(480, 300) . figure((
 
 ; Naučené parametre polynómu stupňa 3:
 T: transpose,
-vynuluj: { M, k |
-  riadok: M_k ÷ M_k_k,
-  stĺpec: T(M)_k - eye(#M)_k,
-  M - (stĺpec (⊗ *) riadok)
-},
-vyrieš: { M, b |
-  n: #M,
-  sústava: concat((M, unsqueeze(b, -1)), 1),
-  T(fold(0 ..< n, vynuluj, sústava))_n
-},
 uč: { d |
   F: črty(x, d),
-  vyrieš(T(F) @ F, T(F) @ y)
+  (T(F) @ F ⍣ -1)(T(F) @ y)
 },
 h: { θ, x | črty(x, (#θ) - 1) @ θ },
 Grid(5)(Text("θ"), unstack(uč(3))),

@@ -53,14 +53,8 @@ svet(R, unstack(R) ' String) . šípky(stratégia),
 ; Súčet ide cez nové stavy s′. Je to jedna lineárna rovnica na každý stav a neznáme sú hodnoty V^π(s): 11 rovníc o 11 neznámych. Maticovo (I − γ·P_π)·V = R, kde riadok s matice P_π je rozdelenie nového stavu pre s a akciu π(s). Sústavu vyrieši eliminácia z 2.2.
 
 ; V^π zo sústavy rovníc: hodnota každého stavu, a šípky stratégie.
-vynuluj: { M, k |
-  riadok: M_k ÷ M_k_k,
-  stĺpec: transpose(M)_k - eye(#M)_k,
-  M - (stĺpec (⊗ *) riadok)
-},
-vyrieš: { M, b | transpose(fold(0 ..< (#M), vynuluj, concat((M, unsqueeze(b, -1)), 1)))_(#M) },
 prechody: { akcie | (P ⍴ [48, 12])_(akcie*12 + bunky) }, ; P_π: [stav, nový stav]
-hodnota: { akcie | vyrieš(eye(12) - (γ * prechody(akcie)), R) },
+hodnota: { akcie | (eye(12) - (γ * prechody(akcie)) ⍣ -1)(R) },
 V: $hodnota(stratégia), ; $ drží hodnotu spočítanú raz
 svet(V, unstack(na2(V)) ' String) . šípky(stratégia),
 

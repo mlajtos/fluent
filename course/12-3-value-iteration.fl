@@ -107,13 +107,7 @@ Grid(2)(
 ; Poznámky opisujú aj druhý algoritmus. Policy iteration začne od ľubovoľnej stratégie a strieda dva kroky: spočíta V^π sústavou rovníc z 12.2 a potom v každom stave zvolí akciu, ktorá je podľa tohto V^π najlepšia. Je to oprava z konca 12.2, urobená vo všetkých stavoch naraz.
 
 ; Policy iteration od stratégie „všade hore“: v koľkých stavoch sa stratégia po každom kole líši od tej z value iteration.
-vynuluj: { M, j |
-  riadok: M_j ÷ M_j_j,
-  stĺpec: transpose(M)_j - eye(#M)_j,
-  M - (stĺpec (⊗ *) riadok)
-},
-vyrieš: { M, b | transpose(fold(0 ..< (#M), vynuluj, concat((M, unsqueeze(b, -1)), 1)))_(#M) },
-hodnota: { akcie | vyrieš(eye(12) - (γ * (P ⍴ [48, 12])_(akcie*12 + bunky)), R) }, ; V^π ako v 12.2
+hodnota: { akcie | (eye(12) - (γ * (P ⍴ [48, 12])_(akcie*12 + bunky)) ⍣ -1)(R) }, ; V^π ako v 12.2
 zlepšenia: stack(ListScan(unstack(0 ..< 5), { akcie, i | $najlepšia(hodnota(akcie)) }, bunky * 0)), ; [6, 12]
 Grid(7)(
   Text("kolo"), unstack(0 ... 5),

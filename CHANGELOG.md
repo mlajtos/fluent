@@ -17,6 +17,8 @@ From 2026-11-06 to 2026-11-27. The commit messages say each change in detail; th
 
 - A line of a program is an instant: what it worked out is computed once, for every later line that reads it. No `${ $… }` is needed to hold a value.
 - `∇` at a list of arrays gives the gradients as a list of the same shape.
+- An array runs backwards exactly: `(A ⍣ -1)(b)` is the x with `A @ x = b`, by elimination, for one right side or a table of them. Newton's method, element by element, could not solve these.
+- `round(x, places)` keeps that many decimal places.
 - `...` of one number counts from 0, as `..<` does; `through` is its name.
 - `⍴` of one argument is `shape`.
 - Figures draw data in the data's own units: `figure`, `mark`, `contour` and `axes`.
@@ -27,6 +29,8 @@ From 2026-11-06 to 2026-11-27. The commit messages say each change in detail; th
 - An edit keeps what the page has drawn for the cells it did not touch – their values, their pictures and their rows – and a line typed or taken away moves nothing under it.
 - The row under the pointer is tinted on both sides, and stays tinted when the pointer crosses from one side to the other.
 - Safari: a picture no longer shows another canvas's picture for a frame while the page scrolls, and a key typed over text selected backwards by the keyboard replaces it at the first press.
+- A function a cell gives is drawn: its doc card, and its source when another cell or the Prelude wrote it.
+- `Scrubber(x, step, [lo, hi])` takes the ends its value stays within.
 - The examples open from a side beside the page.
 - A program opened is not an edit of the one before: it keeps none of its cells and is read from its top.
 - Pages for a pen: a copybook, a canvas and the hand's forms (`?copybook`, `?canvas`, `?hand`). The ink is read by readers of one hand, written in Fluent in [ink/reader.fl](ink/reader.fl).

@@ -1817,6 +1817,27 @@ describe("a condition is one number", () => {
 })
 
 describe("inverse and ⍢ around", () => {
+  test("an array runs backwards exactly: (A ⍣ -1)(b) is the x with A @ x = b", () => {
+    const near = (got: number[], want: number[], within = 1e-5) => got.forEach((g, i) => expect(Math.abs(g - want[i]!)).toBeLessThan(within))
+    near(value("A: [[4, 1, 2], [1, 3, 0], [2, 0, 5]], A((A ⍣ -1)([1, 2, 3]))"), [1, 2, 3])
+    // a zero on the diagonal is no obstacle: the rows change places
+    expect(value("([[0, 1], [1, 0]] ⍣ -1)([5, 6])")).toEqual([6, 5])
+    // Newton's method, element by element, cannot solve these; an ill-conditioned one too
+    near(value("H: 1 ÷ ((0..<4) (⊗ +) (0..<4) + 1), (H ⍣ -1)([1, 1, 1, 1])"), [-4, 60, -180, 140], 1e-2)
+    // a table of right sides, each row one: it undoes what the map does to the table
+    near((value("A: [[1, 2], [3, 4]], X: [[1, 0], [0, 1], [2, 3]], (A ⍣ -1)(A(X))") as number[][]).flat(), [1, 0, 0, 1, 2, 3])
+    expect(value("A: [[2, 0], [0, 4]], stack(((A ⍣ -2)([4, 16]), inverse(A)([2, 4]), TensorSolve(A, [2, 4])))")).toEqual([[1, 1], [1, 1], [1, 1]])
+    // ∇ goes through it, with respect to the right side and to the matrix
+    expect(value("A: [[2, 0], [0, 4]], (∇{ b | Σ((A ⍣ -1)(b)) })([1, 1])")).toEqual([0.5, 0.25])
+    expect(value("(∇{ M | Σ((M ⍣ -1)([2, 4])) })([[2, 0], [0, 4]])")).toEqual([[-0.5, -0.5], [-0.25, -0.25]])
+  })
+  test("only a square matrix runs backwards, and one that loses a direction gives no finite answer", () => {
+    expect(String(run("([[1, 2, 3], [4, 5, 6]] ⍣ -1)([1, 1])"))).toContain("only a square matrix runs backwards")
+    expect(String(run("([1, 2, 3] ⍣ -1)(6)"))).toContain("only a square matrix runs backwards")
+    for (const b of ["[1, 1]", "[1, 2]"]) { expect((value(`([[1, 2], [2, 4]] ⍣ -1)(${b})`) as number[]).some(Number.isFinite)).toBe(false) }
+    // a function still runs backwards by Newton's method
+    expect(value("({ x | x * 2 } ⍣ -1)(6)")).toBe(3)
+  })
   test("under, over and compose are around, into and then in the traditional order", () => {
     expect(value("3 (+ under square) 4")).toBeCloseTo(value("3 (square ⍢ +) 4"), 5)
     expect(value("-3 (= over abs) 3")).toBe(1)

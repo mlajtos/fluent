@@ -897,7 +897,8 @@ const FunctionRepeat = function (this: CurrentScope, f: Value, n: Value, invert?
     const forward = (z: Value) => safeApply(fn, dyadic ? [left!, z] : [z], scope)
     let step: Function = forward
     if (times < 0) {
-      const inverse = safeApply(invert!, [forward], scope)
+      // an array is its linear map: its inverse is given the array, and solves exactly
+      const inverse = safeApply(invert!, [isMap(f) && !dyadic ? f : forward], scope)
       if (!isFn(inverse)) { return inverse }
       step = inverse
     }
