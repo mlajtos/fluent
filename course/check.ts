@@ -7,7 +7,7 @@
 // Usage: bun course/check.ts course/1-1-linearna-regresia.fl …   (no files: all of them)
 //        bun course/check.ts example:mandelbrot …                (a gallery example by name)
 
-import { CodeParse, getParseErrors, evaluateSyntaxTreeNode, evaluateGeneration, createScope, engine, Signal, type Value } from "../language"
+import { getParseErrors, evaluateCells, evaluateGeneration, createScope, engine, Signal, type Value } from "../language"
 import { startHost } from "../host"
 import { blocksOf, sourcesOf } from "../notebook"
 import { EXAMPLES } from "../examples"
@@ -52,11 +52,7 @@ for (const file of files) {
   failures += notFluent.length
   let values: any[] = []
   try {
-    values = evaluateGeneration(() => cells.map((cell) => {
-      const errors = getParseErrors(cell)
-      if (errors.length > 0) { failures++; return { PARSE: errors.map((e: any) => e.message ?? String(e)) } }
-      try { return show(evaluateSyntaxTreeNode(CodeParse(cell), scope)) } catch (e: any) { failures++; return { CRASH: String(e?.message ?? e).slice(0, 400) } }
-    }) as unknown as Value) as unknown as any[]
+    values = evaluateGeneration(() => evaluateCells(cells, scope).map((value) => show(value)) as unknown as Value) as unknown as any[]
   } catch (e: any) { failures++; values = [{ CRASH: String(e?.message ?? e).slice(0, 400) }] }
   console.log(`\n── ${file}  ${failures > before ? "FAILED" : "ok"}  ${cells.length} cells  ${Math.round(performance.now() - t0)} ms`)
   for (const span of notFluent) { console.log(`prose shows as Fluent what is not: ${span}`) }
