@@ -405,7 +405,8 @@ test("a source shown on the page leaves the page's source its ground: the editor
   expect(await drawn.locator(".native-edit-context, .inputarea").first().evaluate((e) => getComputedStyle(e).caretColor)).toMatch(/, 0\)$/)
   // and keeps it when the shown one is gone: CodesToString is typed through Code
   await source.locator(".view-line").last().click()
-  await page.keyboard.press("ControlOrMeta+A")
+  // the editor's select-all: Monaco reads a Macintosh user agent as macOS, and Playwright's WebKit reports one on every OS
+  await page.keyboard.press(await page.evaluate(() => navigator.userAgent.includes("Macintosh")) ? "Meta+A" : "Control+A")
   await page.keyboard.type("[104, 105] . CodesToString")
   await expect(drawn.getByTestId("cell-value").last()).toHaveText("\"hi\"")
   await expect(drawn.locator(".monaco-editor")).toHaveCount(0)
