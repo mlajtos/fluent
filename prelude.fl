@@ -6,7 +6,24 @@ SymbolAssign(:, doc(SymbolAssign, "name: value", "Bind a name in the current sco
 ; Functions
 (.): pipe: FunctionPipe: doc({ x, f | apply(f, x) }, "args . f", "Pipe: apply the function on the right to the value on the left; a list spreads as arguments.", "[3, 1, 2] . sort = [1, 2, 3]"),
 (⟳): iter: doc(FunctionIterate, "step ⟳ n", "Run a thunk n times, paced between display frames so the UI stays live – the loop for training and simulation. Async: a re-evaluation cancels it. Its value is a signal: ◌ while the steps succeed, the Error of the first step that fails, which stops the loop.", "opt: sgd(0.1), { opt(𝓛) } ⟳ 100"),
-(⍣): power: FunctionPower: doc({ f, n | FunctionRepeat(f, n, FunctionInverse) }, "(f ⍣ n)(x)", "Power: f applied n times – f(f(…f(x))). A negative n runs f backwards, through its inverse – an array, which is its linear map, exactly: (A ⍣ -1)(b) solves A @ x = b. A predicate in place of n runs f until predicate(new, old) holds – (f ⍣ ≡) iterates to a fixed point. The predicate gives one number for the whole value: min(…) waits for all, max(…) stops at the first, and (f ⍣ p) ⍤ 0 lets each element stop on its own. Dyadic x (f ⍣ n) y iterates f(x, ·), as in APL. Synchronous; for a frame-paced loop use ⟳.", "({ x | x × 2 } ⍣ 5)(1) = 32, 2 (^ ⍣ -1) 8 = 3, (cos ⍣ ≡)(1) ≈ 0.739"),
+(⍣): power: FunctionPower: doc({ f, n |
+  ; a list of counts asks for the value after each of them, the path of an iteration: every
+  ; state up to the last count is made once, and each count takes its own
+  path: { step, x |
+    counts: round(n),
+    states: ListScan(unstack(0 ..< max(counts)), { v, i | step(v) }, x),
+    taken: unstack(counts) ' { k | states_k },
+    cond(
+      guard(min(counts) < 0, { Error("`(f ⍣ counts)`: a path starts at 0 steps and goes on – it has no count below 0") }),
+      guard(isTensor(x), { stack(taken) }),
+      { taken }
+    )
+  },
+  once: { FunctionRepeat(f, n, FunctionInverse) },
+  cond(guard(isFunction(n), once), {
+    cond(guard((#shape(n)) ≠ 1, once), { FunctionArity(({ x, y | path({ v | f(x, v) }, y) }, { x | path(f, x) })) })
+  })
+}, "(f ⍣ n)(x)", "Power: f applied n times – f(f(…f(x))). A list of counts gives the value after each of them, one after another: (f ⍣ (0 ... 3))(x) is x, f(x), f(f(x)), f(f(f(x))) – the path of an iteration. A negative n runs f backwards, through its inverse – an array, which is its linear map, exactly: (A ⍣ -1)(b) solves A @ x = b. A predicate in place of n runs f until predicate(new, old) holds – (f ⍣ ≡) iterates to a fixed point. The predicate gives one number for the whole value: min(…) waits for all, max(…) stops at the first, and (f ⍣ p) ⍤ 0 lets each element stop on its own. Dyadic x (f ⍣ n) y iterates f(x, ·), as in APL. Synchronous; for a frame-paced loop use ⟳.", "({ x | x × 2 } ⍣ 5)(1) = 32, 2 (^ ⍣ -1) 8 = 3, (cos ⍣ ≡)(1) ≈ 0.739"),
 
 ; Combinators – glyph, array-language name, mainstream name
 (∘): then: doc(FunctionThen, "(f ∘ g)", "Then: apply f to the arguments, then g to the result – (f ∘ g)(x, y) = g(f(x, y)). Reading order is evaluation order. The Queer bird – APL's atop, swapped to read left-to-right.", "(+ ∘ √)(9, 16) = 5"),

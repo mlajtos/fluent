@@ -1308,8 +1308,22 @@ describe("Storage: a signal kept across runs", () => {
 })
 
 describe("function power validation", () => {
-  test("⍣ rejects a non-scalar count instead of silently doing nothing", () => {
-    expect(run("({ x | x × 2 } ⍣ [2, 2])(1)")).toBeInstanceOf(Error)
+  test("⍣ with a list of counts gives the value after each of them: the path of an iteration", () => {
+    expect(value("({ x | x × 2 } ⍣ (0 ... 5))(1)")).toEqual([1, 2, 4, 8, 16, 32])
+    // the counts as they are given: any of them, in any order, some twice
+    expect(value("({ x | x × 2 } ⍣ [5, 0, 10, 5])(1)")).toEqual([32, 1, 1024, 32])
+    // it is the scan the lessons wrote out
+    expect(value("krok: { v | v × 0.5 + 1 }, (krok ⍣ (0 ... 6))([1, 0]) ≡ stack(ListScan(unstack(0 ..< 6), { v, i | krok(v) }, [1, 0]))")).toBe(1)
+    // a state that is a list stays a list, an array is its linear map, and x (f ⍣ counts) y holds x
+    expect(value("stack(({ p | (p_1, p_0 + p_1) } ⍣ (0 ... 3))((0, 1)) ' { p | stack(p) })")).toEqual([[0, 1], [1, 1], [1, 2], [2, 3]])
+    expect(value("([[0, 1], [1, 1]] ⍣ (0 ... 4))([0, 1])")).toEqual([[0, 1], [1, 1], [1, 2], [2, 3], [3, 5]])
+    expect(value("2 (× ⍣ (0 ... 3)) 1")).toEqual([1, 2, 4, 8])
+    // ∇ goes through the whole path
+    expect(value("(∇{ a | Σ(({ x | x × a } ⍣ (0 ... 3))(1)) })(2)")).toBe(17)
+  })
+  test("a path has no count below 0, and counts are one list", () => {
+    expect(String(run("({ x | x × 2 } ⍣ [0, -1])(6)"))).toContain("no count below 0")
+    expect(run("({ x | x + 1 } ⍣ [[0, 1], [2, 3]])(0)")).toBeInstanceOf(Error)
   })
   test("⍣ rounds a fractional (slider-driven) count, like linspace", () => {
     expect(value("({ x | x × 2 } ⍣ 2.6)(1)")).toBe(8)

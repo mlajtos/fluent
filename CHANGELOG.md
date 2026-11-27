@@ -19,6 +19,7 @@ From 2026-11-06 to 2026-11-27. The commit messages say each change in detail; th
 - `∇` at a list of arrays gives the gradients as a list of the same shape.
 - An array runs backwards exactly: `(A ⍣ -1)(b)` is the x with `A @ x = b`, by elimination, for one right side or a table of them. Newton's method, element by element, could not solve these.
 - `round(x, places)` keeps that many decimal places.
+- `⍣` with a list of counts gives the value after each of them – the path of an iteration: `(step ⍣ (0 ... 60))(start)`. It is written in the Prelude.
 - `...` of one number counts from 0, as `..<` does; `through` is its name.
 - `⍴` of one argument is `shape`.
 - Figures draw data in the data's own units: `figure`, `mark`, `contour` and `axes`.

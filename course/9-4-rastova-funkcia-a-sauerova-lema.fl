@@ -69,7 +69,7 @@ Grid(9)(
 
 ; J(m, d) z rekurzie, riadok po riadku: každé číslo je súčet čísla nad ním a čísla vľavo nad ním. Posledný riadok je to isté zo súčtu, pre m = 8.
 najviac: 40,
-J: stack(ListScan(unstack(1 ... najviac), { r, m | $(r + concat(([0], r_(0 ..< 10)))) }, fill([11], 1))), ; [41, 11]: J(m, d) pre m od 0 po 40 a d od 0 po 10; $(…) drží riadok spočítaný raz
+J: ({ r | $(r + concat(([0], r_(0 ..< 10)))) } ⍣ (0 ... najviac))(fill([11], 1)), ; [41, 11]: J(m, d) pre m od 0 po 40 a d od 0 po 10; $(…) drží riadok spočítaný raz
 súčtom: { m, d | 1 + Σ(scan(m - (0 ..< d) ÷ (1 ... d), *)) }, ; C(m, i) je C(m, i − 1) · (m − i + 1) / i
 Grid(6)(
   Text("m"), Text("d = 0"), Text("d = 1"), Text("d = 2"), Text("d = 3"), Text("d = 4"),

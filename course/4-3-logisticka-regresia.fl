@@ -41,7 +41,7 @@ Grid(4)(
 α: $1,
 krok: $60,
 k: clamp(round(krok), 0, 60),
-cesta: stack(ListScan(unstack(0 ..< 60), { θ, i | θ - (α * (∇J)(θ)) }, [0, 0, 0])), ; [61, 3], spočítaná raz na každé α
+cesta: ({ θ | θ - (α * (∇J)(θ)) } ⍣ (0 ... 60))([0, 0, 0]), ; [61, 3], spočítaná raz na každé α
 správne: { θ | Σ((X @ θ ≥ 0) = trieda) },
 Grid(2)(
   Text("dĺžka kroku α"), Scrubber(α, 0.1, [0.1, 20]),

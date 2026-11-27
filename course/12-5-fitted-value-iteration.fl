@@ -68,7 +68,7 @@ Grid(7)(
 ; Počet kôl, od 0 po 60. Ťahaj ho. Pod ním výnos jazdy, ktorú riadi V po toľkých kolách; v poslednom riadku je výnos vozíka, ktorý tlačí vždy k cieľu.
 štart: [-0.8, 0],
 T: 120,
-jazda: { stratégia | stack(ListScan(unstack(0 ..< T), { s, t | $krok(s, stratégia(s)) }, štart)) }, ; [T+1, 2]; $ drží hotový krok
+jazda: { stratégia | ({ s | $krok(s, stratégia(s)) } ⍣ (0 ... T))(štart) }, ; [T+1, 2]; $ drží hotový krok
 výnos: { cesta | Σ(R(cesta) * γ^(0 ... T)) },
 podľa: { θ | { s | ; stratégia z V: sila, po ktorej má nový stav najväčšiu hodnotu
   q: črty(krok(s, sily)) @ θ, ; hodnota nového stavu po každej z troch síl

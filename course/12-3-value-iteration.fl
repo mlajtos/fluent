@@ -39,7 +39,7 @@ Grid(3)(
 
 ; V po 1, 2, 5 a 50 kolách, od V = 0. Oranžová je kladná hodnota, modrá záporná.
 záloha: { V | R + (γ * max(P @ V, 0)) },
-kolá: stack(ListScan(unstack(0 ..< 50), { V, i | $záloha(V) }, R * 0)), ; [51, 12]: V po každom kole
+kolá: ({ V | $záloha(V) } ⍣ (0 ... 50))(R * 0), ; [51, 12]: V po každom kole
 popis: { V | unstack(round(V, 2)) ' String },
 stredy: { a | stack((stĺpec, riadok), 1) + 0.5 * a },
 svet: { hodnoty, texty, a | ; obrázok mriežky s políčkom so stranou a: farba podľa hodnoty, sivá stena
@@ -108,7 +108,7 @@ Grid(2)(
 
 ; Policy iteration od stratégie „všade hore“: v koľkých stavoch sa stratégia po každom kole líši od tej z value iteration.
 hodnota: { akcie | (eye(12) - (γ * (P ⍴ [48, 12])_(akcie*12 + bunky)) ⍣ -1)(R) }, ; V^π ako v 12.2
-zlepšenia: stack(ListScan(unstack(0 ..< 5), { akcie, i | $najlepšia(hodnota(akcie)) }, bunky * 0)), ; [6, 12]
+zlepšenia: ({ akcie | $najlepšia(hodnota(akcie)) } ⍣ (0 ... 5))(bunky * 0), ; [6, 12]
 Grid(7)(
   Text("kolo"), unstack(0 ... 5),
   Text("stavov s inou akciou"), unstack(Σ(zlepšenia ≠ stratégie_50 * hrá, 1)),

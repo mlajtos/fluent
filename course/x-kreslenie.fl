@@ -27,7 +27,7 @@ triedy: canvas(480, 300) . figure((
 plocha: x ÷ 100,
 cena: y ÷ 100,
 J: { t | μ((t_0 + t_1*plocha - cena)^2) },
-cesta: { α | stack(ListScan(unstack(0 ..< 60), { t, i | t - α*(∇J)(t) }, [-1, 0.5])) },
+cesta: { α | ({ t | t - α*(∇J)(t) } ⍣ (0 ... 60))([-1, 0.5]) },
 hladiny: [0.1, 0.25, 0.5, 1, 1.5, 2, 2.5],
 údolie: { α |
   kroky: transpose(cesta(α)),

@@ -21,7 +21,7 @@ krok: { s, a | ; simulátor: stav [.., 2] a sila dajú nový stav
 R: { s | -(moveaxis(s, -1, 0)_0^2) },
 štart: [-0.8, 0],
 T: 120,
-jazda: { stratégia | stack(ListScan(unstack(0 ..< T), { s, t | $krok(s, stratégia(s)) }, štart)) }, ; [T+1, 2]; $ drží hotový krok
+jazda: { stratégia | ({ s | $krok(s, stratégia(s)) } ⍣ (0 ... T))(štart) }, ; [T+1, 2]; $ drží hotový krok
 výnos: { cesta | Σ(R(cesta) * γ^(0 ... T)) },
 kCieľu: $jazda({ s | -sign(s_0) }),
 čas: 0 ... T * Δ,

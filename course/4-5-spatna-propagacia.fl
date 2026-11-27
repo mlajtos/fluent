@@ -121,8 +121,8 @@ Grid(3)(
 
 ; J po každom kroku. **Modrá** čiara je učenie s ∇, **žlté** body učenie so spätnou propagáciou, každý piaty krok.
 krok: { θ, gradient | θ ' { w, k | w - (4 * gradient_k) } },
-cestaRučne: ListScan(unstack(0 ..< 100), { θ | krok(θ, spätne(θ)) }, štart),
-cesta: ListScan(unstack(0 ..< 100), { θ | krok(θ, (∇J)(θ)) }, štart),
+cestaRučne: ({ θ | krok(θ, spätne(θ)) } ⍣ (0 ... 100))(štart),
+cesta: ({ θ | krok(θ, (∇J)(θ)) } ⍣ (0 ... 100))(štart),
 piate: 5 * (0 ... 20),
 canvas(480, 220) . figure((
   mark(line, blue, 2, 0 ... 100, stack(cesta ' J)),

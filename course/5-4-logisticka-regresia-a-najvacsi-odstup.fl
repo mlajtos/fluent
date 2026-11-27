@@ -14,7 +14,7 @@ logistická: { x | ; cesta gradientovej metódy: riadok je (w₁, w₂, b) po je
   stred: μ(x, 0),
   M: podmienky(x - stred, y),
   chyba: { θ | μ(log(1 + exp(-(M @ θ)))) },
-  cesta: stack(ListScan(unstack(0 ..< 150), { θ, i | θ - (2 * (∇chyba)(θ)) }, [0, 0, 0])),
+  cesta: ({ θ | θ - (2 * (∇chyba)(θ)) } ⍣ (0 ... 150))([0, 0, 0]),
   w: slice(cesta, [0, 0], [-1, 2]),
   concat((w, unsqueeze(transpose(cesta)_2 - (w @ stred), 1)), 1) ; b späť v pôvodných súradniciach
 },

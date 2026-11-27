@@ -27,7 +27,7 @@ Grid(4)(
 ; `ListScan` nesie θ cez 60 krokov a nechá si každý medzivýsledok: cesta má 61 riadkov, prvý je štart.
 
 ; Kde cesta skončí, a kam má dôjsť: minimum podľa 1.3.
-cesta: stack(ListScan(unstack(0 ..< 60), { θ, i | krok(θ) }, štart)),
+cesta: (krok ⍣ (0 ... 60))(štart),
 odX: x - μ(x),
 sklon: μ(odX * (y - μ(y))) ÷ μ(odX^2),
 cieľ: [μ(y) - sklon*μ(x), sklon],

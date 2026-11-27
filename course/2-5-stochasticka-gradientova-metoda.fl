@@ -37,7 +37,7 @@ krokCezJeden: { θ, rad |
 
 ; Kde cesty skončili, a kam mali dôjsť: minimum podľa 1.3.
 štart: [-1, 0.5],
-cestaVšetky: stack(ListScan(unstack(0 ..< 2), { θ, i | krokCezVšetky(θ) }, štart)),
+cestaVšetky: (krokCezVšetky ⍣ (0 ... 2))(štart),
 ktorý: floor(rand([300]) * n),
 poradie: stack((ktorý, 0 ..< 300), 1), ; riadok: [byt, číslo kroku]
 cestaJeden: stack(ListScan(unstack(poradie), krokCezJeden, štart)),

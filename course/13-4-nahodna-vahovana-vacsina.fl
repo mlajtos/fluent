@@ -8,10 +8,10 @@
 ; Prvých osem kôl pasce: koľko chýb má pred kolom expert „vždy 1“ a koľko expert „vždy 0“, odhad váhovanej väčšiny, a čo protivník vyhlási za pravdu.
 T: 100, ; počet kôl
 vždy: [1, 0], ; rady dvoch expertov
-pasca: stack(ListScan(unstack(1 ..< T), { d, t |
+pasca: ({ d |
   odhad: d_0 < d_1, ; viac váhy má expert s menším počtom chýb; pri rovnosti hovorí algoritmus 0
   $(d + (vždy ≠ (1 - odhad))) ; pravda je opak odhadu; $ drží hotový krok
-}, [0, 0])), ; [T, 2]: chyby oboch expertov pred každým kolom
+} ⍣ (0 ..< T))([0, 0]), ; [T, 2]: chyby oboch expertov pred každým kolom
 predPascou: transpose(pasca),
 pravdaPasce: predPascou_0 ≥ predPascou_1,
 osem: { v | unstack(slice(v, [0], [8])) },

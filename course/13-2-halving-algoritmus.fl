@@ -120,7 +120,7 @@ náhoda: rand([k]) * 0.5, ; z rovnako dobrých príkladov vyberie protivník ná
   menšina: where(odhad, n - za, za),
   (Σ(kandidáti * najtesnejší, -1), za, odhad, where(menšina > 0, 1 - odhad, odhad)) ; opak odhadu, ak mu aspoň jedna hypotéza dá za pravdu
 },
-hra: stack(ListScan(unstack(1 ..< T), { živé, t | p: ťah(živé), $(živé * ((p_0 ≥ prahy) = p_3)) }, fill([k + 1], 1))), ; [T, k + 1]: konzistentné hypotézy pred každým kolom; $ drží hotový krok
+hra: ({ živé | p: ťah(živé), $(živé * ((p_0 ≥ prahy) = p_3)) } ⍣ (0 ..< T))(fill([k + 1], 1)), ; [T, k + 1]: konzistentné hypotézy pred každým kolom; $ drží hotový krok
 ťahy: ťah(hra),
 sedem: { v | unstack(slice(v, [0], [7])) },
 Grid(8)(
