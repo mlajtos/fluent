@@ -108,12 +108,11 @@ canvas(480, 320) . figure((
 ; Funkcia J sa správa dvoma spôsobmi a nič medzi tým. Kým je m najviac d, rastie ako 2ᵐ. Nad d rastie už len ako polynóm stupňa d: J(m, d) ≤ mᵈ + 1.
 
 ; VC dimenzia d, od 1 po 10. Ťahaj ju. Koľko zo všetkých označení štyridsiatich bodov najviac ostane:
-rozmer: $3,
-d: clamp(round(rozmer), 1, 10),
+d: $3,
 os: 1 ... najviac,
 Jd: transpose(J)_d_os,
 Grid(2)(
-  Text("VC dimenzia d"), Scrubber(rozmer),
+  Text("VC dimenzia d"), Scrubber(d, 1, [1, 10]),
   Text("J(40, d)"), Jd_39,
   Text("40ᵈ + 1"), 40^d + 1,
   Text("2⁴⁰"), 2^40,
@@ -136,12 +135,11 @@ canvas(480, 300) . figure((
 ; Množina T má m − 1 bodov, takže |Π_H(T)| ≤ J(m − 1, d). A označenia v C∗ nerozbijú d bodov z T: keby áno, H by spolu s posledným bodom rozbila d + 1 bodov. Preto |C∗| ≤ J(m − 1, d − 1). Súčet je J(m, d).
 
 ; Počet bodov m, od 3 po 9. Ťahaj ho. Obdĺžniky, d = 4, na m náhodných bodoch: počty z dôkazu a ich stropy.
-bodov: $7,
-m: clamp(round(bodov), 3, 9),
+m: $7,
 S: (rand([1, m]), rand([1, m])),
 vie: obdĺžnikmi(S) ⍴ [2, -1], ; [2, 2ᵐ⁻¹]: riadok je trieda posledného bodu, stĺpec označenie ostatných
 Grid(3)(
-  Text("bodov m"), Scrubber(bodov), Text("strop"),
+  Text("bodov m"), Scrubber(m, 1, [3, 9]), Text("strop"),
   Text("|Π(S)|: označenia S"), Σ(vie), J_m_4,
   Text("|Π(T)|: označenia T"), Σ(max(vie, 0)), J_(m - 1)_4,
   Text("|C∗|: označenia T, ktoré sa dajú doplniť oboma spôsobmi"), Σ(min(vie, 0)), J_(m - 1)_3,

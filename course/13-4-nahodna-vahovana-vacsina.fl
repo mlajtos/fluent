@@ -46,8 +46,7 @@ Grid(2)(
 ; Náhodná váhovaná väčšina v tej istej pasci. Protivník pozná algoritmus aj váhy, ale nie to, čo padne. Keď majú experti váhy 1 a 1, algoritmus sa pomýli s pravdepodobnosťou 1/2; keď 1 a β, pomýli sa, ak vylosuje toho ťažšieho, s pravdepodobnosťou 1/(1 + β). Všeobecne je pravdepodobnosť chyby v kole podiel váhy, ktorý držia experti, čo sa v ňom pomýlia. Súčet týchto podielov cez všetky kolá je stredná hodnota počtu chýb, E[M].
 
 ; Číslo β, od 0.05 po 0.95. Ťahaj ho; vpravo je hodnota, ktorá sa použije.
-násobok: $0.5,
-β: clamp(násobok, 0.05, 0.95),
+β: $0.5,
 riziko: { rady, y, β | ; pravdepodobnosť, že sa vylosovaný expert v danom kole pomýli: [T]
   chyby: rady ≠ unsqueeze(y, -1),
   w: váhy(chyby, β),
@@ -56,7 +55,7 @@ riziko: { rady, y, β | ; pravdepodobnosť, že sa vylosovaný expert v danom ko
 ohraničenieNáhodnej: { m, n, β | m * log(1 ÷ β) + log(n) ÷ (1 - β) },
 vPasci: riziko(radyPasce, pravdaPasce, β),
 Grid(3)(
-  Text("β"), Scrubber(násobok, 0.01), β,
+  Text("β"), Scrubber(β, 0.01, [0.05, 0.95]), β,
   Text("pravdepodobnosť chyby v kole 1"), naTri(vPasci_0), Text(""),
   Text("pravdepodobnosť chyby v kole 2"), naTri(vPasci_1), Text(""),
   Text("E[M] v pasci"), naTri(Σ(vPasci)), Text(""),
@@ -77,8 +76,7 @@ Grid(3)(
 ; Šum, od 0 po 0.4. Ťahaj ho; vpravo je hodnota, ktorá sa použije. Pod ním 500 behov náhodnej váhovanej väčšiny na tej istej postupnosti; každý beh losuje inak.
 k: 20,
 prahy: (0 ... k) ÷ k, ; [21]: prah každého experta
-šum: $0.15,
-η: clamp(šum, 0, 0.4),
+η: $0.15,
 x: rand([T]),
 obrátené: rand([T]) < η,
 y: (x ≥ 0.6) ≠ obrátené,
@@ -96,7 +94,7 @@ EM: Σ(riziko(rady, y, β)),
 M: Σ(väčšina(rady, y, β)),
 m: min(Σ(chyby, 0)),
 Grid(3)(
-  Text("šum"), Scrubber(šum, 0.01), η,
+  Text("šum"), Scrubber(η, 0.01, [0, 0.4]), η,
   Text("iné príklady a losy: seed"), Scrubber(seed, 1), Text(""),
   Text("priemerný počet chýb v 500 behoch"), naTri(μ(Σ(behy, -1))), Text(""),
   Text("E[M]: súčet pravdepodobností chyby"), naTri(EM), Text(""),

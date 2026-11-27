@@ -45,12 +45,11 @@ cesta: stack(ListScan(unstack(0 ..< 50), krok, fill([30], 0))), ; [51, 30]
 váhy: { α | α * y @ body }, ; w = Σ αᵢ·yᵢ·xᵢ
 posun: { α | max(hore(α)) + min(dole(α)) ÷ 2 },
 funkčný: { α | y * (body @ váhy(α) + posun(α)) },
-kroky: $50,
-k: clamp(round(kroky), 1, 50),
+k: $50,
 poKroku: cesta_k,
 na4: { v | round(v, 4) }, ; na štyri desatinné miesta
 Grid(2)(
-  Text("krokov"), Scrubber(kroky),
+  Text("krokov"), Scrubber(k, 1, [1, 50]),
   Text("použitý počet krokov"), k,
   Text("duálna funkcia L(α)"), na4(L(poKroku)),
   Text("cieľ primárnej úlohy ½·‖w‖²"), na4(Σ(váhy(poKroku)^2) ÷ 2),

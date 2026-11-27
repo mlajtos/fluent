@@ -35,8 +35,7 @@ obrázky_((0 ..< 8) ⊗(+) (0 ..< 6 * 20)) ⍴ [8, 6, 12, 12],
 ; Matica P vznikne ako v 11.4: zo štvorcov vzdialeností obrázkov, s vlastnou šírkou σᵢ pre každý obrázok, nájdenou tak, aby mal zvolenú perplexitu.
 
 ; Perplexita, od 2 po 40. Pod ňou matica P; obrázky sú v poradí číslic. Po zmene perplexity pusti výpočet mapy nižšie znova.
-cieľ: $10,
-zvolená: clamp(cieľ, 2, 40),
+zvolená: $10,
 štvorce: { A | s: Σ(A^2, -1), unsqueeze(s, -1) + s - (2 * (A @ transpose(A))) }, ; štvorec vzdialenosti každého riadku A od každého
 mimo: 1 - eye(m), ; 0 na diagonále: dvojica i, i sa nepočíta
 D: štvorce(obrázky) + (eye(m) * 1e9),
@@ -51,7 +50,7 @@ podm: podmienené(μ((poľ ⍣ 30)(stack((fill([m], 0.01), fill([m], 50)))), 0))
 P: podm + transpose(podm) ÷ (2 * m),
 rovnaká: číslica (⊗ =) číslica,
 Grid(2)(
-  Text("perplexita"), Scrubber(cieľ),
+  Text("perplexita"), Scrubber(zvolená, 1, [2, 40]),
   Text("použitá perplexita"), zvolená,
   Text("podiel P na dvojiciach tej istej číslice"), Σ(P * rovnaká),
   Text("matica P"), P,
@@ -127,13 +126,12 @@ krok: { when(krokov < 300, {
 }) },
 spusti: { Y:= štart, krokov:= 0, cesta:= štart + fill([301, 1, 1], 0), priebeh:= fill([301], 1) * C(štart), krok ⟳ 300 },
 spusti(),
-ukáž: $300,
-k: clamp(round(ukáž), 0, 300),
+k: $300,
 Grid(3)(
   Button("Spusti znova", spusti), Text(""), Text(""),
   Text("krok výpočtu"), krokov, Text(""),
   Text("C = KL(P‖Q) po ňom"), C(Y), Text(""),
-  Text("krok na obrázku"), Scrubber(ukáž), k,
+  Text("krok na obrázku"), Scrubber(k, 1, [0, 300]), k,
 ),
 
 ; Mapa po zvolenom kroku: bod za každý obrázok, farba je číslica. Farbu metóda nevidí.

@@ -54,14 +54,12 @@ Grid(3)(
 ),
 
 ; Ktorý z dvadsiatich náhodných štartov, od 0 po 19, a ktorý krok, od 0 po 24. Ťahaj oboje; vpravo je hodnota, ktorá sa použije.
-štart: $1,
-krok: $0,
-s: clamp(round(štart), 0, 19),
-h: clamp(round(krok), 0, 2*T),
+s: $1,
+h: $0,
 teraz: priebeh(s),
 Grid(3)(
-  Text("štart"), Scrubber(štart), s,
-  Text("krok"), Scrubber(krok), h,
+  Text("štart"), Scrubber(s, 1, [0, 19]), s,
+  Text("krok"), Scrubber(h, 1, [0, 2*T]), h,
   Text("čo tento krok urobil"), Text(mená_(h % 2)), Text(""),
   Text("J po tomto kroku"), teraz_2_h, Text(""),
 ),

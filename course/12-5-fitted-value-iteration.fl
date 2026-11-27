@@ -25,12 +25,11 @@ R: { s | -(moveaxis(s, -1, 0)_0^2) },
   p: moveaxis(s, -1, 0),
   stack((p_0 * 0 + 1, p_0, p_1, p_0^2, p_0 * p_1, p_1^2), -1)
 },
-počet: $200,
-m: clamp(round(počet), 10, 500),
+m: $200,
 stavy: rand([m, 2]) * 2 - 1,
 Grid(1)(
   Grid(3)(
-    Text("stavov vo vzorke m"), Scrubber(počet, 10), m,
+    Text("stavov vo vzorke m"), Scrubber(m, 10, [10, 500]), m,
     Text("iná vzorka: seed"), Scrubber(seed, 1), Text(""),
   ),
   canvas(480, 300) . figure((mark(dots, ink, 4, transpose(stavy)_0, transpose(stavy)_1),), ("poloha x", [-1, 1]), ("rýchlosť v", [-1, 1])),
@@ -75,12 +74,11 @@ podľa: { θ | { s | ; stratégia z V: sila, po ktorej má nový stav najväčš
   Σ(sily * (q = max(q)))
 } },
 kCieľu: $jazda({ s | -sign(s_0) }),
-koľko: $60,
-kôl: clamp(round(koľko), 0, 60),
+kôl: $60,
 θ: priebeh_kôl,
 cesta: jazda(podľa(θ)),
 Grid(3)(
-  Text("počet kôl"), Scrubber(koľko), kôl,
+  Text("počet kôl"), Scrubber(kôl, 1, [0, 60]), kôl,
   Text("výnos jazdy podľa V"), na2(výnos(cesta)), Text(""),
   Text("výnos, keď tlačí vždy k cieľu"), na2(výnos(kCieľu)), Text(""),
 ),

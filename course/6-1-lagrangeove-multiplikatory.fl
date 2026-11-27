@@ -109,15 +109,14 @@ Grid(4)(
 ; Bod c teraz posúvame po polpriamke z nuly: leží v smere (0.8, 0.6) vo vzdialenosti d. Doteraz bolo d = 2.5.
 
 ; Vzdialenosť d bodu c od nuly, od 0 po 3. Ťahaj ju cez 1, okraj kruhu.
-vzdialenosť: $2.5,
-d: clamp(vzdialenosť, 0, 3),
+d: $2.5,
 stred: [0.8, 0.6] * d,
 fd: { x | Σ((x - stred)^2, -1) },
 kandidáti: concat((naKružnici(uhly), unsqueeze(stred, 0))), ; body kružnice a bod c
 riešenie: kandidáti_argmin(where(g(kandidáti) < 1e-5, fd(kandidáti), 1e30)),
 multiplikátor: Σ((∇fd)(riešenie) * (∇g)(riešenie)) * -1 ÷ (Σ((∇g)(riešenie)^2) ⌈ 1e-9), ; λ, pre ktoré je ∇f + λ·∇g najbližšie k nule
 Grid(2)(
-  Text("vzdialenosť d"), Scrubber(vzdialenosť, 0.01),
+  Text("vzdialenosť d"), Scrubber(d, 0.01, [0, 3]),
   Text("použitá vzdialenosť"), d,
   Text("najlepší bod: x₁"), na4(riešenie_0),
   Text("x₂"), na4(riešenie_1),

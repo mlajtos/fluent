@@ -18,17 +18,15 @@ chyby: { k | ; k: krajné; (error najužšieho, error najširšieho, najväčši
   vpravo: stack((F(cieľ_1) - F(k_1), F(k_3) - F(cieľ_1))),
   (vľavo_0 + vpravo_0, vľavo_1 + vpravo_1, max(vľavo, 0) + max(vpravo, 0))
 },
-počet: $40,
-presnosť: $0.1,
-m: clamp(round(počet), 20, 500),
-ε: clamp(presnosť, 0.05, 0.4),
+m: $40,
+ε: $0.1,
 x: zD([m]),
 k: krajné(x),
 ch: chyby(k),
 naTri: { v | round(v, 3) },
 Grid(2)(
-  Text("príkladov m"), Scrubber(počet),
-  Text("presnosť ε"), Scrubber(presnosť, 0.005),
+  Text("príkladov m"), Scrubber(m, 1, [20, 500]),
+  Text("presnosť ε"), Scrubber(ε, 0.005, [0.05, 0.4]),
   Text("kladných príkladov"), Σ((x ≥ cieľ_0) * (x ≤ cieľ_1)),
   Text("error najužšieho konzistentného intervalu"), naTri(ch_0),
   Text("error najširšieho"), naTri(ch_1),
@@ -83,10 +81,8 @@ Grid(2)(
 ; S rastúcim m najprv rastie J(2m, d), potom preváži 2^(−ε·m/2) a odhad padá.
 
 ; VC dimenzia d, od 1 po 50, a spoľahlivosť δ, od 0.01 po 0.5. Ťahaj oboje. Pri akom m odhad klesne pod δ:
-rozmer: $10,
-istota: $0.05,
-d: clamp(round(rozmer), 1, 50),
-δ: clamp(istota, 0.01, 0.5),
+d: $10,
+δ: $0.05,
 stačí: { d, ε, δ | ; najmenšie m, pri ktorom je odhad najviac δ, pre každé d: polením intervalu
   fold(0 ..< 21, { s, j |
     stred: floor(s_0 + s_1 ÷ 2),
@@ -97,8 +93,8 @@ stačí: { d, ε, δ | ; najmenšie m, pri ktorom je odhad najviac δ, pre každ
 preDva: stačí([2], ε, δ),
 preD: stačí([d], ε, δ),
 Grid(2)(
-  Text("VC dimenzia d"), Scrubber(rozmer),
-  Text("spoľahlivosť δ"), Scrubber(istota, 0.005),
+  Text("VC dimenzia d"), Scrubber(d, 1, [1, 50]),
+  Text("spoľahlivosť δ"), Scrubber(δ, 0.005, [0.01, 0.5]),
   Text("presnosť ε, zvolená vyššie"), ε,
   Text("najmenšie m s odhadom pod δ, pre d = 2"), Σ(preDva),
   Text("najmenšie m s odhadom pod δ, pre zvolené d"), Σ(preD),

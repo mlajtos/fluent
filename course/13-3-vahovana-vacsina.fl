@@ -9,8 +9,7 @@
 k: 20,
 prahy: (0 ... k) ÷ k, ; [21]: prah každého experta
 T: 100, ; počet kôl
-šum: $0.15,
-η: clamp(šum, 0, 0.4),
+η: $0.15,
 x: rand([T]),
 obrátené: rand([T]) < η,
 y: (x ≥ 0.6) ≠ obrátené,
@@ -21,7 +20,7 @@ dovtedy: predtým @ chyby, ; [T, 21]: chyby experta pred daným kolom
 spolu: Σ(chyby, 0), ; [21]: chyby experta za všetkých 100 kôl
 m: min(spolu),
 Grid(3)(
-  Text("šum"), Scrubber(šum, 0.01), η,
+  Text("šum"), Scrubber(η, 0.01, [0, 0.4]), η,
   Text("iné príklady: seed"), Scrubber(seed, 1), Text(""),
   Text("kôl s obrátenou pravdou"), Σ(obrátené), Text(""),
   Text("kôl, kým bol niektorý expert bez chyby"), Σ(min(dovtedy, -1) = 0), Text(""),
@@ -41,9 +40,8 @@ canvas(480, 240) . figure((
 ; Každý expert má váhu, na začiatku 1. V každom kole sa sčíta váha expertov, ktorí radia 1, a váha tých, ktorí radia 0, a algoritmus povie to, za čím je viac váhy; pri rovnosti 0. Keď sa dozvie pravdu, každému expertovi, ktorý sa pomýlil, vynásobí váhu číslom β medzi 0 a 1. Expert s j chybami má teda váhu βʲ. Číslo β tu nie je vlastná chyba úlohy z 8.6; značenie je z článku o váhovanej väčšine.
 
 ; Číslo β, od 0.05 po 0.95, a kolo, do ktorého sa pozeráme. Ťahaj oboje; vpravo je hodnota, ktorá sa použije.
-násobok: $0.5,
+β: $0.5,
 kolo: $30,
-β: clamp(násobok, 0.05, 0.95),
 t: clamp(round(kolo), 1, T) - 1,
 váhy: { β | β ^ (dovtedy - min(dovtedy, -1, 1)) }, ; [T, 21]: váhy pred kolom, delené najväčšou z nich; hlasovanie to nemení a malé váhy sa nestratia
 väčšina: { β | ; v každom kole podiel váhy za 1 a či sa algoritmus pomýlil
@@ -54,7 +52,7 @@ väčšina: { β | ; v každom kole podiel váhy za 1 a či sa algoritmus pomýl
 beh: väčšina(β),
 naTri: { v | round(v, 3) },
 Grid(3)(
-  Text("β"), Scrubber(násobok, 0.01), β,
+  Text("β"), Scrubber(β, 0.01, [0.05, 0.95]), β,
   Text("kolo t"), Scrubber(kolo), t + 1,
   Text("príklad xₜ"), naTri(x_t), Text(""),
   Text("podiel váhy za 1"), naTri(beh_0_t), Text(""),

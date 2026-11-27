@@ -77,14 +77,13 @@ Grid(3)(
 ),
 
 ; Ktorá z 1000 pätíc. Ťahaj ju. Body, ktoré sú najviac vľavo, vpravo, hore a dolu, sú **modré**, ostatné **červené**; obdĺžnik je najmenší okolo modrých.
-ktorá: $0,
-j: clamp(round(ktorá), 0, 999),
+j: $0,
 px: pätice_0_j,
 py: pätice_1_j,
 krajné: ((0 ..< 5) = argmin(px)) ⌈ ((0 ..< 5) = argmax(px)) ⌈ ((0 ..< 5) = argmin(py)) ⌈ ((0 ..< 5) = argmax(py)),
 okolo: [min(px), max(px), min(py), max(py)],
 Grid(2)(
-  Text("pätica, 0 až 999"), Scrubber(ktorá),
+  Text("pätica, 0 až 999"), Scrubber(j, 1, [0, 999]),
   Text(""), canvas(300, 300) . figure((
     mark(line, red, 2, okolo_[0, 1, 1, 0, 0], okolo_[2, 2, 3, 3, 2]),
     mark(dots, red, 9, mask(px, 1 - krajné), mask(py, 1 - krajné)),
@@ -118,12 +117,11 @@ polrovinami: { P | ; P: (x, y), každé [N, n]; pre každý smer, v ktorom sa po
   prahy: concat((slice(zoradené, [0, 0, 0], [-1, -1, 1]) - 0.3, zoradené), -1) + concat((zoradené, slice(zoradené, [0, 0, n - 1]) + 0.3), -1) ÷ 2, ; [N, smerov, n + 1]: posun priamky pre každé k
   (max(unsqueeze(kódy, -1) = (0 ..< 2^n), -2), kódy, uhly, prahy)
 },
-bodov: $3,
-n: clamp(round(bodov), 3, 4),
+n: $3,
 Q: (unsqueeze(P_0_(0 ..< n), 0), unsqueeze(P_1_(0 ..< n), 0)),
 polroviny: polrovinami(Q),
 Grid(2)(
-  Text("bodov"), Scrubber(bodov),
+  Text("bodov"), Scrubber(n, 1, [3, 4]),
   Text("štvrtý bod, vodorovne"), Scrubber(štvrtý, 0.01),
   Text("označení"), 2^n,
   Text("z nich vie niektorá polrovina"), Σ(polroviny_0),

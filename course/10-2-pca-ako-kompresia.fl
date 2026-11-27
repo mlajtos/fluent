@@ -100,14 +100,12 @@ Grid(2)(
 ; Namiesto 144 čísel na obrázok stačí k, a k tomu raz pre všetky obrázky ťažisko a k komponentov.
 
 ; Počet komponentov k, od 0 po 12, a ktorá trojka, od 0 po 149. Ťahaj oboje; vpravo je hodnota, ktorá sa použije. Pod nimi štvorec vzdialenosti rekonštrukcie od zvolenej trojky, jeho priemer cez všetky trojky, a koľko čísel treba na uloženie všetkých 150 trojok namiesto 21 600.
-koľko: $2,
-ktorá: $0,
-k: clamp(round(koľko), 0, 12),
-i: clamp(round(ktorá), 0, m - 1),
+k: $2,
+i: $0,
 zložená: { z | priemer + (z * (0 ..< 12 < k) @ U) }, ; z prvých k súradníc
 Grid(3)(
-  Text("počet komponentov k"), Scrubber(koľko), k,
-  Text("trojka"), Scrubber(ktorá), i,
+  Text("počet komponentov k"), Scrubber(k, 1, [0, 12]), k,
+  Text("trojka"), Scrubber(i, 1, [0, m - 1]), i,
   Text("chyba tejto trojky"), Σ((trojky_i - zložená(Z_i))^2), Text(""),
   Text("rekonštrukčná chyba"), μ(Σ((trojky - zložená(Z))^2, -1)), Text(""),
   Text("čísel na uloženie"), 150*k + (144 * (k + 1)), Text(""),

@@ -67,10 +67,9 @@ Grid(4)(
 ; Tretia hypotéza zaradí každého študenta rovnako ako druhá, len je si všade istejšia: aj tam, kde sa mýli. Krížová entropia ju za to trestá.
 
 ; Strmosť: koľkokrát sú parametre väčšie než (−10, 2, 2). Hranica ostáva na mieste. Ťahaj ju od 0.1 po 6.
-strmosť: $1,
-s: clamp(strmosť, 0.1, 6),
+s: $1,
 Grid(2)(
-  Text("strmosť"), Scrubber(strmosť, 0.05),
+  Text("strmosť"), Scrubber(s, 0.05, [0.1, 6]),
   Text("J(θ)"), J(s * θ),
   Text("správne zaradených z 80"), správne(s * θ),
 ),

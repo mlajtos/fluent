@@ -98,14 +98,12 @@ Grid(5)(
 ; Počet stromov M, od 0 po 100, a rýchlosť učenia ν, od 0.05 po 1. Ťahaj oboje. Chyba vo svete je ako v 7.4: štvorec vzdialenosti od stredu sveta, spriemerovaný cez plochy, plus šum².
 os: (0 ..< 100) + 0.5 * 0.009 + 0.3, ; sto plôch, rovnomerne od 0.3 po 1.2
 Err: { odhady | μ((odhady - stred(os))^2, -1) + šum^2 },
-počet: $10,
-rýchlosť: $0.3,
-M: clamp(round(počet), 0, najviac),
-ν: clamp(rýchlosť, 0.05, 1),
+M: $10,
+ν: $0.3,
 stromy: boost(rezíduá, ν),
 Grid(2)(
-  Text("stromov M"), Scrubber(počet),
-  Text("rýchlosť učenia ν"), Scrubber(rýchlosť, 0.01),
+  Text("stromov M"), Scrubber(M, 1, [0, najviac]),
+  Text("rýchlosť učenia ν"), Scrubber(ν, 0.01, [0.05, 1]),
   Text("trénovacia chyba"), μ((odhad(stromy, x, M) - y)^2),
   Text("chyba vo svete"), Err(odhad(stromy, os, M)),
   Text("šum²: chyba stredu sveta"), šum^2,

@@ -43,11 +43,10 @@ Grid(5)(Text("θ"), unstack(uč(3))),
 ; ## Stupeň na skúšanie
 
 ; Ťahaj stupeň od 0 po 9. Každý seed je iných 12 bodov z toho istého sveta: polynóm vysokého stupňa sa s nimi mení najviac.
-stupeň: $3,
-d: clamp(round(stupeň), 0, 9),
+d: $3,
 θ: uč(d),
 Grid(2)(
-  Text("stupeň d"), Scrubber(stupeň),
+  Text("stupeň d"), Scrubber(d, 1, [0, 9]),
   Text("iná vzorka dát: seed"), Scrubber(seed, 1),
 ),
 

@@ -52,12 +52,11 @@ rieš: { k | ; value iteration na mriežke k × k: hodnoty buniek, sila v každe
   tlak: sily_(argmax(μ(V_ďalšie, -1), 0)), ; najlepšia sila v každej bunke
   ($V, $tlak, $jazda({ s | Σ(tlak * (bunky = bunka(s, k))) }))
 },
-dielov: $9,
-k: clamp(round(dielov), 3, 25),
+k: $9,
 riešenie: rieš(k),
 na2: { x | round(x, 2) },
 Grid(3)(
-  Text("dielov na osi k"), Scrubber(dielov), k,
+  Text("dielov na osi k"), Scrubber(k, 1, [3, 25]), k,
   Text("buniek k²"), k*k, Text(""),
   Text("výnos jazdy podľa tabuľky"), na2(výnos(riešenie_2)), Text(""),
   Text("výnos, keď tlačí vždy k cieľu"), na2(výnos(kCieľu)), Text(""),

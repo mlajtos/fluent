@@ -40,8 +40,7 @@ Grid(3)(
 ; Každá matica dostane svoju mapu. Všetky tri sa hľadajú naraz, tým istým krokom ako v 11.5 a z toho istého náhodného začiatku.
 
 ; Začiatok, od 0 po 9: každý je iné náhodné rozloženie bodov pri nule. Tlačidlo pustí 300 krokov od zvoleného začiatku; pod ním krok výpočtu a chyba každej mapy po ňom.
-pokus: $0,
-ktorý: clamp(round(pokus), 0, 9),
+ktorý: $0,
 začiatky: randn([10, 1, n, 2]) * 0.01,
 štart: začiatky_ktorý + fill([3, 1, 1], 0), ; ten istý začiatok pre všetky tri mapy: [3, n, 2]
 mimo: 1 - eye(n),
@@ -54,7 +53,7 @@ krok: { when(krokov < 300, { Y:= Y - (100 * (∇C)(Y)), krokov:= krokov + 1 }) }
 spusti: { Y:= štart, krokov:= 0, krok ⟳ 300 },
 spusti(),
 Grid(4)(
-  Text("začiatok"), Scrubber(pokus), ktorý, Button("Spusti znova", spusti),
+  Text("začiatok"), Scrubber(ktorý, 1, [0, 9]), ktorý, Button("Spusti znova", spusti),
   Text("krok"), krokov, Text(""), Text(""),
   Text(""), Text("perplexita 3"), Text("perplexita 10"), Text("perplexita 40"),
   Text("KL(P‖Q)"), unstack(chyby(Y)),

@@ -26,13 +26,12 @@ canvas(400, 380) . figure((mark(dots, paleta_prstenec, 5, x1, x2),), osX1, osX2)
 ; Pre dva blízke body je takmer 1, pre vzdialené takmer 0; čo je blízko, určuje šírka σ. Gramova matica má na mieste (i, j) číslo K(xᵢ, xⱼ) a nahradí maticu X·Xᵀ z 11.2.
 
 ; Šírka σ, od 0.15 po 4. Ťahaj ju. Pod ňou Gramova matica: vľavo hore hlúčik, vpravo dole prstenec.
-šírka: $0.6,
-použitá: clamp(šírka, 0.15, 4),
+použitá: $0.6,
 štvorce: { a, b | unsqueeze(Σ(a^2, -1), -1) + Σ(b^2, -1) - (2 * (a @ transpose(b))) }, ; ‖a − b‖² pre každý riadok a s každým riadkom b
 jadro: { a, b, s | exp(štvorce(a, b) ÷ (-2 * s^2)) },
 K: jadro(dáta, dáta, použitá),
 Grid(2)(
-  Text("šírka σ"), Scrubber(šírka, 0.01),
+  Text("šírka σ"), Scrubber(použitá, 0.01, [0.15, 4]),
   Text("použitá šírka"), použitá,
   Text("Gramova matica K"), K,
 ),

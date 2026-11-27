@@ -20,10 +20,9 @@ y: T_1_0,
 B: 50,
 ťahy: floor(rand([B, n]) * n), ; [vzorka, ťah]: číslo vytiahnutého bytu
 váhy: Σ(oneHot(ťahy, n), 1), ; [vzorka, byt]: koľkokrát je byt vo vzorke
-ktorá: $0,
-k: clamp(round(ktorá), 0, B - 1),
+k: $0,
 Grid(2)(
-  Text("vzorka"), Scrubber(ktorá),
+  Text("vzorka"), Scrubber(k, 1, [0, B - 1]),
   Text("bytov, ktoré v nej chýbajú"), Σ(váhy_k = 0),
   Text("bytov, ktoré sú v nej raz"), Σ(váhy_k = 1),
   Text("bytov, ktoré sú v nej viackrát"), Σ(váhy_k > 1),
@@ -80,10 +79,9 @@ canvas(480, 300) . figure((
 Err: { odhady | μ((odhady - stred(os))^2, -1) + šum^2 }, ; odhady na osi: [.., 100]
 celý: odhad(pestuj(T_0, T_1, T_0 * 0 + 1), os)_0, ; strom z celej trénovacej množiny, každý byt raz
 priemery: (0 ..< B) (⊗ ≥) (0 ..< B) @ odhady ÷ unsqueeze(1 ... B, 1), ; [50, 100]: riadok b-1 je priemer prvých b stromov
-počet: $50,
-b: clamp(round(počet), 1, B),
+b: $50,
 Grid(2)(
-  Text("stromov"), Scrubber(počet),
+  Text("stromov"), Scrubber(b, 1, [1, B]),
   Text("chyba vo svete: jeden strom z celej množiny"), Err(celý),
   Text("chyba vo svete: priemer stromov"), Err(priemery_(b - 1)),
   Text("šum²: chyba stredu sveta"), šum^2,

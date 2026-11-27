@@ -78,12 +78,11 @@ krok: { s, u | $where(koniec_s, s, Σ(prechody(stratégia)_s @ hrany < unsqueeze
 stavy: stack(ListScan(unstack(rand([T, najviac * 9])), krok, štarty ⧉ najviac)), ; [T+1, prechádzka]
 ide: concat((fill([1, najviac * 9], 1), 1 - koniec_(slice(stavy, [0], [T])))), ; 1, kým hra trvá
 výnosy: Σ(R_stavy * ide * unsqueeze(γ^(0 ... T), -1), 0) ⍴ [najviac, 9], ; riadok: jedna prechádzka z každého štartu
-počet: $200,
-N: clamp(round(počet), 10, najviac),
+N: $200,
 odhady: { n | μ(slice(výnosy, [0], [floor(najviac ÷ n) * n]) ⍴ [-1, n, 9], 1) }, ; priemery skupín po n prechádzkach: [skupina, štart]
 typický: { n | √μ((odhady(n) - V_štarty)^2) },
 Grid(3)(
-  Text("prechádzok z každého stavu N"), Scrubber(počet, 10), N,
+  Text("prechádzok z každého stavu N"), Scrubber(N, 10, [10, najviac]), N,
   Text("iné prechádzky: seed"), Scrubber(seed, 1), Text(""),
   Text("typický rozdiel"), round(typický(N), 3), Text(""),
 ),

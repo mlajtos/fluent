@@ -25,14 +25,12 @@ Grid(4)(
 ; Keď delenie nevyjde nacelo, zaokrúhli sa nadol: posledné priloženie by už trčalo von.
 
 ; Krok od 1 po 3 a okraj od 0 po 2. Ťahaj oboje. Pod nimi dĺžka výstupu a priloženia filtra, ktoré ostali.
-krok: $2,
-okraj: $0,
-s: clamp(round(krok), 1, 3),
-P: clamp(round(okraj), 0, 2),
+s: $2,
+P: $0,
 všetky: window(padAxis(vstup, 0, P, P), [3]), ; priloženia s krokom 1
 priložené: všetky_mask(0 ..< (#všetky), (0 ..< (#všetky)) % s = 0), ; každé s-té z nich
 Grid(4)(
-  Text("krok"), Scrubber(krok), Text("okraj P"), Scrubber(okraj),
+  Text("krok"), Scrubber(s, 1, [1, 3]), Text("okraj P"), Scrubber(P, 1, [0, 2]),
   Text("dĺžka výstupu"), #priložené, Text("podľa vzorca"), floor(7 - 3 + (2 * P) ÷ s) + 1,
   Text("pod filtrom"), Text(""), Text(""), Text("výstup"),
   tabuľka(priložené),

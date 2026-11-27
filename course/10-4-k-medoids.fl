@@ -76,13 +76,12 @@ vzdialenosti(1),
 ; Vzdialenosť tu môže byť euklidovská vzdialenosť umocnená na p. Pri p = 1 je to obyčajná vzdialenosť, pri p = 2 jej štvorec ako v k-means.
 
 ; Mocnina p, od 1 po 2. Ťahaj ju; vpravo je hodnota, ktorá sa použije.
-mocnina: $1,
-p: clamp(mocnina, 1, 2),
+p: $1,
 D: vzdialenosti(p),
 naj: medoidy(D, K, štarty), ; [K]: čísla bodov, ktoré sú medoidmi
 C: argmin(transpose(D_naj), -1),
 Grid(3)(
-  Text("mocnina p"), Scrubber(mocnina, 0.05), p,
+  Text("mocnina p"), Scrubber(p, 0.05, [1, 2]), p,
   Text("bodov v zhluku s odľahlými bodmi"), Σ(C = C_61), Text(""),
   Text("J: súčet vzdialeností od medoidov"), Σ(min(transpose(D_naj), -1)), Text(""),
 ),

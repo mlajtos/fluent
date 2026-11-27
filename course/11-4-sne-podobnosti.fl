@@ -26,10 +26,8 @@ canvas(440, 418) . figure((mark(dots, paleta_zhluk, 5, x1, x2),), osX1, osX2),
 ; kde súčet v menovateli ide cez všetky body k okrem i; sám seba si bod nevyberá, p(i|i) = 0. Čitateľ je gaussovské jadro zo 6.4. Delenie súčtom z neho robí rozdelenie pravdepodobnosti: čísla p(j|i) pre pevné i dajú spolu 1.
 
 ; Bod i, od 0 po 89, a šírka σ, od 0.05 po 3. Ťahaj oboje; vpravo je hodnota, ktorá sa použije.
-ktorý: $70,
-šírka: $0.5,
-i: clamp(round(ktorý), 0, n - 1),
-použitá: clamp(šírka, 0.05, 3),
+i: $70,
+použitá: $0.5,
 D: Σ((unsqueeze(body, 1) - body)^2, -1) + (eye(n) * 1e9), ; štvorce vzdialeností; na diagonále veľa, aby si bod nevybral sám seba
 podmienené: { s | ; p(j|i) pre šírky s: [n, n], riadok je bod i
   e: exp(min(D, -1, 1) - D ÷ (2 * unsqueeze(s, -1)^2)), ; mínus najmenšia vzdialenosť v riadku: podiel sa nezmení a exp nepodtečie
@@ -37,8 +35,8 @@ podmienené: { s | ; p(j|i) pre šírky s: [n, n], riadok je bod i
 },
 p: podmienené(fill([n], použitá))_i,
 Grid(3)(
-  Text("bod i"), Scrubber(ktorý), i,
-  Text("šírka σ"), Scrubber(šírka, 0.01), použitá,
+  Text("bod i"), Scrubber(i, 1, [0, n - 1]), i,
+  Text("šírka σ"), Scrubber(použitá, 0.01, [0.05, 3]), použitá,
   Text("najväčšie p(j|i)"), max(p), Text(""),
   Text("bodov s p(j|i) nad 1 %"), Σ(p > 0.01), Text(""),
 ),
@@ -83,8 +81,7 @@ Grid(1)(
 ; SNE preto nedáva všetkým bodom jednu šírku. Zvolí sa perplexita, jedno číslo pre celé dáta, a každý bod dostane vlastnú σᵢ, pri ktorej má práve túto perplexitu. Keďže perplexita so šírkou len rastie, σᵢ sa nájde polením intervalu.
 
 ; Perplexita, od 2 po 40. Ťahaj ju. Pod ňou priemerná šírka σᵢ v každom zhluku.
-cieľ: $10,
-zvolená: clamp(cieľ, 2, 40),
+zvolená: $10,
 poľ: { medze | ; jedno polenie: medze je [2, n], dolná a horná hranica šírky každého bodu
   s: μ(medze, 0),
   veľa: perplexita(podmienené(s)) > zvolená,
@@ -92,7 +89,7 @@ poľ: { medze | ; jedno polenie: medze je [2, n], dolná a horná hranica šírk
 },
 σi: μ((poľ ⍣ 30)(stack((fill([n], 0.01), fill([n], 20)))), 0),
 Grid(4)(
-  Text("perplexita"), Scrubber(cieľ), zvolená, Text(""),
+  Text("perplexita"), Scrubber(zvolená, 1, [2, 40]), zvolená, Text(""),
   Text(""), Text("modrý"), Text("oranžový"), Text("zelený"),
   Text("priemerná σᵢ"), unstack(μ(σi ⍴ [3, 30], -1)),
 ),

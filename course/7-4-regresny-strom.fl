@@ -43,12 +43,11 @@ poDelení: { t | ; vážený priemer rozptylov oboch častí, pre každý prah v
   pravá: časť(x > unsqueeze(t, -1)),
   ľavá_0 * ľavá_2 + (pravá_0 * pravá_2) ÷ n
 },
-prah: $0.75,
-t: clamp(prah, 0.3, 1.2),
+t: $0.75,
 ľavá: časť(x ≤ t),
 pravá: časť(x > t),
 Grid(3)(
-  Text("prah, 100 m²"), Scrubber(prah, 0.01), Text(""),
+  Text("prah, 100 m²"), Scrubber(t, 0.01, [0.3, 1.2]), Text(""),
   Text(""), Text("plocha ≤ prah"), Text("plocha > prah"),
   Text("bytov"), ľavá_0, pravá_0,
   Text("priemerná cena"), ľavá_1, pravá_1,
@@ -105,10 +104,9 @@ odhad: { stromy, x, d | ; odpovede stromov orezaných na hĺbku d: [strom, m]
 strom: pestuj(T_0, T_1),
 môj: { x, d | odhad(strom, x, d)_0 },
 Err: { odhady | μ((odhady - stred(os))^2, -1) + šum^2 }, ; odhady na osi: [.., 100]
-hĺbka: $2,
-d: clamp(round(hĺbka), 0, D),
+d: $2,
 Grid(2)(
-  Text("hĺbka"), Scrubber(hĺbka),
+  Text("hĺbka"), Scrubber(d, 1, [0, D]),
   Text("trénovacia chyba"), μ((môj(x, d) - y)^2),
   Text("chyba vo svete"), Err(môj(os, d)),
   Text("šum²: chyba stredu sveta"), šum^2,

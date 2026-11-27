@@ -9,12 +9,9 @@
 k: 20,
 prahy: (0 ... k) ÷ k, ; [21]: prah θ každej hypotézy
 cieľ: 0.6,
-počet: $30,
-presnosť: $0.1,
-šikmosť: $1,
-m: clamp(round(počet), 1, 200),
-ε: clamp(presnosť, 0.02, 0.5),
-tvar: clamp(šikmosť, 0.3, 3),
+m: $30,
+ε: $0.1,
+tvar: $1,
 zD: { rozmery | rand(rozmery) ^ tvar }, ; príklady z D
 chyba: abs(prahy^(1 ÷ tvar) - (cieľ^(1 ÷ tvar))), ; [21]: error(h), váha úseku medzi prahom hypotézy a prahom cieľa
 zlé: chyba > (ε + 1e-6), ; ε-zlé hypotézy: tie s error(h) > ε
@@ -27,9 +24,9 @@ konzistentné: { x | ; x: [.., m]; pre každú trénovaciu množinu, ktoré hypo
 x: zD([m]),
 prešli: konzistentné(x),
 Grid(2)(
-  Text("príkladov m"), Scrubber(počet),
-  Text("presnosť ε"), Scrubber(presnosť, 0.005),
-  Text("tvar D"), Scrubber(šikmosť, 0.01),
+  Text("príkladov m"), Scrubber(m, 1, [1, 200]),
+  Text("presnosť ε"), Scrubber(ε, 0.005, [0.02, 0.5]),
+  Text("tvar D"), Scrubber(tvar, 0.01, [0.3, 3]),
   Text("hypotéz |H|"), k + 1,
   Text("z nich ε-zlých"), Σ(zlé),
   Text("konzistentných s príkladmi"), Σ(prešli),
@@ -104,11 +101,10 @@ canvas(480, 280) . figure((
 ; ```
 
 ; Spoľahlivosť δ, od 0.01 po 0.5. Ťahaj ju. Koľko príkladov žiada odhad pre 21 prahov a zvolené ε, a čo sa s toľkými stane v 2000 pokusoch:
-istota: $0.05,
-δ: clamp(istota, 0.01, 0.5),
+δ: $0.05,
 treba: ceil(log(k + 1 ÷ δ) ÷ ε),
 Grid(2)(
-  Text("spoľahlivosť δ"), Scrubber(istota, 0.005),
+  Text("spoľahlivosť δ"), Scrubber(δ, 0.005, [0.01, 0.5]),
   Text("presnosť ε, zvolená vyššie"), ε,
   Text("m ≥ 1/ε · ln(|H|/δ)"), treba,
   Text("podiel množín, kde je niektorá ε-zlá konzistentná"), μ(max(konzistentné(zD([2000, treba])) * zlé, -1)),

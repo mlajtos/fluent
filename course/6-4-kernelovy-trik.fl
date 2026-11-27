@@ -112,14 +112,13 @@ obrázok(rozhodni(štvorec, α2, b2), α2),
 ; Meria podobnosť: pre dva rovnaké body je 1 a so vzdialenosťou klesá k nule; šírka σ určuje, ako rýchlo. Jeho φ má nekonečne veľa zložiek, takže vypočítať sa nedá. Duálnej úlohe to neprekáža: potrebuje len čísla K(xᵢ, xⱼ).
 
 ; Šírka σ, od 0.2 po 1.5. Ťahaj ju.
-šírka: $0.5,
-použitá: clamp(šírka, 0.2, 1.5),
+použitá: $0.5,
 gauss: { a, b | exp(Σ((unsqueeze(a, -2) - b)^2, -1) ÷ (-2 * použitá^2)) },
 Kg: gauss(body, body),
 αg: uč(Kg), ; spočíta sa znova, keď sa pohne σ
 bg: posun(Kg, αg),
 Grid(2)(
-  Text("šírka σ"), Scrubber(šírka, 0.01),
+  Text("šírka σ"), Scrubber(použitá, 0.01, [0.2, 1.5]),
   Text("použitá šírka"), použitá,
   Text("podporných vektorov zo 40"), Σ(αg > 1e-6),
   Text("najmenší funkčný odstup"), na4(min(y * (Kg @ (αg * y) + bg))),

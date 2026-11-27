@@ -69,12 +69,11 @@ Grid(2)(
 ; ## λ na skúšanie
 
 ; Ťahaj λ od 0 po 1.5. Každý seed je iných 40 bytov z toho istého sveta.
-sila: $0.2,
-λ: clamp(sila, 0, 1.5),
+λ: $0.2,
 θLasso: lasso(∇chyba, λ),
 θRidge: ridge(∇chyba, λ),
 Grid(2)(
-  Text("λ"), Scrubber(sila, 0.01),
+  Text("λ"), Scrubber(λ, 0.01, [0, 1.5]),
   Text("iná vzorka dát: seed"), Scrubber(seed, 1),
 ),
 

@@ -39,15 +39,13 @@ tesný: { S | ; S: (výšky, váhy), každé [.., m]; najmenší obdĺžnik okol
 },
 nové: ľudia([4000]),
 DR: μ(vnútri(R, nové)), ; váha R pod D: podiel typických ľudí
-počet: $30,
-presnosť: $0.2,
-m: clamp(round(počet), 5, 500),
-ε: clamp(presnosť, 0.02, 0.5),
+m: $30,
+ε: $0.2,
 S: ľudia([m]),
 R1: tesný(S),
 Grid(2)(
-  Text("príkladov m"), Scrubber(počet),
-  Text("presnosť ε"), Scrubber(presnosť, 0.005),
+  Text("príkladov m"), Scrubber(m, 1, [5, 500]),
+  Text("presnosť ε"), Scrubber(ε, 0.005, [0.02, 0.5]),
   Text("kladných príkladov"), Σ(vnútri(R, S)),
   Text("error(R′)"), DR - μ(vnútri(R1, nové)),
 ),
@@ -101,12 +99,11 @@ canvas(480, 220) . figure((
 ; ```
 
 ; Spoľahlivosť δ, od 0.01 po 0.5. Ťahaj ju. Koľko príkladov žiada odhad pre zvolené ε a δ, a čo sa s toľkými príkladmi stane v 500 hrách:
-istota: $0.05,
-δ: clamp(istota, 0.01, 0.5),
+δ: $0.05,
 treba: ceil(4 ÷ ε * log(4 ÷ δ)),
 priTreba: chyby(treba),
 Grid(2)(
-  Text("spoľahlivosť δ"), Scrubber(istota, 0.005),
+  Text("spoľahlivosť δ"), Scrubber(δ, 0.005, [0.01, 0.5]),
   Text("presnosť ε, zvolená vyššie"), ε,
   Text("m ≥ 4/ε · ln(4/δ)"), treba,
   Text("podiel množín s error(R′) > ε"), μ(priTreba > ε),

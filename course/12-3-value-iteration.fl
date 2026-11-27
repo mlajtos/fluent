@@ -10,11 +10,9 @@
 ; Mriežka z 12.1. Tri čísla, ktoré ju určujú, sa tu dajú meniť: diskontný faktor γ, šum, čiže pravdepodobnosť, že agent pôjde bokom namiesto zvoleným smerom, a odmena za políčko, ktorým sa hra nekončí.
 
 ; Diskontný faktor, šum a odmena za políčko. Ťahaj ich; všetko nižšie sa prepočíta. Vpravo je hodnota, ktorá sa použije.
-diskont: $0.99,
-bokom: $0.2,
+γ: $0.99,
+šum: $0.2,
 zaPolíčko: $(-0.02),
-γ: clamp(diskont, 0, 1),
-šum: clamp(bokom, 0, 0.6),
 bunky: 0 ..< 12,
 riadok: floor(bunky ÷ 4),
 stĺpec: bunky % 4,
@@ -29,8 +27,8 @@ dáSa: oRiadok≥0 ∧ oRiadok≤2 ∧ oStĺpec≥0 ∧ oStĺpec≤3 ∧ (oRiado
 rovno: oneHot(where(dáSa, oRiadok*4 + oStĺpec, bunky), 12),
 P: rovno * (1 - šum) + (roll(rovno, 1, 0) + roll(rovno, -1, 0) * (šum ÷ 2)) * unsqueeze(hrá, -1), ; [akcia, stav, nový stav]
 Grid(3)(
-  Text("diskontný faktor γ"), Scrubber(diskont, 0.01), γ,
-  Text("šum: pravdepodobnosť kroku bokom"), Scrubber(bokom, 0.01), šum,
+  Text("diskontný faktor γ"), Scrubber(γ, 0.01, [0, 1]), γ,
+  Text("šum: pravdepodobnosť kroku bokom"), Scrubber(šum, 0.01, [0, 0.6]), šum,
   Text("odmena za políčko"), Scrubber(zaPolíčko, 0.01, [-2, 0]), R_8,
 ),
 
@@ -62,11 +60,10 @@ Grid(4)(
 ; ```
 
 ; Počet kôl, od 0 po 50. Ťahaj ho. Pod ním, o koľko najviac sa V v tom kole zmenilo.
-koľko: $50,
-k: clamp(round(koľko), 0, 50),
+k: $50,
 zmeny: max(abs(slice(kolá, [1]) - slice(kolá, [0], [50])), 1), ; [50]: najväčšia zmena v každom kole
 Grid(3)(
-  Text("počet kôl"), Scrubber(koľko), k,
+  Text("počet kôl"), Scrubber(k, 1, [0, 50]), k,
   Text("najväčšia zmena V v poslednom z nich"), zmeny_(k - 1 ⌈ 0), Text(""),
 ),
 

@@ -36,9 +36,8 @@ meraj: { d, t | ; [OTrCh, OTeCh] pre stupeň d a t príkladov
   θ: uč(T_0, T_1, d),
   [μ((h(θ, T_0) - T_1)^2), μ(Err(naOsi(θ)))]
 },
-stupeň: $1,
-d: clamp(round(stupeň), 0, 3),
-Grid(2)(Text("stupeň d"), Scrubber(stupeň)),
+d: $1,
+Grid(2)(Text("stupeň d"), Scrubber(d, 1, [0, 3])),
 
 ; **Červená** je OTeCh, **modrá** OTrCh, **žltá** výchylka. Os t je logaritmická.
 počty: [12, 18, 24, 36, 48, 72, 96],
@@ -92,9 +91,8 @@ Grid(7)(
 
 ; Ktorá z 50 trénovacích množín. Ťahaj ju.
 sady: vzorka([50, 10]),
-ktorá: $2,
-k: clamp(round(ktorá), 0, 49),
-Grid(2)(Text("trénovacia množina, 0 až 49"), Scrubber(ktorá)),
+k: $2,
+Grid(2)(Text("trénovacia množina, 0 až 49"), Scrubber(k, 1, [0, 49])),
 
 ; **Modrá** je naučená hypotéza, **biela** stred sveta. Pod obrázkom je chyba hypotézy na jej desiatich bytoch a vo svete, a v koľkých z 50 množín je vo svete horšia než parabola.
 naučená: { d | uč(sady_0, sady_1, d) },

@@ -107,16 +107,15 @@ Grid(5)(
 
 ; Koľkým najbližším študentom pohnúť a o koľko ho posunúť k hranici; záporné číslo ho vzdiali. Ťahaj oboje.
 ktorý: $12,
-bližšie: $0.5,
+o: $0.5,
 j: blízkosť_round(ktorý),
 vzdialenosť: (A @ z)_j * odstup(z), ; študenta j od hranice
-o: clamp(bližšie, -1, vzdialenosť),
 kHranici: (-y_j) * z_[0, 1] * odstup(z), ; krok dĺžky 1 smerom k hranici
 posunuté: body + (unsqueeze((0 ..< 30) = j, 1) * (o * kHranici)),
 zPo: nauč(posunuté, y),
 Grid(2)(
   Text("posunutý: koľký najbližší k hranici"), Scrubber(ktorý, 1, [0, 29]),
-  Text("o koľko bližšie k hranici"), Scrubber(bližšie, 0.01),
+  Text("o koľko bližšie k hranici"), Scrubber(o, 0.01, [-1, vzdialenosť]),
   Text("jeho vzdialenosť od pôvodnej hranice"), vzdialenosť - o,
   Text("odstup pôvodnej hranice"), odstup(z),
   Text("odstup novej hranice"), odstup(zPo),

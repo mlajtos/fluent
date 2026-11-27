@@ -43,12 +43,11 @@ pás: { čiary, ε | ; čiary: váhy čiar mriežky od strany R dovnútra; ε: [
   (počet, Σ(čiary * (poradie < unsqueeze(počet, -1)), -1), Σ(čiary * (poradie < unsqueeze(počet - 1, -1)), -1))
 },
 naŠtyri: { v | round(Σ(v), 4) },
-presnosť: $0.2,
-ε: clamp(presnosť, 0.02, 0.5),
+ε: $0.2,
 dolný: pás(riadky, [ε]),
 poVáhu: 69 + dolný_0,
 Grid(2)(
-  Text("presnosť ε"), Scrubber(presnosť, 0.005),
+  Text("presnosť ε"), Scrubber(ε, 0.005, [0.02, 0.5]),
   Text("ε/4"), ε ÷ 4,
   Text("R₁ siaha od 70 kg po váhu, kg"), Σ(poVáhu),
   Text("váha R₁ pod D"), naŠtyri(dolný_1),

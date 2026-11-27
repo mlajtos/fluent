@@ -51,15 +51,14 @@ Grid(5)(
 ; Tisíc trénovacích množín, každá s t príkladmi. Z každej sa naučí jedna hypotéza ĥ_T: tá s najmenšou trénovacou chybou (ERM).
 
 ; Stupeň množiny hypotéz, od 0 po 3, a veľkosť trénovacej množiny, od 6 po 100. Ťahaj oboje.
-stupeň: $1,
+d: $1,
 t: $10,
-d: clamp(round(stupeň), 0, 3),
 T: vzorka([1000, round(t)]),
 naučené: uč(T_0, T_1, d),
 hviezda: naOsi(najlepšia(d))_0,
 výchylka: Err(hviezda),
 Grid(2)(
-  Text("stupeň d"), Scrubber(stupeň),
+  Text("stupeň d"), Scrubber(d, 1, [0, 3]),
   Text("t: príkladov v trénovacej množine"), Scrubber(t, 1, [6, 100]),
 ),
 

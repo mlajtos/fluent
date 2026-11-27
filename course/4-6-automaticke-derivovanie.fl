@@ -25,13 +25,11 @@ canvas(480, 260)
   . paint(letters(mená, vrcholy + vedľa, 12), solid(ink)),
 
 ; Bod, v ktorom derivujeme. Ťahaj x₁ od 0.5 po 5 a x₂ od −5 po 8.
-bod1: $2,
-bod2: $5,
-x1: clamp(bod1, 0.5, 5),
-x2: clamp(bod2, -5, 8),
+x1: $2,
+x2: $5,
 Grid(2)(
-  Text("x₁"), Scrubber(bod1, 0.05),
-  Text("x₂"), Scrubber(bod2, 0.05),
+  Text("x₁"), Scrubber(x1, 0.05, [0.5, 5]),
+  Text("x₂"), Scrubber(x2, 0.05, [-5, 8]),
 ),
 
 ; ## Dopredný režim

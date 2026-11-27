@@ -23,10 +23,9 @@ J: { z | μ(log(1 + exp(-(A @ z)))) },
 dĺžka: { z | norm(z_[0, 1]) },
 odstup: { z, x | min(podmienky(x, y) @ z) ÷ dĺžka(z) }, ; najmenší geometrický odstup, ako v 5.1
 cesta: logistická(body),
-kroky: $20,
-k: clamp(round(kroky), 1, 150),
+k: $20,
 Grid(2)(
-  Text("krokov"), Scrubber(kroky),
+  Text("krokov"), Scrubber(k, 1, [1, 150]),
   Text("J po tomto kroku"), J(cesta_k),
   Text("dĺžka w"), dĺžka(cesta_k),
   Text("odstup hranice"), odstup(cesta_k, body),
@@ -92,18 +91,17 @@ Grid(7)(
 
 ; Koľkým najbližším študentom pohnúť a o koľko ho posunúť k hranici; záporné číslo ho vzdiali. Ťahaj oboje.
 ktorý: $12,
-bližšie: $0.5,
+o: $0.5,
 blízkosť: argsort(A @ z),
 j: blízkosť_round(ktorý),
 vzdialenosť: (A @ z)_j ÷ dĺžka(z), ; študenta j od hranice
-o: clamp(bližšie, -1, vzdialenosť),
 posunuté: body + (unsqueeze((0 ..< 30) = j, 1) * (o * (-y_j) * z_[0, 1] ÷ dĺžka(z))),
 zPo: nauč(posunuté, y),
 cestaPo: logistická(posunuté),
 otočenie: { z, z2 | abs(atan2(z2_1, z2_0) - atan2(z_1, z_0)) * 180 ÷ π },
 Grid(3)(
   Text("posunutý: koľký najbližší k hranici"), Scrubber(ktorý, 1, [0, 29]), Text(""),
-  Text("o koľko bližšie k hranici"), Scrubber(bližšie, 0.01), Text(""),
+  Text("o koľko bližšie k hranici"), Scrubber(o, 0.01, [-1, vzdialenosť]), Text(""),
   Text(""), Text("najväčší odstup"), Text("logistická regresia"),
   Text("odstup pred posunutím"), odstup(z, body), odstup(cesta_k, body),
   Text("odstup po posunutí"), odstup(zPo, posunuté), odstup(cestaPo_k, posunuté),

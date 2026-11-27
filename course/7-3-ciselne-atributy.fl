@@ -20,10 +20,9 @@ zisk: { v, trieda, t | ; zisk testu v ≤ t, pre každý prah v t
   počet: #v,
   H2(Σ(trieda), počet) - (vš * H2(je, vš) + (počet - vš * H2(Σ(trieda) - je, počet - vš)) ÷ počet)
 },
-prah: $10,
-t: clamp(prah, 0, 20),
+t: $10,
 Grid(3)(
-  Text("prah, h"), Scrubber(prah, 0.1), Text(""),
+  Text("prah, h"), Scrubber(t, 0.1, [0, 20]), Text(""),
   Text(""), Text("príprava ≤ prah"), Text("príprava > prah"),
   Text("študentov"), Σ(hodiny ≤ t), Σ(hodiny > t),
   Text("z nich urobili"), Σ(hodiny ≤ t * skúška), Σ(hodiny > t * skúška),
@@ -138,8 +137,7 @@ Grid(4)(
 ; Strom hĺbky d je začiatok hlbšieho stromu: stačí pri odhade zastať po d testoch a odpovedať podielom vo vrchole, kam sme došli. Chybu meriame dvakrát: na 100 trénovacích študentoch a na 4000 nových z toho istého sveta, ktorých učenie nevidelo.
 
 ; Hĺbka stromu, od 0 po 8. Ťahaj ju.
-hĺbka: $2,
-d: clamp(round(hĺbka), 0, D),
+d: $2,
 list: { body, d | ; do ktorého vrcholu úrovne d bod príde
   po: moveaxis(body, -1, 0),
   fold(0 ..< d, { j, l | u: strom_l, 2*j + (where(u_0_j, po_1, po_0) > u_1_j) }, po_0 * 0)
@@ -148,7 +146,7 @@ odhad: { body, d | strom_d_2_(list(body, d)) > 0.5 },
 nové: svet(4000),
 chyba: { S, d | μ(odhad(S_0, d) ≠ S_1) },
 Grid(2)(
-  Text("hĺbka"), Scrubber(hĺbka),
+  Text("hĺbka"), Scrubber(d, 1, [0, D]),
   Text("listov, do ktorých príde aspoň jeden trénovací príklad"), Σ(scatterAdd(list(x, d), y * 0 + 1, 2^D) > 0),
   Text("trénovacia chyba"), chyba(T, d),
   Text("chyba na nových príkladoch"), chyba(nové, d),

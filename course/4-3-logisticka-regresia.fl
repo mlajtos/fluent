@@ -39,13 +39,12 @@ Grid(4)(
 
 ; Dĺžka kroku α, od 0.1 po 20, a ktorý krok cesty ukazuje obrázok, od 0 po 60. Ťahaj oboje.
 α: $1,
-krok: $60,
-k: clamp(round(krok), 0, 60),
+k: $60,
 cesta: ({ θ | θ - (α * (∇J)(θ)) } ⍣ (0 ... 60))([0, 0, 0]), ; [61, 3], spočítaná raz na každé α
 správne: { θ | Σ((X @ θ ≥ 0) = trieda) },
 Grid(2)(
   Text("dĺžka kroku α"), Scrubber(α, 0.1, [0.1, 20]),
-  Text("krok"), Scrubber(krok),
+  Text("krok"), Scrubber(k, 1, [0, 60]),
   Text("J(θ) po tomto kroku"), J(cesta_k),
   Text("správne zaradených z 80"), správne(cesta_k),
 ),

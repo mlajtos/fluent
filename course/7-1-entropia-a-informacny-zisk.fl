@@ -27,10 +27,9 @@ H: { počty | ; počty príkladov každej triedy, v poslednej osi
   p: počty ÷ (Σ(počty, -1, 1) ⌈ 1),
   -Σ(p * log2(p + (p = 0)), -1) ; člen s p = 0 sa ráta ako 0
 },
-áčka: $4,
-a: clamp(round(áčka), 0, 5),
+a: $4,
 Grid(2)(
-  Text("počet A z piatich"), Scrubber(áčka),
+  Text("počet A z piatich"), Scrubber(a, 1, [0, 5]),
   Text("entropia H(S)"), H([a, 5 - a]),
 ),
 

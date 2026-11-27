@@ -69,11 +69,10 @@ hlasy: { hodnoty, a, T | ; súčet hlasov tých z prvých T pňov, ktoré testuj
   Σ((0 ..< kôl) < T * (atribút = a) * α * strana * where(unsqueeze(hodnoty, -1) < θ, 1, -1), -1)
 },
 f: { body, T | hlasy(transpose(body)_0, 0, T) + hlasy(transpose(body)_1, 1, T) },
-koľko: $10,
-T: clamp(round(koľko), 1, kôl),
+T: $10,
 nové: svet(4000),
 Grid(2)(
-  Text("pňov T"), Scrubber(koľko),
+  Text("pňov T"), Scrubber(T, 1, [1, kôl]),
   Text("iná vzorka dát: seed"), Scrubber(seed, 1),
   Text("vážená chyba ε pňa z kola T"), ε_(T - 1),
   Text("trénovacia chyba hlasovania"), μ(sign(f(x, T)) ≠ y),
@@ -150,12 +149,11 @@ Grid(9)(
 ; Správne zaradené príklady majú spolu váhu 1 − ε a kolo ju vynásobí e^(−α); zle zaradené majú ε a násobia sa e^(α). Preto Z(α) = (1 − ε) · e^(−α) + ε · e^(α). AdaBoost berie hlas, pri ktorom je Z najmenšie: tak sa E v každom kole zmenší najviac, ako sa s tým pňom dá.
 
 ; Chyba pňa ε, od 0.01 po 0.5. Ťahaj ju.
-chyba: $0.3,
-e: clamp(chyba, 0.01, 0.5),
+e: $0.3,
 hlas: log(1 - e ÷ e) ÷ 2,
 ZPri: { a | 1 - e * exp(-a) + (e * exp(a)) },
 Grid(2)(
-  Text("chyba pňa ε"), Scrubber(chyba, 0.005),
+  Text("chyba pňa ε"), Scrubber(e, 0.005, [0.01, 0.5]),
   Text("hlas α z 8.1: 1/2 · ln((1 − ε)/ε)"), hlas,
   Text("Z pri tomto hlase"), ZPri(hlas),
   Text("2 · √(ε · (1 − ε))"), 2 * √(e * (1 - e)),

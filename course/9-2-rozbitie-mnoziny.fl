@@ -13,8 +13,7 @@
 ; Hypotéza je prah θ ako v 8.5: h(x) je 1, keď je x aspoň θ. Prahom teraz môže byť každé reálne číslo.
 
 ; Počet bodov m, od 1 po 5. Ťahaj ho. Koľko z 2ᵐ označení vie vyrobiť niektorý prah:
-bodov: $3,
-m: clamp(round(bodov), 1, 5),
+m: $3,
 miesta: { m | (1 ... m) ÷ (m + 1) }, ; m bodov na priamke, rovnomerne medzi 0 a 1
 označenia: { m | floor(unsqueeze(0 ..< 2^m, 1) ÷ 2^(0 ..< m)) % 2 }, ; [2ᵐ, m]: každý riadok je jedno označenie
 prahom: { x, Y | ; (ktoré označenia vie niektorý prah, a kde taký prah leží)
@@ -26,7 +25,7 @@ x: miesta(m),
 Y: označenia(m),
 prahy: prahom(x, Y),
 Grid(2)(
-  Text("bodov m"), Scrubber(bodov),
+  Text("bodov m"), Scrubber(m, 1, [1, 5]),
   Text("označení 2ᵐ"), 2^m,
   Text("z nich vie niektorý prah"), Σ(prahy_0),
 ),
@@ -96,15 +95,14 @@ Grid(9)(
 ; Svet z 8.5: príklady sú čísla medzi 0 a 1, hypotézy prahy. Tam bolo prahov 21. Čo sa zmení, keď ich pribudne?
 
 ; Počet príkladov, od 5 po 100. Ťahaj ho. Koľko rôznych označení tých istých príkladov vyrobí čoraz hustejšia mriežka prahov:
-príkladov: $30,
-t: clamp(round(príkladov), 5, 100),
+t: $30,
 príklady: rand([t]),
 rôznych: { k | ; k + 1 prahov: 0, 1/k, …, 1
   pod: Σ(príklady < unsqueeze((0 ... k) ÷ k, 1), -1), ; [k + 1]: koľko príkladov leží pod každým prahom; prahy s rovnakým počtom dajú to isté označenie
   Σ(pod_(1 ... k) ≠ pod_(0 ..< k)) + 1
 },
 Grid(2)(
-  Text("príkladov"), Scrubber(príkladov),
+  Text("príkladov"), Scrubber(t, 1, [5, 100]),
   Text("21 prahov"), rôznych(20),
   Text("201 prahov"), rôznych(200),
   Text("2001 prahov"), rôznych(2000),

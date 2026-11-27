@@ -53,15 +53,13 @@ pozorovaná: { S | ; S: (plochy, ceny), každé [množín, m]; êrror každej hy
   drahé: $(S_1 > hranica),
   stack(unstack(prahy) ' { θ | μ((plochy ≥ θ) ≠ drahé, -1) }, -1)
 },
-počet: $200,
-presnosť: $0.2,
-m: clamp(round(počet), 10, 500),
-ε: clamp(presnosť, 0.1, 0.5),
+m: $200,
+ε: $0.2,
 naDátach: pozorovaná(vzorka([1, m]))_0, ; [19]
 naučená: argmin(naDátach),
 Grid(2)(
-  Text("príkladov m"), Scrubber(počet),
-  Text("presnosť ε"), Scrubber(presnosť, 0.005),
+  Text("príkladov m"), Scrubber(m, 1, [10, 500]),
+  Text("presnosť ε"), Scrubber(ε, 0.005, [0.1, 0.5]),
   Text("prah naučenej hypotézy ĥ"), naTri(prahy_naučená),
   Text("êrror(ĥ): jej chyba na dátach"), naTri(naDátach_naučená),
   Text("error(ĥ): jej chyba vo svete"), naTri(chyba_naučená),
@@ -125,12 +123,11 @@ canvas(480, 220) . figure((
 ; ```
 
 ; Spoľahlivosť δ, od 0.01 po 0.5. Ťahaj ju. Koľko príkladov žiada Hoeffdingov odhad pre 19 prahov a zvolené ε, a čo sa s toľkými stane v 200 pokusoch:
-istota: $0.05,
-δ: clamp(istota, 0.01, 0.5),
+δ: $0.05,
 treba: ceil(2 ÷ ε^2 * log(2 * 19 ÷ δ)),
 priTreba: pozorovaná(vzorka([200, treba])), ; [200, 19]
 Grid(2)(
-  Text("spoľahlivosť δ"), Scrubber(istota, 0.005),
+  Text("spoľahlivosť δ"), Scrubber(δ, 0.005, [0.01, 0.5]),
   Text("presnosť ε, zvolená vyššie"), ε,
   Text("m ≥ 2/ε² · ln(2·|H|/δ)"), treba,
   Text("podiel množín, kde sa niektorá h odchýli aspoň o ε/2"), μ(max(abs(priTreba - chyba), -1) ≥ (ε ÷ 2)),
