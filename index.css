@@ -35,6 +35,17 @@ html, body {
   border-left: 2px solid #404040;
 }
 
+/* A source shown, not edited, stands on its panel's ground. The editor hides its input, and
+   the browser's caret in it, behind its own ground: the editor that is written in keeps
+   that ground, and the one shown through has no caret to show. */
+.shown-source .monaco-editor {
+  --vscode-editor-background: transparent;
+  --vscode-editorGutter-background: transparent;
+}
+.shown-source .monaco-editor .native-edit-context {
+  caret-color: transparent;
+}
+
 /* the page's rows, on the drawn side and over the source's lines: a tint on the one under
    the pointer, a bar beside the one the cursor is in */
 .row-pointed {

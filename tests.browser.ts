@@ -393,6 +393,25 @@ test("the row under the pointer is tinted on both sides, from either side", asyn
   expect(await source.locator(".current-line").evaluateAll((lines) => lines.filter((l) => parseFloat(getComputedStyle(l).borderTopWidth) > 0).length)).toBe(0)
 })
 
+test("a source shown on the page leaves the page's source its ground: the editor's own input stays behind it", async ({ page }) => {
+  await open(page, "; a source\n\nCode(\"1 + 1\")")
+  const drawn = page.getByTestId("split-drawn"), source = page.getByTestId("split-source")
+  await expect(drawn.locator(".monaco-editor .view-line").first()).toBeVisible()
+  const ground = (of: Locator) => of.locator(".monaco-editor .lines-content").first().evaluate((e) => getComputedStyle(e).backgroundColor)
+  // the source shown has the panel's ground, the page's source the editor's
+  expect(await ground(drawn)).toMatch(/, 0\)$/)
+  expect(await ground(source)).toBe("rgb(28, 28, 28)")
+  // with no ground to hide it, the shown one's input has no caret of the browser's
+  expect(await drawn.locator(".native-edit-context, .inputarea").first().evaluate((e) => getComputedStyle(e).caretColor)).toMatch(/, 0\)$/)
+  // and keeps it when the shown one is gone: CodesToString is typed through Code
+  await source.locator(".view-line").last().click()
+  await page.keyboard.press("ControlOrMeta+A")
+  await page.keyboard.type("[104, 105] . CodesToString")
+  await expect(drawn.getByTestId("cell-value").last()).toHaveText("\"hi\"")
+  await expect(drawn.locator(".monaco-editor")).toHaveCount(0)
+  expect(await ground(source)).toBe("rgb(28, 28, 28)")
+})
+
 test("a narrow screen shows one side at a time, and turns the page over at the row on top", async ({ page }) => {
   await page.setViewportSize({ width: 400, height: 700 })
   await open(page, Array.from({ length: 15 }, (_, i) => `; ## Part ${i}\n; words\n\nx${i}: ${i} + 100,`).join("\n\n"))

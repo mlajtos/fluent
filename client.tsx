@@ -1325,12 +1325,12 @@ const READONLY_OPTIONS: editor.IStandaloneEditorConstructionOptions = {
 // A read-only editor: a function's source, a Code(…) value
 function CodeView({ value, onChange }: { value: string, onChange?: (code: string) => void }) {
   return (
-    <Panel className="!p-0 border-none overflow-hidden h-[5em]">
+    <Panel className="!p-0 border-none overflow-hidden h-[5em] shown-source">
       <Editor
         onMount={editorOnMount}
         height="100%"
         defaultLanguage="fluent"
-        theme="fluentThemeReadOnly"
+        theme="fluentTheme"
         value={value}
         onChange={(next) => { if (next !== undefined) { onChange?.(next) } }}
         options={READONLY_OPTIONS}
@@ -1504,20 +1504,19 @@ monaco.languages.setMonarchTokensProvider(PYTHON, {
   },
 })
 
-for (const [name, background] of [["fluentTheme", "#1C1C1C"], ["fluentThemeReadOnly", "#1C1C1C00"]]) {
-  monaco.editor.defineTheme(name!, {
-    base: "vs-dark",
-    inherit: true,
-    rules: COLORS,
-    colors: {
-      "editor.foreground": `#${tokenColors.string}`,
-      "editorSuggestWidget.foreground": "#D8D8D8",
-      "editorSuggestWidget.background": "#1C1C1C",
-      "editor.background": background!,
-      "focusBorder": "#FF000000",
-    },
-  })
-}
+// One theme: the editor's theme is the page's, not an editor's own
+monaco.editor.defineTheme("fluentTheme", {
+  base: "vs-dark",
+  inherit: true,
+  rules: COLORS,
+  colors: {
+    "editor.foreground": `#${tokenColors.string}`,
+    "editorSuggestWidget.foreground": "#D8D8D8",
+    "editorSuggestWidget.background": "#1C1C1C",
+    "editor.background": "#1C1C1C",
+    "focusBorder": "#FF000000",
+  },
+})
 // code in prose is colored by this theme: before any editor is on the page, and on a page with none
 monaco.editor.setTheme("fluentTheme")
 
