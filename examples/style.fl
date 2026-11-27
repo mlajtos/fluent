@@ -42,7 +42,7 @@ glued: 1 + 2,
 spaced : 1 + 2,
 (glued, spaced),
 
-; One binding a line; related constants with short names may share one, as `x: 3, W: 4,` above. Every statement ends with a comma, and a line break does not end one. A long line breaks before a spaced operator, never after a glued one:
+; One binding a line; related constants with short names may share one, as `x: 3, W: 4,` above, and words take a line each. Every statement ends with a comma, and a line break does not end one. A long line breaks before a spaced operator, never after a glued one:
 total: 1 + 2
   + 3,
 total,
@@ -58,7 +58,7 @@ Grid(3)(shown(`6 ∥ 3`), shown(`0.25 ≻ [0, 8]`), shown(`7 mod 3`)),
 Grid(2)(shown(`2*π`), shown(`(1, 2, 3) ' { k | k * 2 }`)),
 
 ; ## Layout
-; Indent two spaces. In a long function, one binding a line and the `}` on a line of its own. A pipe goes on to the next line with a leading `.`, and a program ends with its value:
+; Indent two spaces. In a long function, one binding a line and the `}` on a line of its own. A pipe goes on to the next line with a leading `.`, and a program ends with its value – a final tuple with one item a line and a comma after the last:
 canvas(240, 80)
   . draw(line([[20, 60], [220, 20]]), faint, 1)
   . draw(line([[20, 20], [220, 60]]), blue, 2.5),
@@ -81,4 +81,6 @@ Grid(3)(
   shown(`√x + 1`), Text("a call of `x`"), shown(`(√x) + 1`),
   shown(`3*-2`), Text("one unknown glyph, `*-`"), shown(`3 * -2`),
   shown(`2π`), Text("a call of the number 2"), shown(`2*π`),
+  shown(`Σv`), Text("one name, `Σv`"), shown(`Σ(v)`),
+  shown(`{ x }(5)`), Text("a function of no argument: `x` is the one above"), shown(`{ x | x }(5)`),
 ),

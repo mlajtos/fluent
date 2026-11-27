@@ -40,7 +40,7 @@ From 2026-11-06 to 2026-11-27. The commit messages say each change in detail; th
 
 - A machine-learning course, 73 lessons in Slovak over 13 weeks, in [course/](course/): each lesson is a program that reads as a document.
 - Each example is a file in [examples/](examples/), and every one reads as a document: an introduction, a caption over each cell, and each cell ends in what it shows.
-- `?example=fluent` walks the whole language on one page, and `?example=style` is [Style.md](Style.md) with every line computed.
+- `?example=fluent` walks the whole language on one page, and `?example=style` is the style guide with every line computed: [examples/style.fl](examples/style.fl) replaces Style.md.
 - The gallery and the course write `*`, `@`, `'` and `:=`.
 - The tacit Game of Life wraps around its edges, as the plain one does.
 
@@ -108,4 +108,4 @@ From 2026-11-06 to 2026-11-27. The commit messages say each change in detail; th
 - The Looped Dreamer learns makemore's 32,033 names.
 - `?example=gallery` lists every example in a table.
 - The Tour has a Draw it room, and its checks test what the code does.
-- [Style.md](Style.md) says how to lay out Fluent so the notation does the work, and the gallery follows it.
+- `Style.md` says how to lay out Fluent so the notation does the work, and the gallery follows it.

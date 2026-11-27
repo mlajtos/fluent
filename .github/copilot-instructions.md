@@ -33,6 +33,6 @@ Bun 1.3.14 or newer (`engines` in `package.json`). `bun.lock` is a text lockfile
 
 ## Style
 
-- Fluent code follows `Style.md`: layout is grammar (glued binds tighter than spaced, spaced runs left to right, no precedence).
+- Fluent code follows the style guide, `examples/style.fl` (`?example=style`): layout is grammar (glued binds tighter than spaced, spaced runs left to right, no precedence).
 - Comments describe the code as it is now. History goes in the commit message.
 - No space padding to align code or comments.
