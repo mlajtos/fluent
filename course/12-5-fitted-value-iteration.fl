@@ -60,7 +60,7 @@ uč: { stavy | ; šesťdesiat kôl na vzorke stavov: θ po každom z nich, [61, 
   stack(ListScan(unstack(0 ..< 60), kolo, fill([6], 0)))
 },
 priebeh: uč(stavy),
-na2: { x | round(x * 100) ÷ 100 },
+na2: { x | round(x, 2) },
 Grid(7)(
   Text("po kolách"), Text("1"), Text("x"), Text("v"), Text("x²"), Text("x·v"), Text("v²"),
   ListConcat(unstack([1, 2, 5, 20, 60]) ' { q | (q, unstack(na2(priebeh_q))) }),

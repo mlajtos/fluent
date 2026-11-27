@@ -25,7 +25,7 @@ m: clamp(round(počet), 20, 500),
 x: zD([m]),
 k: krajné(x),
 ch: chyby(k),
-naTri: { v | round(v * 1000) ÷ 1000 },
+naTri: { v | round(v, 3) },
 Grid(2)(
   Text("príkladov m"), Scrubber(počet),
   Text("presnosť ε"), Scrubber(presnosť, 0.005),
@@ -69,7 +69,7 @@ lnOdhad: { m, d, ε | ; logaritmus odhadu 2 · J(2m, d) · 2^(−ε·m/2); m a d
   vrch + log(exp(-vrch) + Σ(exp(lnC - unsqueeze(vrch, -1)), -1)) + (1 - (ε * m ÷ 2) * log(2))
 },
 množiny: stack(chyby(krajné(zD([2000, m])))), ; [3, 2000]
-naŠtyri: { v | round(v * 10000) ÷ 10000 },
+naŠtyri: { v | round(v, 4) },
 Grid(2)(
   Text("podiel množín, ktoré nie sú ε-sieť"), μ(množiny_2 > ε),
   Text("podiel množín, kde má najužší interval error > ε"), μ(množiny_0 > ε),

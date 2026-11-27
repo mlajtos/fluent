@@ -50,7 +50,7 @@ Grid(4)(
 ),
 
 ; P_sa pre zvolený stav a akciu: kde a s akou pravdepodobnosťou sa agent ocitne.
-svet(P_a_s, unstack(round(P_a_s * 100) ÷ 100) ' String),
+svet(P_a_s, unstack(round(P_a_s, 2)) ' String),
 
 ; Zo stavu 8 smerom hore vedie 0.8 do stavu 4. Krok bokom vpravo vedie do stavu 9; krok bokom vľavo naráža na okraj, takže 0.1 ostáva v stave 8. V stave 4 je vľavo okraj a vpravo stena, takže akcia hore tam s pravdepodobnosťou 0.2 nepohne ničím.
 ;
@@ -106,7 +106,7 @@ diskont: $0.99,
 γ: clamp(diskont, 0.5, 1),
 výnosy: Σ(odmeny * unsqueeze(γ^(0 ... T), -1), 0),
 kdeSkončili: stavy_T,
-na3: { x | round(x * 1000) ÷ 1000 },
+na3: { x | round(x, 3) },
 Grid(3)(
   Text("γ"), Scrubber(diskont, 0.01), γ,
   Text("prechádzka 0: súčet odmien bez γ"), na3(Σ(transpose(odmeny)_0)), Text(""),

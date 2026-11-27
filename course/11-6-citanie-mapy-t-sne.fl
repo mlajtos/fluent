@@ -77,7 +77,7 @@ Grid(3)(
 
 ; Veľkosť každého zhluku v násobkoch veľkosti modrého: v dátach a v troch mapách.
 tretiny: { B | B ⍴ [3, 30, 2] }, ; body po zhlukoch
-veľkosti: { B | r: μ(norm(tretiny(B) - μ(tretiny(B), 1, 1), -1), -1), unstack(round(r ÷ r_0 * 100) ÷ 100) },
+veľkosti: { B | r: μ(norm(tretiny(B) - μ(tretiny(B), 1, 1), -1), -1), unstack(round(r ÷ r_0, 2)) },
 Grid(4)(
   Text(""), Text("modrý"), Text("oranžový"), Text("zelený"),
   Text("dáta"), veľkosti(body),
@@ -92,7 +92,7 @@ Grid(4)(
 ; Zelený zhluk je v dátach od modrého skoro štyrikrát ďalej než oranžový.
 
 ; Vzdialenosti ťažísk zhlukov v násobkoch vzdialenosti modrý–oranžový: v dátach a v troch mapách.
-ďaleko: { B | c: μ(tretiny(B), 1), d: stack((norm(c_0 - c_1), norm(c_0 - c_2), norm(c_1 - c_2))), unstack(round(d ÷ d_0 * 100) ÷ 100) },
+ďaleko: { B | c: μ(tretiny(B), 1), d: stack((norm(c_0 - c_1), norm(c_0 - c_2), norm(c_1 - c_2))), unstack(round(d ÷ d_0, 2)) },
 Grid(4)(
   Text(""), Text("modrý–oranžový"), Text("modrý–zelený"), Text("oranžový–zelený"),
   Text("dáta"), ďaleko(body),

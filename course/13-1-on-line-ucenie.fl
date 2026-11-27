@@ -41,7 +41,7 @@ konzistentný: { x, y | ; x, y: [.., T]; v každom kole prah algoritmu a či sa 
 beh: konzistentný(x, y),
 živé: Σ(dovtedy(x, y) = 0, -1), ; [T]: počet konzistentných hypotéz pred kolom
 osem: { v | unstack(slice(v, [0], [8])) },
-naTri: { v | round(v * 1000) ÷ 1000 },
+naTri: { v | round(v, 3) },
 Grid(9)(
   Text("kolo t"), unstack(1 ... 8),
   Text("príklad xₜ"), osem(naTri(x)),

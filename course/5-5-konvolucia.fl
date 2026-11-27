@@ -118,7 +118,7 @@ chyba: { f | μ((konvolúcia(pad(tvary, 1), f) - hrany)^2) },
 naučený: fold(0 ..< 100, { f, i | f - (0.4 * (∇chyba)(f)) }, fill([3, 3], 0)),
 Grid(2)(
   Text("filter zvislých hrán"), Text("naučený filter"),
-  zvislé, round(naučený * 100) ÷ 100,
+  zvislé, round(naučený, 2),
   Text("chyba filtra zo samých núl"), chyba(fill([3, 3], 0)),
   Text("chyba naučeného filtra"), chyba(naučený),
 ),

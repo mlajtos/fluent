@@ -59,7 +59,7 @@ kolo: { stav, t |
   ($(nové ÷ Σ(nové)), $argmax(víťaz), $ε, $α) ; $ drží kolo spočítané, ďalšie ho nepočíta znova
 },
 kolá: ListScan(unstack(0 ..< T), kolo, (fill([m], 1÷m), 0, 0, 0)),
-naTri: { v | round(v * 1000) ÷ 1000 },
+naTri: { v | round(v, 3) },
 D: stack(kolá ' { k | naTri(k_0) }), ; [T+1, 10]
 Grid(11)(
   Text("i"), unstack(1 ... m),
@@ -75,7 +75,7 @@ peň: stack(drop(kolá, 1) ' { k | k_1 }), ; [T]: číslo víťazného pňa
 α: stack(drop(kolá, 1) ' { k | k_3 }),
 atribúty: ("x₁", "x₂"),
 znamienka: ("+1", "−1"),
-naŠtyri: { v | round(v * 10000) ÷ 10000 },
+naŠtyri: { v | round(v, 4) },
 riadok: { t | (Text(atribúty_(peň_t % 18 ≥ 9)), prahy_(peň_t % 18), Text(znamienka_(peň_t ≥ 18)), naŠtyri(ε_t), naŠtyri(α_t)) },
 Grid(6)(
   Text("kolo t"), Text("hₜ testuje"), Text("prah"), Text("pod prahom"), Text("chyba εₜ"), Text("hlas αₜ"),
@@ -129,7 +129,7 @@ Grid(2)(
 ; ```
 
 ; Súčet hlasov pre každý príklad po prvom, druhom a treťom kole, a jeho trieda:
-súčty: stack(unstack(0 ..< T) ' { t | round(H(body, t) * 100) ÷ 100 }), ; [T, 10]
+súčty: stack(unstack(0 ..< T) ' { t | round(H(body, t), 2) }), ; [T, 10]
 Grid(11)(
   Text("i"), unstack(1 ... m),
   Text("po 1. kole"), unstack(súčty_0),

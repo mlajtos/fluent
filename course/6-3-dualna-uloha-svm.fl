@@ -48,7 +48,7 @@ funkčný: { α | y * (body @ váhy(α) + posun(α)) },
 kroky: $50,
 k: clamp(round(kroky), 1, 50),
 poKroku: cesta_k,
-na4: { v | round(v * 10000) ÷ 10000 }, ; na štyri desatinné miesta
+na4: { v | round(v, 4) }, ; na štyri desatinné miesta
 Grid(2)(
   Text("krokov"), Scrubber(kroky),
   Text("použitý počet krokov"), k,

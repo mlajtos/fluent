@@ -53,7 +53,7 @@ U: stack(nájdené ' { s | s_1 }), ; [12, 144]: komponent je riadok
 slice(U, [0], [8]) ⍴ [2, 4, 12, 12],
 
 ; Vysvetlený rozptyl každého z dvanástich komponentov, λ delené celkovým rozptylom, a pod ním spolu za prvých k:
-na3: { v | round(v * 1000) ÷ 1000 },
+na3: { v | round(v, 3) },
 Grid(1)(
   na3(λ ÷ celkový),
   na3(scan(λ, +) ÷ celkový),

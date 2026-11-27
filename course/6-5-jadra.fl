@@ -51,7 +51,7 @@ otoč: { A, i | ; Jacobiho rotácia: vynuluje prvok p, q každej matice z A, [m,
   G: E + ((cos(φ) - 1) ⍴ [-1, 1, 1] * ((u ⊗(*) u) + (v ⊗(*) v))) + (sin(φ) ⍴ [-1, 1, 1] * ((u ⊗(*) v) - (v ⊗(*) u))),
   permute(G, [0, 2, 1]) @ A @ G
 },
-na3: { v | round(v * 1000) ÷ 1000 }, ; na tri desatinné miesta
+na3: { v | round(v, 3) }, ; na tri desatinné miesta
 K2: gauss(body, body),
 otočená: fold(0 ..< 90, otoč, stack((K2,)))_0,
 na3(otočená),

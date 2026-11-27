@@ -96,7 +96,7 @@ nakresli(tenis, tenisové),
 ; Tri vetvy počasia sú tri menšie úlohy toho istého druhu. Každá má vlastnú množinu dní a v každej sa zisk ráta odznova.
 
 ; Dni v každej vetve počasia: koľkokrát sa nehralo a hralo, entropia, a zisk troch zvyšných atribútov.
-naTri: { v | round(v * 1000) ÷ 1000 },
+naTri: { v | round(v, 3) },
 vetva: { v |
   S: mask(0 ..< 14, stĺpce_0 = v),
   zisky: stack(unstack(1 ... 3) ' { k | zisk(vetvy(stĺpce_k_S, hrať_S)) }),

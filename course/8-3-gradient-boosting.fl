@@ -84,7 +84,7 @@ boost: { cieľ, ν | ; [100, 3]: prah a dve odpovede každého stromu, už vyná
 rezíduá: { F | y - F },
 odpovede: { stromy, v | s: transpose(stromy), where(v < unsqueeze(s_0, 1), unsqueeze(s_1, 1), unsqueeze(s_2, 1)) }, ; [100, bodov]: čo každý strom pridá v bodoch v
 odhad: { stromy, v, M | F0 + ((0 ..< najviac) < M @ odpovede(stromy, v)) }, ; F_M v bodoch v
-naTri: { v | round(v * 1000) ÷ 1000 },
+naTri: { v | round(v, 3) },
 prvé: transpose(naTri(boost(rezíduá, 1)_(0 ... 3))), ; [3, 4]
 Grid(5)(
   Text("strom m"), Text("1"), Text("2"), Text("3"), Text("4"),

@@ -55,7 +55,7 @@ rieš: { k | ; value iteration na mriežke k × k: hodnoty buniek, sila v každe
 dielov: $9,
 k: clamp(round(dielov), 3, 25),
 riešenie: rieš(k),
-na2: { x | round(x * 100) ÷ 100 },
+na2: { x | round(x, 2) },
 Grid(3)(
   Text("dielov na osi k"), Scrubber(dielov), k,
   Text("buniek k²"), k*k, Text(""),

@@ -14,7 +14,7 @@ c: prahy_(clamp(round(cieľ * k), 0, k)),
 T: 40, ; počet kôl
 x: rand([T]),
 y: x ≥ c,
-naTri: { v | round(v * 1000) ÷ 1000 },
+naTri: { v | round(v, 3) },
 Grid(3)(
   Text("hypotéz |H|"), Scrubber(hypotéz), k + 1,
   Text("prah cieľa c"), Scrubber(cieľ, 0.05), naTri(c),

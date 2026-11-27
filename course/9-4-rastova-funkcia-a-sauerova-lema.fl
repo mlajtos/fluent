@@ -153,7 +153,7 @@ Grid(3)(
 ; Množina hypotéz s VC dimenziou d sa na m príkladoch správa najviac ako J(m, d) rôznych hypotéz. V odhade z 8.5 stál ln |H|; ln J(m, d) je najviac d · ln m plus čosi malé.
 
 ; ln J(m, d), a pre porovnanie m · ln 2, logaritmus počtu všetkých označení:
-naJednu: { v | round(v * 10) ÷ 10 },
+naJednu: { v | round(v, 1) },
 lnJ: { m | (naJednu(log(súčtom(m, 1))), naJednu(log(súčtom(m, 3))), naJednu(log(súčtom(m, 4))), naJednu(log(súčtom(m, 10))), naJednu(m * log(2))) },
 Grid(6)(
   Text("m"), Text("d = 1"), Text("d = 3"), Text("d = 4"), Text("d = 10"), Text("m · ln 2"),

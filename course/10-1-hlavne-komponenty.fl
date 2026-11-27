@@ -133,7 +133,7 @@ korelácia: { a, b | μ(a - μ(a) * (b - μ(b))) ÷ (σ(a) * σ(b)) },
 Grid(2)(
   Text("rekonštrukčná chyba"), μ(Σ((x - rekonštrukcia)^2, -1)),
   Text("λ₂"), λ2,
-  Text("kovariancia z₁ a z₂, na tri desatinné miesta"), round(abs(μ(z1 * z2)) * 1000) ÷ 1000,
+  Text("kovariancia z₁ a z₂, na tri desatinné miesta"), round(abs(μ(z1 * z2)), 3),
   Text("korelácia z₁ s usilovnosťou"), korelácia(z1, usilovnosť),
 ),
 

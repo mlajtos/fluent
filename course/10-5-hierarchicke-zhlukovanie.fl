@@ -58,7 +58,7 @@ meno: { maska | ListReduce(písmená ' { c, i | cond(guard(maska_i, { c }), "") 
 riadok: { v, t |
   s: strom(v),
   z: s_0_t,
-  (Text(StringConcat(meno(s_1_t = z_0), " + ", meno(s_1_t = z_1))), round(z_2 * 100) ÷ 100)
+  (Text(StringConcat(meno(s_1_t = z_0), " + ", meno(s_1_t = z_1))), round(z_2, 2))
 },
 Grid(5)(
   Text("krok"), Text("jednoduchá väzba"), Text("výška"), Text("úplná väzba"), Text("výška"),

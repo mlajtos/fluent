@@ -717,6 +717,15 @@ describe("math functions", () => {
     expect(value("round(π × 1000)")).toBe(3142)
     expect(value("pi")).toBe(value("π"))
   })
+  test("round keeps the decimal places it is given, and none when it is given none", () => {
+    expect(value("round([1.5, 2.5, -1.4])")).toEqual([2, 2, -1])
+    expect(value("round(3.14159, 2)")).toBe(Math.fround(3.14))
+    expect(value("round([1234.5678, -2.675], 1)")).toEqual([Math.fround(1234.6), Math.fround(-2.7)])
+    // places before the point too
+    expect(value("round(1234.5678, -2)")).toBe(1200)
+    // it is the product, rounded, divided again
+    expect(value("round(π, 3) = (round(π * 1000) ÷ 1000)")).toBe(1)
+  })
   test("descriptive Tensor* names alias the concise ops", () => {
     // the [Type][Function] name holds the implementation
     expect(value("TensorClamp(7, 2, 5)")).toBe(5)

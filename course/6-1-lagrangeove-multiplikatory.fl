@@ -44,7 +44,7 @@ canvas(436, 370) . figure((
 ; Najlepší bod kružnice, hľadaný po stotine stupňa, a oba gradienty v ňom:
 uhly: (0 ..< 36000) ÷ 100,
 najlepší: naKružnici(uhly_argmin(f(naKružnici(uhly)))),
-na4: { v | round(v * 10000) ÷ 10000 }, ; na štyri desatinné miesta
+na4: { v | round(v, 4) }, ; na štyri desatinné miesta
 Grid(3)(
   Text(""), Text("x₁"), Text("x₂"),
   Text("najlepší bod x*"), unstack(na4(najlepší)),

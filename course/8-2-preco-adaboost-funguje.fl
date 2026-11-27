@@ -57,7 +57,7 @@ atribút: peň % K ≥ (n - 1),
 strana: where(peň ≥ K, -1, 1),
 atribúty: ("príprava", "cvičenia"),
 znamienka: ("+1", "−1"),
-naTri: { v | round(v * 1000) ÷ 1000 },
+naTri: { v | round(v, 3) },
 riadok: { t | (t + 1, Text(atribúty_(atribút_t)), naTri(θ_t), Text(znamienka_(peň_t ≥ K)), naTri(ε_t), naTri(α_t)) },
 Grid(6)(
   Text("kolo t"), Text("hₜ testuje"), Text("prah"), Text("pod prahom"), Text("chyba εₜ"), Text("hlas αₜ"),

@@ -53,7 +53,7 @@ C: 10^clamp(mocnina, -1.5, 1),
 w: α * y @ body,
 b: max(hore(α, C)) + min(dole(α, C)) ÷ 2,
 ξ: 1 - (y * (body @ w + b)) ⌈ 0,
-na4: { v | round(v * 10000) ÷ 10000 }, ; na štyri desatinné miesta
+na4: { v | round(v, 4) }, ; na štyri desatinné miesta
 Grid(2)(
   Text("mocnina: C je 10 umocnené na ňu"), Scrubber(mocnina, 0.05),
   Text("cena C"), na4(C),
@@ -62,8 +62,8 @@ Grid(2)(
   Text("z nich na strope: αᵢ = C"), Σ(α > (C * 0.99999)),
   Text("súčet voľností Σ ξᵢ"), na4(Σ(ξ)),
   Text("zle zaradených: ξᵢ > 1"), Σ(ξ > 1),
-  Text("cieľ primárnej úlohy: ½·‖w‖² + C·Σ ξᵢ"), round(Σ(w^2) ÷ 2 + (C * Σ(ξ)) * 100) ÷ 100,
-  Text("duálna funkcia L(α)"), round(Σ(α) - (Σ(w^2) ÷ 2) * 100) ÷ 100,
+  Text("cieľ primárnej úlohy: ½·‖w‖² + C·Σ ξᵢ"), round(Σ(w^2) ÷ 2 + (C * Σ(ξ)), 2),
+  Text("duálna funkcia L(α)"), round(Σ(α) - (Σ(w^2) ÷ 2), 2),
 ),
 
 ; **Biela** je hranica, sivé čiary sú okraje pásu, kde je w·x + b rovné −1 a +1. Podporné vektory majú žltý krúžok. **Červená** úsečka vedie od príkladu k okraju pásu, za ktorým mal ostať; jej dĺžka je ξᵢ ÷ ‖w‖.

@@ -46,7 +46,7 @@ canvas(480, 240) . figure((
 stredy: { v | s: sort(v), slice(s, [0], [(#v) - 1]) + slice(s, [1]) ÷ 2 },
 Grid(12)(
   Text("prah"), unstack(stredy(hodiny)),
-  Text("zisk"), unstack(round(zisk(hodiny, skúška, stredy(hodiny)) * 100) ÷ 100),
+  Text("zisk"), unstack(round(zisk(hodiny, skúška, stredy(hodiny)), 2)),
 ),
 
 ; Vyhrá prah 10 hodín. Čisté časti nevyrobí žiadny prah: na každej strane ostane jeden študent, ktorý dopadol inak.

@@ -42,7 +42,7 @@ pás: { čiary, ε | ; čiary: váhy čiar mriežky od strany R dovnútra; ε: [
   poradie: 0 ..< (#čiary),
   (počet, Σ(čiary * (poradie < unsqueeze(počet, -1)), -1), Σ(čiary * (poradie < unsqueeze(počet - 1, -1)), -1))
 },
-naŠtyri: { v | round(Σ(v) * 10000) ÷ 10000 },
+naŠtyri: { v | round(Σ(v), 4) },
 presnosť: $0.2,
 ε: clamp(presnosť, 0.02, 0.5),
 dolný: pás(riadky, [ε]),

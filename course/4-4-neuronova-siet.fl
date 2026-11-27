@@ -17,7 +17,7 @@ výstup: { p, x | w2: p_2, b2: p_3, skrytá(p, x) @ w2 + b2 }, ; súčet výstup
 sieť: { p, x | g(výstup(p, x)) },
 ručná: ([[2, 2], [2, 2]], [-2, 2], [-4, 4], -6),
 rohy: [[-1, -1], [1, 1], [-1, 1], [1, -1]],
-na2: { v | unstack(round(v * 100) ÷ 100) },
+na2: { v | unstack(round(v, 2)) },
 Grid(5)(
   Text("x₁"), na2(transpose(rohy)_0),
   Text("x₂"), na2(transpose(rohy)_1),
@@ -92,7 +92,7 @@ konce: štarty ' { š | θ: nauč(š), [J(θ), správne(θ)] },
 širšia: unstack(0 ..< 10) ' { k | správne(nauč(nový(4))) },
 Grid(11)(
   Text("štart"), unstack(0 ..< 10),
-  Text("J(θ)"), konce ' { v | round(v_0 * 100) ÷ 100 },
+  Text("J(θ)"), konce ' { v | round(v_0, 2) },
   Text("správne z 80"), konce ' { v | v_1 },
   Text("so 4 neurónmi"), širšia,
 ),

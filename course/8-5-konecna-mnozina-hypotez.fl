@@ -33,7 +33,7 @@ Grid(2)(
   Text("hypotéz |H|"), k + 1,
   Text("z nich ε-zlých"), Σ(zlé),
   Text("konzistentných s príkladmi"), Σ(prešli),
-  Text("najväčšia error(h) konzistentnej hypotézy"), round(max(prešli * chyba) * 1000) ÷ 1000,
+  Text("najväčšia error(h) konzistentnej hypotézy"), round(max(prešli * chyba), 3),
 ),
 
 ; Každý bod hore je jedna hypotéza: vodorovne jej prah θ, zvislo jej chyba. **Žlté** sú konzistentné s trénovacou množinou, sivé nie. Hypotézy nad sivou čiarou ε sú ε-zlé. Dolu sú príklady: **modré** majú triedu 1, **červené** 0.
@@ -118,7 +118,7 @@ Grid(2)(
 
 ; Vzorková zložitosť pre ε = 0.1 a δ = 0.05:
 stačí: { lnH | ceil(lnH + log(1 ÷ 0.05) ÷ 0.1) },
-naDve: { v | round(v * 100) ÷ 100 },
+naDve: { v | round(v, 2) },
 Grid(4)(
   Text("množina hypotéz"), Text("|H|"), Text("ln |H|"), Text("m"),
   Text("21 prahov"), Text("21"), naDve(log(21)), stačí(log(21)),

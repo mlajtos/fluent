@@ -80,7 +80,7 @@ ranFor: $[0, 0, -1, -1], ; the start, walker and pace of this run
   when(¬(key ≡ ranFor), { restart(start), ranFor:= key }),
   when((#path) ≤ steps, { more(15) })
 } ⟳ 1000000,
-three: { v | round(v * 1000) ÷ 1000 }, ; to three decimals
+three: { v | round(v, 3) }, ; to three decimals
 lossText: ${ StringConcat(
   "**", walkers_which_0, "** – loss ", ⍕three(𝓛(path_0)), " at the start, ",
   ⍕three(𝓛(path_(-1))), " after ", ⍕((#path) - 1), " steps"

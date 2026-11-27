@@ -33,7 +33,7 @@ väčšina: { rady, y, β | ; chyby váhovanej väčšiny z 13.3 v každom kole:
 },
 radyPasce: fill([T, 1], 1) * vždy, ; [T, 2]
 ohraničenieVäčšiny: { m, n, β | log(n) + (m * log(1 ÷ β)) ÷ log(2 ÷ (1 + β)) },
-naTri: { v | round(v * 1000) ÷ 1000 },
+naTri: { v | round(v, 3) },
 Grid(2)(
   Text("M: chýb váhovanej väčšiny"), Σ(väčšina(radyPasce, pravdaPasce, 0.5)),
   Text("m: chýb lepšieho z expertov"), min(Σ(radyPasce ≠ unsqueeze(pravdaPasce, -1), 0)),

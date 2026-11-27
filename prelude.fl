@@ -350,7 +350,9 @@ TensorRoot: doc({ x, n | r: abs(x) ^ (1 ÷ n), where(x < 0, where(n % 2 = 1, -r,
 π: pi: 3.141592653589793,
 abs: doc(TensorAbsolute, "abs(x)", "Absolute value of each element.", "abs([-2, 3]) = [2, 3]"),
 sign: doc(TensorSign, "sign(x)", "The sign of each element: -1, 0, or 1.", "sign([-5, 0, 3]) = [-1, 0, 1]"),
-round: doc(TensorRound, "round(x)", "Each element to the nearest integer; a half goes to the even one.", "round([1.5, 2.5, -1.4]) = [2, 2, -1]"),
+round: doc({ x, places |
+  cond(guard(identical(places, ◌), { TensorRound(x) }), { p: 10 ^ places, TensorRound(x × p) ÷ p })
+}, "round(x, places?)", "Each element to the nearest integer – or to that many decimal places; a half goes to the even one.", "round([1.5, 2.5, -1.4]) = [2, 2, -1]"),
 trunc: TensorTruncate: doc({ x | where(x < 0, ceil(x), floor(x)) }, "trunc(x)", "Round each element toward zero.", "trunc([-2.7, 2.7]) = [-2, 2]"),
 floor: doc(TensorFloor, "⌊(x)  ·  floor(x)", "Round each element down to the nearest integer.", "⌊(2.7) = 2"),
 ceil: TensorCeil: doc({ x | -floor(-x) }, "⌈(x)  ·  ceil(x)", "Round each element up to the nearest integer.", "⌈(2.3) = 3"),

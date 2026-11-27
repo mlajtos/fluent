@@ -76,7 +76,7 @@ uč: { K | fold(0 ..< 200, { α, i | ; krok z 6.3, v ktorom je namiesto xᵢ·x�
   α + (y * d * (t ⌊ min(where(y * d < 0, α, 1e30)) ⌈ 0))
 }, fill([40], 0)) },
 posun: { K, α | max(hore(K, α)) + min(dole(K, α)) ÷ 2 },
-na4: { v | round(v * 10000) ÷ 10000 }, ; na štyri desatinné miesta
+na4: { v | round(v, 4) }, ; na štyri desatinné miesta
 K2: štvorec(body, body),
 α2: uč(K2),
 b2: posun(K2, α2),

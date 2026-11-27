@@ -18,7 +18,7 @@ h: { θ | g(skóre(θ)) },
 Pr: { θ | g(skóre(θ))^trieda * (g(-skóre(θ))^(1 - trieda)) }, ; 1 - g(z) je g(-z)
 θ: [-10, 2, 2],
 šesť: [0, 1, 2, 40, 41, 42],
-na3: { v | unstack(round(v_šesť * 1000) ÷ 1000) }, ; šesť študentov, na tri desatinné miesta
+na3: { v | unstack(round(v_šesť, 3)) }, ; šesť študentov, na tri desatinné miesta
 Grid(7)(
   Text("príprava x₁"), na3(transpose(body)_0),
   Text("cvičenia x₂"), na3(transpose(body)_1),

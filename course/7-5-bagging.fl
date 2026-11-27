@@ -123,7 +123,7 @@ rozklad: { o |
   priemerný: μ(o, 0),
   (μ((priemerný - stred(os))^2), μ((o - priemerný)^2), šum^2, μ(Err(o)))
 },
-naTri: { v | round(v * 1000) ÷ 1000 },
+naTri: { v | round(v, 3) },
 Grid(5)(
   Text(""), Text("výchylka²"), Text("rozptyl"), Text("šum²"), Text("OTeCh"),
   Text("jeden strom"), rozklad(samy) ' naTri,

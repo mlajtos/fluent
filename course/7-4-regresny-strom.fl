@@ -127,8 +127,8 @@ canvas(480, 300) . figure((
 hĺbky: 0 ... D,
 Grid(7)(
   Text("hĺbka"), unstack(hĺbky),
-  Text("trénovacia"), unstack(round(stack(unstack(hĺbky) ' { d | μ((môj(x, d) - y)^2) }) * 1000) ÷ 1000),
-  Text("vo svete"), unstack(round(stack(unstack(hĺbky) ' { d | Err(môj(os, d)) }) * 1000) ÷ 1000),
+  Text("trénovacia"), unstack(round(stack(unstack(hĺbky) ' { d | μ((môj(x, d) - y)^2) }), 3)),
+  Text("vo svete"), unstack(round(stack(unstack(hĺbky) ' { d | Err(môj(os, d)) }), 3)),
 ),
 
 ; Trénovacia chyba s každou úrovňou klesá: strom hĺbky 5 má takmer pre každý byt vlastný schod. Vo svete je najlepší strom hĺbky 2 alebo 3. Hlbšie stromy sú horšie, lebo ich schody kopírujú šum.
@@ -161,10 +161,10 @@ rozklad: transpose(stack(unstack(hĺbky) ' { d |
 })), ; [4, 6]
 Grid(7)(
   Text("hĺbka"), unstack(hĺbky),
-  Text("výchylka²"), unstack(round(rozklad_0 * 1000) ÷ 1000),
-  Text("rozptyl"), unstack(round(rozklad_1 * 1000) ÷ 1000),
-  Text("šum²"), unstack(round(rozklad_2 * 1000) ÷ 1000),
-  Text("OTeCh"), unstack(round(rozklad_3 * 1000) ÷ 1000),
+  Text("výchylka²"), unstack(round(rozklad_0, 3)),
+  Text("rozptyl"), unstack(round(rozklad_1, 3)),
+  Text("šum²"), unstack(round(rozklad_2, 3)),
+  Text("OTeCh"), unstack(round(rozklad_3, 3)),
 ),
 
 ; Výchylka so schodmi rýchlo mizne: od hĺbky 2 je takmer nulová, priemer stromov sedí na strede sveta. Rozptyl je najmenší pri hĺbke 0, lebo priemerná cena sa s dátami mení málo. Pri jedinom teste vyskočí: poloha prahu závisí od dát a s prahom sa posúva celý schod. Ďalšie schody ho najprv zmenšia a od hĺbky 3 zase rastie, lebo krátke schody kopírujú šum svojich pár bytov. Súčet má dno pri hĺbke 3.

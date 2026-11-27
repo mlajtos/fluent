@@ -52,7 +52,7 @@ väčšina: { β | ; v každom kole podiel váhy za 1 a či sa algoritmus pomýl
   (za, (za > 0.5) ≠ y)
 },
 beh: väčšina(β),
-naTri: { v | round(v * 1000) ÷ 1000 },
+naTri: { v | round(v, 3) },
 Grid(3)(
   Text("β"), Scrubber(násobok, 0.01), β,
   Text("kolo t"), Scrubber(kolo), t + 1,

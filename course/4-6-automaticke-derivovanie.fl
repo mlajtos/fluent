@@ -58,7 +58,7 @@ dopredu: { dx1, dx2 |
   dv4: dv1 + dv2,
   (dx1, dx2, dv1, dv2, dv3, dv4, dv4 - dv3)
 },
-na3: { v | unstack(round(stack(v) * 1000) ÷ 1000) }, ; na tri desatinné miesta
+na3: { v | unstack(round(stack(v), 3)) }, ; na tri desatinné miesta
 Grid(8)(
   Text(""), Text("x₁"), Text("x₂"), Text("v₁"), Text("v₂"), Text("v₃"), Text("v₄"), Text("f"),
   Text("hodnota"), na3((x1, x2, v1, v2, v3, v4, f)),

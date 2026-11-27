@@ -35,7 +35,7 @@ prahy: (0 ... 18) * 0.05 + 0.3, ; [19]: prah θ každej hypotézy
 pDrahý: erf(stred(os) - hranica ÷ šum ÷ √(2)) + 1 ÷ 2, ; pravdepodobnosť, že byt danej plochy je drahý
 chyba: μ(where(os ≥ unsqueeze(prahy, 1), 1 - pDrahý, pDrahý), 1), ; [19]: error(h)
 β: min(chyba),
-naTri: { v | round(v * 1000) ÷ 1000 },
+naTri: { v | round(v, 3) },
 Grid(2)(
   Text("hypotéz |H|"), #prahy,
   Text("prah h*, 100 m²"), naTri(prahy_(argmin(chyba))),
