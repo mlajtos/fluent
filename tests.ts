@@ -3217,6 +3217,8 @@ describe("the evaluation host", () => {
     until(() => inbox.slice(start).find((m) => m.t === kind && (id === undefined || (m.t === "lives" && m.lives.some((l) => l.id === id)))), `"${kind}" message`)
   const pause = (ms: number) => new Promise((r) => setTimeout(r, ms))
   const descOf = (batch: Extract<ToPage, { t: "lives" }>, id: number): any => batch.lives.find((l) => l.id === id)?.desc
+  // the host's first frame, with the program it starts with, ◌, is drawn before a test sends one
+  beforeAll(() => pause(50))
   // the program's value, live 0
   const evaluate = async (source: string): Promise<any> => {
     const start = inbox.length
@@ -3227,19 +3229,6 @@ describe("the evaluation host", () => {
   let painted = 0
   const canvas = { width: 0, height: 0, getContext: () => ({ createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData: () => { painted++ } }) }
 
-  test("a link written in an older version comes back migrated, and runs as that", async () => {
-    // the Tour's old room 14, as a saved link still has it
-    const start = inbox.length
-    toHost({ t: "code", source: "guess: $(10), hist: $([10]), Button(\"step\", { here: guess(), guess(here + 1), hist(hist() concat [guess()]) }), ~~[1, 2]", v: 1 })
-    const { source } = await after(start, "migrated")
-    expect(source).toBe("guess: $(10), hist: $([10]), Button(\"step\", { here: guess, guess← here + 1, hist← hist concat [guess] }), $[1, 2]")
-    // the page sends it back as the program, in today's version, and it runs
-    expect((await evaluate(source)).k).not.toBe("error")
-    // an old link that reads the same today comes back as it is
-    const again = inbox.length
-    toHost({ t: "code", source: "1 + 2", v: 1 })
-    expect((await after(again, "migrated")).source).toBe("1 + 2")
-  })
   test("it starts by listing the environment, with doc cards", () => {
     const ready = inbox.find((m) => m.t === "ready") as Extract<ToPage, { t: "ready" }>
     const sum = ready.names.find(([name]) => name === "sum")
@@ -3333,7 +3322,9 @@ describe("the evaluation host", () => {
     // regression: ∞ set the range, so every finite cell got the minimum's color, and so
     // did the ∞ and the NaN
     const d = await evaluate("x: 0 ..< 25, where(x = 24, 1 ÷ 0, where(x = 6, -1 ÷ 0, where(x = 12, 0 ÷ 0, x))) ⍴ [5, 5]")
-    expect([...d.payload]).toEqual([0, 23])
+    // a 5 × 5 map is labelled: its numbers cross, ∞ and NaN among them
+    const finite = [...d.payload].filter(Number.isFinite)
+    expect([d.payload.length, Math.min(...finite), Math.max(...finite)]).toEqual([25, 0, 23])
     expect(d.size).toEqual([5 * 52, 5 * 52])
     const { cell, k } = await paintOf(d)
     const at = (i: number, dx = 0) => cell(Math.floor(i / 5), i % 5, dx)

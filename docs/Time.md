@@ -239,12 +239,6 @@ memory", "a top-level $ survives an edit only if something wrote it".
 A reload is not an edit: the page starts a new worker. `Storage` keeps a checkpoint across
 reloads (makemore).
 
-A saved link carries the version of Fluent it is written in (`?v=`); a link written before
-cells were their values is rewritten as it loads, by its syntax tree (`migrate.ts`): `s()`
-is `s`, `s(v)` is `s← v`, and `~~` is `$`. Tests: "a link written in an older version comes
-back migrated, and runs as that"; in the browser, "a link saved before ?v= is migrated as
-it loads".
-
 ---
 
 ## 7. The core

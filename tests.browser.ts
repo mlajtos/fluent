@@ -3,7 +3,6 @@
 // output panel, reactive islands, canvas renderers, media sources.
 // Run with `bun run test:browser`; `bunx playwright install chromium webkit` once.
 import { test, expect, type Locator, type Page } from "@playwright/test"
-import { VERSION } from "./protocol"
 
 // The dev server injects a <bun-hmr> status overlay that sits above the page
 // and swallows pointer events once it has rendered. It is harness chrome, not
@@ -14,7 +13,7 @@ const hideDevOverlay = (page: Page) =>
 // mirror of client.tsx's StringSerialize (js-base64 encodeURI = unpadded base64url), in
 // today's version of Fluent
 const open = async (page: Page, code: string) => {
-  const response = await page.goto(`/?code=${Buffer.from(code).toString("base64url")}&v=${VERSION}`)
+  const response = await page.goto(`/?code=${Buffer.from(code).toString("base64url")}`)
   await hideDevOverlay(page)
   return response
 }
@@ -194,7 +193,7 @@ test("a program opened is not an edit of the one before: it has none of its valu
   await expect(values.first()).toContainText("5")
   await page.getByTestId("split-sheet").evaluate((pane) => { pane.scrollTop = 500 })
   // another program, with the cell written the same, comes by the browser's back
-  const other = `/?code=${Buffer.from(program("other", "slow: #(0 ..< (Σ(rand([700, 700]) · rand([700, 700])) > 0 + 2)),\n")).toString("base64url")}&v=${VERSION}`
+  const other = `/?code=${Buffer.from(program("other", "slow: #(0 ..< (Σ(rand([700, 700]) · rand([700, 700])) > 0 + 2)),\n")).toString("base64url")}`
   await page.evaluate((url) => { history.pushState({}, "", url); history.pushState({}, "", "/?example=REPL"); history.back() }, other)
   await expect(drawn).toContainText("other 3")
   // while it runs the page draws no value: the last program's are not its own
@@ -541,8 +540,8 @@ test("a drawing follows a change of density", async ({ page, context, browserNam
 })
 
 test("a small image is magnified as a heatmap is, sharp", async ({ page }) => {
-  // a 14 × 14 raster of data shows at the size of a 14 × 14 heatmap, each pixel a block
-  await open(page, "x: (0 ..< 196 ⍴ [14, 14]) % 2, (broadcast(x ⍴ [14, 14, 1], [14, 14, 3]), x)")
+  // a 30 × 30 raster of data shows at the size of a 30 × 30 heatmap, too wide for numbers, each pixel a block
+  await open(page, "x: (0 ..< 900 ⍴ [30, 30]) % 2, (broadcast(x ⍴ [30, 30, 1], [30, 30, 3]), x)")
   await expect(panel(page).locator("canvas")).toHaveCount(2)
   const [image, heat] = await panel(page).locator("canvas").all()
   expect((await image!.boundingBox())!.width).toBeCloseTo((await heat!.boundingBox())!.width, 0)
@@ -876,16 +875,6 @@ test("?example= loads a gallery example by name; ⌘S switches to a ?code= URL",
     expect(page.url()).toContain("code=")
   }).toPass({ timeout: 20_000 })
   expect(page.url()).not.toContain("example=")
-})
-
-test("a link saved before ?v= is migrated as it loads: the editor shows today's words, and it runs", async ({ page }) => {
-  await page.goto(`/?code=${Buffer.from("x: $(2), x(x() + 1), x").toString("base64url")}`)
-  await hideDevOverlay(page)
-  await expect(panel(page)).toContainText("3")
-  await expect(page.locator(".monaco-editor .view-lines").first()).toContainText("x← x + 1")
-  // one that reads the same today – the README's link to the Tour – runs as it is
-  await page.goto("/?code=VG91cg")
-  await expect(page.getByText("Reading order is meaning")).toBeVisible()
 })
 
 test("?example= with an unknown name spells 404 in a binary tensor", async ({ page }) => {

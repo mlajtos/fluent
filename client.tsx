@@ -76,7 +76,7 @@
 
 import { signal, computed, effect, batch } from "@preact/signals-core"
 import {
-  tensorView, labelled, heatScale, numberText, documentHash, VERSION, identifierRegexp, numberRegexp, numberRules, stringRegexp, operatorRegexp, delimiterRegexp,
+  tensorView, labelled, heatScale, numberText, documentHash, identifierRegexp, numberRegexp, numberRules, stringRegexp, operatorRegexp, delimiterRegexp,
   connect, mirrors, payloads, root, update, write, call, told, cellsBefore,
   type Desc, type Doc, type SourceKind, type ToPage, type ToWorker, type Tree as SyntaxTree, type Where,
 } from "./protocol"
@@ -172,7 +172,6 @@ function receive({ data: m, target }: MessageEvent<ToPage>) {
       return
     }
     case "parsed": { showParseErrors(m); parsedOnPage(m); return }
-    case "migrated": { migrated(m.source); return }
     case "warnings": { showWarnings(m); return }
     case "lives": case "tensor": {
       // the program's value says which program it is of, as it is shown
@@ -1183,16 +1182,20 @@ const Bars = ({ id, range: [lo, hi], values }: { id: number, range: [number, num
   )
 }
 
-// A small heatmap, each cell labelled with its value: dark on the bright part of viridis,
-// from 0.45 of the range up, where dark text stands out more than light
+// A heatmap, each cell labelled with its value: dark on the bright part of viridis, from
+// 0.45 of the range up, where dark text stands out more than light. A cell is 40 pixels wide
+// at most, and narrower where the panel is; the longest label fills its cell. The whole
+// number and the cell's place show on hover.
 const Cells = ({ id, values, shape: [rows = 1, columns = 1] }: { id: number, values?: Float32Array, shape: number[] }) => {
-  const [lo, hi] = extent(values ?? [])
+  const [lo, hi] = extent(values ?? []), labels = [...(values ?? [])].slice(0, rows * columns).map(short)
+  // the longest label fills its cell, between 7 and 12 pixels high
+  const longest = Math.max(1, ...labels.map((l) => l.length))
   return (
-    <div className="relative max-w-sm" style={{ aspectRatio: `${columns / rows}` }}>
+    <div className="relative" style={{ aspectRatio: `${columns / rows}`, width: `min(100%, ${columns * 40}px)`, containerType: "inline-size" }}>
       <PaintedCanvas id={id} style={{ position: "absolute", width: "100%", height: "100%", imageRendering: "pixelated" }} />
-      <div className="absolute inset-0 grid text-xs font-mono" style={{ gridTemplateColumns: `repeat(${columns}, 1fr)` }}>
+      <div className="absolute inset-0 grid font-mono" style={{ gridTemplateColumns: `repeat(${columns}, 1fr)`, fontSize: `clamp(7px, ${(100 / columns / (longest * 0.62 + 0.8)).toFixed(2)}cqw, 12px)` }}>
         {[...(values ?? [])].slice(0, rows * columns).map((v, i) => (
-          <div key={i} className={`grid place-items-center ${(v - lo) / (hi - lo) > 0.45 ? "text-neutral-900" : "text-neutral-100"}`} style={{ boxShadow: "inset 0 0 0 0.5px #171717" }}>{short(v)}</div>
+          <div key={i} className={`grid place-items-center overflow-hidden ${(v - lo) / (hi - lo) > 0.45 ? "text-neutral-900" : "text-neutral-100"}`} style={{ boxShadow: "inset 0 0 0 0.5px #171717" }} title={`[${Math.floor(i / columns)}, ${i % columns}] ${numberText(v)}`}>{labels[i]}</div>
         ))}
       </div>
     </div>
@@ -1716,7 +1719,6 @@ const setUrl = (key: string, value: string) => {
   const url = new URL(window.location.href)
   url.searchParams.delete(key === "code" ? "example" : "code")
   url.searchParams.set(key, value)
-  if (key === "code") { url.searchParams.set("v", String(VERSION)) } else { url.searchParams.delete("v") }
   window.history.pushState({}, "", url.toString())
 }
 // an example by name, in an editor – the main one, when none is named, where it is a
@@ -1794,13 +1796,11 @@ window.addEventListener("error", (e) => {
 }, true)
 
 // The program: from the URL – ?code=, or a gallery ?example= – then every edit. The worker
-// runs the latest, cell by cell. A saved program says which version of Fluent it is written
-// in (?v=, 1 when it doesn't); one written in an older version comes back as it is written
-// now, and runs as that.
-const programInUrl = (): { source: string, v: number } | null => {
+// runs the latest, cell by cell.
+const programInUrl = (): { source: string } | null => {
   const params = new URLSearchParams(window.location.search)
   const code = StringDeserialize(params.get("code") ?? ""), example = params.get("example")
-  return code !== "" ? { source: code, v: Number(params.get("v") ?? 1) } : example !== null ? { source: exampleSource(example), v: VERSION } : null
+  return code !== "" ? { source: code } : example !== null ? { source: exampleSource(example) } : null
 }
 const linked = programInUrl()
 // ?copybook is the copybook (copybook.tsx): it has no program
@@ -1810,7 +1810,6 @@ const onHand = new URLSearchParams(window.location.search).has("hand")
 // ?canvas is the canvas (canvas.tsx): its lines are the program
 const onCanvas = new URLSearchParams(window.location.search).has("canvas")
 const program = signal(linked?.source ?? (onCopybook || onHand || onCanvas ? "" : "Tour"))
-let written = linked?.v ?? VERSION
 const blocks = computed(() => blocksOf(program.value))
 // How many programs the page has opened: an example, a link gone back to. A program opened
 // is not an edit of the one before – the worker keeps none of that one's cells for it, and
@@ -1841,16 +1840,11 @@ const cellKeys = computed(() => {
   return keys
 })
 function sendProgram() {
-  if (written < VERSION) { toWorker({ t: "code", source: program.value, v: written }); return }
   const sources = sourcesOf(blocks.value)
   sentCells.set(++sends, sources)
   toWorker({ t: "cells", sources, opened: opened.value, sent: sends })
 }
 effect(sendProgram)
-const migrated = (source: string) => {
-  written = VERSION
-  if (source === program.peek()) { sendProgram() } else { program.value = source }
-}
 
 // The page's source: the cursor's row is marked by its bar, not by a frame around its line.
 // It is as tall as its text and scrolls nothing itself: the page scrolls it, with the
@@ -2097,7 +2091,7 @@ function Page(): JSX.Element {
     // and the editor already holds that program. A program the editor already shows is
     // left as it is: nothing would be sent, and the link's version would wait for the
     // next edit.
-    const onPopState = () => { const l = programInUrl(); if (l && l.source !== program.peek()) { batch(() => { opened.value++; written = l.v; program.value = l.source }) } }
+    const onPopState = () => { const l = programInUrl(); if (l && l.source !== program.peek()) { batch(() => { opened.value++; program.value = l.source }) } }
     window.addEventListener("keydown", onKeyDown, true)
     window.addEventListener("popstate", onPopState)
     return () => {

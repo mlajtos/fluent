@@ -57,8 +57,7 @@ export type TensorView = "number" | "bars" | "heat" | "image"
 export const tensorView = (shape: readonly number[]): TensorView =>
   shape.length === 0 ? "number" : shape.length === 1 ? "bars"
     : shape.length === 3 && (shape[2] === 3 || shape[2] === 4) ? "image" : "heat"
-// Bars, or the cells of one map, this few are labelled with their values, which cross as
-// numbers
+// Bars this few are labelled with their values, which cross as numbers
 const FEW = 20
 // Which of the cells a program had is each cell it has now, by index: none, -1, for a cell
 // with none. The cells that stand as they were keep their place, from the top; under the
@@ -70,7 +69,12 @@ export const cellsBefore = (had: readonly string[], now: readonly string[]): num
   return now.map((_, i) => { const fromEnd = had.length - (now.length - i); return i < same ? i : fromEnd >= same ? fromEnd : -1 })
 }
 
-export const labelled = (shape: readonly number[]): boolean => shape.length <= 2 && shape.reduce((a, b) => a * b, 1) < FEW
+// A map is labelled while its cells keep room for a number – up to 24 columns, 600 cells –
+// and its numbers cross too
+export const labelled = (shape: readonly number[]): boolean => {
+  const size = shape.reduce((a, b) => a * b, 1)
+  return shape.length < 2 ? size < FEW : shape.length === 2 && shape[1]! <= 24 && size <= 600
+}
 // A picture shows at its size in units, a CSS pixel each. A heatmap's cells are magnified
 // by a whole number of units, to about 256 a side; an image under 128 units – a raster of
 // data, not a drawing – by the same rule (client.tsx, TensorPlot).
@@ -93,19 +97,14 @@ export const numberText = (n: number, digits = Infinity): string => {
   return Math.abs(m) >= 1e7 ? m.toExponential().replace("e+", "e") : String(m)
 }
 
-// The version of Fluent a saved program is written in: a link carries it, and a program
-// written in an older one is migrated as it loads (migrate.ts)
-export const VERSION = 2
-
 // What the page gives with a question: numbers in a shape; the bytes of a safetensors
 // file, which are a list of (name, tensor); or a list of such
 export type Given = { shape: number[], values: Float32Array } | ArrayBuffer | Given[]
 
 // page → worker
 export type ToWorker =
-  // a program to run whole – or, with the version it is written in when that is older than
-  // VERSION, to send back as it is written now
-  | { t: "code", source: string, v?: number }
+  // a program to run whole
+  | { t: "code", source: string }
   // the program's code cells: each runs as a program, all in one scope, and the value is the list of theirs.
   // `opened` counts the programs the page has opened – an example, a link gone back to: a run of the
   // one that ran last is an edit, and keeps its cells; a run of another keeps none. `sent` numbers
@@ -141,8 +140,6 @@ export type SourceKind = "camera" | "microphone" | "spectrum" | "pointer"
 export type ToPage =
   // the environment's documented names, for hover cards and completion
   | { t: "ready", names: [string, string, Doc | null][] }
-  // a program written in an older version, as it is written now
-  | { t: "migrated", source: string }
   // a document's parse errors, by its hash
   | { t: "parsed", d: number, errors: { message: string, o: Where }[] }
   // what the program computed that nothing shows: an Error of a statement before the

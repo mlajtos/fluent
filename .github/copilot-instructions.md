@@ -23,7 +23,7 @@ Fluent is a small array language with autodiff and an IDE that runs in the brows
 
 ## Commands
 
-- `bun install`, then `bun dev` (http://localhost:3000; `?code=<base64url>&v=<VERSION>` opens a program, and one without `v` is read as version 1 and migrated).
+- `bun install`, then `bun dev` (http://localhost:3000; `?code=<base64url>` opens a program).
 - `bun test ./tests.ts` (also `bun run test`): the language end to end, on the CPU backend.
 - `bun run test:engine`: the engine gates in `engine/tests/` (`index.bun.ts`, `fold.bun.ts`, `core.ts`, `ops.ts`) on the CPU. `bun engine/tests/run.ts` runs the gates in headless Chrome on WebGPU.
 - `bun run test:browser`: Playwright IDE tests (`tests.browser.ts`).

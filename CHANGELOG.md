@@ -12,6 +12,8 @@
 
 ### IDE
 
+- A matrix of up to 24 columns and 600 numbers shows each number in its cell; the numbers size to the cell, and the whole number shows on hover. It was 19 numbers.
+- A saved link no longer carries the version it was written in, and links from before 2026-10-24 are no longer rewritten as they load: `migrate.ts` is gone.
 - `Table(values, rows?, columns?)` shows a table: a matrix number by number, right-aligned, each number whole on hover – or a list of rows of any values. Its rows and columns are headed by the values listed. A cell's table follows the cell.
 
 ## 2026-11-27 – A program reads as a document, and a course is written in it
