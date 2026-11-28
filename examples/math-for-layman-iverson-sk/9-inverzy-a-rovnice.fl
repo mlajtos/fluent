@@ -56,10 +56,9 @@ Grid(2)(
 ; ## 9B Rovnice
 ; Ako by sme inverz f našli sami, pre jeden argument, povedzme y = 20? Môžeme hádať výsledok x, použiť naň f a podľa výsledku odhad zväčšiť alebo zmenšiť. Začneme dvojkou: f(2) je 24, priveľa, tak uberieme polovicu; f(1.5) je primálo, tak pridáme štvrtinu, a tak ďalej, zakaždým o polovicu menším krokom. Odhady a hodnoty f, v dvoch stĺpcoch:
 y: 20,
-výpis: { t | Grid(shape(t)_1)(unstack(flat(t))) },
 kroky: [0, -1÷2, 1÷4, 1÷8, 1÷16, -1÷32, -1÷64, 1÷128, 1÷256, 1÷512],
 odhady: 2 + (kroky ⍀ +),
-Grid(1)(ukáž(`výpis(transpose(stack((odhady, f(odhady)))))`)),
+Grid(1)(ukáž(`Table(transpose(stack((odhady, f(odhady)))))`)),
 
 ; Skús to sám: ťahaj x do strán, kým f(x) nie je 20.
 x: $2,
@@ -100,7 +99,7 @@ Grid(2)(
 
 ; Opakovanie `⍣` z kapitoly 1 použije funkciu opakovane. Dvojice po 0 až 12 krokoch a hodnoty g v nich:
 z: (zúž ⍣ (0 ... 12))(ab),
-Grid(2)(výpis(z), výpis(g(z))),
+Grid(2)(Table(z), Table(g(z))),
 
 ; ## 9D Newtonova metóda
 ; Ak je x = 2 priblížením koreňa g, dobrú opravu dá podiel g(x) a sklonu dotyčnice v bode x, (∇g)(x). Napovie to malý trojuholník na grafe: dotyčnica (oranžová) z bodu x, g(x) pretne vodorovnú os o tento podiel ďalej doľava.
@@ -134,7 +133,7 @@ Grid(2)(
 ),
 
 ; Z hodnoty 25, ďaleko od koreňa, trvá cesta dlhšie. Hodnoty g po 0 až 14 krokoch, po piatich v riadku:
-Grid(1)(ukáž(`výpis(g((newtonKrok ⍣ (0 ..< 15))(25)) ⍴ [3, 5])`)),
+Grid(1)(ukáž(`Table(g((newtonKrok ⍣ (0 ..< 15))(25)) ⍴ [3, 5])`)),
 
 ; V J klesnú posledné hodnoty až k 10^−14. Fluent počíta len so siedmimi ciframi, a tak hodnoty g klesnú len tak nízko, ako táto presnosť dovolí: bližšie ku koreňu 1.9028 desatinné číslo nevie. Presne takto počíta aj `⍣ -1` z 9A – Newtonovou metódou s `∇` –, a nájde ten istý koreň:
 Grid(2)(ukáž(`(f ⍣ -1)(20)`)),

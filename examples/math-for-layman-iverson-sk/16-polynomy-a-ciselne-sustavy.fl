@@ -29,17 +29,10 @@ Grid(2)(
 ; Posledný príklad naznačuje, že zostupný polynóm s argumentom 10 dá hodnotu desiatkového čísla, ktorého cifry sú koeficienty. Desiatková sústava – aj sústavy s iným základom – sú naozaj polynómové zápisy čísel. A postupy, ktorými sa násobia polynómy, povedú k lepšiemu spôsobu, ako násobiť viacciferné čísla.
 
 ; ## 16B Súčin polynómov
-; Súčin dvoch polynómov s koeficientmi c1 a c2 je opäť polynóm. Jeho koeficienty sa dajú vypočítať z c1 a c2; najprv urobíme ich tabuľku násobenia. Funkcia `tabuľka` je tá z kapitoly 1, tentoraz s jedným zoznamom pre riadky a druhým pre stĺpce:
-tabuľka: { f, a, b |
-  t: a (⊗ f) b,
-  nadpis: { x | Text(StringConcat("**", String(round(x, 3)), "**")) },
-  hore: (Text(""),) ++ (unstack(b) ' nadpis),
-  riadky: ListMap(unstack(a), { x, i | (nadpis(x),) ++ unstack(t_i) }),
-  Grid(length(b) + 1)(hore ++ ListConcat(riadky))
-},
+; Súčin dvoch polynómov s koeficientmi c1 a c2 je opäť polynóm. Jeho koeficienty sa dajú vypočítať z c1 a c2; najprv urobíme ich tabuľku násobenia. `table` z kapitoly 1 dostane tentoraz jeden zoznam pre riadky a druhý pre stĺpce:
 c1: [2, 3, 5],
 c2: [4, 1, 0, 3],
-Grid(1)(ukáž(`tabuľka(*, c1, c2)`)),
+Grid(1)(ukáž(`table(*, c1, c2)`)),
 
 ; Číslo 8 v ľavom hornom rohu je koeficient pri x⁰ v súčine. Na ďalšej uhlopriečke sú 2 a 12, koeficienty pri x¹; na ďalšej 0, 3 a 20, koeficienty pri x², a tak ďalej. Keď sčítame každú uhlopriečku, dostaneme koeficienty súčinu, c3:
 c3: [8, 14, 23, 11, 9, 15],
@@ -92,7 +85,7 @@ Grid(2)(
 ),
 
 ; Súčin sa dá teda získať tak, že urobíme tabuľku násobenia cifier a sčítame jej uhlopriečky:
-Grid(1)(ukáž(`tabuľka(*, d1, d2)`)),
+Grid(1)(ukáž(`table(*, d1, d2)`)),
 
 Grid(2)(ukáž(`[1, 2 + 2, 0 + 4 + 3, 3 + 0 + 6, 6 + 0, 9]`)),
 
@@ -114,10 +107,9 @@ prenes: { základ | { c, k |
   miesto: (0 ..< length(c)) = k,
   c - (miesto * presun * základ) + (roll(miesto, -1) * presun)
 } },
-výpis: { t | Grid(shape(t)_1)(unstack(flat(t))) },
 začiatok: [0] ++ c6,
 kroky: ListScan(unstack(11 ... 1), prenes(10), začiatok),
-Grid(1)(ukáž(`výpis(stack(kroky))`)),
+Grid(1)(ukáž(`Table(stack(kroky))`)),
 
 ; Posledný riadok sú cifry súčinu. Napísané vedľa seba dávajú presne 108 214 735 818 – všetky cifry, aj tie, ktoré Fluent v jednom čísle neudrží:
 c17: kroky_(-1),
@@ -155,7 +147,7 @@ Grid(2)(
 osmičkové: ListScan(unstack(5 ... 1), prenes(8), d3),
 Grid(2)(
   Text("**cifry**"), Text("`pd(r, 8)`"),
-  výpis(stack(osmičkové)), ({ r | pd(r, 8) } ⍤ 1)(stack(osmičkové)),
+  Table(stack(osmičkové)), ({ r | pd(r, 8) } ⍤ 1)(stack(osmičkové)),
 ),
 
 ; ## 16E Zvyšok, deliteľnosť a celá časť
@@ -167,17 +159,17 @@ Grid(2)(
 
 ; Tabuľka zvyškov; v riadku je delenec n, v stĺpci deliteľ d:
 i: 1 ... 8,
-Grid(1)(ukáž(`tabuľka(%, i, i)`)),
+Grid(1)(ukáž(`table(%, i, i)`)),
 
 ; Ak je zvyšok n po delení d nula, hovoríme, že n je deliteľné číslom d. Tabuľka deliteľnosti:
 deliteľné: { n, d | n % d = 0 },
-Grid(1)(ukáž(`tabuľka(deliteľné, i, i)`)),
+Grid(1)(ukáž(`table(deliteľné, i, i)`)),
 
 ; Číslo n mínus jeho zvyšok po delení d je deliteľné číslom d. Podiel (n − zvyšok) ÷ d sa volá celočíselný podiel:
 podiel: { n, d | (n - (n % d)) ÷ d },
 Grid(2)(definícia("podiel", podiel), ukáž(`podiel([22, 23, 24, 25, 26, 27], 8)`)),
 
-Grid(1)(ukáž(`tabuľka(podiel, i, i)`)),
+Grid(1)(ukáž(`table(podiel, i, i)`)),
 
 ; Celočíselný podiel sa dá získať aj tak, že z obyčajného podielu vezmeme celú časť, `⌊`:
 Grid(2)(

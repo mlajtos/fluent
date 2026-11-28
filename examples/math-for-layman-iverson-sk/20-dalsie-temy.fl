@@ -84,19 +84,18 @@ det: { A |
   n: #A,
   Σ(permutácie(n) ' { p | znamienko(p) * Π(Σ(A * oneHot(p, n), 1)) })
 },
-výpis: { t | Grid(shape(t)_1)(unstack(flat(t))) },
 A: [[2, 0, 4], [3, 1, 0], [4, 2, 2]],
 Grid(2)(
   definícia("znamienko", znamienko),
-  Text("`A`"), výpis(A),
+  Text("`A`"), Table(A),
   ukáž(`det(A)`),
 ),
 
 ; Gullberg uvádza tieto vlastnosti. Keď vymeníme dva riadky, determinant zmení znamienko. Keď všetky prvky jedného riadka vynásobíme nejakým číslom, determinant sa vynásobí tým istým číslom. Stĺpec `[[1], [3], [1]]` násobí riadky:
 Grid(3)(
-  výpis(A _ [0, 2, 1]), ukáž(`det(A _ [0, 2, 1])`),
-  výpis([[1], [3], [1]] * A), ukáž(`det([[1], [3], [1]] * A)`),
-  výpis([[2], [3], [4]] * A), ukáž(`det([[2], [3], [4]] * A)`),
+  Table(A _ [0, 2, 1]), ukáž(`det(A _ [0, 2, 1])`),
+  Table([[1], [3], [1]] * A), ukáž(`det([[1], [3], [1]] * A)`),
+  Table([[2], [3], [4]] * A), ukáž(`det([[2], [3], [4]] * A)`),
 ),
 
 Grid(2)(
@@ -108,7 +107,7 @@ Grid(2)(
 trojuholník: [[3, -2], [-4, 1], [8, 3]],
 bt: ({ r | r ++ [1] } ⍤ 1)(trojuholník),
 Grid(2)(
-  Text("`bt`"), výpis(bt),
+  Text("`bt`"), Table(bt),
   ukáž(`det(bt)`),
   ukáž(`det(bt _ [0, 2, 1])`),
   ukáž(`abs(det(bt)) ÷ 2`),
@@ -173,15 +172,15 @@ súčin: { c1, c2 | uhlopriečky(c1 (⊗ *) c2) },
 klesajúca: { k | ListReduce(unstack(0 ..< k) ' { j | [-j, 1] }, súčin, [1]) },
 doplň: { c, n | c ++ fill([n - length(c)], 0) },
 s1: stack(unstack(0 ..< 8) ' { k | doplň(klesajúca(k), 8) }),
-Grid(1)(ukáž(`výpis(s1)`)),
+Grid(1)(ukáž(`Table(s1)`)),
 
 ; Matica s2 je inverzná k s1 a prevádza koeficienty opačne. `inverzná` je funkcia z kapitoly 15; Fluent počíta s desatinnými číslami, a tak výsledok zaokrúhlime na celé čísla:
 inverzná: { A | transpose((A ⍣ -1)(eye(#A))) },
 s2: round(inverzná(s1)),
-Grid(1)(ukáž(`výpis(s2)`)),
+Grid(1)(ukáž(`Table(s2)`)),
 
 ; Tabuľky Stirlingových čísel v GKP sú absolútne hodnoty matice s1 a samotná matica s2:
-Grid(1)(ukáž(`výpis(abs(s1))`)),
+Grid(1)(ukáž(`Table(abs(s1))`)),
 
 ; ## 20D Nástroje na počítači
 ; Iverson tu opisuje laboratóriá a ukážky, ktoré prichádzajú s jazykom J: výklad, do ktorého môže čitateľ kedykoľvek písať vlastné výrazy. Fluent má na to galériu príkladov, [galéria](?example=gallery), celý jazyk na jednej stránke, [Fluent](?example=fluent), a pravidlá zápisu, [štýl](?example=style). Každý riadok v nich sa dá zmeniť a spustiť.
@@ -189,7 +188,7 @@ Grid(1)(ukáž(`výpis(abs(s1))`)),
 ; Jedno z laboratórií J, o fraktáloch, ukazuje funkciu, ktorá z matice m urobí väčšiu: hore dve kópie m vedľa seba, dolu m a vedľa nej nuly. Opakovaná na matici s jedinou jednotkou dá zaujímavý vzor:
 f: { m | concat((concat((m, m), 1), concat((m, m * 0), 1))) },
 Grid(3)(
-  výpis(f([[1]])), výpis(f(f([[1]]))), výpis((f ⍣ 3)([[1]])),
+  Table(f([[1]])), Table(f(f([[1]]))), Table((f ⍣ 3)([[1]])),
 ),
 
 ; J na obrázok matice potrebuje osobitnú funkciu. Fluent ukáže maticu ako obrázok sám – po ôsmich krokoch má 256 riadkov a 256 stĺpcov:

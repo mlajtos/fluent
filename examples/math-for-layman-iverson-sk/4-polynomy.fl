@@ -123,8 +123,7 @@ Grid(2)(
 
 ; Polynóm s koeficientmi 1 1 je 1 + x a súčin dvoch takých je (1 + x)^2. Ďalšie mocniny 1 + x – urč ich rukou aj počítačom. Vynásobiť 1 + x znamená pripočítať k zoznamu koeficientov ten istý zoznam posunutý o jedno miesto. Riadok k tabuľky nižšie je zoznam koeficientov (1 + x)^k:
 krát1x: { c | c + concat(([0], drop(c, -1))) },
-výpis: { t | Grid(shape(t)_1)(unstack(flat(t))) },
-Grid(1)(ukáž(`výpis((krát1x ⍣ (0 ..< 8))([1, 0, 0, 0, 0, 0, 0, 0]))`)),
+Grid(1)(ukáž(`Table((krát1x ⍣ (0 ..< 8))([1, 0, 0, 0, 0, 0, 0, 0]))`)),
 
 ; Porovnaj s tabuľkou kombinačných čísel z kapitoly 2:
 nad: { n, k |
@@ -132,7 +131,7 @@ nad: { n, k |
   zlomky: kroky ' { j | where(j < k, (n - j) ÷ (j + 1), 1) },
   round(Π(zlomky, 0))
 },
-Grid(1)(ukáž(`výpis((0 ..< 8) (⊗ nad) (0 ..< 8))`)),
+Grid(1)(ukáž(`Table((0 ..< 8) (⊗ nad) (0 ..< 8))`)),
 
 ; ### K 4A: koeficienty derivácie
 ; Ako ukáže 6B, deriváciu polynómu s koeficientmi c dostaneme, keď koeficienty vynásobíme ich poradím, `0 ..< (#c)`, a prvý prvok vynecháme. Pre c = 1 2 1:

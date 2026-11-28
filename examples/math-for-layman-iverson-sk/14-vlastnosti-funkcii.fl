@@ -51,26 +51,19 @@ Grid(2)(
   ukáž(`komutatívna(÷, a)`),
 ),
 
-; Na cvičenia sa zídu dve funkcie, ktoré Fluent nemá: najväčší spoločný deliteľ `nsd` a najmenší spoločný násobok `nsn`. Najväčší spoločný deliteľ čísel a a b je ten istý ako deliteľ b a zvyšku a po delení b, a keď je b nula, je to a; tak postupoval už Euklides. `⍤ 0` použije funkciu na každú dvojicu čísel zvlášť. Funkcia `tabuľka` je tá z kapitoly 1:
+; Na cvičenia sa zídu dve funkcie, ktoré Fluent nemá: najväčší spoločný deliteľ `nsd` a najmenší spoločný násobok `nsn`. Najväčší spoločný deliteľ čísel a a b je ten istý ako deliteľ b a zvyšku a po delení b, a keď je b nula, je to a; tak postupoval už Euklides. `⍤ 0` použije funkciu na každú dvojicu čísel zvlášť. Tabuľky robí `table` z kapitoly 1:
 nsd1: { a, b | cond(guard(b = 0, { abs(a) }), { nsd1(b, a % b) }) },
 nsd: nsd1 ⍤ 0,
 nsn: { a, b | where(a * b = 0, 0, abs(a * b) ÷ nsd(a, b)) },
-tabuľka: { f, a |
-  t: a (⊗ f) a,
-  nadpis: { x | Text(StringConcat("**", String(round(x, 3)), "**")) },
-  hore: (Text(""),) ++ (unstack(a) ' nadpis),
-  riadky: ListMap(unstack(a), { x, i | (nadpis(x),) ++ unstack(t_i) }),
-  Grid(length(a) + 1)(hore ++ ListConcat(riadky))
-},
 Grid(2)(
   definícia("nsn", nsn),
-  Text("`tabuľka(nsd, 1 ... 6)`"), Text("`tabuľka(-, 1 ... 6)`"),
-  tabuľka(nsd, 1 ... 6), tabuľka(-, 1 ... 6),
+  Text("`table(nsd, 1 ... 6)`"), Text("`table(-, 1 ... 6)`"),
+  table(nsd, 1 ... 6), table(-, 1 ... 6),
 ),
 
 ; **Cvičenia.**
 ; 1. Over komutatívnosť ďalších funkcií: `<`, `=`, `⊣` (dá ľavý argument), `⊢` (dá pravý argument), `⌊` (menšie z dvoch), `⌈` (väčšie z dvoch), `nsd` a `nsn`.
-; 2. Urob tabuľky `tabuľka(f, a)` komutatívnych aj nekomutatívnych funkcií a všimni si, že tabuľky komutatívnych sú súmerné podľa uhlopriečky.
+; 2. Urob tabuľky `table(f, a)` komutatívnych aj nekomutatívnych funkcií a všimni si, že tabuľky komutatívnych sú súmerné podľa uhlopriečky.
 
 ; ## 14C Asociatívnosť
 ; Výrazy 3 − (4 − 5) a (3 − 4) − 5 používajú tú istú funkciu na tie isté argumenty, a predsa dávajú rôzne výsledky, lebo ich zátvorky združujú inak. V prvom odčítame 5 od 4 a výsledok od 3, čo dá 4. V druhom odčítame 4 od 3 a od výsledku 5, čo dá −6. Fluent číta riadok zľava doprava, a tak `3 - 4 - 5` je druhý spôsob:
@@ -128,7 +121,7 @@ distributívna: { f, g | { x, y | f(x g y) = (f(x) g f(y)) } },
 b: -3 ... 3,
 Grid(3)(
   Text("`distributívna(dvakrát, -)`"), Text("`distributívna(polovica, +)`"), Text("`distributívna(dvakrát, *)`"),
-  tabuľka(distributívna(dvakrát, -), b), tabuľka(distributívna(polovica, +), b), tabuľka(distributívna(dvakrát, *), b),
+  table(distributívna(dvakrát, -), b), table(distributívna(polovica, +), b), table(distributívna(dvakrát, *), b),
 ),
 
 ; **Cvičenie.** Over pomocou `distributívna`, či je zdvojnásobenie distributívne vzhľadom na `nsd` a `nsn`.
@@ -136,7 +129,7 @@ Grid(3)(
 ; Zdvojnásobenie je to isté ako `* ⟜ 2` a polovica to isté ako `÷ ⟜ 2`. Zdá sa teda, že by poslúžilo aj iné číslo ako 2: každé násobenie či delenie pevným číslom by bolo distributívne vzhľadom na sčítanie, aj na odčítanie. Skúsme krát 2.5 a delené 4:
 Grid(2)(
   Text("`distributívna(* ⟜ 2.5, +)`"), Text("`distributívna(÷ ⟜ 4, +)`"),
-  tabuľka(distributívna(* ⟜ 2.5, +), b), tabuľka(distributívna(÷ ⟜ 4, +), b),
+  table(distributívna(* ⟜ 2.5, +), b), table(distributívna(÷ ⟜ 4, +), b),
 ),
 
 ; Násobenie je komutatívne, a tak `2.5 ⊸ *`, čiže 2.5 krát, by poslúžilo rovnako ako `* ⟜ 2.5`, krát 2.5. Dá však `4 ⊸ ÷`, 4 delené, to isté ako `÷ ⟜ 4`, delené 4?
@@ -222,7 +215,7 @@ Grid(2)(
 ; Asociatívna funkcia g na obore d tvorí grupu, keď má jej tabuľka na d dve vlastnosti. Po prvé, má jednotkový prvok e, ktorý nič nemení: e g x aj x g e dajú x. Po druhé, ku každému prvku x je v d inverzný prvok, ktorý jeho účinok odčiní. Príklad je sčítanie po štyroch, ako na ciferníku so štyrmi hodinami: zvyšok súčtu po delení štyrmi.
 d: 0 ..< 4,
 g: { a, b | a + b % 4 },
-Grid(1)(ukáž(`tabuľka(g, d)`)),
+Grid(1)(ukáž(`table(g, d)`)),
 
 ; Z tabuľky vidno, že jednotkový prvok je 0:
 Grid(2)(
@@ -240,7 +233,7 @@ Grid(2)(
 ),
 
 ; Grupa môže mať v sebe menšiu grupu, podgrupu, na časti oboru:
-Grid(1)(ukáž(`tabuľka(g, [0, 2])`)),
+Grid(1)(ukáž(`table(g, [0, 2])`)),
 
 ; Grupa na číslach 0 až n − 1 sa dá ľahko preniesť na iný obor, napríklad na písmená, a vyzerá potom abstraktnejšie. Písmeno nahradíme jeho miestom v slove ABCD, počítame s číslami a výsledky zmeníme späť na písmená:
 ad: "ABCD",
@@ -252,10 +245,9 @@ Grid(2)(
 ; **Cvičenie.** Tu je grupa rádu osem, sčítanie po ôsmich. Prezri si jej tabuľku a hľadaj v nej podgrupy.
 d8: 0 ..< 8,
 g8: { a, b | a + b % 8 },
-Grid(1)(ukáž(`tabuľka(g8, d8)`)),
+Grid(1)(ukáž(`table(g8, d8)`)),
 
 ; Prvok 1 grupu vytvára: opakovaným pripočítaním jednotky dostaneme všetky riadky jej tabuľky, a potom sa začnú opakovať:
-výpis: { t | Grid(shape(t)_1)(unstack(flat(t))) },
-Grid(1)(ukáž(`výpis(({ y | 1 g8 y } ⍣ (0 ..< 12))(d8))`)),
+Grid(1)(ukáž(`Table(({ y | 1 g8 y } ⍣ (0 ..< 12))(d8))`)),
 
 ; Ďalej: [15 Lineárne funkcie vektorov](?example=laik-15) · [obsah](?example=laik)

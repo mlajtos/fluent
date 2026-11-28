@@ -186,10 +186,9 @@ Grid(2)(
 ; ### K 19B: komplexné číslo ako matica
 ; Komplexné čísla sa dajú postaviť aj inak než z dvojíc: číslo a + bi je matica 2×2 s riadkami [a, −b] a [b, a]. Súčet takých matíc je súčet čísel a ich maticový súčin `@` je súčin čísel; pravidlo i krát i = −1 netreba písať, vyjde samo. Združené číslo je transponovaná matica a delenie je inverzná matica:
 matica: { z | [[z_0, -z_1], [z_1, z_0]] },
-výpis: { t | Grid(shape(t)_1)(unstack(flat(t))) },
 Grid(3)(
   Text("`matica(c) @ matica(d)`"), Text("`matica(krát(c, d))`"), Text("`matica(i) @ matica(i)`"),
-  výpis(matica(c) @ matica(d)), výpis(matica(krát(c, d))), výpis(matica(i) @ matica(i)),
+  Table(matica(c) @ matica(d)), Table(matica(krát(c, d))), Table(matica(i) @ matica(i)),
 ),
 
 ; Ďalej: [20 Ďalšie témy](?example=laik-20) · [obsah](?example=laik)

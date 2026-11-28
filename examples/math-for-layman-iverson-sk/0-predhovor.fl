@@ -9,15 +9,8 @@ blok: { text | Text(StringConcat("```fluent", CodesToString([10]), text, CodesTo
 kód: { q | z: format(q), blok(StringTake(StringDrop(z, 1), StringLength(z) - 2)) },
 ukáž: { ukážka | (kód(ukážka), execute(ukážka)) },
 definícia: { meno, f | (blok(StringConcat(meno, ": ", format(f))), Text("")) },
-tabuľka: { f, a |
-  t: a (⊗ f) a,
-  nadpis: { x | Text(StringConcat("**", String(round(x, 3)), "**")) },
-  hore: (Text(""),) ++ (unstack(a) ' nadpis),
-  riadky: ListMap(unstack(a), { x, i | (nadpis(x),) ++ unstack(t_i) }),
-  Grid(length(a) + 1)(hore ++ ListConcat(riadky))
-},
 zlomky: 1 ÷ (1 ... 8),
-Grid(1)(ukáž(`tabuľka({ a, b | round(a + b, 3) }, zlomky)`)),
+Grid(1)(ukáž(`table({ a, b | round(a + b, 3) }, zlomky)`)),
 
 ; Hogben pokračuje tým, že moderná matematika si z antiky požičiava málo. Každý užitočný odbor stojí na staršom, ale zároveň robí zbytočnými nemotornejšie nástroje, ktoré mu predchádzali. Algebra, trigonometria, grafy aj diferenciálny počet stoja na gréckej geometrii, no z dvesto Euklidových viet treba na ich pochopenie sotva tucet; ostatné sú zložité cesty k tomu, čo neskoršia matematika robí jednoducho.
 

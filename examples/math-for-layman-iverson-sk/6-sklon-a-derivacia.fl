@@ -44,8 +44,7 @@ Grid(2)(
 ),
 
 ; Prvá až piata derivácia, v stĺpcoch, pre x od 0 po 6:
-výpis: { t | Grid(shape(t)_1)(unstack(flat(t))) },
-Grid(1)(ukáž(`výpis(transpose((1 ... 5) ' { k | ((∇ ⍣ k)(f))(x) }))`)),
+Grid(1)(ukáž(`Table(transpose((1 ... 5) ' { k | ((∇ ⍣ k)(f))(x) }))`)),
 
 ; Taylorove koeficienty derivácií – funkcia `taylor` je z kapitoly 4 – ukazujú, že derivácie sú mocninové rady, ktoré sa skončia nulami, teda obyčajné polynómy:
 faktoriál: { n | Π((1 ... (max(n) ⌈ 1)) ' { j | where(j ≤ n, j, 1) }, 0) },
@@ -59,16 +58,8 @@ Grid(2)(
   ukáž(`((∇ ⍣ 2)(f))(x)`),
 ),
 
-; Koeficienty d prvej derivácie musia nejako súvisieť s koeficientmi c pôvodného polynómu. Preskúmame ich podiely v tabuľke delenia: v riadku d a stĺpci c. Pomocník `tabuľka` je z kapitoly 2:
-tabuľka: { f, a, b |
-  stĺpce: cond(guard(identical(b, ◌), { a }), { b }),
-  t: a (⊗ f) stĺpce,
-  nadpis: { x | Text(StringConcat("**", String(round(x, 3)), "**")) },
-  hore: (Text(""),) ++ (unstack(stĺpce) ' nadpis),
-  riadky: ListMap(unstack(a), { x, i | (nadpis(x),) ++ unstack(t_i) }),
-  Grid(length(stĺpce) + 1)(hore ++ ListConcat(riadky))
-},
-Grid(1)(ukáž(`tabuľka({ a, b | round(a ÷ b, 3) }, d, c)`)),
+; Koeficienty d prvej derivácie musia nejako súvisieť s koeficientmi c pôvodného polynómu. Preskúmame ich podiely v tabuľke delenia: v riadku d a stĺpci c. `table` s dvoma zoznamami je z kapitoly 2:
+Grid(1)(ukáž(`table({ a, b | round(a ÷ b, 3) }, d, c)`)),
 
 ; Uhlopriečka po sebe idúcich celých čísel 1, 2, 3 napovedá, že d dostaneme z c, keď ho vynásobíme po sebe idúcimi celými číslami a výsledok otočíme o jedno miesto doľava. `roll(z, -1)` otočí zoznam z o jedno miesto doľava – prvý prvok prejde na koniec:
 Grid(2)(
@@ -106,14 +97,14 @@ Grid(2)(
   definícia("g1", g1),
   definícia("g2", g2),
   definícia("g3", g3),
-  Text("`stack((g0(x), g1(x), g2(x), g3(x)))`"), výpis(stack((g0(x), g1(x), g2(x), g3(x)))),
+  Text("`stack((g0(x), g1(x), g2(x), g3(x)))`"), Table(stack((g0(x), g1(x), g2(x), g3(x)))),
   ukáž(`g0(x) + g1(x) + g2(x) + g3(x)`),
   ukáž(`g(x)`),
 ),
 
 ; Každý sklon súčtu funkcií je súčtom zodpovedajúcich sklonov jednotlivých funkcií. Preto je aj derivácia súčtu súčtom derivácií:
 Grid(2)(
-  Text("derivácie monómov"), výpis(stack((∇g0, ∇g1, ∇g2, ∇g3) ' { h | h(x) })),
+  Text("derivácie monómov"), Table(stack((∇g0, ∇g1, ∇g2, ∇g3) ' { h | h(x) })),
   ukáž(`(∇g0)(x) + (∇g1)(x) + (∇g2)(x) + (∇g3)(x)`),
   ukáž(`(∇g)(x)`),
 ),
@@ -157,7 +148,7 @@ Grid(2)(
 ; Rad pre sínus a funkcia `der` použitá naň raz až štyrikrát. Aby boli vidno vzory, každý riadok je vynásobený faktoriálom poradia. Štvrtá derivácia dá znova sínus, len s nulami na konci, ktoré `der` pridáva:
 i12: 0 ..< 12,
 sr: taylor(sin, i12),
-Grid(1)(ukáž(`výpis(stack((sr, der(sr), der(der(sr)), der(der(der(sr))), der(der(der(der(sr)))))) * faktoriál(i12))`)),
+Grid(1)(ukáž(`Table(stack((sr, der(sr), der(der(sr)), der(der(der(sr))), der(der(der(der(sr)))))) * faktoriál(i12))`)),
 
 ; Prvá derivácia sínusu, Taylorovým operátorom – to isté ako druhý riadok, bez nuly na konci:
 Grid(2)(ukáž(`taylor(∇sin, 0 ..< 11) * faktoriál(0 ..< 11)`)),

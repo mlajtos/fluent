@@ -64,9 +64,8 @@ w4b: "ABCD",
 Grid(2)(ukáž(`otoč(anagramy(w4b))`)),
 
 ; Anagramy sa dajú robiť aj zo zoznamu čísel. Tu sú anagramy zoznamu 0 1 2 3, otočené:
-výpis: { t | Grid(shape(t)_1)(unstack(flat(t))) },
 indexy: transpose(stack(anagramy(0 ..< 4))),
-Grid(1)(ukáž(`výpis(indexy)`)),
+Grid(1)(ukáž(`Table(indexy)`)),
 
 ; Keď sú čísla indexy, ich anagramy vyberajú písmená zo slova – a dávajú anagramy slova. Každý riadok tabuľky indexov vyberie zo slova arst jeden riadok písmen:
 s: "arst",
@@ -98,12 +97,12 @@ P: stack(anagramy(0 ..< 3)),
 pred: { j, t | ({ r | [j] ++ r } ⍤ 1)(t) },
 Grid(4)(
   Text("`P`"), Text("`pred(3, P)`"), Text("`P ≥ 2`"), Text("`P + (P ≥ 2)`"),
-  výpis(P), výpis(pred(3, P)), výpis(P ≥ 2), výpis(P + (P ≥ 2)),
+  Table(P), Table(pred(3, P)), Table(P ≥ 2), Table(P + (P ≥ 2)),
 ),
 
 Grid(3)(
   Text("`pred(2, P + (P ≥ 2))`"), Text("`pred(1, P + (P ≥ 1))`"), Text("`pred(0, P + (P ≥ 0))`"),
-  výpis(pred(2, P + (P ≥ 2))), výpis(pred(1, P + (P ≥ 1))), výpis(pred(0, P + (P ≥ 0))),
+  Table(pred(2, P + (P ≥ 2))), Table(pred(1, P + (P ≥ 1))), Table(pred(0, P + (P ≥ 0))),
 ),
 
 ; Tak sa robia permutácie o jedno číslo dlhšie: tabuľku permutácií n čísel zopakujeme, upravíme a pred každú kópiu dáme jedno z čísel 0 až n. Z toho je hneď funkcia, ktorá volá sama seba. Permutácia jedného čísla je len 0:
@@ -114,7 +113,7 @@ permutácie: { n | cond(
     concat(unstack(0 ..< n) ' { j | pred(j, P + (P ≥ j)) })
   }
 ) },
-Grid(1)(ukáž(`výpis(permutácie(3))`)),
+Grid(1)(ukáž(`Table(permutácie(3))`)),
 
 ; Dáva tie isté permutácie v tom istom poradí ako `anagramy`. Permutácií piatich čísel je 120:
 Grid(2)(

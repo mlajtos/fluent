@@ -98,13 +98,12 @@ cs: ((Xt @ X) ⍣ -1)(Xt @ sin(x)),
 Grid(2)(ukáž(`round(cs, 6)`)),
 
 ; Koeficienty pri párnych mocninách sú nuly, ako sa na nepárnu funkciu patrí. Hodnoty polynómu a sínusu v bodoch −1, 0 a 1 a potom vo všetkých bodoch x, polynóm vľavo, sínus vpravo:
-výpis: { t | Grid(shape(t)_1)(unstack(flat(t))) },
 Grid(2)(
   ukáž(`p(cs, [-1, 0, 1])`),
   ukáž(`sin([-1, 0, 1])`),
 ),
 
-Grid(1)(ukáž(`výpis(round(stack((p(cs, x), sin(x)), 1), 6))`)),
+Grid(1)(ukáž(`Table(round(stack((p(cs, x), sin(x)), 1), 6))`)),
 
 ; Mimo bodov, na ktoré sme polynóm prispôsobili, však môže byť úplne vedľa. Modrá je sínus, oranžová polynóm; prispôsobili sme ho len medzi −1 a 1:
 široké: linspace([-4, 4], 161),

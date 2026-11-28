@@ -21,13 +21,12 @@ Grid(2)(
   ukáž(`w @ x`),
 ),
 
-; S tabuľkou čísel – maticou – vľavo dá maticový súčin zoznam výsledkov: každý riadok matice poslúži ako váhy. Funkcia `výpis` ukáže maticu číslo po čísle:
+; S tabuľkou čísel – maticou – vľavo dá maticový súčin zoznam výsledkov: každý riadok matice poslúži ako váhy. `Table` ukáže maticu číslo po čísle:
 a: [3, 1, 4],
 b: [2, 7, 8],
 c: [2, 1, 0],
 m: stack((a, b, c)),
-výpis: { t | Grid(shape(t)_1)(unstack(flat(t))) },
-Grid(1)(ukáž(`výpis(m)`)),
+Grid(1)(ukáž(`Table(m)`)),
 
 Grid(2)(
   ukáž(`m @ [2, 3, 5]`),
@@ -57,7 +56,7 @@ Grid(2)(
 
 ; Jednotková matica má na uhlopriečke jednotky a všade inde nuly. Volá sa tak preto, lebo maticový súčin s ňou je funkcia identity: vráti argument nezmenený. Dá sa zostaviť ako tabuľka rovnosti čísel 0 až n − 1; vo Fluente ju dá aj `eye(n)`:
 Grid(2)(
-  Text("`(0 ..< 3) (⊗ =) (0 ..< 3)`"), výpis((0 ..< 3) (⊗ =) (0 ..< 3)),
+  Text("`(0 ..< 3) (⊗ =) (0 ..< 3)`"), Table((0 ..< 3) (⊗ =) (0 ..< 3)),
   ukáž(`eye(3) @ [2, 3, 5]`),
 ),
 
@@ -79,7 +78,7 @@ Grid(2)(
   ukáž(`M @ x`),
 ),
 
-Grid(1)(ukáž(`výpis(M)`)),
+Grid(1)(ukáž(`Table(M)`)),
 
 ; Matica ukazuje priebežné súčty v novom svetle: jednotky v každom riadku označujú prvky, ktoré do daného súčtu patria.
 
@@ -95,7 +94,7 @@ Grid(2)(
   ukáž(`(M ⍣ -1)(z)`),
 ),
 
-Grid(1)(ukáž(`výpis(Mi)`)),
+Grid(1)(ukáž(`Table(Mi)`)),
 
 ; Dvojice −1 1 v riadkoch inverznej matice hovoria, že inverz priebežného súčtu je odčítanie suseda: od každého prvku sa odčíta ten pred ním. Matici Mi sa preto hovorí matica rozdielov.
 
@@ -116,6 +115,6 @@ Grid(2)(
 ),
 
 ; Uhádni maticu, ktorej maticový súčin robí to isté čo `spät`. Odhad porovnaj s maticou, ktorej stĺpce sú `spät` použité na stĺpce jednotkovej matice:
-Grid(1)(ukáž(`výpis(transpose(stack(unstack(i) ' spät)))`)),
+Grid(1)(ukáž(`Table(transpose(stack(unstack(i) ' spät)))`)),
 
 ; Ďalej: [16 Polynómy a číselné sústavy](?example=laik-16) · [obsah](?example=laik)

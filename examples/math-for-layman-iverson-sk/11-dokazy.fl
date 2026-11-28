@@ -166,11 +166,10 @@ Grid(2)(
 
 ; ### Uhlopriečky
 ; Niekedy treba použiť funkciu na každú uhlopriečku tabuľky. Tabuľka súčinov dvoch zoznamov:
-výpis: { t | Grid(shape(t)_1)(unstack(flat(t))) },
 c: [1, 2, 1],
 e: [1, 3, 3, 1],
 t: c (⊗ *) e,
-Grid(1)(ukáž(`výpis(t)`)),
+Grid(1)(ukáž(`Table(t)`)),
 
 ; Políčko v riadku i a stĺpci j leží na uhlopriečke i + j. `scatterAdd` sčíta hodnoty s rovnakým číslom uhlopriečky:
 uhlopriečky: (0 ..< length(c)) (⊗ +) (0 ..< length(e)),
@@ -199,7 +198,7 @@ Grid(2)(definícia("oprava", oprava), definícia("gOpravené", gOpravené), uká
 ; ### Podiely
 ; Niekedy lepšie vedie podiel f ÷ g. Súčty prvých až piatych mocnín čísel od 0 po n − 1, riadok po riadku:
 súčtyMocnín: { m | { k | Σ((0 ..< k) ^ m) } },
-Grid(1)(ukáž(`výpis([1, 2, 3, 4, 5] ' { m | x ' súčtyMocnín(m) })`)),
+Grid(1)(ukáž(`Table([1, 2, 3, 4, 5] ' { m | x ' súčtyMocnín(m) })`)),
 
 ; Pre súčty prvých mocnín poznáme rovnú funkciu: opravený dohad z predošlej časti. Podiel súčtov tretích mocnín a tejto funkcie – v nule a jednotke delíme nulou nulu:
 g1: gOpravené,

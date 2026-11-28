@@ -81,9 +81,8 @@ Grid(2)(
 ),
 
 ; Pre pätiny od −1 po 1: rad s desiatimi členmi, rad s ôsmimi členmi a sínus, každý v jednom stĺpci:
-výpis: { t | Grid(shape(t)_1)(unstack(flat(t))) },
 y: (-5 ... 5) ÷ 5,
-Grid(1)(ukáž(`výpis(transpose(stack((p(ps(0 ..< 10), y), p(ps(0 ..< 8), y), sin(y)))))`)),
+Grid(1)(ukáž(`Table(transpose(stack((p(ps(0 ..< 10), y), p(ps(0 ..< 8), y), sin(y)))))`)),
 
 ; Ako ukazuje posledný stĺpec, useknuté rady približujú sínus – funkciu z trigonometrie, ktorej argument je uhol v radiánoch, meraný dĺžkou oblúka. J má Taylorov operátor, ktorý dá koeficienty radu pre sínus priamo. Vo Fluente ho napíšeme z derivácie `∇`, ako v kapitole 4:
 taylor: { f, i | i ' { j | ((∇ ⍣ j)(f))(0) ÷ faktoriál(j) } },
@@ -100,7 +99,7 @@ Grid(2)(
 
 i12: 0 ..< 12,
 q: transpose(stack((taylor(exp, i12), taylor(sin, i12), taylor(cos, i12))) * faktoriál(i12)),
-Grid(1)(ukáž(`výpis(concat((q, sign(q)), 1))`)),
+Grid(1)(ukáž(`Table(concat((q, sign(q)), 1))`)),
 
 ; ## 5C Poznámky
 ; Mocninové rady sú v matematike veľmi dôležité a láka zastaviť sa pri dôvodoch, ako sme to urobili pri polynómoch v 4A. Tam však stačili jednoduché myšlienky, kým zmysluplný rozhovor o použití mocninových radov by rýchlo zabŕdol do pojmov, s ktorými mnohí čitatelia nemajú skúsenosť.

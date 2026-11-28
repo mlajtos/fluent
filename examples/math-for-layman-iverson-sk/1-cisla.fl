@@ -12,7 +12,7 @@ Grid(2)(ukáž(`1 + 1`)),
 ; ## 1A Prirodzené čísla
 ; Počítanie začína jednotkou: 1, 2, 3, 4 a tak ďalej, bez konca, lebo za každým číslom nasleduje ďalšie. To „ďalšie“ zapíšeme ako funkciu, ktorá k číslu pridá jednotku. Sčítanie príde až v časti 1E; tu nám stačí, že funkcia z čísla urobí nasledujúce:
 ďalšie: { n | n + 1 },
-Grid(2)(definícia("ďalšie", ďalšie), definícia("ďalšie", ďalšie), ukáž(`ďalšie(1)`)),
+Grid(2)(definícia("ďalšie", ďalšie), ukáž(`ďalšie(1)`)),
 
 ; Funkciu môžeme použiť na jej vlastný výsledok. Štyrikrát za sebou z dvojky:
 Grid(2)(ukáž(`ďalšie(ďalšie(ďalšie(ďalšie(2))))`)),
@@ -40,14 +40,13 @@ Grid(2)(ukáž(`(ďalšie ⍣ 3)(prvočísla)`)),
 ; Je to to isté ako ďalšie z ďalšieho z ďalšieho:
 Grid(2)(ukáž(`ďalšie(ďalšie(ďalšie(prvočísla)))`)),
 
-; Namiesto jedného počtu môžeme dať zoznam počtov. Dostaneme výsledok po každom z nich, jeden pod druhým – po jednom, dvoch, troch a štyroch krokoch. Funkcia `výpis` ukáže takú tabuľku číslo po čísle:
-výpis: { t | Grid(shape(t)_1)(unstack(flat(t))) },
-Grid(2)(ukáž(`výpis((ďalšie ⍣ [1, 2, 3, 4])(prvočísla))`)),
+; Namiesto jedného počtu môžeme dať zoznam počtov. Dostaneme výsledok po každom z nich, jeden pod druhým – po jednom, dvoch, troch a štyroch krokoch. `Table` ukáže takú tabuľku číslo po čísle:
+Grid(2)(ukáž(`Table((ďalšie ⍣ [1, 2, 3, 4])(prvočísla))`)),
 
 ; ## 1D Inverz
 ; Funkcia `predošlé` odčiní to, čo urobí `ďalšie`. Hovoríme, že je k nej inverzná:
 predošlé: { n | n - 1 },
-Grid(2)(definícia("predošlé", predošlé), definícia("predošlé", predošlé), ukáž(`predošlé(prvočísla)`)),
+Grid(2)(definícia("predošlé", predošlé), ukáž(`predošlé(prvočísla)`)),
 
 ; Jedna funkcia po druhej vráti zoznam tam, kde bol – v ľubovoľnom poradí:
 Grid(2)(
@@ -66,7 +65,7 @@ Grid(2)(ukáž(`(predošlé ⍣ (0 ... 5))(3)`)),
 Grid(2)(ukáž(`(ďalšie ⍣ -1)(prvočísla)`)),
 
 ; Aj v zozname počtov môže byť záporný počet: znamená toľko krokov späť. Od troch krokov späť po tri kroky dopredu – riadky idú od „o tri menej“ po „o tri viac“:
-Grid(2)(ukáž(`výpis((ďalšie ⍣ (-3 ... 3))(prvočísla))`)),
+Grid(2)(ukáž(`Table((ďalšie ⍣ (-3 ... 3))(prvočísla))`)),
 
 ; ## 1E Sčítanie a odčítanie
 ; Trikrát ďalšie je to isté, čo pripočítať 3. Na sčítanie máme svätojurský krížik:
@@ -78,15 +77,8 @@ Grid(2)(
 ; Dva zoznamy rovnakej dĺžky sa sčítajú po prvkoch:
 Grid(2)(ukáž(`[0, 1, 2, 3, 4, 5] + [0, 1, 2, 3, 4, 5]`)),
 
-; Tabuľka sčítania: v riadku s nadpisom 3 a stĺpci s nadpisom 4 je 3 + 4. `a (⊗ f) a` použije funkciu f na každú dvojicu čísel zo zoznamu a; funkcia `tabuľka` k tomu pridá nadpisy riadkov a stĺpcov, aby sa dala čítať:
-tabuľka: { f, a |
-  t: a (⊗ f) a,
-  nadpis: { x | Text(StringConcat("**", String(round(x, 3)), "**")) },
-  hore: (Text(""),) ++ (unstack(a) ' nadpis),
-  riadky: ListMap(unstack(a), { x, i | (nadpis(x),) ++ unstack(t_i) }),
-  Grid(length(a) + 1)(hore ++ ListConcat(riadky))
-},
-Grid(1)(ukáž(`tabuľka(+, 0 ... 5)`)),
+; Tabuľka sčítania: v riadku s nadpisom 3 a stĺpci s nadpisom 4 je 3 + 4. `a (⊗ f) a` použije funkciu f na každú dvojicu čísel zo zoznamu a; `table(f, a)` k tomu pridá nadpisy riadkov a stĺpcov a do rohu meno funkcie, aby sa dala čítať:
+Grid(1)(ukáž(`table(+, 0 ... 5)`)),
 
 ; Tabuľka je len jedna z tabuliek funkcií; použiť môžeme ktorúkoľvek funkciu dvoch argumentov. Odčítanie, ktoré je k pripočítaniu inverzné:
 Grid(2)(
@@ -94,7 +86,7 @@ Grid(2)(
   ukáž(`prvočísla - 3`),
 ),
 
-Grid(1)(ukáž(`tabuľka(-, 0 ... 5)`)),
+Grid(1)(ukáž(`table(-, 0 ... 5)`)),
 
 ; **Cvičenie.** Prečítaj z tabuľky sčítania 2 + 5 a 5 + 2 a over, že sa rovnajú. Porovnaj aj iné dvojice s vymenenými číslami. Keď výmena nič nemení, hovoríme, že sčítanie je komutatívne. Je komutatívne odčítanie? Pozri sa do tabuľky odčítania.
 
@@ -106,7 +98,7 @@ Grid(2)(ukáž(`(+ ⟜ 3)(prvočísla)`)),
 Grid(2)(ukáž(`(- ⟜ 3)((+ ⟜ 3)(prvočísla))`)),
 
 ; Viazanú funkciu môžeme opakovať. Pripočítať 2 nula- až štyrikrát:
-Grid(1)(ukáž(`výpis(((+ ⟜ 2) ⍣ (0 ... 4))(prvočísla))`)),
+Grid(1)(ukáž(`Table(((+ ⟜ 2) ⍣ (0 ... 4))(prvočísla))`)),
 
 ; Zoznam počtov aj zoznam čísel stoja každý vo vlastných zátvorkách, takže sa nepomiešajú. V zápise, kde sa zoznam píše len medzerami medzi číslami, by sa dva zoznamy vedľa seba zliali do jedného.
 
@@ -117,12 +109,12 @@ Grid(2)(
   ukáž(`3 * 4`),
 ),
 
-Grid(1)(ukáž(`tabuľka(*, 0 ... 10)`)),
+Grid(1)(ukáž(`table(*, 0 ... 10)`)),
 
 ; **Cvičenia.**
 ; 1. Preskúmaj tabuľku násobenia. Je násobenie komutatívne?
 ; 2. Čísla v stĺpci 5 sú násobky piatich: rastú „po pätiach“. Nájdi podobné vlastnosti v iných stĺpcoch a riadkoch, aj na uhlopriečkach.
-; 3. Sprav tabuľku `tabuľka(*, 2 ... 10)` a vypíš čísla od 2 do 19, ktoré v nej nie sú. Tie sa dajú zapísať len ako 1 krát ony samy – sú to prvočísla.
+; 3. Sprav tabuľku `table(*, 2 ... 10)` a vypíš čísla od 2 do 19, ktoré v nej nie sú. Tie sa dajú zapísať len ako 1 krát ony samy – sú to prvočísla.
 
 ; ## 1H Mocnina
 ; Opakované sčítanie je násobenie; opakované násobenie je mocnina, `^`. Tri na štvrtú je 3 * 3 * 3 * 3. Pravému argumentu hovoríme exponent:
@@ -132,7 +124,7 @@ Grid(2)(
   ukáž(`[0, 1, 2, 3, 4, 5] ^ 2`),
 ),
 
-Grid(1)(ukáž(`tabuľka(^, 0 ... 5)`)),
+Grid(1)(ukáž(`table(^, 0 ... 5)`)),
 
 ; ## 1I Monómy a polynómy
 ; Výraz 5 * 4^3 je monóm: koeficient 5, argument 4 a exponent 3. Súčet monómov je polynóm:
@@ -179,13 +171,13 @@ Grid(2)(ukáž(`1 ÷ 3 + (1 ÷ 3)`)),
 ; Zlomky do tabuliek, zaokrúhlené na tri miesta:
 zlomky: [0, 1÷2, 1÷3, 1÷4, 1÷5, 1÷6],
 na3: { f | { a, b | round(f(a, b), 3) } },
-Grid(1)(ukáž(`tabuľka(na3(+), zlomky)`)),
+Grid(1)(ukáž(`table(na3(+), zlomky)`)),
 
-Grid(1)(ukáž(`tabuľka(na3(-), zlomky)`)),
+Grid(1)(ukáž(`table(na3(-), zlomky)`)),
 
-Grid(1)(ukáž(`tabuľka(na3(*), zlomky)`)),
+Grid(1)(ukáž(`table(na3(*), zlomky)`)),
 
-Grid(1)(ukáž(`tabuľka(na3(÷), zlomky)`)),
+Grid(1)(ukáž(`table(na3(÷), zlomky)`)),
 
 ; **Cvičenia.**
 ; 1. Preskúmaj tabuľky a pomenuj ich vlastnosti, ako v cvičeniach z 1G.
