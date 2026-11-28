@@ -6,16 +6,23 @@
 ; V kuchyni sa zoznamu pokynov hovorí recept; v matematike a v informatike program alebo algoritmus.
 
 ; Recept môže potrebovať niečo, napríklad holandskú omáčku, čo má vlastný recept. V matematike a v programovaní sa takej veci častejšie hovorí funkcia alebo pomocná funkcia. V tomto programe funkcia `nepárne` používa funkciu `párne`, a každú z nich môžeme použiť aj samostatne:
+nový: CodesToString([10]),
+blok: { text | Text(StringConcat("```fluent", nový, text, nový, "```")) },
+kód: { q | z: format(q), blok(StringTake(StringDrop(z, 1), StringLength(z) - 2)) },
+ukáž: { ukážka | (kód(ukážka), execute(ukážka)) },
+definícia: { meno, f | (blok(StringConcat(meno, ": ", format(f))), Text("")) },
 párne: { n | 2 * (0 ..< n) },
 nepárne: { n | párne(n) + 1 },
 Grid(2)(
-  Text("`nepárne(5)`"), nepárne(5),
-  Text("`párne(5)`"), párne(5),
-  Text("`nepárne(5) * párne(5)`"), nepárne(5) * párne(5),
+  definícia("párne", párne),
+  definícia("nepárne", nepárne),
+  ukáž(`nepárne(5)`),
+  ukáž(`párne(5)`),
+  ukáž(`nepárne(5) * párne(5)`),
 ),
 
 ; Aj súčin dvoch funkcií je funkcia. `Φ(f, g, h)` použije f a h na ten istý argument a ich výsledky spojí funkciou g:
-Φ(nepárne, *, párne)(5),
+Grid(2)(ukáž(`Φ(nepárne, *, párne)(5)`)),
 
 ; ## 17B Návrh algoritmu
 ; Okrem najjednoduchších prípadov je najlepšie začať tým, že vypočítame príklad a posúdime, či dáva, čo chceme. Až potom napíšeme definíciu alebo definície. Ukážeme dva spôsoby tohto posledného kroku:
@@ -28,8 +35,8 @@ s: sin(x),
 n: -0.2 * x,
 d: exp(n),
 Grid(2)(
-  Text("`n`"), n,
-  Text("`round(d * s, 2)`"), round(d * s, 2),
+  ukáž(`n`),
+  ukáž(`round(d * s, 2)`),
 ),
 
 ; Čierna je útlm d, modrá sínus s a oranžová ich súčin:
@@ -43,7 +50,7 @@ canvas(480, 300) . figure((
 ; Príklad dáva, čo sme chceli. Prvý spôsob definície: pomocná funkcia `útlm` a sínus sú zložky, `Φ` ich spojí násobením:
 útlm: { x | exp(-0.2 * x) },
 tlmená1: Φ(útlm, *, sin),
-tlmená1(x) ≈ (d * s),
+Grid(2)(definícia("útlm", útlm), ukáž(`tlmená1(x) ≈ (d * s)`)),
 
 ; Druhý spôsob: telo funkcie je odpis príkladu. Mená s, n a d v tele sú miestne – patria len funkcii a mená s, n a d vonku nemenia:
 tlmená2: { x |
@@ -52,7 +59,7 @@ tlmená2: { x |
   d: exp(n),
   d * s
 },
-tlmená2(x) ≈ (d * s),
+Grid(2)(ukáž(`tlmená2(x) ≈ (d * s)`)),
 
 ; Keď už máme funkciu, môžeme ju nakresliť aj jemnejšie, v dvoch stovkách bodov:
 xs: linspace([0, 5], 201),
@@ -71,27 +78,28 @@ f: { x, y |
   c: Σ(b),
   (b, c)
 },
-f(5, 2),
+Grid(2)(ukáž(`f(5, 2)`)),
 
 ; Funkcia si v tele pomenovala b, no b vonku sa nezmenilo:
-b,
+Grid(2)(ukáž(`b`)),
 
 ; V J sa to stať môže: priradenie v tele funkcie tam prepíše b aj vonku, a tak môžu prísť nazmar cenné dáta. Zabráni tomu iný znak priradenia, ktorý ponechá meno vnútri funkcie. Vo Fluente je meno pomenované v tele funkcie vždy miestne:
 Grid(2)(
-  Text("`f(7, 3)`"), f(7, 3),
-  Text("`b`"), b,
+  ukáž(`f(7, 3)`),
+  ukáž(`b`),
 ),
 
 ; V časti 11E sa podľa argumentu vyberalo, ktorá funkcia sa použije. V mnohých programovacích jazykoch sa podmienené vykonávanie píše slovami ako if, then, else a while, do. Fluent má na výber `cond` a `guard` a na opakovanie `⍣`. Namiesto počtu opakovaní môže `⍣` dostať výrok: `f ⍣ p` opakuje f, kým výrok p o novej a starej hodnote nezačne platiť. Takto sa sčítajú čísla menšie ako y. Stav je dvojica [a, i]: krok pripočíta i k súčtu a a zväčší i o jedna, a opakuje sa, kým i nedosiahne y:
 krok: { stav | [stav_0 + stav_1, stav_1 + 1] },
 SÚČET: { y | (krok ⍣ { nový, starý | nový_1 ≥ y })([0, 0])_0 },
 Grid(2)(
-  Text("`SÚČET(4)`"), SÚČET(4),
-  Text("`0 + 1 + 2 + 3`"), 0 + 1 + 2 + 3,
+  definícia("krok", krok),
+  ukáž(`SÚČET(4)`),
+  ukáž(`0 + 1 + 2 + 3`),
 ),
 
 ; Ten istý súčet sa dá napísať aj bez opakovania, ako súčet zoznamu:
 súčet: { y | Σ(0 ..< y) },
-súčet(4),
+Grid(2)(definícia("súčet", súčet), ukáž(`súčet(4)`)),
 
 ; Ďalej: [18 Antiderivácia a integrál](?example=laik-18) · [obsah](?example=laik)

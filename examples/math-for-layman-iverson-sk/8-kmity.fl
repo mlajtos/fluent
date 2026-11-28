@@ -10,34 +10,41 @@
 ; Zrýchlenie spôsobuje sila pružiny, ktorá ťahá závažie späť. Je úmerná tomu, o koľko je pružina natiahnutá, teda polohe b. Inými slovami: druhá derivácia b je úmerná −b.
 
 ; V najjednoduchšom prípade sa druhá derivácia b rovná −b, a hľadáme polynóm s touto vlastnosťou. Vezmime koeficienty funkcie fs z 3A. Funkcia `der` zo 6B dá koeficienty derivácie:
+nový: CodesToString([10]),
+blok: { text | Text(StringConcat("```fluent", nový, text, nový, "```")) },
+kód: { q | z: format(q), blok(StringTake(StringDrop(z, 1), StringLength(z) - 2)) },
+ukáž: { ukážka | (kód(ukážka), execute(ukážka)) },
+definícia: { meno, f | (blok(StringConcat(meno, ": ", format(f))), Text("")) },
 der: { c | roll(c * (0 ..< (#c)), -1) },
 c: [0, 1, 0, -1÷6, 0, 1÷120, 0, -1÷5040],
 Grid(2)(
-  Text("`c`"), c,
-  Text("`der(c)`"), der(c),
-  Text("`der(der(c))`"), der(der(c)),
-  Text("`-(der(der(c)))`"), -(der(der(c))),
+  definícia("der", der),
+  ukáž(`c`),
+  ukáž(`der(c)`),
+  ukáž(`der(der(c))`),
+  ukáž(`-(der(der(c)))`),
 ),
 
 ; Desatinné čísla vzor zakrývajú. Vynásobené faktoriálom poradia sú to celé čísla:
 faktoriál: { n | Π((1 ... (max(n) ⌈ 1)) ' { j | where(j ≤ n, j, 1) }, 0) },
 výpis: { t | Grid(shape(t)_1)(unstack(flat(t))) },
-výpis(stack((c, der(c), der(der(c)), -(der(der(c))))) * faktoriál(0 ..< 8)),
+Grid(1)(ukáž(`výpis(stack((c, der(c), der(der(c)), -(der(der(c))))) * faktoriál(0 ..< 8))`)),
 
 ; Až na posledný koeficient, ktorý pri derivovaní useknutého radu vypadol, je −(der(der(c))) to isté ako c. Hľadaný vzor je zrejmý: je to ten istý vzor ako pri exponenciále z kapitoly 7, len každý druhý koeficient je nula a ostatné striedajú znamienko. Funkcia s touto vlastnosťou je sínus, `sin`. Jeho Taylorove koeficienty, funkciou `taylor` z kapitoly 4:
 taylor: { f, i | i ' { j | ((∇ ⍣ j)(f))(0) ÷ faktoriál(j) } },
-taylor(sin, 0 ..< 12),
+Grid(2)(ukáž(`taylor(sin, 0 ..< 12)`)),
 
 ; Koeficienty s poradím 20 až 23 sú drobné. Dvadsaťtri derivácií za sebou by bolo pre `taylor` priveľa práce, ale vzor už poznáme – je to rad ps z 5A: nula pri párnom poradí, inak jedna delená faktoriálom, so striedavým znamienkom. Druhý z nich je jedna delená faktoriálom 21, číslom s dvadsiatimi ciframi:
 ps: { k | (k % 2) * (-1)^(k % 4 = 3) ÷ faktoriál(k) },
 Grid(2)(
-  Text("`ps(20 ... 23)`"), ps(20 ... 23),
-  Text("`faktoriál(21)`"), faktoriál(21),
+  definícia("ps", ps),
+  ukáž(`ps(20 ... 23)`),
+  ukáž(`faktoriál(21)`),
 ),
 
 ; Vlastnosť, ktorú sme hľadali, overí aj `∇` priamo: druhá derivácia sínusu plus sínus je v každom bode nula, až na zaokrúhlenie.
 čas: linspace([0, 6], 7),
-((∇ ⍣ 2)(sin))(čas) + sin(čas),
+Grid(2)(ukáž(`((∇ ⍣ 2)(sin))(čas) + sin(čas)`)),
 
 ; ## 8B Harmonické
 ; Funkcia `(* ⟜ 2) ∘ sin` – „krát dva, potom sínus“ – použije sínus na dvojnásobok argumentu, a tak dá kmit s dvojnásobnou frekvenciou. Volá sa harmonická kmitu sin. Vidno to na spoločnom grafe oboch funkcií:

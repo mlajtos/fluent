@@ -1,5 +1,6 @@
 // Kenneth E. Iverson's Math for the Layman, retold in Fluent and in Slovak: ?example=laik
-// opens its contents, ?example=laik-1 the first chapter. Each is a Fluent file beside this one.
+// opens its contents, ?example=laik-1 the first chapter. Each is a Fluent file beside this one;
+// the examples' side does not list them.
 
 import obsah from "./0-obsah.fl" with { type: "text" }
 import laik0 from "./0-predhovor.fl" with { type: "text" }

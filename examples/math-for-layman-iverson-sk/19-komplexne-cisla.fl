@@ -8,20 +8,25 @@
 ; Podobne delenie ako inverz násobenia doviedlo k zlomkom, ktoré sú tiež spoľahlivé a užitočné.
 
 ; Druhá mocnina každého čísla, kladného aj záporného, je nezáporná. Keď teda odmocninu, inverz druhej mocniny, použijeme na záporné číslo, potrebujeme ďalšie rozšírenie. Nové čísla sa volali, a dodnes sa volajú, imaginárne, čiže pomyselné. Vo Fluente je odmocnina `√` a inverz druhej mocniny `⍣ -1`:
+nový: CodesToString([10]),
+blok: { text | Text(StringConcat("```fluent", nový, text, nový, "```")) },
+kód: { q | z: format(q), blok(StringTake(StringDrop(z, 1), StringLength(z) - 2)) },
+ukáž: { ukážka | (kód(ukážka), execute(ukážka)) },
+definícia: { meno, f | (blok(StringConcat(meno, ": ", format(f))), Text("")) },
 druhá: ^ ⟜ 2,
 a: 0 ..< 10,
 Grid(2)(
-  Text("`a`"), a,
-  Text("`druhá(a)`"), druhá(a),
-  Text("`round(√a, 3)`"), round(√a, 3),
-  Text("`round((druhá ⍣ -1)(2), 3)`"), round((druhá ⍣ -1)(2), 3),
+  ukáž(`a`),
+  ukáž(`druhá(a)`),
+  ukáž(`round(√a, 3)`),
+  ukáž(`round((druhá ⍣ -1)(2), 3)`),
 ),
 
 ; Zo záporného čísla Fluent odmocninu nevytiahne. Dá NaN, „nie číslo“ – medzi číslami, ktoré pozná, také nie je:
-√(-a),
+Grid(2)(ukáž(`√(-a)`)),
 
-; Postavíme si preto nové čísla. Číslo bude dvojica: reálna časť a imaginárna časť. Obyčajné číslo 3 je [3, 0]. Nové číslo i, imaginárna jednotka, je [0, 1] a jeho druhá mocnina má byť −1. Imaginárne číslo [0, b] je b-násobok i. Funkcia `ukáž` napíše dvojicu tak, ako sa komplexné čísla píšu v matematike:
-ukáž: { z |
+; Postavíme si preto nové čísla. Číslo bude dvojica: reálna časť a imaginárna časť. Obyčajné číslo 3 je [3, 0]. Nové číslo i, imaginárna jednotka, je [0, 1] a jeho druhá mocnina má byť −1. Imaginárne číslo [0, b] je b-násobok i. Funkcia `zapíš` napíše dvojicu tak, ako sa komplexné čísla píšu v matematike:
+zapíš: { z |
   reálna: round(z_0, 3),
   imaginárna: round(z_1, 3),
   cond(
@@ -33,83 +38,86 @@ ukáž: { z |
 },
 i: [0, 1],
 Grid(2)(
-  Text("`ukáž([3, 0])`"), ukáž([3, 0]),
-  Text("`ukáž(i)`"), ukáž(i),
-  Text("`ukáž([0, 1.414])`"), ukáž([0, 1.414]),
-  Text("`ukáž([2, -3])`"), ukáž([2, -3]),
+  ukáž(`zapíš([3, 0])`),
+  ukáž(`zapíš(i)`),
+  ukáž(`zapíš([0, 1.414])`),
+  ukáž(`zapíš([2, -3])`),
 ),
 
 ; Ako sa také čísla násobia, ukáže časť 19B: ako súčty, pričom i krát i je −1. Z toho vyjde pravidlo pre súčin dvojíc. `krát` je súčin dvoch čísel, `⍤ 1` ho použije na celé zoznamy dvojíc, riadok po riadku:
 krát: { z, w | [z_0 * w_0 - (z_1 * w_1), z_0 * w_1 + (z_1 * w_0)] },
-ukáž(krát(i, i)),
+Grid(2)(definícia("krát", krát), ukáž(`zapíš(krát(i, i))`)),
 
 ; Odmocniny záporných čísel −a sú teda imaginárne čísla b: druhá odmocnina čísla a krát i. Ich druhé mocniny sú naozaj −a:
 b: stack((a * 0, √a), 1),
-čísla: { zoznam | unstack(zoznam) ' ukáž },
+čísla: { zoznam | unstack(zoznam) ' zapíš },
 Grid(2)(
-  Text("`čísla(b)`"), čísla(b),
-  Text("`čísla((krát ⍤ 1)(b, b))`"), čísla((krát ⍤ 1)(b, b)),
+  definícia("čísla", čísla),
+  ukáž(`čísla(b)`),
+  ukáž(`čísla((krát ⍤ 1)(b, b))`),
 ),
 
 ; ## 19B Komplexné čísla
 ; Súčet reálneho a imaginárneho čísla sa volá komplexné číslo. Sčítanie dvojíc ide po zložkách, a to vie obyčajné `+`. Reálne čísla a ako dvojice sú [a, 0]:
 ar: stack((a, a * 0), 1),
 Grid(2)(
-  Text("`čísla(ar + b)`"), čísla(ar + b),
-  Text("`čísla((krát ⍤ 1)(ar + b, ar + b))`"), čísla((krát ⍤ 1)(ar + b, ar + b)),
+  ukáž(`čísla(ar + b)`),
+  ukáž(`čísla((krát ⍤ 1)(ar + b, ar + b))`),
 ),
 
 ; Tabuľka súčtov: v riadku reálne číslo z a, v stĺpci imaginárne číslo z b:
 hore: (Text(""),) ++ (čísla(b) ' Text),
-riadky: unstack(a) ' { r | (Text(String(r)),) ++ (unstack(b) ' { z | Text(ukáž([r, 0] + z)) }) },
+riadky: unstack(a) ' { r | (Text(String(r)),) ++ (unstack(b) ' { z | Text(zapíš([r, 0] + z)) }) },
 Grid(11)(hore ++ ListConcat(riadky)),
 
 ; Komplexné číslo je súčet reálneho a imaginárneho, a súčin komplexných čísel je preto súčin súčtov. Krok za krokom pre c = 2 + 3i a d = 4 + 5i – zložky ako dvojice:
 c: [2, 3],
 d: [4, 5],
 Grid(2)(
-  Text("`krát(c, d)`"), ukáž(krát(c, d)),
-  Text("`krát([2, 0] + [0, 3], [4, 0] + [0, 5])`"), ukáž(krát([2, 0] + [0, 3], [4, 0] + [0, 5])),
-  Text("`krát([2, 0], d) + krát([0, 3], d)`"), ukáž(krát([2, 0], d) + krát([0, 3], d)),
-  Text("`krát([2, 0], [4, 0]) + krát([2, 0], [0, 5]) + krát([0, 3], [4, 0]) + krát([0, 3], [0, 5])`"), ukáž(krát([2, 0], [4, 0]) + krát([2, 0], [0, 5]) + krát([0, 3], [4, 0]) + krát([0, 3], [0, 5])),
-  Text("`[8, 0] + [0, 10] + [0, 12] + [-15, 0]`"), ukáž([8, 0] + [0, 10] + [0, 12] + [-15, 0]),
+  Text("`krát(c, d)`"), zapíš(krát(c, d)),
+  Text("`krát([2, 0] + [0, 3], [4, 0] + [0, 5])`"), zapíš(krát([2, 0] + [0, 3], [4, 0] + [0, 5])),
+  Text("`krát([2, 0], d) + krát([0, 3], d)`"), zapíš(krát([2, 0], d) + krát([0, 3], d)),
+  Text("`krát([2, 0], [4, 0]) + krát([2, 0], [0, 5]) + krát([0, 3], [4, 0]) + krát([0, 3], [0, 5])`"), zapíš(krát([2, 0], [4, 0]) + krát([2, 0], [0, 5]) + krát([0, 3], [4, 0]) + krát([0, 3], [0, 5])),
+  Text("`[8, 0] + [0, 10] + [0, 12] + [-15, 0]`"), zapíš([8, 0] + [0, 10] + [0, 12] + [-15, 0]),
 ),
 
 ; Všimni si, že súčin dvoch imaginárnych čísel, 3i a 5i, je záporné reálne číslo −15. To je pravidlo i krát i = −1, na ktorom stojí funkcia `krát`: (a + bi)(c + di) = ac + adi + bci + bd·i·i = (ac − bd) + (ad + bc)i.
-ukáž(krát([0, 3], [0, 5])),
+Grid(2)(ukáž(`zapíš(krát([0, 3], [0, 5]))`)),
 
 ; ## 19C Delenie
 ; Začneme tým, že súčin e = c·d vydelíme číslom c a potom číslom d. Mali by sme dostať d a c. Delenie zatiaľ nemáme, ale vieme, čo má vyjsť:
 e: krát(c, d),
-ukáž(e),
+Grid(2)(ukáž(`zapíš(e)`)),
 
 ; Na všeobecný postup si najprv všimnime, že delenie reálnym číslom je jednoduché – delíme obe zložky:
-ukáž([12, 22] ÷ 2),
+Grid(2)(ukáž(`zapíš([12, 22] ÷ 2)`)),
 
 ; Ďalej: keď čitateľa aj menovateľa vynásobíme tým istým číslom, podiel sa nezmení. A napokon: ak je to číslo g združené s c – má opačné znamienko imaginárnej časti –, menovateľ c·g je reálne číslo:
 združené: { z | [z_0, -z_1] },
 g: združené(c),
 Grid(2)(
-  Text("`g`"), ukáž(g),
-  Text("`krát(c, g)`"), ukáž(krát(c, g)),
-  Text("`krát(e, g)`"), ukáž(krát(e, g)),
+  definícia("združené", združené),
+  Text("`g`"), zapíš(g),
+  Text("`krát(c, g)`"), zapíš(krát(c, g)),
+  Text("`krát(e, g)`"), zapíš(krát(e, g)),
 ),
 
 ; Teda e ÷ c je krát(e, g) delené reálnym číslom 13. Z toho je delenie: čitateľa aj menovateľa vynásobíme číslom združeným s menovateľom, a potom delíme reálnou časťou menovateľa:
 delené: { z, w | krát(z, združené(w)) ÷ krát(w, združené(w))_0 },
 Grid(2)(
-  Text("`delené(e, c)`"), ukáž(delené(e, c)),
-  Text("`delené(e, d)`"), ukáž(delené(e, d)),
+  definícia("delené", delené),
+  Text("`delené(e, c)`"), zapíš(delené(e, c)),
+  Text("`delené(e, d)`"), zapíš(delené(e, d)),
 ),
 
 ; Ďalší príklad, krok za krokom:
 čitateľ: [2, 5],
 menovateľ: [3, -4],
 Grid(2)(
-  Text("`združené(menovateľ)`"), ukáž(združené(menovateľ)),
-  Text("`krát(čitateľ, združené(menovateľ))`"), ukáž(krát(čitateľ, združené(menovateľ))),
-  Text("`krát(menovateľ, združené(menovateľ))`"), ukáž(krát(menovateľ, združené(menovateľ))),
-  Text("`delené(čitateľ, menovateľ)`"), ukáž(delené(čitateľ, menovateľ)),
+  Text("`združené(menovateľ)`"), zapíš(združené(menovateľ)),
+  Text("`krát(čitateľ, združené(menovateľ))`"), zapíš(krát(čitateľ, združené(menovateľ))),
+  Text("`krát(menovateľ, združené(menovateľ))`"), zapíš(krát(menovateľ, združené(menovateľ))),
+  Text("`delené(čitateľ, menovateľ)`"), zapíš(delené(čitateľ, menovateľ)),
 ),
 
 ; ## 19D Exponenciálna rodina
@@ -117,24 +125,25 @@ Grid(2)(
 
 ; Funkcia `j` násobí svoj argument číslom i, druhou odmocninou z −1. Zo zoznamu reálnych čísel urobí zoznam imaginárnych:
 j: { x | stack((x * 0, x), 1) },
-čísla(j(0 ..< 10)),
+Grid(2)(definícia("j", j), ukáž(`čísla(j(0 ..< 10))`)),
 
 ; Mocniny čísla i sa opakujú po štyroch: 1, i, −1, −i a znova 1. `⍣` ich vyrába opakovaným násobením číslom i:
 mocniny: ({ z | krát(z, i) } ⍣ (0 ... 8))([1, 0]),
-čísla(mocniny),
+Grid(2)(ukáž(`čísla(mocniny)`)),
 
 ; Každý člen c·xⁿ polynómu f sa preto pri argumente ix líši od člena pri argumente x o mocninu iⁿ, lebo (ix)ⁿ = iⁿ·xⁿ. Taylorove koeficienty funkcie x ↦ f(ix) sú teda koeficienty f, každý vynásobený mocninou i podľa svojho exponentu. J má operátor, ktorý Taylorove koeficienty vypočíta; vo Fluente ich pre polynóm s koeficientmi 1 až 7 vynásobíme sami:
 koef: [1, 2, 3, 4, 5, 6, 7],
-čísla(stack(ListMap(unstack(koef), { k, n | k * mocniny_n }))),
+Grid(2)(ukáž(`čísla(stack(ListMap(unstack(koef), { k, n | k * mocniny_n })))`)),
 
 ; Exponenciála má Taylorove koeficienty 1, 1, 1/2, 1/6, 1/24, …, teda 1 ÷ n!. Koeficienty funkcie x ↦ exp(ix) sú iⁿ ÷ n!. Ich reálne časti sú 1, 0, −1/2, 0, 1/24, … – koeficienty kosínusu; imaginárne časti 0, 1, 0, −1/6, … – koeficienty sínusu. Prvých šesť koeficientov kosínusu a sínusu tu dá `∇`: `(∇ ⍣ (0 ..< 6))(f)` je zoznam funkcie f a jej prvých piatich derivácií, každú vezmeme v nule a vydelíme n!:
 faktoriál: { n | Π(1 ..< n+1) },
 taylor: { f, počet | ListMap((∇ ⍣ (0 ..< počet))(f), { g, k | g(0) ÷ faktoriál(k) }) },
 ei: ListMap(unstack(0 ..< 6), { k, m | mocniny_m ÷ faktoriál(m) }),
 Grid(2)(
-  Text("`čísla(stack(ei))`"), čísla(stack(ei)),
-  Text("`round(stack(taylor(cos, 6)), 4)`"), round(stack(taylor(cos, 6)), 4),
-  Text("`round(stack(taylor(sin, 6)), 4)`"), round(stack(taylor(sin, 6)), 4),
+  definícia("faktoriál", faktoriál),
+  ukáž(`čísla(stack(ei))`),
+  ukáž(`round(stack(taylor(cos, 6)), 4)`),
+  ukáž(`round(stack(taylor(sin, 6)), 4)`),
 ),
 
 ; Postavme teraz funkciu exp(ix) z jej radu, len s dvojicami, `krát` a `+`: sčítame členy (ix)ⁿ ÷ n! pre n od 0 po 20. Jej reálna časť vyjde ako kosínus a imaginárna ako sínus – nikde sme ich do výpočtu nedali:
@@ -146,20 +155,20 @@ expi: { x |
 t: linspace([-3, 3], 7),
 hodnoty: stack(unstack(t) ' expi),
 Grid(2)(
-  Text("`round(transpose(hodnoty)_0, 4)`"), round(transpose(hodnoty)_0, 4),
-  Text("`round(cos(t), 4)`"), round(cos(t), 4),
-  Text("`round(transpose(hodnoty)_1, 4)`"), round(transpose(hodnoty)_1, 4),
-  Text("`round(sin(t), 4)`"), round(sin(t), 4),
+  ukáž(`round(transpose(hodnoty)_0, 4)`),
+  ukáž(`round(cos(t), 4)`),
+  ukáž(`round(transpose(hodnoty)_1, 4)`),
+  ukáž(`round(sin(t), 4)`),
 ),
 
 ; Teda exp(ix) = cos(x) + i·sin(x). Kosínus je párna časť funkcie exp(ix) a i·sin(x) jej nepárna časť, tak ako cosh a sinh boli párnou a nepárnou časťou exp. Párna časť funkcie f je (f(x) + f(−x)) ÷ 2, nepárna (f(x) − f(−x)) ÷ 2:
 párna: { f | { x | f(x) + f(-x) ÷ 2 } },
 nepárna: { f | { x | f(x) - f(-x) ÷ 2 } },
 Grid(2)(
-  Text("`ukáž(párna(expi)(1))`"), ukáž(párna(expi)(1)),
-  Text("`cos(1)`"), cos(1),
-  Text("`ukáž(nepárna(expi)(1))`"), ukáž(nepárna(expi)(1)),
-  Text("`sin(1)`"), sin(1),
+  ukáž(`zapíš(párna(expi)(1))`),
+  ukáž(`cos(1)`),
+  ukáž(`zapíš(nepárna(expi)(1))`),
+  ukáž(`sin(1)`),
 ),
 
 ; **Cvičenia.**
@@ -168,9 +177,10 @@ Grid(2)(
 p: { c, x | x ' { v | Σ(c * v^(0 ..< length(c))) } },
 f: { x | p([0, 1, 2, 3, 4, 5], x) },
 Grid(2)(
-  Text("`párna(f)(-4 ... 4)`"), párna(f)(-4 ... 4),
-  Text("`nepárna(f)(-4 ... 4) + párna(f)(-4 ... 4)`"), nepárna(f)(-4 ... 4) + párna(f)(-4 ... 4),
-  Text("`f(-4 ... 4)`"), f(-4 ... 4),
+  definícia("f", f),
+  ukáž(`párna(f)(-4 ... 4)`),
+  ukáž(`nepárna(f)(-4 ... 4) + párna(f)(-4 ... 4)`),
+  ukáž(`f(-4 ... 4)`),
 ),
 
 ; ## Doplnok

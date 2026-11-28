@@ -25,32 +25,39 @@
 ; N = a0 + 1/(a1 + 1/(a2 + 1/(a3 + 1/(a4 + …))))
 ; ```
 ; Zlomok sa skladá z jedinej funkcie dvoch argumentov, a + 1/b, ktorá sa použije sprava doľava. `⌿` skladá zľava, a tak ho pustíme na obrátený zoznam s vymenenými argumentmi, `⍨ zlom`:
+nový: CodesToString([10]),
+blok: { text | Text(StringConcat("```fluent", nový, text, nový, "```")) },
+kód: { q | z: format(q), blok(StringTake(StringDrop(z, 1), StringLength(z) - 2)) },
+ukáž: { ukážka | (kód(ukážka), execute(ukážka)) },
+definícia: { meno, f | (blok(StringConcat(meno, ": ", format(f))), Text("")) },
 zlom: { a, b | a + (1 ÷ b) },
 reťazový: { a | reverse(a) ⌿ (⍨ zlom) },
 gullberg: [5, 2, 1, 1, 3, 2],
 Grid(2)(
-  Text("`2 zlom 5`"), 2 zlom 5,
-  Text("`reťazový(gullberg)`"), reťazový(gullberg),
-  Text("`221 ÷ 41`"), 221 ÷ 41,
+  definícia("zlom", zlom),
+  definícia("reťazový", reťazový),
+  ukáž(`2 zlom 5`),
+  ukáž(`reťazový(gullberg)`),
+  ukáž(`221 ÷ 41`),
 ),
 
 ; Gullbergov príklad je zlomok 221/41. J ho vypočíta presne ako zlomok; Fluent počíta s desatinnými číslami, a tak vidíme jeho desatinný zápis. Reťazový zlomok z prvých k členov sa volá k-ty zblížený zlomok. Postupne sa blížia k celému zlomku; presne sú to 5, 11/2, 16/3, 27/5, 97/18 a 221/41:
 Grid(2)(
-  Text("`(1 ... 6) ' { k | reťazový(take(gullberg, k)) }`"), (1 ... 6) ' { k | reťazový(take(gullberg, k)) },
-  Text("`[5, 11 ÷ 2, 16 ÷ 3, 27 ÷ 5, 97 ÷ 18, 221 ÷ 41]`"), [5, 11 ÷ 2, 16 ÷ 3, 27 ÷ 5, 97 ÷ 18, 221 ÷ 41],
+  ukáž(`(1 ... 6) ' { k | reťazový(take(gullberg, k)) }`),
+  ukáž(`[5, 11 ÷ 2, 16 ÷ 3, 27 ÷ 5, 97 ÷ 18, 221 ÷ 41]`),
 ),
 
 ; Aj Fibonacciho čísla, o ktorých Gullberg píše inde, vyjdú z reťazových zlomkov – zo zlomkov zo samých jednotiek. Zblížené zlomky sú 1, 2, 3/2, 5/3, 8/5, 13/8, 21/13, … a desatinné čísla sa stále viac blížia k zlatému rezu:
 Grid(2)(
-  Text("`(1 ... 10) ' { k | reťazový(fill([k], 1)) }`"), (1 ... 10) ' { k | reťazový(fill([k], 1)) },
-  Text("`(1 + (√5)) ÷ 2`"), (1 + (√5)) ÷ 2,
+  ukáž(`(1 ... 10) ' { k | reťazový(fill([k], 1)) }`),
+  ukáž(`(1 + (√5)) ÷ 2`),
 ),
 
 ; Gullberg ukazuje aj reťazové zlomky pre iracionálne čísla, napríklad pre odmocninu zo šiestich:
 šesť: reťazový([2, 2, 4, 2, 4, 2, 4, 2, 4]),
 Grid(2)(
-  Text("`šesť`"), šesť,
-  Text("`šesť * šesť`"), šesť * šesť,
+  ukáž(`šesť`),
+  ukáž(`šesť * šesť`),
 ),
 
 ; **Determinanty.** Podľa Gullberga je determinant číslo, ktoré vznikne zo súčtov a súčinov prvkov štvorcovej matice. Pri matici 3×3 je to 3! = 6 súčinov po troch prvkoch, z každého riadka a z každého stĺpca jeden, a žiadne dva súčiny nie sú rovnaké. Stĺpce, z ktorých sa berú prvky, tvoria permutáciu. Každý súčin sa vezme so znamienkom podľa počtu inverzií v permutácii – dvojíc, ktoré sú v opačnom poradí: + pri párnom počte, − pri nepárnom.
@@ -81,20 +88,21 @@ det: { A |
 výpis: { t | Grid(shape(t)_1)(unstack(flat(t))) },
 A: [[2, 0, 4], [3, 1, 0], [4, 2, 2]],
 Grid(2)(
+  definícia("znamienko", znamienko),
   Text("`A`"), výpis(A),
-  Text("`det(A)`"), det(A),
+  ukáž(`det(A)`),
 ),
 
 ; Gullberg uvádza tieto vlastnosti. Keď vymeníme dva riadky, determinant zmení znamienko. Keď všetky prvky jedného riadka vynásobíme nejakým číslom, determinant sa vynásobí tým istým číslom. Stĺpec `[[1], [3], [1]]` násobí riadky:
 Grid(3)(
-  výpis(A _ [0, 2, 1]), Text("`det(A _ [0, 2, 1])`"), det(A _ [0, 2, 1]),
-  výpis([[1], [3], [1]] * A), Text("`det([[1], [3], [1]] * A)`"), det([[1], [3], [1]] * A),
-  výpis([[2], [3], [4]] * A), Text("`det([[2], [3], [4]] * A)`"), det([[2], [3], [4]] * A),
+  výpis(A _ [0, 2, 1]), ukáž(`det(A _ [0, 2, 1])`),
+  výpis([[1], [3], [1]] * A), ukáž(`det([[1], [3], [1]] * A)`),
+  výpis([[2], [3], [4]] * A), ukáž(`det([[2], [3], [4]] * A)`),
 ),
 
 Grid(2)(
-  Text("`3 * det(A)`"), 3 * det(A),
-  Text("`Π([2, 3, 4]) * det(A)`"), Π([2, 3, 4]) * det(A),
+  ukáž(`3 * det(A)`),
+  ukáž(`Π([2, 3, 4]) * det(A)`),
 ),
 
 ; Ďalšia vlastnosť: plocha trojuholníka je polovica absolútnej hodnoty determinantu matice, ktorú dostaneme, keď k tabuľke súradníc jeho vrcholov, troch riadkov po dvoch číslach, pridáme stĺpec jednotiek:
@@ -102,9 +110,9 @@ trojuholník: [[3, -2], [-4, 1], [8, 3]],
 bt: ({ r | r ++ [1] } ⍤ 1)(trojuholník),
 Grid(2)(
   Text("`bt`"), výpis(bt),
-  Text("`det(bt)`"), det(bt),
-  Text("`det(bt _ [0, 2, 1])`"), det(bt _ [0, 2, 1]),
-  Text("`abs(det(bt)) ÷ 2`"), abs(det(bt)) ÷ 2,
+  ukáž(`det(bt)`),
+  ukáž(`det(bt _ [0, 2, 1])`),
+  ukáž(`abs(det(bt)) ÷ 2`),
 ),
 
 ; To súhlasí s Gullbergom: absolútna hodnota determinantu je dvojnásobok plochy trojuholníka. Všeobecnejšie však determinant dáva plochu so znamienkom, a to znamienko hovorí, či vrcholy idú v smere hodinových ručičiek, alebo proti nemu.
@@ -114,21 +122,21 @@ Grid(2)(
 štvorsten2: [[1, 7, 4], [5, 2, 0], [6, 6, 9], [3, 5, 8]],
 jednotky: { t | ({ r | r ++ [1] } ⍤ 1)(t) },
 Grid(2)(
-  Text("`det(jednotky(štvorsten))`"), det(jednotky(štvorsten)),
-  Text("`det(jednotky(štvorsten2))`"), det(jednotky(štvorsten2)),
+  ukáž(`det(jednotky(štvorsten))`),
+  ukáž(`det(jednotky(štvorsten2))`),
 ),
 
 ; **Logaritmy.** Gullberg píše, že logaritmus je exponent: hovorí, na koľkú treba umocniť základ a, aby vyšlo x. Používajú sa dekadický logaritmus so základom 10, prirodzený so základom e a dvojkový so základom 2; logaritmus so základom a je prirodzený logaritmus delený prirodzeným logaritmom čísla a. Vo Fluente sa volajú `log10`, `ln` a `log2`:
 x: [1, 2, 4, 10, 100],
 Grid(2)(
-  Text("`ln(x)`"), ln(x),
-  Text("`log10(x)`"), log10(x),
-  Text("`log2(x)`"), log2(x),
-  Text("`ln(x) ÷ ln(10)`"), ln(x) ÷ ln(10),
+  ukáž(`ln(x)`),
+  ukáž(`log10(x)`),
+  ukáž(`log2(x)`),
+  ukáž(`ln(x) ÷ ln(10)`),
 ),
 
 ; J dá aj logaritmus záporného čísla – komplexné číslo. Prirodzený logaritmus čísla −v je ln(v) + πi, lebo exponenciála z neho je exp(ln(v))·(cos π + i·sin π), čo je −v. Fluent komplexné čísla nemá a ln záporného čísla je NaN; s dvojicami z kapitoly 19 to však vieme overiť, zaokrúhlené na štyri miesta:
-round(stack(unstack(x) ' { v | exp(ln(v)) * [cos(π), sin(π)] }), 4),
+Grid(2)(ukáž(`round(stack(unstack(x) ' { v | exp(ln(v)) * [cos(π), sin(π)] }), 4)`)),
 
 ; **Peanove axiómy.** Gullberg píše, že prirodzené čísla axiomaticky definoval v roku 1899 Giuseppe Peano a neskôr svoje axiómy upravil tak, aby zahŕňali aj nulu: nula je číslo a každé prirodzené číslo alebo nula a má bezprostredného nasledovníka a + 1. Kapitola 1 stojí na Peanovej pôvodnej podobe, ktorá nulu medzi prirodzené čísla nepočítala: nasledovníka tam dáva funkcia `ďalšie` a jej inverz, predchodcu, funkcia `predošlé`.
 
@@ -139,6 +147,7 @@ round(stack(unstack(x) ' { v | exp(ln(v)) * [cos(π), sin(π)] }), 4),
 faktoriál: { n | Π(1 ..< n+1) },
 taylor: { f, počet | ListMap((∇ ⍣ (0 ..< počet))(f), { g, k | g(0) ÷ faktoriál(k) }) },
 Grid(2)(
+  definícia("faktoriál", faktoriál),
   Text("`taylor(exp, 6)`"), stack(taylor(exp, 6)),
   Text("`taylor(sin, 6)`"), stack(taylor(sin, 6)),
   Text("`taylor({ x | sin(x) * exp(x) }, 6)`"), stack(taylor({ x | sin(x) * exp(x) }, 6)),
@@ -148,9 +157,10 @@ Grid(2)(
 indexy: { n | 0 ... n },
 člen: ^ ⟜ 2,
 Grid(2)(
-  Text("`indexy(5)`"), indexy(5),
-  Text("`člen(indexy(5))`"), člen(indexy(5)),
-  Text("`Σ(člen(indexy(5)))`"), Σ(člen(indexy(5))),
+  definícia("indexy", indexy),
+  ukáž(`indexy(5)`),
+  ukáž(`člen(indexy(5))`),
+  ukáž(`Σ(člen(indexy(5)))`),
 ),
 
 ; **Stirlingove čísla.** GKP ich definuje dvojako. Stirlingovo číslo prvého druhu hovorí, koľkými spôsobmi sa dá n predmetov usporiadať do k cyklov; číslo druhého druhu, koľkými spôsobmi sa dá množina n vecí rozdeliť na k neprázdnych podmnožín. CMC ich dostáva ako matice, ktoré prevádzajú koeficienty medzi dvoma druhmi polynómov: obyčajnými mocninami xᵏ a klesajúcimi mocninami x·(x − 1)·…·(x − k + 1). Riadok k matice s1 sú koeficienty k-tej klesajúcej mocniny. Iverson ich dostáva maticovým delením; my si pomôžeme súčinom polynómov z kapitoly 16: klesajúca mocnina je súčin polynómov x, x − 1, x − 2 a ďalších, s koeficientmi [0, 1], [-1, 1], [-2, 1] …
@@ -164,15 +174,15 @@ súčin: { c1, c2 | uhlopriečky(c1 (⊗ *) c2) },
 klesajúca: { k | ListReduce(unstack(0 ..< k) ' { j | [-j, 1] }, súčin, [1]) },
 doplň: { c, n | c ++ fill([n - length(c)], 0) },
 s1: stack(unstack(0 ..< 8) ' { k | doplň(klesajúca(k), 8) }),
-výpis(s1),
+Grid(1)(ukáž(`výpis(s1)`)),
 
 ; Matica s2 je inverzná k s1 a prevádza koeficienty opačne. `inverzná` je funkcia z kapitoly 15; Fluent počíta s desatinnými číslami, a tak výsledok zaokrúhlime na celé čísla:
 inverzná: { A | transpose((A ⍣ -1)(eye(#A))) },
 s2: round(inverzná(s1)),
-výpis(s2),
+Grid(1)(ukáž(`výpis(s2)`)),
 
 ; Tabuľky Stirlingových čísel v GKP sú absolútne hodnoty matice s1 a samotná matica s2:
-výpis(abs(s1)),
+Grid(1)(ukáž(`výpis(abs(s1))`)),
 
 ; ## 20D Nástroje na počítači
 ; Iverson tu opisuje laboratóriá a ukážky, ktoré prichádzajú s jazykom J: výklad, do ktorého môže čitateľ kedykoľvek písať vlastné výrazy. Fluent má na to galériu príkladov, [galéria](?example=gallery), celý jazyk na jednej stránke, [Fluent](?example=fluent), a pravidlá zápisu, [štýl](?example=style). Každý riadok v nich sa dá zmeniť a spustiť.
@@ -184,7 +194,7 @@ Grid(3)(
 ),
 
 ; J na obrázok matice potrebuje osobitnú funkciu. Fluent ukáže maticu ako obrázok sám – po ôsmich krokoch má 256 riadkov a 256 stĺpcov:
-(f ⍣ 8)([[1]]),
+Grid(2)(ukáž(`(f ⍣ 8)([[1]])`)),
 
 ; Ukážky v J obsahujú hru, tabuľku vzdialeností medzi mestami a mnoho obrázkov v rovine aj v priestore; programy, ktoré ich robia, sa dajú študovať a meniť. Aj v galérii Fluentu je každý obrázok program na tej istej stránke. Význam slova J zistí čitateľ v slovníku; vo Fluente stačí ukázať na meno v programe a zobrazí sa jeho karta. Funkciu pre polkruh z častí 3B a 18B, odmocninu z 1 − x², sme si napísali sami.
 

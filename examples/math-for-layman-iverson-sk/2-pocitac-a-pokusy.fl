@@ -8,6 +8,11 @@
 ; Každá stránka knihy má dve strany. Vpravo je program, vľavo text a pri ňom hodnoty, ktoré program vypočítal. Ktorýkoľvek riadok programu sa dá prepísať – číslo v ňom aj celý výraz – a stránka sa prepočíta. Hodnoty vľavo potom ukazujú, čo urobil zmenený program.
 
 ; Tabuľka delenia pre čísla od 1 po 6: v riadku s nadpisom 2 a stĺpci s nadpisom 3 je 2 ÷ 3. Pomocník `tabuľka` je z kapitoly 1; teraz vie aj dva rôzne zoznamy, jeden pre riadky a druhý pre stĺpce:
+nový: CodesToString([10]),
+blok: { text | Text(StringConcat("```fluent", nový, text, nový, "```")) },
+kód: { q | z: format(q), blok(StringTake(StringDrop(z, 1), StringLength(z) - 2)) },
+ukáž: { ukážka | (kód(ukážka), execute(ukážka)) },
+definícia: { meno, f | (blok(StringConcat(meno, ": ", format(f))), Text("")) },
 tabuľka: { f, a, b |
   stĺpce: cond(guard(identical(b, ◌), { a }), { b }),
   t: a (⊗ f) stĺpce,
@@ -17,35 +22,35 @@ tabuľka: { f, a, b |
   Grid(length(stĺpce) + 1)(hore ++ ListConcat(riadky))
 },
 a: 1 ... 6,
-tabuľka(÷, a),
+Grid(1)(ukáž(`tabuľka(÷, a)`)),
 
 ; J počíta aj s presnými zlomkami: tretina je v ňom zlomok 1r3. Fluent presné zlomky nemá. Každé jeho číslo je desatinné a drží asi sedem platných cifier, takže tretina je 0.33333334.
 
 ; Zoznam pätín r a z neho päťkrát väčší zoznam:
 r: a ÷ 5,
 Grid(2)(
-  Text("`r`"), r,
-  Text("`5 * r`"), 5 * r,
+  ukáž(`r`),
+  ukáž(`5 * r`),
 ),
 
 ; Tabuľka delenia pre r má byť tá istá ako pre a, lebo pomer dvoch pätín je pomer ich čitateľov. Na prvý pohľad aj je:
-tabuľka(÷, r),
+Grid(1)(ukáž(`tabuľka(÷, r)`)),
 
 ; **Cvičenie.** Prepíš vpravo niektoré výrazy z kapitoly 1 a porovnaj výsledky s tými v texte. Potom v nich zmeň čísla a skús uhádnuť výsledok skôr, ako ho uvidíš.
 
 ; ## 2B Počet miest
 ; J ukazuje šesť cifier za desatinnou čiarkou, hoci počíta s asi osemnástimi. Fluent počíta s asi siedmimi platnými ciframi a stránka ich ukáže všetky: najkratší zápis, z ktorého vznikne presne to isté číslo.
-2 ÷ 3,
+Grid(2)(ukáž(`2 ÷ 3`)),
 
 ; Pri pozornom pohľade sa tabuľky delenia pre a a pre r líšia v poslednej cifre. 1 ÷ 3 dá 0.33333334, no 0.2 ÷ 0.6 dá 0.3333333. Pätiny sa v desatinných číslach počítača dajú zapísať len približne a delenie tú nepresnosť nesie ďalej. Znak `=` porovná dve tabuľky číslo po čísle; 1 znamená zhodu, 0 rozdiel. Tabuľku bez nadpisov ukáže číslo po čísle pomocník `výpis` z kapitoly 1:
 výpis: { t | Grid(shape(t)_1)(unstack(flat(t))) },
-výpis((a (⊗ ÷) a) = (r (⊗ ÷) r)),
+Grid(1)(ukáž(`výpis((a (⊗ ÷) a) = (r (⊗ ÷) r))`)),
 
 ; Na porovnanie výsledkov počítania slúži `≈`: dá 1, keď sa dve hodnoty líšia nanajvýš o toľko, koľko sa pri počítaní stráca. Obe tabuľky sú teda rovnaké, až na zaokrúhlenie:
-(a (⊗ ÷) a) ≈ (r (⊗ ÷) r),
+Grid(1)(ukáž(`(a (⊗ ÷) a) ≈ (r (⊗ ÷) r)`)),
 
 ; Menej miest ukáže `round`. Dve tretiny na tri miesta za desatinnou čiarkou:
-round(2 ÷ 3, 3),
+Grid(2)(ukáž(`round(2 ÷ 3, 3)`)),
 
 ; ## 2C Zobrazenie
 ; Tabuľky sa dajú položiť vedľa seba a porovnať. `Grid(2)` uloží to, čo dostane, do dvoch stĺpcov, `Grid(1)` všetko pod seba. Sčítanie a odčítanie pätín, zaokrúhlené na tri miesta pomocníkom `na3` z kapitoly 1, aby nerušili posledné cifry:
@@ -56,10 +61,10 @@ Grid(2)(tabuľka(na3(+), r), tabuľka(na3(-), r)),
 Grid(1)(tabuľka(*, a), tabuľka(na3(*), r)),
 
 ; Tabuľka funkcie sa dá urobiť aj bez nadpisov, ako holé čísla. `a (⊗ ÷) a` je tabuľka delenia, s ktorou sa dá ďalej počítať:
-výpis(a (⊗ ÷) a),
+Grid(1)(ukáž(`výpis(a (⊗ ÷) a)`)),
 
 ; Tabuľka delenia krát tabuľka násobenia, číslo po čísle. V riadku i a stĺpci j je (i ÷ j) × (i × j), teda i × i. Celý riadok preto drží jedno číslo, štvorec svojho čísla:
-výpis((a (⊗ ÷) a) * (a (⊗ *) a)),
+Grid(1)(ukáž(`výpis((a (⊗ ÷) a) * (a (⊗ *) a))`)),
 
 ; ## 2D Zoznamy celých čísel
 ; `0 ..< 5` je prvých päť nezáporných celých čísel a `-5 ... 5` celé čísla od −5 po 5, súmerne okolo nuly. Oba zoznamy sa hodia na skúmanie tabuliek. Násobenie pre jeden a pre druhý:
@@ -70,7 +75,7 @@ Grid(2)(tabuľka(*, 0 ..< 5), tabuľka(*, -5 ... 5)),
 ; 2. Prezri jej riadky a stĺpce a vysvetli, prečo sa znamienka v štyroch štvrtinách tabuľky striedajú.
 
 ; Funkcia `sign` dá −1 pre záporné číslo, 0 pre nulu a 1 pre kladné číslo. Použitá na výsledok násobenia ukáže vzor znamienok jasnejšie. `* ∘ sign` je funkcia „vynásob, potom vezmi znamienko“; znak `∘` čítaj „potom“:
-tabuľka(* ∘ sign, -5 ... 5),
+Grid(1)(ukáž(`tabuľka(* ∘ sign, -5 ... 5)`)),
 
 ; Vzor pochopíme z jednotlivých riadkov a stĺpcov: každý z nich počíta „po“ čísle vo svojom nadpise. Riadok s nadpisom 3 začína číslom −15 a ide po troch: −12, −9 a tak ďalej až po 15. Niekde cestou prejde stĺpcom núl, a tam musí znamienko zmeniť. To isté platí pre počítanie po záporných číslach – riadok s nadpisom −3 ide z 15 nadol po troch – aj pre stĺpce.
 
@@ -83,7 +88,7 @@ nsd: { a, b |
   (krok ⍣ ≡)((a, b))_0
 },
 nsn: { a, b | a * b ÷ nsd(a, b) },
-Grid(2)(tabuľka(nsd, a), tabuľka(nsn, a)),
+Grid(2)(definícia("nsn", nsn), tabuľka(nsd, a), tabuľka(nsn, a)),
 
 ; Tabuľku má aj funkcia zložená z iných. `Φ(nsn, *, nsd)` je vidlička: na dvojicu čísel použije nsn aj nsd a výsledky vynásobí. Jej tabuľka je tabuľka násobenia:
 Grid(2)(tabuľka(Φ(nsn, *, nsd), a), tabuľka(*, a)),
@@ -103,8 +108,9 @@ Grid(2)(tabuľka(<, a), tabuľka(>, a), tabuľka(≤, a), tabuľka(=, a)),
 ; Zlomok ako dvojica čísel: šesť osmín je [6, 8]. `krátiť` vydelí čitateľa aj menovateľa ich najväčším spoločným deliteľom:
 krátiť: { z | z ÷ nsd(z_0, z_1) },
 Grid(2)(
-  Text("`krátiť([6, 8])`"), krátiť([6, 8]),
-  Text("`krátiť([12, 18])`"), krátiť([12, 18]),
+  definícia("krátiť", krátiť),
+  ukáž(`krátiť([6, 8])`),
+  ukáž(`krátiť([12, 18])`),
 ),
 
 ; Koľkými spôsobmi sa dajú vybrať tri veci z piatich? Z prvých piatich písmen abecedy takto: ABC, ABD, ABE, ACD, ACE, ADE, BCD, BCE, BDE, CDE.
@@ -115,10 +121,10 @@ nad: { n, k |
   zlomky: kroky ' { j | where(j < k, (n - j) ÷ (j + 1), 1) },
   round(Π(zlomky, 0))
 },
-5 nad 3,
+Grid(2)(ukáž(`5 nad 3`)),
 
 ; Funkcii by sa dalo hovoriť „z“, ako v „tri z piatich“. Iverson ju však volá binomický koeficient, z dôvodu, ktorý sa ukáže neskôr; po slovensky sa volá aj kombinačné číslo. Jej tabuľka, v riadku n a stĺpci k:
-tabuľka(nad, 0 ..< 5),
+Grid(1)(ukáž(`tabuľka(nad, 0 ..< 5)`)),
 
 ; Ak si nuly v tabuľke odmyslíme, ostane trojuholník. Volá sa Pascalov, hoci podľa Hogbena (s. 194) neprávom.
 
@@ -128,70 +134,70 @@ nepárne: { n | 1 + (2 * (0 ..< n)) },
 mocniny: { n | 2 ^ (0 ..< n) },
 od1: { n | 1 + (0 ..< n) },
 od2: { n | 2 + (0 ..< n) },
-výpis(transpose(stack((párne(6), nepárne(6), mocniny(6), od1(6), od2(6))))),
+Grid(1)(ukáž(`výpis(transpose(stack((párne(6), nepárne(6), mocniny(6), od1(6), od2(6)))))`)),
 
 ; 2^3 je 2 * 2 * 2 a 2^2 je 2 * 2. Čo však znamená 2^1 – násobenie s jediným činiteľom? A čo 2^0 a 2^-1? Tabuľka napovie, čo čakať:
-tabuľka(^, [2, 3], 2 ... 5),
+Grid(1)(ukáž(`tabuľka(^, [2, 3], 2 ... 5)`)),
 
 ; Doprava sa riadok mení násobením svojím číslom, 2 alebo 3; doľava teda delením. Tak dostaneme mocniny s exponentom 1 a 0:
-tabuľka(^, [2, 3], 0 ... 5),
+Grid(1)(ukáž(`tabuľka(^, [2, 3], 0 ... 5)`)),
 
 ; Ďalšie delenie dá záporné exponenty: 2^-1 je polovica, 2^-2 štvrtina a tak ďalej.
-tabuľka(^, [2, 3], -5 ... 5),
+Grid(1)(ukáž(`tabuľka(^, [2, 3], -5 ... 5)`)),
 
 ; Prevrátená hodnota zápornej mocniny je kladná mocnina – 2^-5 je jedna tridsaťdvojina. `÷` s jedným argumentom dá prevrátenú hodnotu:
-výpis(÷([2, 3] (⊗ ^) (-5 ... -1))),
+Grid(1)(ukáž(`výpis(÷([2, 3] (⊗ ^) (-5 ... -1)))`)),
 
 ; Tabuľka mocnín od −3 po 3, na tri miesta – pre väčšie exponenty by sa čísla do políčok nezmestili. V riadku s nadpisom 0 je vľavo nekonečno, ∞: nula na záporný exponent je jednotka delená nulou. A 0^0 je 1, ako každé číslo na nultú:
-tabuľka(na3(^), -3 ... 3),
+Grid(1)(ukáž(`tabuľka(na3(^), -3 ... 3)`)),
 
 ; ## 2F Funkcie naprieč zoznamom
 ; Vo výraze 1 + 4 + 1 + 4 + 2 je sčítanie použité naprieč zoznamom 1 4 1 4 2. Vo Fluente to zapíšeme `z ⌿ +`: znak `⌿` vloží funkciu medzi všetky prvky zoznamu. Rovnako ide s inými funkciami – súčin, väčšie z dvoch, najväčší spoločný deliteľ a najmenší spoločný násobok:
 z: [1, 4, 1, 4, 2],
 Grid(2)(
-  Text("`z ⌿ +`"), z ⌿ +,
-  Text("`z ⌿ *`"), z ⌿ *,
-  Text("`z ⌿ ⌈`"), z ⌿ ⌈,
-  Text("`z ⌿ nsd`"), z ⌿ nsd,
-  Text("`z ⌿ nsn`"), z ⌿ nsn,
+  ukáž(`z ⌿ +`),
+  ukáž(`z ⌿ *`),
+  ukáž(`z ⌿ ⌈`),
+  ukáž(`z ⌿ nsd`),
+  ukáž(`z ⌿ nsn`),
 ),
 
 ; Súčet a súčin čísel od 1 po 6:
 b: 1 ... 6,
 Grid(2)(
-  Text("`b ⌿ +`"), b ⌿ +,
-  Text("`b ⌿ *`"), b ⌿ *,
+  ukáž(`b ⌿ +`),
+  ukáž(`b ⌿ *`),
 ),
 
 ; Iverson volá `/` v J príslovkou: zo slovesa urobí príbuzné sloveso. V matematike sa tomu hovorí operátor, nezáväzným slovom, ktoré pred vyše sto rokmi zaviedol Oliver Heaviside. Aj vo Fluente je `⌿(+)` nová funkcia, ktorá zoznam sčíta. Súčet je taký častý, že má vlastný znak, Σ, a súčin tiež, Π:
 Grid(2)(
-  Text("`⌿(+)(b)`"), ⌿(+)(b),
-  Text("`Σ(b)`"), Σ(b),
-  Text("`Π(b)`"), Π(b),
+  ukáž(`⌿(+)(b)`),
+  ukáž(`Σ(b)`),
+  ukáž(`Π(b)`),
 ),
 
 ; Súčet naprieč zoznamom spolu so zoznamom `0 ..< n` objasní polynóm z 1I. Koeficienty 2 3 4 v bode 4, krok po kroku:
 x: 4,
 c: [2, 3, 4],
 Grid(2)(
-  Text("`x^[0, 1, 2]`"), x^[0, 1, 2],
-  Text("`c * x^[0, 1, 2]`"), c * x^[0, 1, 2],
-  Text("`Σ(c * x^[0, 1, 2])`"), Σ(c * x^[0, 1, 2]),
-  Text("`Σ(c * x^(0 ..< 3))`"), Σ(c * x^(0 ..< 3)),
+  ukáž(`x^[0, 1, 2]`),
+  ukáž(`c * x^[0, 1, 2]`),
+  ukáž(`Σ(c * x^[0, 1, 2])`),
+  ukáž(`Σ(c * x^(0 ..< 3))`),
 ),
 
 ; V poslednom riadku musela byť trojka práve počet koeficientov. Pre ľubovoľný zoznam koeficientov to zariadi funkcia `#`, ktorá dá počet prvkov:
 Grid(2)(
-  Text("`#c`"), #c,
-  Text("`0 ..< (#c)`"), 0 ..< (#c),
-  Text("`Σ(c * x^(0 ..< (#c)))`"), Σ(c * x^(0 ..< (#c))),
+  ukáž(`#c`),
+  ukáž(`0 ..< (#c)`),
+  ukáž(`Σ(c * x^(0 ..< (#c)))`),
 ),
 
 ; Ten istý zápis pre koeficienty 1 4 6 4 1 dá to isté ako (x + 1)^4:
 d: [1, 4, 6, 4, 1],
 Grid(2)(
-  Text("`Σ(d * x^(0 ..< (#d)))`"), Σ(d * x^(0 ..< (#d))),
-  Text("`(x + 1) ^ 4`"), (x + 1) ^ 4,
+  ukáž(`Σ(d * x^(0 ..< (#d)))`),
+  ukáž(`(x + 1) ^ 4`),
 ),
 
 ; ## 2G Poznámky
@@ -229,47 +235,47 @@ Grid(3)(katalóg(("cht", "oa", "gtw"))),
 
 ; ### K 2D: delenie so znamienkami
 ; Iverson tu porovnáva dve tabuľky delenia pre čísla od −4 po 4: jednu v desatinných číslach a druhú v presných zlomkoch. Fluent má len tú prvú. Zaokrúhlená na tri miesta:
-tabuľka(na3(÷), -4 ... 4),
+Grid(1)(ukáž(`tabuľka(na3(÷), -4 ... 4)`)),
 
 ; V stĺpci s nadpisom 0 sa delí nulou. Kladné číslo delené nulou je nekonečno, ∞, záporné −∞, a nula delená nulou nie je žiadne číslo, NaN.
 
 ; ### K 2E: jeden znak, dve funkcie
 ; Znak `-` má dve funkcie. S jedným argumentom zmení znamienko, s dvoma odčíta:
 Grid(2)(
-  Text("`-(0 ..< 7)`"), -(0 ..< 7),
-  Text("`3 - (0 ..< 7)`"), 3 - (0 ..< 7),
+  ukáž(`-(0 ..< 7)`),
+  ukáž(`3 - (0 ..< 7)`),
 ),
 
 ; Tak je to aj s inými znakmi: `a * b` je súčin, ale `*` s jedným argumentom dá znamienko, ako `sign`. Kartička znaku opisuje obe funkcie.
-*(-3 ... 3),
+Grid(2)(ukáž(`*(-3 ... 3)`)),
 
 ; ### K 2F: postupné súčty
 ; `⌿` vloží funkciu medzi všetky prvky. `⍀` robí to isté s každým začiatkom zoznamu: s prvým prvkom, s prvými dvoma, s prvými troma a tak ďalej. Postupné súčty:
 e: [1, 2, 3, 4, 5],
 súčet: ⌿(+),
 Grid(2)(
-  Text("`e ⌿ +`"), e ⌿ +,
-  Text("`e ⍀ +`"), e ⍀ +,
-  Text("`[súčet([1]), súčet([1, 2]), súčet([1, 2, 3])]`"), [súčet([1]), súčet([1, 2]), súčet([1, 2, 3])],
+  ukáž(`e ⌿ +`),
+  ukáž(`e ⍀ +`),
+  ukáž(`[súčet([1]), súčet([1, 2]), súčet([1, 2, 3])]`),
 ),
 
 ; Postupné súčiny čísel od 1 po 6 sú faktoriály – 720 je 1 × 2 × 3 × 4 × 5 × 6:
-b ⍀ *,
+Grid(2)(ukáž(`b ⍀ *`)),
 
 ; S delením sa J a Fluent rozídu. J skladá zoznam sprava, 1 ÷ (2 ÷ 3), a Fluent zľava, (1 ÷ 2) ÷ 3. Pri sčítaní a násobení na tom nezáleží, pri delení áno. Postupné delenia vo Fluente:
-b ⍀ ÷,
+Grid(2)(ukáž(`b ⍀ ÷`)),
 
 ; **Cvičenie.** Pre zoznam c2 nižšie najprv odhadni výsledok každého riadku a potom sa pozri, čo dal počítač. Ak treba, pozri kartičku.
 c2: [18, 3, 96, 17, 24, 12],
 Grid(2)(
-  Text("`c2 ⌿ ⌊`"), c2 ⌿ ⌊,
-  Text("`c2 ⍀ ⌊`"), c2 ⍀ ⌊,
-  Text("`c2 ⍀ ⌈`"), c2 ⍀ ⌈,
-  Text("`c2 ⌿ nsd`"), c2 ⌿ nsd,
-  Text("`c2 ⍀ nsd`"), c2 ⍀ nsd,
-  Text("`c2 ÷ (c2 ⍀ nsd)`"), c2 ÷ (c2 ⍀ nsd),
-  Text("`c2 ⍀ nsn`"), c2 ⍀ nsn,
-  Text("`(c2 ⍀ nsn) ÷ c2`"), (c2 ⍀ nsn) ÷ c2,
+  ukáž(`c2 ⌿ ⌊`),
+  ukáž(`c2 ⍀ ⌊`),
+  ukáž(`c2 ⍀ ⌈`),
+  ukáž(`c2 ⌿ nsd`),
+  ukáž(`c2 ⍀ nsd`),
+  ukáž(`c2 ÷ (c2 ⍀ nsd)`),
+  ukáž(`c2 ⍀ nsn`),
+  ukáž(`(c2 ⍀ nsn) ÷ c2`),
 ),
 
 ; Ďalej: [3 Grafy a obrázky](?example=laik-3) · [obsah](?example=laik)

@@ -2,74 +2,82 @@
 
 ; Kapitola začína pri počítaní a končí pri zlomkoch. Po ceste stretne funkciu, zoznam, meno, opakovanie a inverz: s nimi pracuje celá kniha.
 
+; Program stojí vpravo. Riadky, ktoré treba vidieť, ukazuje stránka aj vľavo, v rámčeku, a vedľa nich, čo vypočítali. `ukáž` dostane program v spätných úvodzovkách, `format` z neho urobí text a `execute` ho spustí – vľavo je teda presne ten kód, ktorý počítal. `definícia` ukáže pomenovanú funkciu tak, ako je napísaná:
+nový: CodesToString([10]),
+blok: { text | Text(StringConcat("```fluent", nový, text, nový, "```")) },
+kód: { q | z: format(q), blok(StringTake(StringDrop(z, 1), StringLength(z) - 2)) },
+ukáž: { ukážka | (kód(ukážka), execute(ukážka)) },
+definícia: { meno, f | (blok(StringConcat(meno, ": ", format(f))), Text("")) },
+Grid(2)(ukáž(`1 + 1`)),
+
 ; ## 1A Prirodzené čísla
 ; Počítanie začína jednotkou: 1, 2, 3, 4 a tak ďalej, bez konca, lebo za každým číslom nasleduje ďalšie. To „ďalšie“ zapíšeme ako funkciu, ktorá k číslu pridá jednotku. Sčítanie príde až v časti 1E; tu nám stačí, že funkcia z čísla urobí nasledujúce:
 ďalšie: { n | n + 1 },
-ďalšie(1),
+Grid(2)(definícia("ďalšie", ďalšie), definícia("ďalšie", ďalšie), ukáž(`ďalšie(1)`)),
 
 ; Funkciu môžeme použiť na jej vlastný výsledok. Štyrikrát za sebou z dvojky:
-ďalšie(ďalšie(ďalšie(ďalšie(2)))),
+Grid(2)(ukáž(`ďalšie(ďalšie(ďalšie(ďalšie(2))))`)),
 
 ; A naraz na celý zoznam čísel – každé dostane svoje ďalšie:
-ďalšie([1, 2, 3, 4, 5, 6]),
+Grid(2)(ukáž(`ďalšie([1, 2, 3, 4, 5, 6])`)),
 
 ; Funkcia niečo robí s tým, na čo ju použijeme; v reči jej zodpovedá sloveso. Tomu, na čo ju použijeme, hovoríme argument.
 
 ; ## 1B Zoznamy a mená
 ; Niekoľko čísel tvorí zoznam. Funkciu použijeme na celý zoznam rovnako ako na jedno číslo:
-ďalšie([2, 3, 5, 7, 11]),
+Grid(2)(ukáž(`ďalšie([2, 3, 5, 7, 11])`)),
 
 ; Zoznam si môžeme pomenovať. Dvojbodka sa číta „je“ alebo „sú“: „prvočísla sú 2, 3, 5, 7, 11“. Odvtedy meno zastupuje to, čo pomenúva:
 prvočísla: [2, 3, 5, 7, 11],
 b: ďalšie(prvočísla),
-ďalšie(ďalšie(b)),
+Grid(2)(ukáž(`prvočísla`), ukáž(`b`), ukáž(`ďalšie(ďalšie(b))`)),
 
 ; Riadok pozná mená z riadkov nad ním: program sa číta zhora nadol a riadok zľava doprava. Pomenovať môžeme aj funkciu – tak sme už pomenovali `ďalšie`.
 
 ; ## 1C Opakovanie
 ; `ďalšie ⍣ 3` je funkcia, ktorá trikrát za sebou urobí ďalšie. Znak `⍣` čítaj „opakuj“:
-(ďalšie ⍣ 3)(prvočísla),
+Grid(2)(ukáž(`(ďalšie ⍣ 3)(prvočísla)`)),
 
 ; Je to to isté ako ďalšie z ďalšieho z ďalšieho:
-ďalšie(ďalšie(ďalšie(prvočísla))),
+Grid(2)(ukáž(`ďalšie(ďalšie(ďalšie(prvočísla)))`)),
 
 ; Namiesto jedného počtu môžeme dať zoznam počtov. Dostaneme výsledok po každom z nich, jeden pod druhým – po jednom, dvoch, troch a štyroch krokoch. Funkcia `výpis` ukáže takú tabuľku číslo po čísle:
 výpis: { t | Grid(shape(t)_1)(unstack(flat(t))) },
-výpis((ďalšie ⍣ [1, 2, 3, 4])(prvočísla)),
+Grid(2)(ukáž(`výpis((ďalšie ⍣ [1, 2, 3, 4])(prvočísla))`)),
 
 ; ## 1D Inverz
 ; Funkcia `predošlé` odčiní to, čo urobí `ďalšie`. Hovoríme, že je k nej inverzná:
 predošlé: { n | n - 1 },
-predošlé(prvočísla),
+Grid(2)(definícia("predošlé", predošlé), definícia("predošlé", predošlé), ukáž(`predošlé(prvočísla)`)),
 
 ; Jedna funkcia po druhej vráti zoznam tam, kde bol – v ľubovoľnom poradí:
 Grid(2)(
-  Text("`ďalšie(predošlé(prvočísla))`"), ďalšie(predošlé(prvočísla)),
-  Text("`predošlé(ďalšie(prvočísla))`"), predošlé(ďalšie(prvočísla)),
+  ukáž(`ďalšie(predošlé(prvočísla))`),
+  ukáž(`predošlé(ďalšie(prvočísla))`),
 ),
 
 ; Pustime `predošlé` z trojky a zapíšme si výsledok po nule až piatich krokoch:
-(predošlé ⍣ (0 ... 5))(3),
+Grid(2)(ukáž(`(predošlé ⍣ (0 ... 5))(3)`)),
 
 ; Za jednotkou prišla nula a za ňou −1 a −2. To už nie sú prirodzené čísla – počítanie začína jednotkou –, ale sú to celé čísla. Nevinná požiadavka, aby sa dalo „vrátiť o krok“, nás vyviedla z čísel, s ktorými sme začali, a prinútila nás prijať väčšiu triedu: celé čísla aj s nulou a zápornými číslami.
 
 ; Podobne to dopadne pri ďalších inverzoch: delenie prinesie zlomky, odmocnina zo záporného čísla imaginárne čísla. A nielen v matematike: film o lokomotíve pustený odzadu vyzerá rovnako prirodzene, film o rozbitom vajci nie. Niektoré deje sa vrátiť dajú, iné nie.
 
 ; Inverz funkcie dá aj opakovanie: opakovať −1-krát znamená urobiť jeden krok späť. Fluent si inverz k `ďalšie` nájde sám:
-(ďalšie ⍣ -1)(prvočísla),
+Grid(2)(ukáž(`(ďalšie ⍣ -1)(prvočísla)`)),
 
 ; Aj v zozname počtov môže byť záporný počet: znamená toľko krokov späť. Od troch krokov späť po tri kroky dopredu – riadky idú od „o tri menej“ po „o tri viac“:
-výpis((ďalšie ⍣ (-3 ... 3))(prvočísla)),
+Grid(2)(ukáž(`výpis((ďalšie ⍣ (-3 ... 3))(prvočísla))`)),
 
 ; ## 1E Sčítanie a odčítanie
 ; Trikrát ďalšie je to isté, čo pripočítať 3. Na sčítanie máme svätojurský krížik:
 Grid(2)(
-  Text("`(ďalšie ⍣ 3)(prvočísla)`"), (ďalšie ⍣ 3)(prvočísla),
-  Text("`prvočísla + 3`"), prvočísla + 3,
+  ukáž(`(ďalšie ⍣ 3)(prvočísla)`),
+  ukáž(`prvočísla + 3`),
 ),
 
 ; Dva zoznamy rovnakej dĺžky sa sčítajú po prvkoch:
-[0, 1, 2, 3, 4, 5] + [0, 1, 2, 3, 4, 5],
+Grid(2)(ukáž(`[0, 1, 2, 3, 4, 5] + [0, 1, 2, 3, 4, 5]`)),
 
 ; Tabuľka sčítania: v riadku s nadpisom 3 a stĺpci s nadpisom 4 je 3 + 4. `a (⊗ f) a` použije funkciu f na každú dvojicu čísel zo zoznamu a; funkcia `tabuľka` k tomu pridá nadpisy riadkov a stĺpcov, aby sa dala čítať:
 tabuľka: { f, a |
@@ -79,38 +87,38 @@ tabuľka: { f, a |
   riadky: ListMap(unstack(a), { x, i | (nadpis(x),) ++ unstack(t_i) }),
   Grid(length(a) + 1)(hore ++ ListConcat(riadky))
 },
-tabuľka(+, 0 ... 5),
+Grid(1)(ukáž(`tabuľka(+, 0 ... 5)`)),
 
 ; Tabuľka je len jedna z tabuliek funkcií; použiť môžeme ktorúkoľvek funkciu dvoch argumentov. Odčítanie, ktoré je k pripočítaniu inverzné:
 Grid(2)(
-  Text("`(predošlé ⍣ 3)(prvočísla)`"), (predošlé ⍣ 3)(prvočísla),
-  Text("`prvočísla - 3`"), prvočísla - 3,
+  ukáž(`(predošlé ⍣ 3)(prvočísla)`),
+  ukáž(`prvočísla - 3`),
 ),
 
-tabuľka(-, 0 ... 5),
+Grid(1)(ukáž(`tabuľka(-, 0 ... 5)`)),
 
 ; **Cvičenie.** Prečítaj z tabuľky sčítania 2 + 5 a 5 + 2 a over, že sa rovnajú. Porovnaj aj iné dvojice s vymenenými číslami. Keď výmena nič nemení, hovoríme, že sčítanie je komutatívne. Je komutatívne odčítanie? Pozri sa do tabuľky odčítania.
 
 ; ## 1F Väzba
 ; `+ ⟜ 3` je funkcia „pripočítaj 3“: viaže k sčítaniu pravý argument. Znak `⟜` čítaj „s“:
-(+ ⟜ 3)(prvočísla),
+Grid(2)(ukáž(`(+ ⟜ 3)(prvočísla)`)),
 
 ; Odčítanie s trojkou odčiní pripočítanie trojky:
-(- ⟜ 3)((+ ⟜ 3)(prvočísla)),
+Grid(2)(ukáž(`(- ⟜ 3)((+ ⟜ 3)(prvočísla))`)),
 
 ; Viazanú funkciu môžeme opakovať. Pripočítať 2 nula- až štyrikrát:
-výpis(((+ ⟜ 2) ⍣ (0 ... 4))(prvočísla)),
+Grid(1)(ukáž(`výpis(((+ ⟜ 2) ⍣ (0 ... 4))(prvočísla))`)),
 
 ; Zoznam počtov aj zoznam čísel stoja každý vo vlastných zátvorkách, takže sa nepomiešajú. V zápise, kde sa zoznam píše len medzerami medzi číslami, by sa dva zoznamy vedľa seba zliali do jedného.
 
 ; ## 1G Násobenie
 ; Tri krát štyri je súčet štyroch trojok:
 Grid(2)(
-  Text("`3 + 3 + 3 + 3`"), 3 + 3 + 3 + 3,
-  Text("`3 * 4`"), 3 * 4,
+  ukáž(`3 + 3 + 3 + 3`),
+  ukáž(`3 * 4`),
 ),
 
-tabuľka(*, 0 ... 10),
+Grid(1)(ukáž(`tabuľka(*, 0 ... 10)`)),
 
 ; **Cvičenia.**
 ; 1. Preskúmaj tabuľku násobenia. Je násobenie komutatívne?
@@ -120,38 +128,38 @@ tabuľka(*, 0 ... 10),
 ; ## 1H Mocnina
 ; Opakované sčítanie je násobenie; opakované násobenie je mocnina, `^`. Tri na štvrtú je 3 * 3 * 3 * 3. Pravému argumentu hovoríme exponent:
 Grid(2)(
-  Text("`3 ^ 4`"), 3 ^ 4,
-  Text("`3 * 3 * 3 * 3`"), 3 * 3 * 3 * 3,
-  Text("`[0, 1, 2, 3, 4, 5] ^ 2`"), [0, 1, 2, 3, 4, 5] ^ 2,
+  ukáž(`3 ^ 4`),
+  ukáž(`3 * 3 * 3 * 3`),
+  ukáž(`[0, 1, 2, 3, 4, 5] ^ 2`),
 ),
 
-tabuľka(^, 0 ... 5),
+Grid(1)(ukáž(`tabuľka(^, 0 ... 5)`)),
 
 ; ## 1I Monómy a polynómy
 ; Výraz 5 * 4^3 je monóm: koeficient 5, argument 4 a exponent 3. Súčet monómov je polynóm:
-5 * 4^3,
+Grid(2)(ukáž(`5 * 4^3`)),
 
-(5 * 4^3) + (-2 * 4^4) + (1 * 4^1),
+Grid(2)(ukáž(`(5 * 4^3) + (-2 * 4^4) + (1 * 4^1)`)),
 
 ; Fluent číta riadok zľava doprava, bez prednosti operácií. Zlepené znaky sa viažu tesnejšie než oddelené medzerou: `5 * 4^3` je 5 krát (4 na tretiu). Zlepené `5*4^3` by bolo (5 krát 4) na tretiu.
 
 ; Polynóm, ktorého exponenty idú po rade od nuly, je v štandardnom tvare. Stačí mu zoznam koeficientov: [2, 3, 4] znamená 2 * x^0 + 3 * x^1 + 4 * x^2. Funkcia `p` ho vyhodnotí v každom čísle zo zoznamu x:
 x: 4,
-(2 * x^0) + (3 * x^1) + (4 * x^2),
+Grid(2)(ukáž(`(2 * x^0) + (3 * x^1) + (4 * x^2)`)),
 
 p: { c, x | x ' { v | Σ(c * v^(0 ..< length(c))) } },
-p([2, 3, 4], x),
+Grid(2)(ukáž(`p([2, 3, 4], x)`)),
 
 ; **Cvičenie.** Vyhodnoť a porovnaj riadky po dvojiciach. Čo majú spoločné koeficienty 1 2 1, 1 3 3 1 a c4?
 a: [0, 1, 2, 3, 4, 5],
 c4: [0, 1, 3, 3, 1] + [1, 3, 3, 1, 0],
 Grid(2)(
-  Text("`p([1, 2, 1], a)`"), p([1, 2, 1], a),
-  Text("`(a + 1) ^ 2`"), (a + 1) ^ 2,
-  Text("`p([1, 3, 3, 1], a)`"), p([1, 3, 3, 1], a),
-  Text("`(a + 1) ^ 3`"), (a + 1) ^ 3,
-  Text("`p(c4, a)`"), p(c4, a),
-  Text("`(a + 1) ^ 4`"), (a + 1) ^ 4,
+  ukáž(`p([1, 2, 1], a)`),
+  ukáž(`(a + 1) ^ 2`),
+  ukáž(`p([1, 3, 3, 1], a)`),
+  ukáž(`(a + 1) ^ 3`),
+  ukáž(`p(c4, a)`),
+  ukáž(`(a + 1) ^ 4`),
 ),
 
 ; ## 1J Delenie
@@ -159,26 +167,26 @@ Grid(2)(
 čísla: 0 ... 6,
 dvojnásobky: čísla * 2,
 Grid(2)(
-  Text("`dvojnásobky`"), dvojnásobky,
-  Text("`dvojnásobky ÷ 2`"), dvojnásobky ÷ 2,
-  Text("`dvojnásobky ÷ 3`"), dvojnásobky ÷ 3,
+  ukáž(`dvojnásobky`),
+  ukáž(`dvojnásobky ÷ 2`),
+  ukáž(`dvojnásobky ÷ 3`),
 ),
 
 ; Tak ako odčítanie vyviedlo z prirodzených čísel, delenie vyvádza z celých. Necelé výsledky ako dve tretiny sú zlomky – racionálne čísla.
 
 ; Fluent počíta s desatinnými číslami, ktoré držia asi sedem platných cifier. Dve tretiny sú preto 0.6666667, nie presne dve tretiny, a tretina plus tretina dá to isté číslo:
-1 ÷ 3 + (1 ÷ 3),
+Grid(2)(ukáž(`1 ÷ 3 + (1 ÷ 3)`)),
 
 ; Zlomky do tabuliek, zaokrúhlené na tri miesta:
 zlomky: [0, 1÷2, 1÷3, 1÷4, 1÷5, 1÷6],
 na3: { f | { a, b | round(f(a, b), 3) } },
-tabuľka(na3(+), zlomky),
+Grid(1)(ukáž(`tabuľka(na3(+), zlomky)`)),
 
-tabuľka(na3(-), zlomky),
+Grid(1)(ukáž(`tabuľka(na3(-), zlomky)`)),
 
-tabuľka(na3(*), zlomky),
+Grid(1)(ukáž(`tabuľka(na3(*), zlomky)`)),
 
-tabuľka(na3(÷), zlomky),
+Grid(1)(ukáž(`tabuľka(na3(÷), zlomky)`)),
 
 ; **Cvičenia.**
 ; 1. Preskúmaj tabuľky a pomenuj ich vlastnosti, ako v cvičeniach z 1G.
@@ -217,27 +225,28 @@ a3: [3, 6, 9],
 tab: stack((a1, a2, a3)),
 Grid(2)(
   Text("`stack((a1, a2, a3))`"), tab,
-  Text("`transpose(tab)`"), transpose(tab),
-  Text("`ďalšie(tab)`"), ďalšie(tab),
+  ukáž(`transpose(tab)`),
+  ukáž(`ďalšie(tab)`),
 ),
 
 ; `concat` spojí zoznamy za sebou do jedného dlhšieho:
-concat((a1, a2, a3)),
+Grid(2)(ukáž(`concat((a1, a2, a3))`)),
 
 ; ### K 1D: celé čísla a polovice
 ; Prvých päť nezáporných celých čísel a celé čísla od −5 po 5:
 Grid(2)(
-  Text("`0 ..< 5`"), 0 ..< 5,
-  Text("`-5 ... 5`"), -5 ... 5,
+  ukáž(`0 ..< 5`),
+  ukáž(`-5 ... 5`),
 ),
 
 ; Funkcia `dvakrát` zdvojnásobí. Jej inverz z párnych čísel urobí celé čísla, ale z nepárnych polovice – inverz zdvojenia nás vyviedol z celých čísel k zlomkom, o ktorých je časť 1J:
 dvakrát: { n | n * 2 },
 x5: -5 ... 5,
 Grid(2)(
-  Text("`dvakrát(x5)`"), dvakrát(x5),
-  Text("`(dvakrát ⍣ 2)(x5)`"), (dvakrát ⍣ 2)(x5),
-  Text("`(dvakrát ⍣ -1)(x5)`"), (dvakrát ⍣ -1)(x5),
+  definícia("dvakrát", dvakrát),
+  ukáž(`dvakrát(x5)`),
+  ukáž(`(dvakrát ⍣ 2)(x5)`),
+  ukáž(`(dvakrát ⍣ -1)(x5)`),
 ),
 
 ; Ďalej: [2 Počítač a pokusy](?example=laik-2) · [obsah](?example=laik)

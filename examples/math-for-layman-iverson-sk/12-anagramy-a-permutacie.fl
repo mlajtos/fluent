@@ -6,19 +6,24 @@
 ; O vzťahoch a dôkazoch sme už hovorili, no argumentmi boli doteraz len čísla. Mohlo by sa zdať, že matematika je len o číslach. Nie je: vzťahy majú aj slová. Začneme tým, že písmená slova zoradíme.
 
 ; Písmeno je vo Fluente uložené ako číslo, jeho kód. `StringToCodes` dá kódy slova, `sort` zoradí čísla od najmenšieho a `CodesToString` urobí z kódov znova slovo. V jazyku J zoraďuje tá istá funkcia čísla aj písmená; `sort` vo Fluente zoraďuje len čísla, preto ide cez kódy:
+nový: CodesToString([10]),
+blok: { text | Text(StringConcat("```fluent", nový, text, nový, "```")) },
+kód: { q | z: format(q), blok(StringTake(StringDrop(z, 1), StringLength(z) - 2)) },
+ukáž: { ukážka | (kód(ukážka), execute(ukážka)) },
+definícia: { meno, f | (blok(StringConcat(meno, ": ", format(f))), Text("")) },
 zoraď: { w | CodesToString(sort(StringToCodes(w))) },
 w0: "REVEL",
-zoraď(w0),
+Grid(2)(definícia("zoraď", zoraď), ukáž(`zoraď(w0)`)),
 
 w1: "LEVER",
-zoraď(w1),
+Grid(2)(ukáž(`zoraď(w1)`)),
 
 ; Porovnajme slová písmeno po písmene. Aj písmená porovnávame cez kódy: 1 znamená rovnaké, 0 rôzne. `≡` porovná slová celé:
 Grid(2)(
-  Text("`StringToCodes(w0) = StringToCodes(w1)`"), StringToCodes(w0) = StringToCodes(w1),
-  Text("`StringToCodes(zoraď(w0)) = StringToCodes(zoraď(w1))`"), StringToCodes(zoraď(w0)) = StringToCodes(zoraď(w1)),
-  Text("`w0 ≡ w1`"), w0 ≡ w1,
-  Text("`zoraď(w0) ≡ zoraď(w1)`"), zoraď(w0) ≡ zoraď(w1),
+  ukáž(`StringToCodes(w0) = StringToCodes(w1)`),
+  ukáž(`StringToCodes(zoraď(w0)) = StringToCodes(zoraď(w1))`),
+  ukáž(`w0 ≡ w1`),
+  ukáž(`zoraď(w0) ≡ zoraď(w1)`),
 ),
 
 ; Slová sa nerovnajú, no sú si blízke: majú tie isté písmená, len v inom poradí. Hovoríme, že jedno je anagramom druhého, alebo jeho permutáciou. Anagramom budeme volať aj EELVR, hoci také slovo v žiadnom jazyku nie je.
@@ -37,37 +42,38 @@ anagramy: { w | cond(
 ) },
 w2: "AH",
 Grid(2)(
-  Text("`anagramy(w2)_0`"), anagramy(w2)_0,
-  Text("`anagramy(w2)_1`"), anagramy(w2)_1,
-  Text("`anagramy(w2)`"), anagramy(w2),
+  definícia("bez", bez),
+  ukáž(`anagramy(w2)_0`),
+  ukáž(`anagramy(w2)_1`),
+  ukáž(`anagramy(w2)`),
 ),
 
 w3: "ART",
-anagramy(w3),
+Grid(2)(ukáž(`anagramy(w3)`)),
 
-#anagramy(w3),
+Grid(2)(ukáž(`#anagramy(w3)`)),
 
 ; Slovo z troch písmen má šesť anagramov, s číslami 0 až 5. Anagram číslo 6 nie je: `anagramy(w3)_6` je chyba, lebo zoznam má len šesť prvkov. Podobne sa ukáže, že slovo zo štyroch písmen má 24 anagramov:
 w4a: "SPOT",
-anagramy(w4a),
+Grid(2)(ukáž(`anagramy(w4a)`)),
 
 ; Tabuľku sa oplatí otočiť, aby sa riadky stali stĺpcami. Čísla otočí `transpose`. Slová otočíme cez ich kódy: kódy slov uložíme pod seba, otočíme ich a z každého riadka urobíme znova slovo:
 otoč: { slová | unstack(transpose(stack(slová ' StringToCodes))) ' CodesToString },
-otoč(anagramy(w4a)),
+Grid(2)(definícia("otoč", otoč), ukáž(`otoč(anagramy(w4a))`)),
 
 w4b: "ABCD",
-otoč(anagramy(w4b)),
+Grid(2)(ukáž(`otoč(anagramy(w4b))`)),
 
 ; Anagramy sa dajú robiť aj zo zoznamu čísel. Tu sú anagramy zoznamu 0 1 2 3, otočené:
 výpis: { t | Grid(shape(t)_1)(unstack(flat(t))) },
 indexy: transpose(stack(anagramy(0 ..< 4))),
-výpis(indexy),
+Grid(1)(ukáž(`výpis(indexy)`)),
 
 ; Keď sú čísla indexy, ich anagramy vyberajú písmená zo slova – a dávajú anagramy slova. Každý riadok tabuľky indexov vyberie zo slova arst jeden riadok písmen:
 s: "arst",
 Grid(2)(
-  Text("`unstack(indexy) ' { r | s _ r }`"), unstack(indexy) ' { r | s _ r },
-  Text("`otoč(anagramy(s))`"), otoč(anagramy(s)),
+  ukáž(`unstack(indexy) ' { r | s _ r }`),
+  ukáž(`otoč(anagramy(s))`),
 ),
 
 ; **Cvičenie.** Skúšaj `otoč(anagramy(w))` s rôznymi slovami w a `transpose(stack(anagramy(x)))` s rôznymi zoznamami čísel x.
@@ -77,9 +83,10 @@ Grid(2)(
 ; Koľko ich je, ukáže jednoduchá úvaha. Prvé písmeno slova z n písmen môžeme vybrať n spôsobmi a za každým môže nasledovať ktorýkoľvek anagram zvyšných n − 1 písmen. Anagramov je teda n-krát viac než pri slove o písmeno kratšom, a celkom n krát n − 1 krát n − 2 a tak ďalej až po 1. Tomuto súčinu sa hovorí faktoriál a píše sa n!. Vo Fluente je to súčin `Π` čísel od 1 po n:
 faktoriál: { n | Π(1 ..< n+1) },
 Grid(2)(
-  Text("`#w4a`"), #w4a,
-  Text("`faktoriál(#w4a)`"), faktoriál(#w4a),
-  Text("`#anagramy(w4a)`"), #anagramy(w4a),
+  definícia("faktoriál", faktoriál),
+  ukáž(`#w4a`),
+  ukáž(`faktoriál(#w4a)`),
+  ukáž(`#anagramy(w4a)`),
 ),
 
 ; Z cvičení 3 a 4 vidno, že tabuľka sa píše ľahšie, keď písmená slova idú po nejakom poriadku, najlepšie podľa abecedy. Tabuľka slova ABCD navrhuje postup: na začiatok daj prvé písmeno a za neho tabuľku zvyšných písmen, zostavenú tým istým postupom; potom na začiatok druhé písmeno, a tak ďalej. Presne tak je napísaná funkcia `anagramy`: pre každé miesto i dá písmeno `w _ [i]` pred každý anagram slova `bez(w, i)`. Slovo z jedného písmena má jediný anagram, seba samého.
@@ -108,12 +115,12 @@ permutácie: { n | cond(
     concat(unstack(0 ..< n) ' { j | pred(j, P + (P ≥ j)) })
   }
 ) },
-výpis(permutácie(3)),
+Grid(1)(ukáž(`výpis(permutácie(3))`)),
 
 ; Dáva tie isté permutácie v tom istom poradí ako `anagramy`. Permutácií piatich čísel je 120:
 Grid(2)(
-  Text("`permutácie(4) ≡ stack(anagramy(0 ..< 4))`"), permutácie(4) ≡ stack(anagramy(0 ..< 4)),
-  Text("`shape(permutácie(5))`"), shape(permutácie(5)),
+  ukáž(`permutácie(4) ≡ stack(anagramy(0 ..< 4))`),
+  ukáž(`shape(permutácie(5))`),
 ),
 
 ; ## Doplnok
@@ -121,10 +128,10 @@ Grid(2)(
 ; Slovo episcopal má deväť písmen. Zoznam indexov p z neho vyberie iné slovo:
 a: "episcopal",
 p: [1, 0, 6, 3, 2, 4, 5, 8, 7],
-a _ p,
+Grid(2)(ukáž(`a _ p`)),
 
 ; Permutácií deviatich písmen je toľko, že celú tabuľku nemá zmysel robiť:
-faktoriál(#a),
+Grid(2)(ukáž(`faktoriál(#a)`)),
 
 ; Číslo anagramu sa však dá vypočítať aj bez tabuľky. Prvé číslo permutácie určí, v ktorom bloku tabuľky leží: pred ním sú bloky s menšími začiatkami, každý s (n − 1)! riadkami. Koľko menších začiatkov je, povie počet menších čísel vo zvyšku. K tomu sa pripočíta poradie zvyšku. Funkcia `poradie` robí to, čo v J robí A. s jedným argumentom:
 poradie: { p | cond(
@@ -135,7 +142,7 @@ poradie: { p | cond(
   }
 ) },
 číslo: poradie(p),
-číslo,
+Grid(2)(ukáž(`číslo`)),
 
 ; A naopak, z čísla anagramu slovo. Podiel čísla a (n − 1)! vyberie prvé písmeno a zvyšok po delení, `%`, povie, ktorý anagram zvyšných písmen nasleduje. To robí A. s dvoma argumentmi:
 anagram: { k, w | cond(
@@ -147,9 +154,9 @@ anagram: { k, w | cond(
   }
 ) },
 Grid(2)(
-  Text("`anagram(číslo, a)`"), anagram(číslo, a),
-  Text("`anagram(5, w3)`"), anagram(5, w3),
-  Text("`anagramy(w3)_5`"), anagramy(w3)_5,
+  ukáž(`anagram(číslo, a)`),
+  ukáž(`anagram(5, w3)`),
+  ukáž(`anagramy(w3)_5`),
 ),
 
 ; Ďalej: [13 Logika a množiny](?example=laik-13) · [obsah](?example=laik)

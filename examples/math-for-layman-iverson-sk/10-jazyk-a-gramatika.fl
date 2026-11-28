@@ -17,13 +17,18 @@
 ; - **interpunkcia**: zátvorky ( ) [ ] { }, čiarka, dvojbodka, zvislá čiara vo funkcii, úvodzovky pre text, spätné úvodzovky pre program a bodkočiarka pre poznámku.
 
 ; Program v spätných úvodzovkách je hodnota: stránka ho nevyhodnotí, ale nakreslí ako strom zo slov, z ktorých sa skladá. Slová stoja v obdĺžnikoch:
+nový: CodesToString([10]),
+blok: { text | Text(StringConcat("```fluent", nový, text, nový, "```")) },
+kód: { q | z: format(q), blok(StringTake(StringDrop(z, 1), StringLength(z) - 2)) },
+ukáž: { ukážka | (kód(ukážka), execute(ukážka)) },
+definícia: { meno, f | (blok(StringConcat(meno, ": ", format(f))), Text("")) },
 `12 + 27`,
 
 `12 + 0.27`,
 
 ; Medzery oddeľujú slová, ale nesú aj význam, o ktorom je časť 10C. Niekoľko znakov funkcií za sebou je jedno slovo. Preto `3 * -2` je tri krát mínus dva, ale zlepené 3*-2 obsahuje neznámy znak *-:
 Grid(2)(
-  Text("`3 * -2`"), 3 * -2,
+  ukáž(`3 * -2`),
   Text("3*-2"), Text(String(execute("3*-2"))),
 ),
 
@@ -31,12 +36,12 @@ Grid(2)(
 x: 3,
 y: 4,
 Grid(2)(
-  Text("`x * y`"), x * y,
+  ukáž(`x * y`),
   Text("xy"), Text(String(execute("xy"))),
 ),
 
 ; Číslo hneď pred zátvorkou alebo menom nie je násobenie. 2π by znamenalo „použi číslo 2 ako funkciu na π“; dve pí sa píše `2*π`:
-2*π,
+Grid(2)(ukáž(`2*π`)),
 
 ; Znaky funkcií nemožno premenovať: zápis, v ktorom by `+` mohlo znamenať násobenie, by bol mätúci. Mená si však môže dať každý, a znak aj meno môžu znamenať tú istú funkciu: `Σ` a `sum`, `⍣` a `power`.
 
@@ -56,8 +61,8 @@ Grid(2)(
 `10 ÷ 3+2`,
 
 Grid(2)(
-  Text("`10 ÷ 3 + 2`"), 10 ÷ 3 + 2,
-  Text("`10 ÷ 3+2`"), 10 ÷ 3+2,
+  ukáž(`10 ÷ 3 + 2`),
+  ukáž(`10 ÷ 3+2`),
 ),
 
 ; Dvojbodka priradí menu celý zvyšok príkazu:
@@ -65,8 +70,8 @@ Grid(2)(
 
 ; Iné zápisy majú iné pravidlá. V škole sa násobí pred sčítaním, takže 2 + 3 × 4 je 14. Iversonov jazyk J číta vetu sprava: pravý argument každej funkcie je celý výraz napravo od nej, a 10%3+2 je v J 10 delené 5. Vo Fluente je `2 + 3 * 4` dvadsať, lebo sa vykoná tak, ako sa číta; štrnásť dá `2 + 3*4`:
 Grid(2)(
-  Text("`2 + 3 * 4`"), 2 + 3 * 4,
-  Text("`2 + 3*4`"), 2 + 3*4,
+  ukáž(`2 + 3 * 4`),
+  ukáž(`2 + 3*4`),
 ),
 
 ; Každý z troch zápisov má jasné pravidlo. Fluent má to, ktoré sa dá sledovať prstom: poradie, v akom slová čítame, je poradie, v akom sa vykonajú.
@@ -88,13 +93,13 @@ Grid(2)(
 
 ; Príkladom je Heavisideov operátor: niečo, čo sa použije na funkciu a vyrobí z nej príbuznú funkciu, ako keď z f vznikne jej derivácia f′. V jazyku APL tak funguje redukcia: vloží funkciu medzi prvky zoznamu. Vo Fluente je to `⌿`, a súčet zoznamu je jeho redukcia sčítaním:
 v: [2, 7, 1, 8, 2, 8],
-v ⌿ +,
+Grid(2)(ukáž(`v ⌿ +`)),
 
 ; Redukcia berie akúkoľvek funkciu dvoch argumentov – súčin, väčšie z dvoch, menšie z dvoch. Netreba zvláštne znaky ako veľké sigma a pí:
 Grid(2)(
-  Text("`v ⌿ *`"), v ⌿ *,
-  Text("`v ⌿ ⌈`"), v ⌿ ⌈,
-  Text("`v ⌿ ⌊`"), v ⌿ ⌊,
+  ukáž(`v ⌿ *`),
+  ukáž(`v ⌿ ⌈`),
+  ukáž(`v ⌿ ⌊`),
 ),
 
 ; ### Úspornosť znakov
@@ -102,38 +107,38 @@ Grid(2)(
 
 ; **Vlaky.** Niektorí autori píšu f + g pre funkciu, ktorá je súčtom funkcií f a g. Fluent to dovoľuje pre ľubovoľnú trojicu: `Φ(f, g, h)` je funkcia, ktorá na argument použije f aj h a výsledky spojí funkciou g. Priemer je súčet delený počtom:
 priemer: Φ(Σ, ÷, length),
-priemer([1, 2, 3, 4, 5]),
+Grid(2)(ukáž(`priemer([1, 2, 3, 4, 5])`)),
 
 ; Odchýlky od priemeru: argument mínus priemer.
 odchýlky: Φ({ x | x }, -, priemer),
-odchýlky([1, 2, 3, 4, 5]),
+Grid(2)(ukáž(`odchýlky([1, 2, 3, 4, 5])`)),
 
 ; **Príbuzné znaky.** George Boole v *Zákonoch myslenia* písal 1 a 0 pre pravdu a nepravdu, a znaky násobenia a sčítania pre logické „a“ a „alebo“. Medzi 0 a 1 to sedí: súčin je 1, len keď sú obe 1. Mimo logiky by to však miatlo, preto Fluent má pre „a“ a „alebo“ vlastné znaky `∧` a `∨`. Rovnako `=` je otázka „rovná sa?“ s odpoveďou 1 alebo 0, kým dvojbodka dáva meno, a `⌊` je menšie z dvoch:
 p: [0, 0, 1, 1],
 q: [0, 1, 0, 1],
 Grid(2)(
-  Text("`p ∧ q`"), p ∧ q,
-  Text("`p ∨ q`"), p ∨ q,
-  Text("`p + q`"), p + q,
-  Text("`p < q`"), p < q,
-  Text("`p ⌊ q`"), p ⌊ q,
+  ukáž(`p ∧ q`),
+  ukáž(`p ∨ q`),
+  ukáž(`p + q`),
+  ukáž(`p < q`),
+  ukáž(`p ⌊ q`),
 ),
 
 ; **Dva významy jedného znaku.** V a − b znamená mínus odčítanie, v −b opačné číslo – funkciu jedného argumentu. Nikoho to nemýli, a dá sa to využiť aj inde: ÷ s jedným argumentom je prevrátená hodnota a `^` s jedným argumentom je exponenciála, e na b:
 a: 2,
 b: 5,
 Grid(4)(
-  Text("`a - b`"), a - b, Text("`-b`"), -b,
-  Text("`a ÷ b`"), a ÷ b, Text("`÷b`"), ÷b,
-  Text("`a ^ b`"), a ^ b, Text("`^(b)`"), ^(b),
+  ukáž(`a - b`), ukáž(`-b`),
+  ukáž(`a ÷ b`), ukáž(`÷b`),
+  ukáž(`a ^ b`), ukáž(`^(b)`),
 ),
 
 ; **Väzby.** Curry a Feys v *Kombinatorickej logike* zaviedli operátory, ktoré z funkcie dvoch argumentov urobia funkciu jedného tým, že jeden argument pripútajú. Z mocniny s pripútanou trojkou je tretia mocnina; s pripútaným základom 2 sú mocniny dvojky:
 kocka: ^ ⟜ 3,
 dvojka: 2 ⊸ ^,
 Grid(2)(
-  Text("`kocka([10, 50, 100, 200])`"), kocka([10, 50, 100, 200]),
-  Text("`dvojka(0 ... 10)`"), dvojka(0 ... 10),
+  ukáž(`kocka([10, 50, 100, 200])`),
+  ukáž(`dvojka(0 ... 10)`),
 ),
 
 ; Vlaky, príbuzné znaky, dva významy jedného znaku a väzby spolu dávajú krátke a zapamätateľné zápisy pre množstvo funkcií. Ich cenu najlepšie ukáže porovnanie s tým, ako sa tie isté funkcie píšu dnes.
@@ -162,70 +167,70 @@ Grid(2)(
 ; Úryvok, v ktorom sú všetky:
 štvorec: ^ ⟜ 2,
 plocha: štvorec(4),
-scan(fill([4], 3), +),
+Grid(2)(ukáž(`scan(fill([4], 3), +)`)),
 
 ; Slovo premenná si zaslúži poznámku. Výrazy 2 + 2, 2 × 2 a 2 na druhú dajú to isté len pre dvojku, ale x × x a štvorec(x) sú to isté pre každé x; preto sa x volá premenná. Nazvať premennou π, keď píšeme π = 3.14159, je však zvláštne: nikto nechce, aby sa menilo. Lepšie mu sedí zámeno – Hogben tak volá e, Eulerovo číslo.
 
 ; ### Synonymá, bezmenné funkcie a dosadzovanie
 ; Synonymá – slová s podobným, no nie vždy rovnakým významom – môžu v zápise miasť. Delenie sa píše a ÷ b aj a / b. Je a / b / c to isté ako a ÷ b ÷ c? A a / b × c to isté ako a / bc? Ľahko sa povie, že také veci sa nepíšu – ale prečo nie, a ako to má vedieť začiatočník? Vo Fluente sú ÷ a / jedna funkcia a obe sa riadia poradím zľava doprava:
 Grid(2)(
-  Text("`12 ÷ 2 ÷ 3`"), 12 ÷ 2 ÷ 3,
-  Text("`12 / 2 / 3`"), 12 / 2 / 3,
-  Text("`12 / 2 * 3`"), 12 / 2 * 3,
+  ukáž(`12 ÷ 2 ÷ 3`),
+  ukáž(`12 / 2 / 3`),
+  ukáž(`12 / 2 * 3`),
 ),
 
 ; V súčine abc, maticovom súčine MN aj v mocnine xⁿ je funkcia bez mena – len zapísaním vedľa seba. Bezmennosť má následky. Redukcia `⌿` nahradí sigmu a podobné znaky len pre funkcie, ktoré majú meno. A zápis abc zakazuje viacpísmenové mená ako vek a plocha, takže algebra pôsobí ako hra s písmenami, a nie ako práca s menami. Vo Fluente má každá funkcia meno alebo znak: `a * b * c`, `M @ N`, `x ^ n`, a meno môže byť ľubovoľne dlhé.
 
 ; Dosadiť rovné za rovné je v matematike cenné, no bežný zápis to nie vždy dovolí. Pre x = 3 a y = 4 je xy dvanásť, ale dosadené čísla 34 sú tridsaťštyri. Vo Fluente sa násobenie vždy píše, a dosadiť sa dá bez obáv:
 Grid(2)(
-  Text("`x * y`"), x * y,
-  Text("`3 * 4`"), 3 * 4,
-  Text("`34`"), 34,
+  ukáž(`x * y`),
+  ukáž(`3 * 4`),
+  ukáž(`34`),
 ),
 
 ; ### Hierarchia a poradie vykonávania
 ; Polynóm 3x + 4x² + 2x⁴ dá správny výsledok len vtedy, keď sa mocnina vykoná pred násobením a násobenie pred sčítaním. Tejto hierarchie sa drží celá matematika aj väčšina programovacích jazykov. APL, J aj Fluent ju nemajú; zátvorky, ktoré by polynóm potreboval, ušetria zoznamy. Koeficienty 3 4 2 a exponenty 1 2 4, pre x = 2:
 x2: 2,
-Σ([3, 4, 2] * x2^[1, 2, 4]),
+Grid(2)(ukáž(`Σ([3, 4, 2] * x2^[1, 2, 4])`)),
 
 ; Výraz 1 − 2 − 3 − 4 − 5 sa dá uzátvorkovať rôzne. Matematika ho číta zľava, ((((1 − 2) − 3) − 4) − 5), a Fluent tiež; J sprava, 1 − (2 − (3 − (4 − 5))). Prvé je prvé číslo mínus súčet ostatných, druhé striedavý súčet (1 + 3 + 5) − (2 + 4):
 Grid(2)(
-  Text("`1 - 2 - 3 - 4 - 5`"), 1 - 2 - 3 - 4 - 5,
-  Text("`[1, 2, 3, 4, 5] ⌿ -`"), [1, 2, 3, 4, 5] ⌿ -,
+  ukáž(`1 - 2 - 3 - 4 - 5`),
+  ukáž(`[1, 2, 3, 4, 5] ⌿ -`),
 ),
 
 ; Redukcia odčítaním dáva v J striedavý súčet, ktorý matematika píše ako súčet (−1)ⁱ vᵢ. Vo Fluente sa striedavé znamienka napíšu priamo:
 w: [1, 2, 3, 4, 5],
-Σ(w * ((-1) ^ (0 ..< length(w)))),
+Grid(2)(ukáž(`Σ(w * ((-1) ^ (0 ..< length(w))))`)),
 
 ; Hierarchia prináša nejasnosti najmä pri synonymách a bezmenných funkciách: majú a / bc a a / b × c rovnaké poradie? Vo Fluente sa taká otázka nepoloží, lebo bc tam nie je súčin.
 
 ; ### Konštanty
 ; Matematika si vyhradzuje znaky pre niektoré konštanty, ako e a π. Programovacie jazyky zaviedli vedecký zápis 3e6 pre 3 × 10⁶, a ten sa ujal aj v matematike. J má podobné zápisy aj pre ďalšie konštanty – 2p1 pre 2π, 1r2 pre polovicu, 3j4 pre komplexné číslo. Fluent má len vedecký zápis a meno π:
 Grid(2)(
-  Text("`3e6`"), 3e6,
-  Text("`2*π`"), 2*π,
-  Text("`π ÷ 2`"), π ÷ 2,
+  ukáž(`3e6`),
+  ukáž(`2*π`),
+  ukáž(`π ÷ 2`),
 ),
 
 ; ### Neutrálny prvok
 ; Graham, Knuth a Patashnik píšu v *Konkrétnej matematike*, že súčin žiadnych činiteľov sa podľa zvyku berie ako 1, tak ako súčet žiadnych sčítancov ako 0. Nie je to len zvyk. Neutrálny prvok funkcie f je hodnota n, pre ktorú n f x dá x pre každé x: nula pre sčítanie, jednotka pre násobenie. Redukcia prázdneho zoznamu dá práve ten:
 Grid(2)(
-  Text("`() ⌿ +`"), () ⌿ +,
-  Text("`() ⌿ *`"), () ⌿ *,
-  Text("`() ⌿ ⌊`"), () ⌿ ⌊,
+  ukáž(`() ⌿ +`),
+  ukáž(`() ⌿ *`),
+  ukáž(`() ⌿ ⌊`),
 ),
 
 ; Neutrálny prvok menšieho z dvoch je nekonečno – tým sa vlastne definuje. A vďaka neutrálnym prvkom platia vzťahy o súčtoch a súčinoch po častiach zoznamu aj vtedy, keď je jedna časť prázdna. Prvé k prvky a zvyšok:
 čísla: [2, 3, 5, 7, 11],
 k: 3,
 Grid(2)(
-  Text("`take(čísla, k)`"), take(čísla, k),
-  Text("`drop(čísla, k)`"), drop(čísla, k),
-  Text("`Σ(take(čísla, k)) + Σ(drop(čísla, k))`"), Σ(take(čísla, k)) + Σ(drop(čísla, k)),
-  Text("`Σ(čísla)`"), Σ(čísla),
-  Text("`(take(čísla, k) ⌿ *) * (drop(čísla, k) ⌿ *)`"), (take(čísla, k) ⌿ *) * (drop(čísla, k) ⌿ *),
-  Text("`čísla ⌿ *`"), čísla ⌿ *,
+  ukáž(`take(čísla, k)`),
+  ukáž(`drop(čísla, k)`),
+  ukáž(`Σ(take(čísla, k)) + Σ(drop(čísla, k))`),
+  ukáž(`Σ(čísla)`),
+  ukáž(`(take(čísla, k) ⌿ *) * (drop(čísla, k) ⌿ *)`),
+  ukáž(`čísla ⌿ *`),
 ),
 
 ; Zmeň k na 0. Prvá časť bude prázdna a vzťahy platia ďalej, lebo jej súčet je 0 a súčin 1.
@@ -234,13 +239,14 @@ Grid(2)(
 ; Klesajúci faktoriál sa definuje ako x(x − 1)…(x − m + 1), so súčinom m činiteľov. Z takého zápisu nevidno, čo platí pre m = 0. So zoznamom sa definícia napíše ako súčin x mínus 0, 1, …, m − 1, a prípad m = 0 je v nej: prázdny súčin je 1.
 klesajúci: { x, m | (x - (0 ..< m)) ⌿ * },
 Grid(2)(
-  Text("`klesajúci(5, 3)`"), klesajúci(5, 3),
-  Text("`klesajúci(5, 0)`"), klesajúci(5, 0),
+  definícia("klesajúci", klesajúci),
+  ukáž(`klesajúci(5, 3)`),
+  ukáž(`klesajúci(5, 0)`),
 ),
 
 ; Krokom s v súčine x, x + s, x + 2s, … pokryjeme celú rodinu: s = −1 dá klesajúci faktoriál, s = 0 obyčajnú mocninu a s = 1 rastúci faktoriál. Pre x = 5 a tri činitele:
 schody: { x, s, m | (x + (s * (0 ..< m))) ⌿ * },
-[-1, 0, 1] ' { s | schody(5, s, 3) },
+Grid(2)(definícia("schody", schody), ukáž(`[-1, 0, 1] ' { s | schody(5, s, 3) }`)),
 
 ; Činitele sa menia po stupňoch ako schody v bani, a preto Iverson túto rodinu nazval *stopes*. Aj necelé s majú zmysel, v takzvanom konečnom počte.
 
@@ -250,11 +256,12 @@ schody: { x, s, m | (x + (s * (0 ..< m))) ⌿ * },
 ; Vo Fluente je to `⍢`: x (p ⍢ t) y pripraví oba argumenty funkciou p, urobí úlohu t a výsledok vráti funkciou inverznou k p. Násobenie je sčítanie pod logaritmom, „alebo“ pod negáciou je „a“, a delenie je odčítanie pod desiatkovým logaritmom:
 nie: { x | 1 - x },
 Grid(2)(
-  Text("`3 (log ⍢ +) 4`"), 3 (log ⍢ +) 4,
-  Text("`p (nie ⍢ ∨) q`"), p (nie ⍢ ∨) q,
-  Text("`p ∧ q`"), p ∧ q,
-  Text("`3 (log10 ⍢ -) 4`"), 3 (log10 ⍢ -) 4,
-  Text("`3 (square ⍢ +) 4`"), 3 (square ⍢ +) 4,
+  definícia("nie", nie),
+  ukáž(`3 (log ⍢ +) 4`),
+  ukáž(`p (nie ⍢ ∨) q`),
+  ukáž(`p ∧ q`),
+  ukáž(`3 (log10 ⍢ -) 4`),
+  ukáž(`3 (square ⍢ +) 4`),
 ),
 
 ; Posledný riadok je Pytagorova veta: sčítanie pod druhou mocninou.
@@ -298,9 +305,9 @@ osnova . draw(dots(miesta), ink, 16),
 
 ; **Skúmanie 1.** Zo zoznamu funkcií `+`, `-`, `*`, `^`, `⌈`, `⌊`, `<`, `=`, `>` a `mod` vyber niekoľko a skúšaj ich na dvojiciach čísel, napríklad 16 a 36. Skús uhádnuť, čo robia, ale nestrať tým veľa času – ďalší námet dá lepší nástroj.
 Grid(2)(
-  Text("`16 + 36`"), 16 + 36,
-  Text("`16 ⌈ 36`"), 16 ⌈ 36,
-  Text("`36 mod 16`"), 36 mod 16,
+  ukáž(`16 + 36`),
+  ukáž(`16 ⌈ 36`),
+  ukáž(`36 mod 16`),
 ),
 
 ; **Skúmanie 2.** Tabuľky funkcií prezradia viac. Sprav tabuľku pre každú funkciu zo Skúmania 1. Ktoré sú komutatívne?
@@ -312,26 +319,26 @@ tabuľka: { f, a |
   Grid(length(a) + 1)(hore ++ ListConcat(riadky))
 },
 čísla6: 0 ... 5,
-tabuľka(⌈, čísla6),
+Grid(1)(ukáž(`tabuľka(⌈, čísla6)`)),
 
 ; **Skúmanie 3.** Funkciu môžeš poskladať z iných. Aké čísla sú v tejto tabuľke? Porovnaj ju s tabuľkami `-` a `^` pre exponent 2.
 súčin: { a, b | (a + b) * (a - b) },
-tabuľka(súčin, čísla6),
+Grid(1)(ukáž(`tabuľka(súčin, čísla6)`)),
 
 ; **Skúmanie 4.** Zopakuj Skúmania 2 a 3 so súmerným zoznamom od −3 po 3 a všimni si, čo majú tabuľky zaujímavé:
-tabuľka(súčin, -3 ... 3),
+Grid(1)(ukáž(`tabuľka(súčin, -3 ... 3)`)),
 
 ; **Skúmanie 5.** Vyhodnoť súčet cᵢxⁱ pre x = 0. Často sa tvrdí, že nula na nultú nie je definovaná. Vo Fluente je 0 na nultú jednotka, a súčet preto dá c₀, ako má:
 koeficienty: [7, 2, 5],
 Grid(2)(
-  Text("`0 ^ 0`"), 0 ^ 0,
-  Text("`Σ(koeficienty * 0^(0 ..< 3))`"), Σ(koeficienty * 0^(0 ..< 3)),
+  ukáž(`0 ^ 0`),
+  ukáž(`Σ(koeficienty * 0^(0 ..< 3))`),
 ),
 
 ; **Skúmanie 6.** `⍨` vymení argumenty funkcie: `3 (⍨ -) 10` je 10 − 3. Porovnaj tabuľku odčítania s tabuľkou odčítania s vymenenými argumentmi a povedz po slovensky aj v bežnom zápise, ako spolu súvisia. Aký slovný druh je `⍨` vo Fluente?
-tabuľka(-, čísla6),
+Grid(1)(ukáž(`tabuľka(-, čísla6)`)),
 
-tabuľka(⍨ -, čísla6),
+Grid(1)(ukáž(`tabuľka(⍨ -, čísla6)`)),
 
 ; **Skúmanie 7.** Rozklad na slová a poradie vykonávania ukáže strom. Prezri si stromy výrazov z predošlých skúmaní – napíš ich do spätných úvodzoviek:
 `tabuľka(⍨ -, 0 ... 5)`,

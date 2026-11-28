@@ -6,17 +6,22 @@
 ; Dva výrazy, ktoré dávajú rovnaký výsledok pre všetky hodnoty argumentov, ako x * y a y * x, tvoria identitu. Identity sú dôležité, lebo tú istú funkciu dovoľujú zapísať viacerými spôsobmi. Jeden zápis sa ľahšie počíta, iný lepšie ukáže, ako sa funkcia správa.
 
 ; V kapitole 11 sme videli, že súčet prvých n nepárnych čísel je to isté ako jednoduchší súčin n * n:
+nový: CodesToString([10]),
+blok: { text | Text(StringConcat("```fluent", nový, text, nový, "```")) },
+kód: { q | z: format(q), blok(StringTake(StringDrop(z, 1), StringLength(z) - 2)) },
+ukáž: { ukážka | (kód(ukážka), execute(ukážka)) },
+definícia: { meno, f | (blok(StringConcat(meno, ": ", format(f))), Text("")) },
 n: 1 ... 10,
 Grid(2)(
-  Text("`n ' { k | Σ(2 * (0 ..< k) + 1) }`"), n ' { k | Σ(2 * (0 ..< k) + 1) },
-  Text("`n * n`"), n * n,
+  ukáž(`n ' { k | Σ(2 * (0 ..< k) + 1) }`),
+  ukáž(`n * n`),
 ),
 
 ; Podobne súčet druhých mocnín prvých n kladných celých čísel je polynóm s koeficientmi 0, 1/6, 1/2 a 1/3. Funkcia `p` vyhodnotí polynóm z jeho koeficientov ako v kapitole 1:
 p: { c, x | x ' { v | Σ(c * v^(0 ..< length(c))) } },
 Grid(2)(
-  Text("`n ' { k | Σ((1 ... k) ^ 2) }`"), n ' { k | Σ((1 ... k) ^ 2) },
-  Text("`p([0, 1÷6, 1÷2, 1÷3], n)`"), p([0, 1÷6, 1÷2, 1÷3], n),
+  ukáž(`n ' { k | Σ((1 ... k) ^ 2) }`),
+  ukáž(`p([0, 1÷6, 1÷2, 1÷3], n)`),
 ),
 
 ; Niektoré dôležité identity sa vyslovujú ako všeobecné vlastnosti funkcií. Volajú sa komutatívnosť, asociatívnosť, symetria, distributívnosť a parita.
@@ -24,26 +29,27 @@ Grid(2)(
 ; ## 14B Komutatívnosť
 ; Operátor `⍨` vymení argumenty funkcie, na ktorú ho použijeme:
 Grid(2)(
-  Text("`3 (⍨ -) 5`"), 3 (⍨ -) 5,
-  Text("`5 - 3`"), 5 - 3,
+  ukáž(`3 (⍨ -) 5`),
+  ukáž(`5 - 3`),
 ),
 
 ; Vymenenú funkciu si môžeme pomenovať. `od` odčíta ľavý argument od pravého a `delí` delí pravý argument ľavým:
 od: ⍨ -,
 delí: ⍨ ÷,
 Grid(2)(
-  Text("`3 od 5`"), 3 od 5,
-  Text("`5 delí 3`"), 5 delí 3,
+  ukáž(`3 od 5`),
+  ukáž(`5 delí 3`),
 ),
 
 ; Ak je `⍨ f` to isté ako f, funkcia f je komutatívna. `komutatívna(f, a)` to overí na všetkých dvojiciach čísel zo zoznamu a: porovná tabuľku funkcie f s tabuľkou funkcie `⍨ f`. Sčítanie a násobenie sú komutatívne, odčítanie a delenie nie:
 komutatívna: { f, a | (a (⊗ f) a) ≡ (a (⊗ (⍨ f)) a) },
 a: -4 ... 4,
 Grid(2)(
-  Text("`komutatívna(+, a)`"), komutatívna(+, a),
-  Text("`komutatívna(*, a)`"), komutatívna(*, a),
-  Text("`komutatívna(-, a)`"), komutatívna(-, a),
-  Text("`komutatívna(÷, a)`"), komutatívna(÷, a),
+  definícia("komutatívna", komutatívna),
+  ukáž(`komutatívna(+, a)`),
+  ukáž(`komutatívna(*, a)`),
+  ukáž(`komutatívna(-, a)`),
+  ukáž(`komutatívna(÷, a)`),
 ),
 
 ; Na cvičenia sa zídu dve funkcie, ktoré Fluent nemá: najväčší spoločný deliteľ `nsd` a najmenší spoločný násobok `nsn`. Najväčší spoločný deliteľ čísel a a b je ten istý ako deliteľ b a zvyšku a po delení b, a keď je b nula, je to a; tak postupoval už Euklides. `⍤ 0` použije funkciu na každú dvojicu čísel zvlášť. Funkcia `tabuľka` je tá z kapitoly 1:
@@ -58,6 +64,7 @@ tabuľka: { f, a |
   Grid(length(a) + 1)(hore ++ ListConcat(riadky))
 },
 Grid(2)(
+  definícia("nsn", nsn),
   Text("`tabuľka(nsd, 1 ... 6)`"), Text("`tabuľka(-, 1 ... 6)`"),
   tabuľka(nsd, 1 ... 6), tabuľka(-, 1 ... 6),
 ),
@@ -69,20 +76,21 @@ Grid(2)(
 ; ## 14C Asociatívnosť
 ; Výrazy 3 − (4 − 5) a (3 − 4) − 5 používajú tú istú funkciu na tie isté argumenty, a predsa dávajú rôzne výsledky, lebo ich zátvorky združujú inak. V prvom odčítame 5 od 4 a výsledok od 3, čo dá 4. V druhom odčítame 4 od 3 a od výsledku 5, čo dá −6. Fluent číta riadok zľava doprava, a tak `3 - 4 - 5` je druhý spôsob:
 Grid(2)(
-  Text("`3 - (4 - 5)`"), 3 - (4 - 5),
-  Text("`(3 - 4) - 5`"), (3 - 4) - 5,
-  Text("`3 - 4 - 5`"), 3 - 4 - 5,
+  ukáž(`3 - (4 - 5)`),
+  ukáž(`(3 - 4) - 5`),
+  ukáž(`3 - 4 - 5`),
 ),
 
 ; Funkcia, ktorá dá ten istý výsledok pri každom združení zátvorkami, je asociatívna. Napríklad 3 + (4 + 5) aj (3 + 4) + 5 dajú 12. `asociatívna(f, a)` porovná (x f y) f z s x f (y f z) pre všetky trojice čísel x, y, z zo zoznamu a:
 asociatívna: { f, a | ((a (⊗ f) a) (⊗ f) a) ≡ (a (⊗ f) (a (⊗ f) a)) },
 Grid(2)(
-  Text("`3 + (4 + 5)`"), 3 + (4 + 5),
-  Text("`(3 + 4) + 5`"), (3 + 4) + 5,
-  Text("`asociatívna(+, a)`"), asociatívna(+, a),
-  Text("`asociatívna(*, a)`"), asociatívna(*, a),
-  Text("`asociatívna(-, a)`"), asociatívna(-, a),
-  Text("`asociatívna(÷, a)`"), asociatívna(÷, a),
+  definícia("asociatívna", asociatívna),
+  ukáž(`3 + (4 + 5)`),
+  ukáž(`(3 + 4) + 5`),
+  ukáž(`asociatívna(+, a)`),
+  ukáž(`asociatívna(*, a)`),
+  ukáž(`asociatívna(-, a)`),
+  ukáž(`asociatívna(÷, a)`),
 ),
 
 ; **Cvičenie.** Over asociatívnosť ďalších funkcií.
@@ -90,10 +98,10 @@ Grid(2)(
 ; ## 14D Symetria
 ; Funkcia, ktorá dá ten istý výsledok pre každú permutáciu zoznamu, je symetrická. `⌿ f` vloží funkciu f medzi prvky zoznamu; súčet je `⌿ +`:
 Grid(2)(
-  Text("`[2, 3, 5, 7] ⌿ +`"), [2, 3, 5, 7] ⌿ +,
-  Text("`[3, 5, 2, 7] ⌿ +`"), [3, 5, 2, 7] ⌿ +,
-  Text("`[2, 3, 5, 7] ⌿ -`"), [2, 3, 5, 7] ⌿ -,
-  Text("`[3, 5, 2, 7] ⌿ -`"), [3, 5, 2, 7] ⌿ -,
+  ukáž(`[2, 3, 5, 7] ⌿ +`),
+  ukáž(`[3, 5, 2, 7] ⌿ +`),
+  ukáž(`[2, 3, 5, 7] ⌿ -`),
+  ukáž(`[3, 5, 2, 7] ⌿ -`),
 ),
 
 ; Fluent vkladá funkciu zľava doprava, ((2 − 3) − 5) − 7. J ju vkladá sprava, 2 − (3 − (5 − 7)), a dostane −3 a −7. Čísla sú iné, záver ten istý: na poradí sčítancov nezáleží, pri rozdiele áno.
@@ -101,8 +109,8 @@ Grid(2)(
 ; Ak je f asociatívna aj komutatívna, `⌿ f` je symetrická. V riadkoch tabuľky `všetky` je šesť permutácií čísel 2 3 5 z kapitoly 12. Najmenší spoločný násobok vyjde v každom riadku 30, podiel nie. J by podiely napísal ako presné zlomky, Fluent ich píše desatinnými číslami:
 všetky: [[2, 3, 5], [2, 5, 3], [3, 2, 5], [3, 5, 2], [5, 2, 3], [5, 3, 2]],
 Grid(2)(
-  Text("`({ r | r ⌿ nsn } ⍤ 1)(všetky)`"), ({ r | r ⌿ nsn } ⍤ 1)(všetky),
-  Text("`({ r | r ⌿ ÷ } ⍤ 1)(všetky)`"), ({ r | r ⌿ ÷ } ⍤ 1)(všetky),
+  ukáž(`({ r | r ⌿ nsn } ⍤ 1)(všetky)`),
+  ukáž(`({ r | r ⌿ ÷ } ⍤ 1)(všetky)`),
 ),
 
 ; ## 14E Distributívnosť
@@ -110,8 +118,10 @@ Grid(2)(
 dvakrát: { x | 2 * x },
 polovica: { x | x ÷ 2 },
 Grid(2)(
-  Text("`dvakrát(3 + 5)`"), dvakrát(3 + 5),
-  Text("`dvakrát(3) + dvakrát(5)`"), dvakrát(3) + dvakrát(5),
+  definícia("dvakrát", dvakrát),
+  definícia("polovica", polovica),
+  ukáž(`dvakrát(3 + 5)`),
+  ukáž(`dvakrát(3) + dvakrát(5)`),
 ),
 
 ; `distributívna(f, g)` je výrok o dvoch argumentoch x a y: platí f(x g y) = f(x) g f(y)? Jeho tabuľka na číslach −3 až 3 ukáže, kde identita platí. Zdvojnásobenie je distributívne vzhľadom na odčítanie a polovica vzhľadom na sčítanie. Zdvojnásobenie vzhľadom na násobenie nie je: identita platí, len keď je jeden z argumentov 0:
@@ -135,18 +145,18 @@ Grid(2)(
 ; ## 14F Distributívnosť funkcií dvoch argumentov
 ; Doteraz sme hovorili o funkcii jedného argumentu vzhľadom na funkciu dvoch argumentov. V matematike sa častejšie hovorí o distributívnosti jednej funkcie dvoch argumentov vzhľadom na inú. Keďže a * (b + c) je to isté ako (a * b) + (a * c), hovorí sa, že násobenie je distributívne vzhľadom na sčítanie. Rovnako (a + b) * c je to isté ako (a * c) + (b * c). Na číslach 2, 3 a 5:
 Grid(2)(
-  Text("`2 * (3 + 5)`"), 2 * (3 + 5),
-  Text("`(2 * 3) + (2 * 5)`"), (2 * 3) + (2 * 5),
-  Text("`(2 + 3) * 5`"), (2 + 3) * 5,
-  Text("`(2 * 5) + (3 * 5)`"), (2 * 5) + (3 * 5),
+  ukáž(`2 * (3 + 5)`),
+  ukáž(`(2 * 3) + (2 * 5)`),
+  ukáž(`(2 + 3) * 5`),
+  ukáž(`(2 * 5) + (3 * 5)`),
 ),
 
 ; Lenže aj (a + b) ÷ c je to isté ako (a ÷ c) + (b ÷ c), a mohli by sme usúdiť, že aj delenie je distributívne vzhľadom na sčítanie. No a ÷ (b + c) nie je to isté ako (a ÷ b) + (a ÷ c); niekedy sa preto hovorí, že delenie je distributívne „len sprava“:
 Grid(2)(
-  Text("`(2 + 3) ÷ 5`"), (2 + 3) ÷ 5,
-  Text("`(2 ÷ 5) + (3 ÷ 5)`"), (2 ÷ 5) + (3 ÷ 5),
-  Text("`2 ÷ (3 + 5)`"), 2 ÷ (3 + 5),
-  Text("`(2 ÷ 3) + (2 ÷ 5)`"), (2 ÷ 3) + (2 ÷ 5),
+  ukáž(`(2 + 3) ÷ 5`),
+  ukáž(`(2 ÷ 5) + (3 ÷ 5)`),
+  ukáž(`2 ÷ (3 + 5)`),
+  ukáž(`(2 ÷ 3) + (2 ÷ 5)`),
 ),
 
 ; Presnejšie to povieme takto: funkcie jedného argumentu `x ⊸ *`, `* ⟜ x` a `÷ ⟜ x` sú distributívne vzhľadom na sčítanie, no `x ⊸ ÷` nie je. Myšlienka funkcie jedného argumentu, ktorá je distributívna vzhľadom na sčítanie, vedie k dôležitému pojmu lineárnej funkcie; o ňom je kapitola 15.
@@ -156,8 +166,8 @@ Grid(2)(
 druhá: ^ ⟜ 2,
 x: linspace([-1, 1], 11),
 Grid(2)(
-  Text("`x`"), x,
-  Text("`druhá(x)`"), druhá(x),
+  ukáž(`x`),
+  ukáž(`druhá(x)`),
 ),
 
 xs: linspace([-1, 1], 201),
@@ -174,8 +184,8 @@ canvas(480, 300) . figure((
 ), ("x", [-1, 1]), ("y", [-1, 1])),
 
 Grid(2)(
-  Text("`tretia(-x) = (-tretia(x))`"), tretia(-x) = (-tretia(x)),
-  Text("`druhá(-x) = druhá(x)`"), druhá(-x) = druhá(x),
+  ukáž(`tretia(-x) = (-tretia(x))`),
+  ukáž(`druhá(-x) = druhá(x)`),
 ),
 
 ; Funkcii, pre ktorú f(−x) = f(x), hovoríme párna; funkcii, pre ktorú f(−x) = −f(x), nepárna. Z jednoduchej algebry vyplýva, že pre každú funkciu f je f(x) + f(−x) párna funkcia a f(x) − f(−x) nepárna. Skúsme to s exponenciálou `exp`, ktorá nie je ani párna, ani nepárna. Čierna je exp, modrá súčet, oranžová rozdiel:
@@ -196,12 +206,12 @@ canvas(480, 300) . figure((
   mark(line, ink, 2, xs, párna(xs) + nepárna(xs)),
 ), ("x", [-1, 1]), ("y", [-1.5, 3])),
 
-exp(x) ≈ (párna(x) + nepárna(x)),
+Grid(2)(ukáž(`exp(x) ≈ (párna(x) + nepárna(x))`)),
 
 ; Párna a nepárna časť funkcie bývajú zaujímavé aj samy osebe. Nepárna časť exponenciály je hyperbolický sínus a párna hyperbolický kosínus; vo Fluente sa volajú `sinh` a `cosh`:
 Grid(2)(
-  Text("`nepárna(x) ≈ sinh(x)`"), nepárna(x) ≈ sinh(x),
-  Text("`párna(x) ≈ cosh(x)`"), párna(x) ≈ cosh(x),
+  ukáž(`nepárna(x) ≈ sinh(x)`),
+  ukáž(`párna(x) ≈ cosh(x)`),
 ),
 
 ; V kapitole 19 uvidíme, že s komplexnými číslami sa podobne dajú zapísať sínus a kosínus: ako nepárna a párna časť funkcie, ktorá je exponenciále blízka.
@@ -213,40 +223,40 @@ Grid(2)(
 ; Asociatívna funkcia g na obore d tvorí grupu, keď má jej tabuľka na d dve vlastnosti. Po prvé, má jednotkový prvok e, ktorý nič nemení: e g x aj x g e dajú x. Po druhé, ku každému prvku x je v d inverzný prvok, ktorý jeho účinok odčiní. Príklad je sčítanie po štyroch, ako na ciferníku so štyrmi hodinami: zvyšok súčtu po delení štyrmi.
 d: 0 ..< 4,
 g: { a, b | a + b % 4 },
-tabuľka(g, d),
+Grid(1)(ukáž(`tabuľka(g, d)`)),
 
 ; Z tabuľky vidno, že jednotkový prvok je 0:
 Grid(2)(
-  Text("`0 g d`"), 0 g d,
-  Text("`d g 0`"), d g 0,
-  Text("`asociatívna(g, d)`"), asociatívna(g, d),
+  ukáž(`0 g d`),
+  ukáž(`d g 0`),
+  ukáž(`asociatívna(g, d)`),
 ),
 
 ; Trochu skúšania ukáže, že inverzný prvok k 1 je 3 a že 2 je inverzná sama k sebe:
 Grid(2)(
-  Text("`1 g d`"), 1 g d,
-  Text("`3 g (1 g d)`"), 3 g (1 g d),
-  Text("`2 g d`"), 2 g d,
-  Text("`2 g (2 g d)`"), 2 g (2 g d),
+  ukáž(`1 g d`),
+  ukáž(`3 g (1 g d)`),
+  ukáž(`2 g d`),
+  ukáž(`2 g (2 g d)`),
 ),
 
 ; Grupa môže mať v sebe menšiu grupu, podgrupu, na časti oboru:
-tabuľka(g, [0, 2]),
+Grid(1)(ukáž(`tabuľka(g, [0, 2])`)),
 
 ; Grupa na číslach 0 až n − 1 sa dá ľahko preniesť na iný obor, napríklad na písmená, a vyzerá potom abstraktnejšie. Písmeno nahradíme jeho miestom v slove ABCD, počítame s číslami a výsledky zmeníme späť na písmená:
 ad: "ABCD",
 Grid(2)(
-  Text("`ad ' { c | StringFind(ad, c) }`"), ad ' { c | StringFind(ad, c) },
-  Text("`unstack(d (⊗ g) d) ' { r | ad _ r }`"), unstack(d (⊗ g) d) ' { r | ad _ r },
+  ukáž(`ad ' { c | StringFind(ad, c) }`),
+  ukáž(`unstack(d (⊗ g) d) ' { r | ad _ r }`),
 ),
 
 ; **Cvičenie.** Tu je grupa rádu osem, sčítanie po ôsmich. Prezri si jej tabuľku a hľadaj v nej podgrupy.
 d8: 0 ..< 8,
 g8: { a, b | a + b % 8 },
-tabuľka(g8, d8),
+Grid(1)(ukáž(`tabuľka(g8, d8)`)),
 
 ; Prvok 1 grupu vytvára: opakovaným pripočítaním jednotky dostaneme všetky riadky jej tabuľky, a potom sa začnú opakovať:
 výpis: { t | Grid(shape(t)_1)(unstack(flat(t))) },
-výpis(({ y | 1 g8 y } ⍣ (0 ..< 12))(d8)),
+Grid(1)(ukáž(`výpis(({ y | 1 g8 y } ⍣ (0 ..< 12))(d8))`)),
 
 ; Ďalej: [15 Lineárne funkcie vektorov](?example=laik-15) · [obsah](?example=laik)

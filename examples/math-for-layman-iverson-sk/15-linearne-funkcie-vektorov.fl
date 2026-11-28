@@ -4,17 +4,22 @@
 
 ; ## 15A Vnútorný súčin a vektorové funkcie
 ; `Σ(w * x)` je súčet prvkov x, každý vážený príslušným prvkom w:
+nový: CodesToString([10]),
+blok: { text | Text(StringConcat("```fluent", nový, text, nový, "```")) },
+kód: { q | z: format(q), blok(StringTake(StringDrop(z, 1), StringLength(z) - 2)) },
+ukáž: { ukážka | (kód(ukážka), execute(ukážka)) },
+definícia: { meno, f | (blok(StringConcat(meno, ": ", format(f))), Text("")) },
 x: [2, 3, 5, 7, 11],
 w: [0, 1, 2, 3, 4],
 Grid(2)(
-  Text("`w * x`"), w * x,
-  Text("`Σ(w * x)`"), Σ(w * x),
+  ukáž(`w * x`),
+  ukáž(`Σ(w * x)`),
 ),
 
 ; Operátor `∙` urobí z dvoch funkcií jednu: prvá spojí prvky po dvojiciach, druhá výsledky zloží. `* ∙ +` najprv násobí a potom sčíta. Volá sa vnútorný alebo maticový súčin a vo Fluente má aj vlastný znak, `@`:
 Grid(2)(
-  Text("`w (* ∙ +) x`"), w (* ∙ +) x,
-  Text("`w @ x`"), w @ x,
+  ukáž(`w (* ∙ +) x`),
+  ukáž(`w @ x`),
 ),
 
 ; S tabuľkou čísel – maticou – vľavo dá maticový súčin zoznam výsledkov: každý riadok matice poslúži ako váhy. Funkcia `výpis` ukáže maticu číslo po čísle:
@@ -23,18 +28,18 @@ b: [2, 7, 8],
 c: [2, 1, 0],
 m: stack((a, b, c)),
 výpis: { t | Grid(shape(t)_1)(unstack(flat(t))) },
-výpis(m),
+Grid(1)(ukáž(`výpis(m)`)),
 
 Grid(2)(
-  Text("`m @ [2, 3, 5]`"), m @ [2, 3, 5],
-  Text("`b @ [2, 3, 5]`"), b @ [2, 3, 5],
+  ukáž(`m @ [2, 3, 5]`),
+  ukáž(`b @ [2, 3, 5]`),
 ),
 
 ; Maticu môžeme viazať ako ľavý argument, `m ⊸ @`, a dostaneme funkciu jedného argumentu. Vo Fluente je matica funkciou aj sama osebe: `m(v)` je to isté ako `m @ v`:
 g: m ⊸ @,
 Grid(2)(
-  Text("`g([2, 3, 5])`"), g([2, 3, 5]),
-  Text("`m([2, 3, 5])`"), m([2, 3, 5]),
+  ukáž(`g([2, 3, 5])`),
+  ukáž(`m([2, 3, 5])`),
 ),
 
 ; Keď je matica štvorcová, ako tu, funkcia g urobí zo zoznamu nový zoznam s rovnakým počtom prvkov. Zoznamu čísel sa hovorí aj vektor, a takej funkcii budeme hovoriť vektorová funkcia.
@@ -45,36 +50,37 @@ u: [2, 3, 5],
 v: [0, 1, 2],
 f: [2, 7, 8] ⊸ @,
 Grid(2)(
-  Text("`f(u) + f(v)`"), f(u) + f(v),
-  Text("`f(u + v)`"), f(u + v),
-  Text("`g(u) + g(v)`"), g(u) + g(v),
-  Text("`g(u + v)`"), g(u + v),
+  ukáž(`f(u) + f(v)`),
+  ukáž(`f(u + v)`),
+  ukáž(`g(u) + g(v)`),
+  ukáž(`g(u + v)`),
 ),
 
 ; Jednotková matica má na uhlopriečke jednotky a všade inde nuly. Volá sa tak preto, lebo maticový súčin s ňou je funkcia identity: vráti argument nezmenený. Dá sa zostaviť ako tabuľka rovnosti čísel 0 až n − 1; vo Fluente ju dá aj `eye(n)`:
 Grid(2)(
   Text("`(0 ..< 3) (⊗ =) (0 ..< 3)`"), výpis((0 ..< 3) (⊗ =) (0 ..< 3)),
-  Text("`eye(3) @ [2, 3, 5]`"), eye(3) @ [2, 3, 5],
+  ukáž(`eye(3) @ [2, 3, 5]`),
 ),
 
 ; Lineárna vektorová funkcia nemusí byť zapísaná ako maticový súčin. Ak nie je, potrebnú maticu ľahko nájdeme. Príklad: priebežný súčet, `scan(v, +)`, sčíta prvky od začiatku po každé miesto. Je to lineárna funkcia:
 priebežné: { v | scan(v, +) },
 y: [0, 1, 2, 3, 4],
 Grid(2)(
-  Text("`priebežné(x) + priebežné(y)`"), priebežné(x) + priebežné(y),
-  Text("`priebežné(x + y)`"), priebežné(x + y),
+  definícia("priebežné", priebežné),
+  ukáž(`priebežné(x) + priebežné(y)`),
+  ukáž(`priebežné(x + y)`),
 ),
 
 ; Použime ho na jednotkovú maticu. `scan` sčítava riadky, a tak stĺpec j výsledku je priebežný súčet stĺpca j jednotkovej matice. Výsledok je hľadaná matica:
 i: eye(#x),
 M: priebežné(i),
 Grid(2)(
-  Text("`i @ x`"), i @ x,
-  Text("`priebežné(i @ x)`"), priebežné(i @ x),
-  Text("`M @ x`"), M @ x,
+  ukáž(`i @ x`),
+  ukáž(`priebežné(i @ x)`),
+  ukáž(`M @ x`),
 ),
 
-výpis(M),
+Grid(1)(ukáž(`výpis(M)`)),
 
 ; Matica ukazuje priebežné súčty v novom svetle: jednotky v každom riadku označujú prvky, ktoré do daného súčtu patria.
 
@@ -84,12 +90,13 @@ inverzná: { A | transpose((A ⍣ -1)(eye(#A))) },
 z: M @ x,
 Mi: inverzná(M),
 Grid(2)(
-  Text("`z`"), z,
-  Text("`Mi @ z`"), Mi @ z,
-  Text("`(M ⍣ -1)(z)`"), (M ⍣ -1)(z),
+  definícia("inverzná", inverzná),
+  ukáž(`z`),
+  ukáž(`Mi @ z`),
+  ukáž(`(M ⍣ -1)(z)`),
 ),
 
-výpis(Mi),
+Grid(1)(ukáž(`výpis(Mi)`)),
 
 ; Dvojice −1 1 v riadkoch inverznej matice hovoria, že inverz priebežného súčtu je odčítanie suseda: od každého prvku sa odčíta ten pred ním. Matici Mi sa preto hovorí matica rozdielov.
 
@@ -103,12 +110,13 @@ výpis(Mi),
 ; V J je inverz priebežného súčtu jednoducho tá istá funkcia opakovaná −1-krát. Fluent hľadá inverz funkcie, `priebežné ⍣ -1`, Newtonovou metódou, prvok po prvku. Priebežný súčet prvky mieša, a tak ho takto neodčiní: ohlási, že riešenie nenašiel. Inverz preto postavíme na matici:
 spät: { v | (M ⍣ -1)(v) },
 Grid(2)(
-  Text("`spät(priebežné(x))`"), spät(priebežné(x)),
-  Text("`priebežné(spät(x))`"), priebežné(spät(x)),
-  Text("`spät(x)`"), spät(x),
+  definícia("spät", spät),
+  ukáž(`spät(priebežné(x))`),
+  ukáž(`priebežné(spät(x))`),
+  ukáž(`spät(x)`),
 ),
 
 ; Uhádni maticu, ktorej maticový súčin robí to isté čo `spät`. Odhad porovnaj s maticou, ktorej stĺpce sú `spät` použité na stĺpce jednotkovej matice:
-výpis(transpose(stack(unstack(i) ' spät))),
+Grid(1)(ukáž(`výpis(transpose(stack(unstack(i) ' spät)))`)),
 
 ; Ďalej: [16 Polynómy a číselné sústavy](?example=laik-16) · [obsah](?example=laik)

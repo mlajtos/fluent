@@ -13,33 +13,39 @@
 
 ; ## 11B Neformálne dôkazy
 ; Najprv dohad. Funkcia `nepárne` dá prvých n nepárnych čísel:
+nový: CodesToString([10]),
+blok: { text | Text(StringConcat("```fluent", nový, text, nový, "```")) },
+kód: { q | z: format(q), blok(StringTake(StringDrop(z, 1), StringLength(z) - 2)) },
+ukáž: { ukážka | (kód(ukážka), execute(ukážka)) },
+definícia: { meno, f | (blok(StringConcat(meno, ": ", format(f))), Text("")) },
 nepárne: { n | 1 + (2 * (0 ..< n)) },
-nepárne(6),
+Grid(2)(definícia("nepárne", nepárne), ukáž(`nepárne(6)`)),
 
 ; Súčty prvých jedného až piatich nepárnych čísel:
-(1 ... 5) ' { n | Σ(nepárne(n)) },
+Grid(2)(ukáž(`(1 ... 5) ' { n | Σ(nepárne(n)) }`)),
 
 ; Vyzerá to tak, že súčet prvých n nepárnych čísel je n krát n. Ukážeme to pomocou niekoľkých faktov. Súčet sa nezmení, keď zoznam obrátime, a zoznam spolu s obráteným dá po prvkoch samé dvanástky – šesť kópií dvojnásobku šiestich:
 Grid(2)(
-  Text("`reverse(nepárne(6))`"), reverse(nepárne(6)),
-  Text("`Σ(nepárne(6))`"), Σ(nepárne(6)),
-  Text("`Σ(reverse(nepárne(6)))`"), Σ(reverse(nepárne(6))),
-  Text("`nepárne(6) + reverse(nepárne(6))`"), nepárne(6) + reverse(nepárne(6)),
-  Text("`fill([6], 2 * 6)`"), fill([6], 2 * 6),
+  ukáž(`reverse(nepárne(6))`),
+  ukáž(`Σ(nepárne(6))`),
+  ukáž(`Σ(reverse(nepárne(6)))`),
+  ukáž(`nepárne(6) + reverse(nepárne(6))`),
+  ukáž(`fill([6], 2 * 6)`),
 ),
 
 ; Teraz rad viet, ktoré sú (zrejme?) rovnocenné. Každá dá to isté číslo; zmeň n a over, že sa rovnajú aj potom:
 n: $(6),
 polovica: { x | x ÷ 2 },
 Grid(2)(
+  definícia("polovica", polovica),
   Text("n"), Scrubber(n, 1, [1, 30]),
-  Text("`Σ(nepárne(n))`"), Σ(nepárne(n)),
-  Text("`Σ(reverse(nepárne(n)))`"), Σ(reverse(nepárne(n))),
-  Text("`polovica(Σ(nepárne(n)) + Σ(reverse(nepárne(n))))`"), polovica(Σ(nepárne(n)) + Σ(reverse(nepárne(n)))),
-  Text("`polovica(Σ(nepárne(n) + reverse(nepárne(n))))`"), polovica(Σ(nepárne(n) + reverse(nepárne(n)))),
-  Text("`polovica(Σ(fill([n], 2 * n)))`"), polovica(Σ(fill([n], 2 * n))),
-  Text("`Σ(fill([n], n))`"), Σ(fill([n], n)),
-  Text("`n * n`"), n * n,
+  ukáž(`Σ(nepárne(n))`),
+  ukáž(`Σ(reverse(nepárne(n)))`),
+  ukáž(`polovica(Σ(nepárne(n)) + Σ(reverse(nepárne(n))))`),
+  ukáž(`polovica(Σ(nepárne(n) + reverse(nepárne(n))))`),
+  ukáž(`polovica(Σ(fill([n], 2 * n)))`),
+  ukáž(`Σ(fill([n], n))`),
+  ukáž(`n * n`),
 ),
 
 ; Že sa vety dali vykonať a dali rovnaké výsledky, nás trochu uisťuje, že sme sa nepomýlili. Neformálny dôkaz je ten istý rad viet, len bez výsledkov:
@@ -72,10 +78,10 @@ Grid(2)(
 ; A čo iné kroky, napríklad že súčet obráteného zoznamu je ten istý? Zdá sa to samozrejmé, ale čím je výnimočné sčítanie, čo neplatí pre delenie? Matematik povie – a dokáže –, že redukcia sčítaním, násobením, väčším či menším z dvoch je symetrická: dá to isté pre každé preusporiadanie zoznamu. Redukcia delením nie:
 zoznam: [2, 3, 4],
 Grid(2)(
-  Text("`zoznam ⌿ +`"), zoznam ⌿ +,
-  Text("`reverse(zoznam) ⌿ +`"), reverse(zoznam) ⌿ +,
-  Text("`zoznam ⌿ ÷`"), zoznam ⌿ ÷,
-  Text("`reverse(zoznam) ⌿ ÷`"), reverse(zoznam) ⌿ ÷,
+  ukáž(`zoznam ⌿ +`),
+  ukáž(`reverse(zoznam) ⌿ +`),
+  ukáž(`zoznam ⌿ ÷`),
+  ukáž(`reverse(zoznam) ⌿ ÷`),
 ),
 
 ; Laik môže prijať neformálne dôkazy, ale mal by si nechať zdravú podozrievavosť: aj samozrejmé myšlienky bývajú niekedy chybné. Lakatos navrhuje chápať dôkaz ako myšlienkový pokus, ktorý rozloží dohad na menšie dohady, a nie ako záruku pravdy. Dôkaz, ktorý nedokáže, čo chcel, môže byť aj tak cenný: Kolumbus sa nedostal do Indie, ale objavil niečo zaujímavé.
@@ -87,7 +93,7 @@ Grid(2)(
 súčet: { k | Σ(0 ..< k) },
 body: 0 ... 4,
 V: body (⊗ ^) (0 ... 4),
-round((V ⍣ -1)(body ' súčet), 4),
+Grid(2)(definícia("súčet", súčet), ukáž(`round((V ⍣ -1)(body ' súčet), 4)`)),
 
 ; ## 11D Induktívne dôkazy
 ; Predstavme si, že z predpokladu „súčet prvých n nepárnych čísel je n krát n“ pre nejaké n vieme dokázať, že súčet prvých n + 1 nepárnych čísel je (n + 1) krát (n + 1). Potom vzťah platí aj pre n + 2, n + 3 a tak ďalej. Ak navyše nezávisle ukážeme, že platí pre jedno konkrétne n, napríklad 0, platí pre všetky celé čísla od neho vyššie:
@@ -102,24 +108,24 @@ round((V ⍣ -1)(body ' súčet), 4),
 ; Posledný krok sa dá overiť pre veľa n naraz:
 m: 0 ... 10,
 Grid(2)(
-  Text("`m * m + (2 * m) + 1`"), m * m + (2 * m) + 1,
-  Text("`(m + 1) * (m + 1)`"), (m + 1) * (m + 1),
+  ukáž(`m * m + (2 * m) + 1`),
+  ukáž(`(m + 1) * (m + 1)`),
 ),
 
 ; ## 11E Rekurzívna definícia
 ; Funkcia definovaná pomocou seba samej je definovaná rekurzívne. Faktoriál n je n krát faktoriál n − 1 – a ešte treba povedať, čo je faktoriál nuly, napríklad 1. Rekurzívna definícia teda potrebuje tri veci: krok, ktorý volá funkciu znova, hodnotu pre konkrétny argument, a podmienku, ktorá medzi nimi vyberie. Vo Fluente to robí `cond` so strážou `guard`:
 faktoriál: { k | cond(guard(k = 0, { 1 }), { k * faktoriál(k - 1) }) },
 Grid(2)(
-  Text("`faktoriál(0)`"), faktoriál(0),
-  Text("`faktoriál(4)`"), faktoriál(4),
-  Text("`(0 ... 6) ' faktoriál`"), (0 ... 6) ' faktoriál,
+  ukáž(`faktoriál(0)`),
+  ukáž(`faktoriál(4)`),
+  ukáž(`(0 ... 6) ' faktoriál`),
 ),
 
 ; Telo funkcie sa číta až vtedy, keď sa funkcia volá, a vtedy už meno `faktoriál` niečo pomenúva; preto sa funkcia môže volať sama.
 
 ; Rekurzívna definícia dáva pohodlný základ pre predpoklad indukcie. Súčet prvých k nepárnych čísel: súčet prvých k − 1 a k-te nepárne číslo, 2k − 1; pre k = 0 je súčet 0.
 súčetNepárnych: { k | cond(guard(k = 0, { 0 }), { súčetNepárnych(k - 1) + (2 * k) - 1 }) },
-(0 ... 4) ' súčetNepárnych,
+Grid(2)(ukáž(`(0 ... 4) ' súčetNepárnych`)),
 
 ; Z definície vyplýva, že súčet prvých n + 1 nepárnych je súčet prvých n plus 2(n + 1) − 1. Induktívny dôkaz z časti 11D potom vyzerá takto:
 ;
@@ -137,8 +143,8 @@ k6: 6,
 d: [0, 1÷6, -1÷2, 1÷3],
 p: { c, x | x ' { v | Σ(c * v^(0 ..< length(c))) } },
 Grid(2)(
-  Text("`Σ((0 ..< k6) ^ 2)`"), Σ((0 ..< k6) ^ 2),
-  Text("`p(d, k6)`"), p(d, k6),
+  ukáž(`Σ((0 ..< k6) ^ 2)`),
+  ukáž(`p(d, k6)`),
 ),
 
 ; ## 11F Hry na hádanie
@@ -146,17 +152,17 @@ Grid(2)(
 
 ; ### Každý zvlášť
 ; Zoznam čísel od 0 pre každé číslo zo zoznamu zvlášť – výsledky majú rôzne dĺžky, takže je to zoznam zoznamov:
-(3, 4) ' { k | 0 ..< k },
+Grid(2)(ukáž(`(3, 4) ' { k | 0 ..< k }`)),
 
 ; ### Priebežné súčty
 ; Pri súčte zoznamu 2 7 1 8 nás môžu zaujímať aj medzisúčty: súčet každého začiatku zoznamu. `scan` to urobí pre ľubovoľnú funkciu:
 a: [2, 7, 1, 8],
 Grid(2)(
-  Text("`Σ(a)`"), Σ(a),
-  Text("`scan(a, +)`"), scan(a, +),
-  Text("`scan(a, *)`"), scan(a, *),
-  Text("`scan(a, ⌊)`"), scan(a, ⌊),
-  Text("`scan(a, ⌈)`"), scan(a, ⌈),
+  ukáž(`Σ(a)`),
+  ukáž(`scan(a, +)`),
+  ukáž(`scan(a, *)`),
+  ukáž(`scan(a, ⌊)`),
+  ukáž(`scan(a, ⌈)`),
 ),
 
 ; ### Uhlopriečky
@@ -165,11 +171,11 @@ výpis: { t | Grid(shape(t)_1)(unstack(flat(t))) },
 c: [1, 2, 1],
 e: [1, 3, 3, 1],
 t: c (⊗ *) e,
-výpis(t),
+Grid(1)(ukáž(`výpis(t)`)),
 
 ; Políčko v riadku i a stĺpci j leží na uhlopriečke i + j. `scatterAdd` sčíta hodnoty s rovnakým číslom uhlopriečky:
 uhlopriečky: (0 ..< length(c)) (⊗ +) (0 ..< length(e)),
-scatterAdd(flat(uhlopriečky), flat(t), length(c) + length(e) - 1),
+Grid(1)(ukáž(`scatterAdd(flat(uhlopriečky), flat(t), length(c) + length(e) - 1)`)),
 
 ; Vyšiel piaty riadok Pascalovho trojuholníka – súčin polynómov s koeficientmi 1 2 1 a 1 3 3 1, ako ukáže kapitola 16.
 
@@ -179,28 +185,30 @@ x: 0 ..< 8,
 f: { k | Σ(0 ..< k) },
 g: { k | k^2 ÷ 2 },
 Grid(2)(
-  Text("`x ' f`"), x ' f,
-  Text("`g(x)`"), g(x),
-  Text("`(x ' f) - g(x)`"), (x ' f) - g(x),
+  definícia("f", f),
+  definícia("g", g),
+  ukáž(`x ' f`),
+  ukáž(`g(x)`),
+  ukáž(`(x ' f) - g(x)`),
 ),
 
 ; Rozdiel je mínus polovica x. Opravený dohad sa už s f zhoduje vo všetkých bodoch:
 oprava: { k | (-k) ÷ 2 },
 gOpravené: { k | g(k) + oprava(k) },
-(x ' f) = gOpravené(x),
+Grid(2)(definícia("oprava", oprava), definícia("gOpravené", gOpravené), ukáž(`(x ' f) = gOpravené(x)`)),
 
 ; ### Podiely
 ; Niekedy lepšie vedie podiel f ÷ g. Súčty prvých až piatych mocnín čísel od 0 po n − 1, riadok po riadku:
 súčtyMocnín: { m | { k | Σ((0 ..< k) ^ m) } },
-výpis([1, 2, 3, 4, 5] ' { m | x ' súčtyMocnín(m) }),
+Grid(1)(ukáž(`výpis([1, 2, 3, 4, 5] ' { m | x ' súčtyMocnín(m) })`)),
 
 ; Pre súčty prvých mocnín poznáme rovnú funkciu: opravený dohad z predošlej časti. Podiel súčtov tretích mocnín a tejto funkcie – v nule a jednotke delíme nulou nulu:
 g1: gOpravené,
 f3: súčtyMocnín(3),
-(x ' f3) ÷ g1(x),
+Grid(2)(ukáž(`(x ' f3) ÷ g1(x)`)),
 
 ; Podiel je g1 samo. Súčty tretích mocnín sú teda g1 krát g1:
-(x ' f3) = (g1(x) * g1(x)),
+Grid(2)(ukáž(`(x ' f3) = (g1(x) * g1(x))`)),
 
 ; ### Koeficienty polynómu
 ; Funkcie ako g1 a g1 krát g1 sú zložené z mocnín, podielov, súčinov a súčtov, takže sú to polynómy. J má na ich koeficienty Taylorov operátor; vo Fluente ich nájdeme ako v cvičení 11C: vyhodnotíme funkciu v piatich bodoch a vyriešime sústavu s tabuľkou mocnín. Koeficienty g1 a g1 krát g1:
@@ -209,10 +217,10 @@ mocniny5: body5 (⊗ ^) (0 ... 4),
 c1: round((mocniny5 ⍣ -1)(g1(body5)), 4),
 c3: round((mocniny5 ⍣ -1)(g1(body5) * g1(body5)), 4),
 Grid(2)(
-  Text("`c1`"), c1,
-  Text("`c3`"), c3,
-  Text("`p(c1, x) = (x ' súčtyMocnín(1))`"), p(c1, x) = (x ' súčtyMocnín(1)),
-  Text("`p(c3, x) = (x ' f3)`"), p(c3, x) = (x ' f3),
+  ukáž(`c1`),
+  ukáž(`c3`),
+  ukáž(`p(c1, x) = (x ' súčtyMocnín(1))`),
+  ukáž(`p(c3, x) = (x ' f3)`),
 ),
 
 ; Súčet prvých mocnín je teda −n/2 + n²/2 a súčet tretích n²/4 − n³/2 + n⁴/4.
@@ -230,7 +238,7 @@ Grid(2)(
 Grid(2)(
   Text("`√(x + 0.5)`"), round(√(x + 0.5), 4),
   Text("`p(c8, x + 0.5)`"), round(p(c8, x + 0.5), 4),
-  Text("`√(9)`"), √(9),
+  ukáž(`√(9)`),
   Text("`p(c8, 9)`"), round(p(c8, 9), 4),
 ),
 
@@ -239,8 +247,8 @@ Grid(2)(
 ; 1. Napíš neformálny dôkaz, že súčet čísel od 0 po n − 1 je n(n − 1)/2.
 ; 2. Sprav tabuľku súčtov štvorcov čísel od 0 po n − 1, nájdi výraz, ktorý sa počíta ľahšie, a napíš neformálny dôkaz.
 Grid(2)(
-  Text("`x ' súčtyMocnín(2)`"), x ' súčtyMocnín(2),
-  Text("`x * (x - 1) * (2 * x - 1) ÷ 6`"), x * (x - 1) * (2 * x - 1) ÷ 6,
+  ukáž(`x ' súčtyMocnín(2)`),
+  ukáž(`x * (x - 1) * (2 * x - 1) ÷ 6`),
 ),
 
 ; ### K 11C a 11D
@@ -251,8 +259,8 @@ Grid(2)(
 riadok: { k | cond(guard(k = 0, { [1] }), { r: riadok(k - 1), concat(([0], r)) + concat((r, [0])) }) },
 fib: { k | cond(guard(k = 0, { [1] }), { r: fib(k - 1), concat((r, [Σ(take(reverse(r), 2 ⌊ length(r)))])) }) },
 Grid(2)(
-  Text("`riadok(5)`"), riadok(5),
-  Text("`fib(10)`"), fib(10),
+  ukáž(`riadok(5)`),
+  ukáž(`fib(10)`),
 ),
 
 ; Prvá dáva riadky Pascalovho trojuholníka, druhá Fibonacciho čísla, o ktorých píše Gullberg na strane 286.

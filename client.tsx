@@ -82,6 +82,7 @@ import {
 } from "./protocol"
 import { EXAMPLES } from "./examples"
 import { COURSE } from "./course/index"
+import { LAIK } from "./examples/math-for-layman-iverson-sk/index"
 import { blocksOf, notesOf, sourcesOf, type NotebookCell } from "./notebook"
 import { useSignals } from "@preact/signals-react/runtime"
 import { ErrorBoundary } from "react-error-boundary"
@@ -1828,8 +1829,9 @@ const SOURCE_OPTIONS: editor.IStandaloneEditorConstructionOptions = {
   scrollbar: { vertical: "hidden", handleMouseWheel: false, alwaysConsumeMouseWheel: false },
 }
 
-// Every example by the head of its first line, the gallery's and then the course's
-const LISTED = Object.entries(EXAMPLES).map(([name, code]) => {
+// Every example by the head of its first line, the gallery's and then the course's; the
+// Slovak Math for the Layman opens by its link alone
+const LISTED = Object.entries(EXAMPLES).filter(([name]) => !(name in LAIK)).map(([name, code]) => {
   const first = code.trim().split("\n")[0] ?? "", title = first.startsWith(";") ? first.replace(/^;\s*(?:# )?/, "") : name
   return { name, title, head: title.split(" – ")[0]! }
 })

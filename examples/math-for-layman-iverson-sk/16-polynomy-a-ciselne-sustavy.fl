@@ -11,14 +11,20 @@
 ; Zostupné poradie je bežné na strednej škole. Vo vyššej matematike je vhodnejšie vzostupné, lebo pri mocninovom rade, ktorý sme niekde odsekli, nemusí byť jasné, ktorý exponent je „najväčší“.
 
 ; Na porovnanie si napíšeme dve funkcie: `pa` pre vzostupné poradie a `pd` pre zostupné. Prvá je funkcia `p` z predošlých kapitol. Druhá použije `p` na koeficienty v obrátenom poradí, `reverse`:
+nový: CodesToString([10]),
+blok: { text | Text(StringConcat("```fluent", nový, text, nový, "```")) },
+kód: { q | z: format(q), blok(StringTake(StringDrop(z, 1), StringLength(z) - 2)) },
+ukáž: { ukážka | (kód(ukážka), execute(ukážka)) },
+definícia: { meno, f | (blok(StringConcat(meno, ": ", format(f))), Text("")) },
 p: { c, x | x ' { v | Σ(c * v^(0 ..< length(c))) } },
 pa: p,
 pd: { c, x | p(reverse(c), x) },
 x: 0 ... 5,
 Grid(2)(
-  Text("`pa([1, 2, 3], x)`"), pa([1, 2, 3], x),
-  Text("`pd([1, 2, 3], x)`"), pd([1, 2, 3], x),
-  Text("`pd([1, 2, 3], 10)`"), pd([1, 2, 3], 10),
+  definícia("pd", pd),
+  ukáž(`pa([1, 2, 3], x)`),
+  ukáž(`pd([1, 2, 3], x)`),
+  ukáž(`pd([1, 2, 3], 10)`),
 ),
 
 ; Posledný príklad naznačuje, že zostupný polynóm s argumentom 10 dá hodnotu desiatkového čísla, ktorého cifry sú koeficienty. Desiatková sústava – aj sústavy s iným základom – sú naozaj polynómové zápisy čísel. A postupy, ktorými sa násobia polynómy, povedú k lepšiemu spôsobu, ako násobiť viacciferné čísla.
@@ -34,13 +40,13 @@ tabuľka: { f, a, b |
 },
 c1: [2, 3, 5],
 c2: [4, 1, 0, 3],
-tabuľka(*, c1, c2),
+Grid(1)(ukáž(`tabuľka(*, c1, c2)`)),
 
 ; Číslo 8 v ľavom hornom rohu je koeficient pri x⁰ v súčine. Na ďalšej uhlopriečke sú 2 a 12, koeficienty pri x¹; na ďalšej 0, 3 a 20, koeficienty pri x², a tak ďalej. Keď sčítame každú uhlopriečku, dostaneme koeficienty súčinu, c3:
 c3: [8, 14, 23, 11, 9, 15],
 Grid(2)(
-  Text("`pa(c1, x) * pa(c2, x)`"), pa(c1, x) * pa(c2, x),
-  Text("`pa(c3, x)`"), pa(c3, x),
+  ukáž(`pa(c1, x) * pa(c2, x)`),
+  ukáž(`pa(c3, x)`),
 ),
 
 ; J má operátor, ktorý použije funkciu na každú uhlopriečku tabuľky. Fluent ho nemá, a tak si súčty uhlopriečok napíšeme sami. Prvok v riadku i a stĺpci j leží na uhlopriečke číslo i + j; tabuľka s má pri každom prvku číslo jeho uhlopriečky, a pre každé číslo k sčítame prvky, pri ktorých je k:
@@ -51,55 +57,56 @@ uhlopriečky: { t |
   (0 ..< m+n-1) ' { k | Σ(t * (s = k)) }
 },
 Grid(2)(
-  Text("`uhlopriečky(c1 (⊗ *) c2)`"), uhlopriečky(c1 (⊗ *) c2),
-  Text("`c3 = uhlopriečky(c1 (⊗ *) c2)`"), c3 = uhlopriečky(c1 (⊗ *) c2),
+  ukáž(`uhlopriečky(c1 (⊗ *) c2)`),
+  ukáž(`c3 = uhlopriečky(c1 (⊗ *) c2)`),
 ),
 
 ; Z toho je funkcia, ktorá dá koeficienty súčinu dvoch polynómov:
 súčin: { c1, c2 | uhlopriečky(c1 (⊗ *) c2) },
 Grid(2)(
-  Text("`súčin(c1, c2)`"), súčin(c1, c2),
-  Text("`súčin([1, 1], [1, 1])`"), súčin([1, 1], [1, 1]),
-  Text("`súčin(súčin([1, 1], [1, 1]), [1, 1])`"), súčin(súčin([1, 1], [1, 1]), [1, 1]),
+  definícia("súčin", súčin),
+  ukáž(`súčin(c1, c2)`),
+  ukáž(`súčin([1, 1], [1, 1])`),
+  ukáž(`súčin(súčin([1, 1], [1, 1]), [1, 1])`),
 ),
 
 ; Podobná úvaha ukáže, že tá istá funkcia `súčin` dáva koeficienty aj pre súčin zostupných polynómov:
 Grid(2)(
-  Text("`pd(c1, x)`"), pd(c1, x),
-  Text("`pd(c2, x)`"), pd(c2, x),
-  Text("`pd(c1, x) * pd(c2, x)`"), pd(c1, x) * pd(c2, x),
-  Text("`pd(c3, x)`"), pd(c3, x),
+  ukáž(`pd(c1, x)`),
+  ukáž(`pd(c2, x)`),
+  ukáž(`pd(c1, x) * pd(c2, x)`),
+  ukáž(`pd(c3, x)`),
 ),
 
 ; ## 16C Násobenie desiatkových čísel
 ; Podľa časti 16A je `pd(c, 10)` hodnota desiatkového čísla, ktorého cifry sú prvky zoznamu c:
 d1: [1, 2, 3],
 d2: [1, 2, 0, 3],
-(pd(d1, 10), pd(d2, 10)),
+Grid(2)(ukáž(`(pd(d1, 10), pd(d2, 10))`)),
 
 ; Prvky zoznamu `súčin(d1, d2)` teda vyjadrujú súčin čísel 123 a 1203:
 d3: súčin(d1, d2),
 Grid(2)(
-  Text("`d3`"), d3,
-  Text("`pd(d3, 10)`"), pd(d3, 10),
-  Text("`123 * 1203`"), 123 * 1203,
+  ukáž(`d3`),
+  ukáž(`pd(d3, 10)`),
+  ukáž(`123 * 1203`),
 ),
 
 ; Súčin sa dá teda získať tak, že urobíme tabuľku násobenia cifier a sčítame jej uhlopriečky:
-tabuľka(*, d1, d2),
+Grid(1)(ukáž(`tabuľka(*, d1, d2)`)),
 
-[1, 2 + 2, 0 + 4 + 3, 3 + 0 + 6, 6 + 0, 9],
+Grid(2)(ukáž(`[1, 2 + 2, 0 + 4 + 3, 3 + 0 + 6, 6 + 0, 9]`)),
 
 ; Pri iných číslach však súčty uhlopriečok môžu byť väčšie ako 9, a teda samy viacciferné:
 c4: 1 ... 7,
 c5: [8, 7, 6, 5, 4],
 c6: súčin(c4, c5),
-c6,
+Grid(2)(ukáž(`c6`)),
 
 ; Správny súčin 1234567 a 87654 je 108 214 735 818. Fluent počíta s desatinnými číslami, ktoré držia asi sedem platných cifier, a tak také veľké číslo ukáže ako 1.0821474e11, čiže zhruba 108 214 740 000: prvých sedem cifier sedí, zvyšok sa stratil. Rovnako dopadne hodnota zoznamu c6:
 Grid(2)(
-  Text("`pd(c6, 10)`"), pd(c6, 10),
-  Text("`1234567 * 87654`"), 1234567 * 87654,
+  ukáž(`pd(c6, 10)`),
+  ukáž(`1234567 * 87654`),
 ),
 
 ; Zoznam c6 vyjadruje súčin presne, no nie je to zápis čísla: jeho viacciferné prvky sa nedajú len tak napísať vedľa seba, 8234470100130160126925928 je iné číslo. Dá sa z neho však urobiť rovnocenný zoznam jednociferných prvkov. Stačí z každého prvku, sprava, ponechať poslednú cifru a zvyšok „preniesť“ do susedného miesta vľavo. Pred zoznam pridáme nulu, aby mal prenos z prvého miesta kam ísť. `prenes(10)(c, k)` prenesie z miesta k. Prvý riadok je c6 s nulou vpredu, každý ďalší je stav po prenose z ďalšieho miesta sprava:
@@ -111,13 +118,13 @@ prenes: { základ | { c, k |
 výpis: { t | Grid(shape(t)_1)(unstack(flat(t))) },
 začiatok: [0] ++ c6,
 kroky: ListScan(unstack(11 ... 1), prenes(10), začiatok),
-výpis(stack(kroky)),
+Grid(1)(ukáž(`výpis(stack(kroky))`)),
 
 ; Posledný riadok sú cifry súčinu. Napísané vedľa seba dávajú presne 108 214 735 818 – všetky cifry, aj tie, ktoré Fluent v jednom čísle neudrží:
 c17: kroky_(-1),
 Grid(2)(
-  Text("`c17`"), c17,
-  Text("`StringConcat(unstack(c17) ' String)`"), StringConcat(unstack(c17) ' String),
+  ukáž(`c17`),
+  ukáž(`StringConcat(unstack(c17) ' String)`),
 ),
 
 ; Celý prenos od c6 po c17 sa dá ľahko urobiť aj ručne, jedným ťahom sprava doľava. Násobenie desiatkových čísel so zoznamami cifier d1 a d2 sa teda dá urobiť ručne takto: napíšeme tabuľku násobenia cifier, sčítame jej uhlopriečky a výsledky „normalizujeme“ prenosom na jednotlivé cifry, ktoré napíšeme vedľa seba. Porovnajme to so spôsobom, ktorý sa učí v škole:
@@ -138,11 +145,11 @@ Grid(2)(
 ; ## 16D Iné základy
 ; Tak ako `pd(c, 10)` dáva desiatkovú hodnotu c ako vážený súčet s váhami v klesajúcich mocninách čísla 10, `pd(c, 8)` dáva hodnotu v osmičkovej sústave, s mocninami čísla 8:
 Grid(2)(
-  Text("`pd(d1, 8)`"), pd(d1, 8),
-  Text("`pd(d2, 8)`"), pd(d2, 8),
-  Text("`d3`"), d3,
-  Text("`pd(d3, 8)`"), pd(d3, 8),
-  Text("`pd(d1, 8) * pd(d2, 8)`"), pd(d1, 8) * pd(d2, 8),
+  ukáž(`pd(d1, 8)`),
+  ukáž(`pd(d2, 8)`),
+  ukáž(`d3`),
+  ukáž(`pd(d3, 8)`),
+  ukáž(`pd(d1, 8) * pd(d2, 8)`),
 ),
 
 ; Aj tu sa d3 dá normalizovať, tentoraz na cifry od 0 do 7. Delíme ôsmimi, celý podiel prenesieme a zvyšok ponecháme. Prvý riadok je d3, každý ďalší je stav po prenose z ďalšieho miesta sprava; kde je cifra menšia ako 8, nie je čo prenášať. Hodnota každého riadka v osmičkovej sústave je napravo:
@@ -155,29 +162,29 @@ Grid(2)(
 ; ## 16E Zvyšok, deliteľnosť a celá časť
 ; Prenos v predošlých častiach používal zvyšok po delení. Napríklad 8 delí 24 bezo zvyšku, celý počet ráz, no 27 delí so zvyškom 3. Vo Fluente je zvyšok `%`:
 Grid(2)(
-  Text("`24 % 8`"), 24 % 8,
-  Text("`27 % 8`"), 27 % 8,
+  ukáž(`24 % 8`),
+  ukáž(`27 % 8`),
 ),
 
 ; Tabuľka zvyškov; v riadku je delenec n, v stĺpci deliteľ d:
 i: 1 ... 8,
-tabuľka(%, i, i),
+Grid(1)(ukáž(`tabuľka(%, i, i)`)),
 
 ; Ak je zvyšok n po delení d nula, hovoríme, že n je deliteľné číslom d. Tabuľka deliteľnosti:
 deliteľné: { n, d | n % d = 0 },
-tabuľka(deliteľné, i, i),
+Grid(1)(ukáž(`tabuľka(deliteľné, i, i)`)),
 
 ; Číslo n mínus jeho zvyšok po delení d je deliteľné číslom d. Podiel (n − zvyšok) ÷ d sa volá celočíselný podiel:
 podiel: { n, d | (n - (n % d)) ÷ d },
-podiel([22, 23, 24, 25, 26, 27], 8),
+Grid(2)(definícia("podiel", podiel), ukáž(`podiel([22, 23, 24, 25, 26, 27], 8)`)),
 
-tabuľka(podiel, i, i),
+Grid(1)(ukáž(`tabuľka(podiel, i, i)`)),
 
 ; Celočíselný podiel sa dá získať aj tak, že z obyčajného podielu vezmeme celú časť, `⌊`:
 Grid(2)(
-  Text("`i ÷ 5`"), i ÷ 5,
-  Text("`⌊(i ÷ 5)`"), ⌊(i ÷ 5),
-  Text("`(i (⊗ podiel) i) ≡ ⌊(i (⊗ ÷) i)`"), (i (⊗ podiel) i) ≡ ⌊(i (⊗ ÷) i),
+  ukáž(`i ÷ 5`),
+  ukáž(`⌊(i ÷ 5)`),
+  ukáž(`(i (⊗ podiel) i) ≡ ⌊(i (⊗ ÷) i)`),
 ),
 
 ; ## 16F Poznámky
@@ -198,19 +205,19 @@ normuj: { základ, c |
 a: [2, 34, 56],
 b: [23, 4, 5],
 Grid(2)(
-  Text("`normuj(10, a)`"), normuj(10, a),
-  Text("`pd(a, 10)`"), pd(a, 10),
-  Text("`pd(normuj(10, a), 10)`"), pd(normuj(10, a), 10),
-  Text("`normuj(10, b)`"), normuj(10, b),
-  Text("`normuj(10, c6)`"), normuj(10, c6),
+  ukáž(`normuj(10, a)`),
+  ukáž(`pd(a, 10)`),
+  ukáž(`pd(normuj(10, a), 10)`),
+  ukáž(`normuj(10, b)`),
+  ukáž(`normuj(10, c6)`),
 ),
 
 ; **Cvičenie.** Vyber dve väčšie čísla, s ôsmimi a viac ciframi, a vynásob ich ručne, raz školským spôsobom a raz spôsobom z časti 16C. Výsledky porovnaj. Fluent ti ich súčin v jednom čísle nepovie presne, so zoznamami cifier áno:
 e1: [1, 2, 3, 4, 5, 6, 7, 8],
 e2: [8, 7, 6, 5, 4, 3, 2, 1],
 Grid(2)(
-  Text("`12345678 * 87654321`"), 12345678 * 87654321,
-  Text("`StringConcat(unstack(normuj(10, súčin(e1, e2))) ' String)`"), StringConcat(unstack(normuj(10, súčin(e1, e2))) ' String),
+  ukáž(`12345678 * 87654321`),
+  ukáž(`StringConcat(unstack(normuj(10, súčin(e1, e2))) ' String)`),
 ),
 
 ; ### K 16D
@@ -218,10 +225,10 @@ Grid(2)(
 n10: 10 ⊸ normuj,
 n2: 2 ⊸ normuj,
 Grid(2)(
-  Text("`n10(b)`"), n10(b),
-  Text("`n2(d1)`"), n2(d1),
-  Text("`pd(n2(d1), 2)`"), pd(n2(d1), 2),
-  Text("`pd(d1, 2)`"), pd(d1, 2),
+  ukáž(`n10(b)`),
+  ukáž(`n2(d1)`),
+  ukáž(`pd(n2(d1), 2)`),
+  ukáž(`pd(d1, 2)`),
 ),
 
 ; **Cvičenie.** Zopakuj cvičenie z doplnku k 16C v osmičkovej sústave.
@@ -231,8 +238,8 @@ Grid(2)(
 čísla: 1 ... 30,
 počet: Σ(čísla (⊗ deliteľné) čísla, 1),
 Grid(2)(
-  Text("`počet`"), počet,
-  Text("`mask(čísla, počet = 2)`"), mask(čísla, počet = 2),
+  ukáž(`počet`),
+  ukáž(`mask(čísla, počet = 2)`),
 ),
 
 ; Ďalej: [17 Algoritmy](?example=laik-17) · [obsah](?example=laik)

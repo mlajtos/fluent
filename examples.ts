@@ -4,7 +4,7 @@
 // (name, source) pairs, itself among them.
 
 import { COURSE } from "./course/index"
-import { LAIK } from "./laik/index"
+import { LAIK } from "./examples/math-for-layman-iverson-sk/index"
 import xgallery from "./examples/gallery.fl" with { type: "text" }
 import xfluent from "./examples/fluent.fl" with { type: "text" }
 import xstyle from "./examples/style.fl" with { type: "text" }

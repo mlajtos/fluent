@@ -4,13 +4,18 @@
 
 ; ## 13A Úvod
 ; Booleova, čiže symbolická logika sa zaoberá výrokmi. Výrok je jednoducho funkcia, ktorá dáva jeden z dvoch výsledkov: pravda alebo nepravda. Podľa Georga Boola, otca symbolickej logiky, ich budeme písať ako čísla 1 a 0. `< ⟜ 0` je výrok „je menšie ako 0“, `> ⟜ 0` výrok „je väčšie ako 0“:
+nový: CodesToString([10]),
+blok: { text | Text(StringConcat("```fluent", nový, text, nový, "```")) },
+kód: { q | z: format(q), blok(StringTake(StringDrop(z, 1), StringLength(z) - 2)) },
+ukáž: { ukážka | (kód(ukážka), execute(ukážka)) },
+definícia: { meno, f | (blok(StringConcat(meno, ": ", format(f))), Text("")) },
 f1: < ⟜ 0,
 f2: > ⟜ 0,
 x: -3 ... 3,
 Grid(2)(
-  Text("`x`"), x,
-  Text("`f1(x)`"), f1(x),
-  Text("`f2(x)`"), f2(x),
+  ukáž(`x`),
+  ukáž(`f1(x)`),
+  ukáž(`f2(x)`),
 ),
 
 ; Výrok f1 je pravdivý, teda dá 1, pre každé záporné číslo. Hovoríme, že definuje množinu záporných čísel; f2 definuje množinu kladných čísel.
@@ -18,23 +23,24 @@ Grid(2)(
 ; Kladné čísla zo zoznamu y vyberieme tak, že výsledok f2(y) použijeme ako masku: `mask` ponechá z y tie prvky, pri ktorých má maska 1:
 y: [3, 1, 4, 1, 5, 9] - 3,
 Grid(2)(
-  Text("`y`"), y,
-  Text("`f2(y)`"), f2(y),
-  Text("`mask(y, f2(y))`"), mask(y, f2(y)),
+  ukáž(`y`),
+  ukáž(`f2(y)`),
+  ukáž(`mask(y, f2(y))`),
 ),
 
 ; ## 13B Alebo, a, nie
 ; Funkcia alebo, `∨`, spojí dva výroky do výroku, ktorý je pravdivý, keď je pravdivý aspoň jeden z nich:
 g: { x | f1(x) ∨ f2(x) },
-g(x),
+Grid(2)(definícia("g", g), ukáž(`g(x)`)),
 
 ; Podobne funkcia a, `∧`: výrok h je pravdivý, len keď sú pravdivé oba. Číslo nemôže byť zároveň kladné aj záporné, a tak h nie je pravdivý nikdy. Hovoríme, že definuje prázdnu množinu:
 h: { x | f1(x) ∧ f2(x) },
 Grid(2)(
-  Text("`h(x)`"), h(x),
-  Text("`mask(x, h(x))`"), mask(x, h(x)),
-  Text("`#mask(x, h(x))`"), #mask(x, h(x)),
-  Text("`mask(x, g(x))`"), mask(x, g(x)),
+  definícia("h", h),
+  ukáž(`h(x)`),
+  ukáž(`mask(x, h(x))`),
+  ukáž(`#mask(x, h(x))`),
+  ukáž(`mask(x, g(x))`),
 ),
 
 ; Funkcia nie, `¬`, výrok obráti: z 1 urobí 0 a z 0 urobí 1. Vo Fluente majú všetky tri aj slovné mená, `or`, `and` a `not`. Tabuľka šiestich výrokov, v každom riadku jedno číslo x:
@@ -44,27 +50,28 @@ mriežka: { riadky, stĺpce, t |
   Grid(length(stĺpce) + 1)(hore ++ ListConcat(telo))
 },
 pravdivosť: stack((f1(x), ¬f1(x), g(x), ¬g(x), h(x), ¬h(x)), 1),
-mriežka(unstack(x) ' String, ("f1", "¬f1", "g", "¬g", "h", "¬h"), pravdivosť),
+Grid(2)(ukáž(`mriežka(unstack(x) ' String, ("f1", "¬f1", "g", "¬g", "h", "¬h"), pravdivosť)`)),
 
 ; ## 13C Zoznamy a množiny
 ; Množinu samohlások definuje výrok, ktorý zostavíme takto. `(⊗ =)` porovná každú samohlásku s každým písmenom vety; písmená porovnáva cez ich kódy. V riadku je samohláska, v stĺpci písmeno vety:
 s: "do you love me",
 porovnania: StringToCodes("aeiou") (⊗ =) StringToCodes(s),
-mriežka("aeiou", s, porovnania),
+Grid(2)(ukáž(`mriežka("aeiou", s, porovnania)`)),
 
 ; Písmeno je samohláska, keď sa rovná aspoň jednej z piatich. Riadky tabuľky preto spojíme funkciou alebo: `⌿ ∨` ju vloží medzi riadky, tak ako súčet vkladá medzi čísla `+`:
-porovnania ⌿ ∨,
+Grid(2)(ukáž(`porovnania ⌿ ∨`)),
 
 samohlásky: { s | StringToCodes("aeiou") (⊗ =) StringToCodes(s) ⌿ ∨ },
 Grid(2)(
-  Text("`samohlásky(s)`"), samohlásky(s),
-  Text("`mask(s, samohlásky(s))`"), mask(s, samohlásky(s)),
-  Text("`mask(s, ¬samohlásky(s))`"), mask(s, ¬samohlásky(s)),
+  definícia("samohlásky", samohlásky),
+  ukáž(`samohlásky(s)`),
+  ukáž(`mask(s, samohlásky(s))`),
+  ukáž(`mask(s, ¬samohlásky(s))`),
 ),
 
 ; Výrok môžeme použiť aj na celú abecedu, s medzerou na konci. Vyberie z nej samohlásky:
 abeceda: "abcdefghijklmnopqrstuvwxyz ",
-mask(abeceda, samohlásky(abeceda)),
+Grid(2)(ukáž(`mask(abeceda, samohlásky(abeceda))`)),
 
 ; Treba si uvedomiť, že množinu samohlások definuje funkcia `samohlásky`, nie zoznam aeiou – ani ten istý zoznam, ktorý vyšiel z celej abecedy. Inak by sa dalo zmiešať poradie písmen v zozname aeiou a ich prípadné opakovanie, ktoré na funkcii nič nemenia, s otázkou, či je množina usporiadaná. Nie je. Zoznam v inom poradí a s opakovaním dá ten istý výrok:
 výrok: { zoznam | { s | StringToCodes(zoznam) (⊗ =) StringToCodes(s) ⌿ ∨ } },
@@ -79,13 +86,13 @@ Grid(2)(
 sumy: [131, 755, 458, 532, 218, 47, 678, 679, 934],
 všetky: [1010, 1020, 1030, 1040, 1050, 1060],
 c: všetky (⊗ =) účty,
-mriežka(unstack(všetky) ' String, unstack(účty) ' String, c),
+Grid(2)(ukáž(`mriežka(unstack(všetky) ' String, unstack(účty) ' String, c)`)),
 
 ; Riadok účtu má jednotky práve pri jeho platbách. Keď ho vynásobíme sumami a sčítame, dostaneme, koľko na účet prišlo spolu. `⍤ 1` použije funkciu na každý riadok zvlášť:
-({ r | Σ(r * sumy) } ⍤ 1)(c),
+Grid(2)(ukáž(`({ r | Σ(r * sumy) } ⍤ 1)(c)`)),
 
 ; Súčet súčinov každého riadka so zoznamom je maticový súčin, `@`, o ktorom je kapitola 15:
-c @ sumy,
+Grid(2)(ukáž(`c @ sumy`)),
 
 ; ## Doplnok
 ; ### K 13A
@@ -95,9 +102,12 @@ kocka: { n | round(cbrt(n)) ^ 3 = n },
 prvočíslo: { n | Σ(n % (1 ... n) = 0) = 2 },
 n: 1 ... 50,
 Grid(2)(
-  Text("`mask(n, štvorec(n))`"), mask(n, štvorec(n)),
-  Text("`mask(n, kocka(n))`"), mask(n, kocka(n)),
-  Text("`mask(n, n ' prvočíslo)`"), mask(n, n ' prvočíslo),
+  definícia("štvorec", štvorec),
+  definícia("kocka", kocka),
+  definícia("prvočíslo", prvočíslo),
+  ukáž(`mask(n, štvorec(n))`),
+  ukáž(`mask(n, kocka(n))`),
+  ukáž(`mask(n, n ' prvočíslo)`),
 ),
 
 ; ### K 13B
@@ -128,6 +138,6 @@ Grid(4)(
 
 ; ### K 13D
 ; Počet platieb na každý účet je súčet jeho riadka v tabuľke c:
-Σ(c, 1),
+Grid(2)(ukáž(`Σ(c, 1)`)),
 
 ; Ďalej: [14 Vlastnosti funkcií](?example=laik-14) · [obsah](?example=laik)
