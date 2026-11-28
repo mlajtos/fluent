@@ -4,6 +4,7 @@
 // (name, source) pairs, itself among them.
 
 import { COURSE } from "./course/index"
+import { LAIK } from "./laik/index"
 import xgallery from "./examples/gallery.fl" with { type: "text" }
 import xfluent from "./examples/fluent.fl" with { type: "text" }
 import xstyle from "./examples/style.fl" with { type: "text" }
@@ -136,4 +137,5 @@ export const EXAMPLES = {
   "spectrum": example(xspectrum),
   "pitch-detector": example(xpitch_detector),
   ...COURSE,
+  ...LAIK,
 }

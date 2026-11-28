@@ -1,0 +1,35 @@
+; # Matematika pre laika – vo Fluente
+;
+; Podľa knihy Kennetha E. Iversona *Math for the Layman*. Poradie tém a príklady sú jeho; text je napísaný nanovo, po slovensky, a každý príklad je program vo Fluente, ktorý sa dá prepísať a spustiť.
+;
+; Iverson písal pre čitateľa, ktorého matematika v škole odradila alebo ktorý ju zabudol. Jeho nástrojom bol jazyk J; tu je ním Fluent. Kniha ide rýchlo: keď sú základy hotové, pokračuje ďalej, a ku každej kapitole patrí doplnok pre toho, kto chce viac.
+
+; ## Kapitoly
+;
+; | | Kapitola | Čo v nej je |
+; |---|---|---|
+; | 0 | [Predhovor](?example=laik-0) | prečo sa matematika dá čítať ako jazyk |
+; | 1 | [Čísla](?example=laik-1) | od počítania po zlomky: funkcia, zoznam, opakovanie, inverz |
+; | 2 | [Počítač a pokusy](?example=laik-2) | ako sa s Fluentom experimentuje |
+; | 3 | [Grafy a obrázky](?example=laik-3) | funkcia nakreslená |
+; | 4 | [Polynómy](?example=laik-4) | súčty mocnín a ich koeficienty |
+; | 5 | [Mocninové rady](?example=laik-5) | nekonečné polynómy: sínus, kosínus, exponenciála |
+; | 6 | [Sklon a derivácia](?example=laik-6) | ako rýchlo sa funkcia mení |
+; | 7 | [Rast a útlm](?example=laik-7) | úroky, rozpad, logaritmus |
+; | 8 | [Kmity](?example=laik-8) | pružina, kyvadlo, tlmenie |
+; | 9 | [Inverzy a rovnice](?example=laik-9) | funkcia pustená odzadu |
+; | 10 | [Jazyk a gramatika](?example=laik-10) | z čoho sa skladá veta vo Fluente |
+; | 11 | [Dôkazy](?example=laik-11) | prečo niečo platí vždy, nielen v príkladoch |
+; | 12 | [Anagramy a permutácie](?example=laik-12) | prehadzovanie poradia |
+; | 13 | [Logika a množiny](?example=laik-13) | áno, nie, a, alebo |
+; | 14 | [Vlastnosti funkcií](?example=laik-14) | komutatívnosť, asociatívnosť, inverzy |
+; | 15 | [Lineárne funkcie vektorov](?example=laik-15) | matica ako funkcia |
+; | 16 | [Polynómy a číselné sústavy](?example=laik-16) | číslo zapísané ciframi je polynóm |
+; | 17 | [Algoritmy](?example=laik-17) | postupy krok za krokom |
+; | 18 | [Antiderivácia a integrál](?example=laik-18) | plocha pod grafom |
+; | 19 | [Komplexné čísla a exponenciálna rodina](?example=laik-19) | čísla v rovine |
+; | 20 | [Ďalšie témy](?example=laik-20) | kam ďalej |
+; | | [Pomôcky](?example=laik-pomocky) | Iversonove slová v J a ich náprotivky vo Fluente |
+
+; ## Ako čítať
+; Každá stránka má dve strany: vľavo text a výsledky, vpravo program. Program sa číta zhora nadol a každý riadok zľava doprava. Zmeň ktorékoľvek číslo vpravo a výsledok vľavo sa prepočíta.

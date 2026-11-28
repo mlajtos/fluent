@@ -1,0 +1,345 @@
+; # 10 Jazyk a gramatika – z čoho sa skladá veta vo Fluente
+
+; Doteraz sme Fluent používali bez pravidiel, napodobňovaním. Táto kapitola pravidlá vyslovuje: ako sa veta rozloží na slová, v akom poradí sa slová vykonajú, a čo z toho vyplýva pre bežný matematický zápis.
+
+; ## 10A Úvod
+; Gramatiku materinského jazyka sa nenaučíme z učebnice, ale napodobňovaním a v rozhovore. Formálne pravidlá prídu na rad až neskôr, keď treba hovoriť zložitejšie a presnejšie – najmä pri písaní, kde sa čitateľ nemôže opýtať, čo sme mysleli.
+
+; S matematikou je to podobné. Gramatiku Fluentu sme doteraz zaviedli len príkladmi, aby sme sa mohli venovať matematike, ktorú ňou zapisujeme. Šlo to preto, lebo sme v cvičeniach len obmieňali hotové výrazy, a lebo nás opravoval počítač – rodený hovorca jazyka, ktorý povie, keď niečomu nerozumie. Teraz pravidlá vyslovíme, a popri tom sa pozrieme na voľnejšiu gramatiku bežného matematického zápisu.
+
+; ## 10B Tvorenie slov
+; Gramatika sa zvyčajne chápe ako rozklad vety na časti a určenie poradia, v ktorom sa časti vykonajú. Skôr však treba vetu rozložiť na slová. V písanej slovenčine to robia medzery a nevšimneme si to; v reči si to nevšimneme preto, lebo sme to robili od detstva – kým nepočúvame cudzí jazyk.
+
+; Vo Fluente sú slová týchto druhov:
+; - **číslo**: cifry, desatinná bodka a exponent, napríklad 12, 0.27, 3e6;
+; - **meno**: začína písmenom ľubovoľnej abecedy a pokračuje písmenami a ciframi: `prvočísla`, `θ`, `a2`;
+; - **znak funkcie**: jeden alebo viac znakov, ktoré nie sú písmená ani cifry: `+`, `÷`, `⍣`, `⊗`;
+; - **interpunkcia**: zátvorky ( ) [ ] { }, čiarka, dvojbodka, zvislá čiara vo funkcii, úvodzovky pre text, spätné úvodzovky pre program a bodkočiarka pre poznámku.
+
+; Program v spätných úvodzovkách je hodnota: stránka ho nevyhodnotí, ale nakreslí ako strom zo slov, z ktorých sa skladá. Slová stoja v obdĺžnikoch:
+`12 + 27`,
+
+`12 + 0.27`,
+
+; Medzery oddeľujú slová, ale nesú aj význam, o ktorom je časť 10C. Niekoľko znakov funkcií za sebou je jedno slovo. Preto `3 * -2` je tri krát mínus dva, ale zlepené 3*-2 obsahuje neznámy znak *-:
+Grid(2)(
+  Text("`3 * -2`"), 3 * -2,
+  Text("3*-2"), Text(String(execute("3*-2"))),
+),
+
+; Meno, ktoré nič nepomenúva, je hodnota samo osebe a chybou sa stane, až keď s ním chceme počítať. `xy` je jedno meno, nie x krát y:
+x: 3,
+y: 4,
+Grid(2)(
+  Text("`x * y`"), x * y,
+  Text("`xy`"), xy,
+),
+
+; Číslo hneď pred zátvorkou alebo menom nie je násobenie. 2π by znamenalo „použi číslo 2 ako funkciu na π“; dve pí sa píše `2*π`:
+2*π,
+
+; Znaky funkcií nemožno premenovať: zápis, v ktorom by `+` mohlo znamenať násobenie, by bol mätúci. Mená si však môže dať každý, a znak aj meno môžu znamenať tú istú funkciu: `Σ` a `sum`, `⍣` a `power`.
+
+; ## 10C Rozbor vety
+; Keď je veta rozložená na slová, treba určiť, v akom poradí sa vykonajú. Vo Fluente o tom rozhoduje niekoľko pravidiel:
+; 1. Program je postupnosť príkazov oddelených čiarkou. Prázdny riadok končí bunku a posledný príkaz bunky je jej hodnota.
+; 2. `meno: 1 + 2` dá menu hodnotu všetkého, čo stojí napravo, až po čiarku.
+; 3. Funkcie medzi argumentmi sa vykonávajú zľava doprava, bez prednosti: v `10 ÷ 3 + 2` sa najprv delí, potom sčíta.
+; 4. Zlepené znaky sa viažu tesnejšie než oddelené medzerou. Zlepený úsek sa tiež číta zľava doprava.
+; 5. Okrúhle zátvorky zoskupujú. `f(x)` použije funkciu f na x; funkcia jedného argumentu môže stáť aj tesne pred ním, `(√x)`.
+; 6. Funkcia, ktorá berie funkciu – `⍣`, `⊗`, `⟜` –, je funkcia ako každá iná a riadi sa tými istými pravidlami.
+
+; Strom ukazuje poradie: čo je vľavo, vykoná sa skôr, a čiara vedie od argumentov k funkcii, ktorá ich spracuje.
+`10 ÷ 3 + 2`,
+
+; Zlepené `3+2` sa vykoná skôr, ako ho spracuje delenie:
+`10 ÷ 3+2`,
+
+Grid(2)(
+  Text("`10 ÷ 3 + 2`"), 10 ÷ 3 + 2,
+  Text("`10 ÷ 3+2`"), 10 ÷ 3+2,
+),
+
+; Dvojbodka priradí menu celý zvyšok príkazu:
+`b: Σ(2 * a)`,
+
+; Iné zápisy majú iné pravidlá. V škole sa násobí pred sčítaním, takže 2 + 3 × 4 je 14. Iversonov jazyk J číta vetu sprava: pravý argument každej funkcie je celý výraz napravo od nej, a 10%3+2 je v J 10 delené 5. Vo Fluente je `2 + 3 * 4` dvadsať, lebo sa vykoná tak, ako sa číta; štrnásť dá `2 + 3*4`:
+Grid(2)(
+  Text("`2 + 3 * 4`"), 2 + 3 * 4,
+  Text("`2 + 3*4`"), 2 + 3*4,
+),
+
+; Každý z troch zápisov má jasné pravidlo. Fluent má to, ktoré sa dá sledovať prstom: poradie, v akom slová čítame, je poradie, v akom sa vykonajú.
+
+; ## 10D Bežný matematický zápis
+; Táto časť sa pozerá na bežný matematický zápis očami programovacieho jazyka: čo z programovania by sa dalo prevziať bez rozporu s tým, čo matematika už má, a ako ľahko sa ten či onen zápis učí.
+
+; ### Historické názory na zápis
+; Matematici často chválili silu dobrého zápisu. Florian Cajori ich výroky zozbieral v *Dejinách matematických zápisov*. A. N. Whitehead napísal, že dobrý zápis zbaví myseľ zbytočnej práce, a tak ju uvoľní pre ťažšie úlohy. Charles Babbage si všimol, koľko významu sa zmestí do pár algebraických znakov. Ernst Mach, že znaky, ktoré spočiatku nič neznamenajú, nadobudnú jasný význam, keď s nimi experimentujeme. A sám Cajori pripomenul, že zápis aⁿ, vymyslený pre celé kladné n, pozval matematikov skúšať, čo znamená pre n zlomkové, záporné či komplexné – a z toho vyrástli nové myšlienky.
+
+; Cajori však aj ľutoval, že o zápise ako celku sa píše málo, a cituje Augusta De Morgana: matematický zápis rástol ako jazyk, bez plánu, podľa pohodlia a so súhlasom väčšiny. Jednotný zápis bol podľa Cajoriho snom mnohých, ale náhoda a improvizácia minulosti k nemu nevedú.
+
+; Cajori sa dotkol aj inej sily, ktorá formuje výučbu: nástroja. William Oughtred, vynálezca logaritmického pravítka, ho dlho tajil pred vlastným žiakom. Vysvetlil to tak, že učiť treba najprv vedu a dôkaz, a nie nástroj; kto začne nástrojom, vychová kúzelníkov s trikmi namiesto majstrov. Cajori uvažoval o strednej ceste, keď sa teória a nástroj striedajú a jedno pomáha druhému. Nemohol tušiť, že príde univerzálny matematický nástroj, počítač, a s ním jazyky na jeho programovanie.
+
+; ### Programovacie jazyky
+; Prvé počítače poznali len pár operácií, ako sčítanie a násobenie, a program bol rad čísel, ktoré hovorili, čo s ktorým registrom urobiť. Neskôr vznikli jazyky bližšie matematikom: vo FORTRANe či BASICu sa dá napísať c = (a + b) * (a − b) a prekladač z toho urobí strojový kód. Matematický zápis v knihách tým ostal takmer nedotknutý; prevzal sa z neho azda len znak * pre násobenie.
+
+; Preklad do strojového kódu si vynútil jazyky s jednoduchou a presne danou gramatikou. Matematický zápis gramatiku tiež má, ale voľnú, miestami protirečivú a málokedy vyslovenú. Programovacie jazyky navyše slúžia oveľa širšiemu okruhu úloh než ktorýkoľvek zo zápisov, ktoré opisuje Cajori, a niekedy prenášajú pojmy z vyššej matematiky na úplné základy.
+
+; Príkladom je Heavisideov operátor: niečo, čo sa použije na funkciu a vyrobí z nej príbuznú funkciu, ako keď z f vznikne jej derivácia f′. V jazyku APL tak funguje redukcia: vloží funkciu medzi prvky zoznamu. Vo Fluente je to `⌿`, a súčet zoznamu je jeho redukcia sčítaním:
+v: [2, 7, 1, 8, 2, 8],
+v ⌿ +,
+
+; Redukcia berie akúkoľvek funkciu dvoch argumentov – súčin, väčšie z dvoch, menšie z dvoch. Netreba zvláštne znaky ako veľké sigma a pí:
+Grid(2)(
+  Text("`v ⌿ *`"), v ⌿ *,
+  Text("`v ⌿ ⌈`"), v ⌿ ⌈,
+  Text("`v ⌿ ⌊`"), v ⌿ ⌊,
+),
+
+; ### Úspornosť znakov
+; Oughtred používal vyše 150 znakov. Programovacie jazyky si vystačia s abecedou a niekoľkými znakmi z klávesnice, lebo majú vyhradené slová ako sin, cos a log. Ďalšie úspory prinášajú myšlienky, ktoré matematika pozná, ale nevyužíva sústavne.
+
+; **Vlaky.** Niektorí autori píšu f + g pre funkciu, ktorá je súčtom funkcií f a g. Fluent to dovoľuje pre ľubovoľnú trojicu: `Φ(f, g, h)` je funkcia, ktorá na argument použije f aj h a výsledky spojí funkciou g. Priemer je súčet delený počtom:
+priemer: Φ(Σ, ÷, length),
+priemer([1, 2, 3, 4, 5]),
+
+; Odchýlky od priemeru: argument mínus priemer.
+odchýlky: Φ({ x | x }, -, priemer),
+odchýlky([1, 2, 3, 4, 5]),
+
+; **Príbuzné znaky.** George Boole v *Zákonoch myslenia* písal 1 a 0 pre pravdu a nepravdu, a znaky násobenia a sčítania pre logické „a“ a „alebo“. Medzi 0 a 1 to sedí: súčin je 1, len keď sú obe 1. Mimo logiky by to však miatlo, preto Fluent má pre „a“ a „alebo“ vlastné znaky `∧` a `∨`. Rovnako `=` je otázka „rovná sa?“ s odpoveďou 1 alebo 0, kým dvojbodka dáva meno, a `⌊` je menšie z dvoch:
+p: [0, 0, 1, 1],
+q: [0, 1, 0, 1],
+Grid(2)(
+  Text("`p ∧ q`"), p ∧ q,
+  Text("`p ∨ q`"), p ∨ q,
+  Text("`p + q`"), p + q,
+  Text("`p < q`"), p < q,
+  Text("`p ⌊ q`"), p ⌊ q,
+),
+
+; **Dva významy jedného znaku.** V a − b znamená mínus odčítanie, v −b opačné číslo – funkciu jedného argumentu. Nikoho to nemýli, a dá sa to využiť aj inde: ÷ s jedným argumentom je prevrátená hodnota a `^` s jedným argumentom je exponenciála, e na b:
+a: 2,
+b: 5,
+Grid(4)(
+  Text("`a - b`"), a - b, Text("`-b`"), -b,
+  Text("`a ÷ b`"), a ÷ b, Text("`÷b`"), ÷b,
+  Text("`a ^ b`"), a ^ b, Text("`^(b)`"), ^(b),
+),
+
+; **Väzby.** Curry a Feys v *Kombinatorickej logike* zaviedli operátory, ktoré z funkcie dvoch argumentov urobia funkciu jedného tým, že jeden argument pripútajú. Z mocniny s pripútanou trojkou je tretia mocnina; s pripútaným základom 2 sú mocniny dvojky:
+kocka: ^ ⟜ 3,
+dvojka: 2 ⊸ ^,
+Grid(2)(
+  Text("`kocka([10, 50, 100, 200])`"), kocka([10, 50, 100, 200]),
+  Text("`dvojka(0 ... 10)`"), dvojka(0 ... 10),
+),
+
+; Vlaky, príbuzné znaky, dva významy jedného znaku a väzby spolu dávajú krátke a zapamätateľné zápisy pre množstvo funkcií. Ich cenu najlepšie ukáže porovnanie s tým, ako sa tie isté funkcie píšu dnes.
+
+; ### Jednotný zápis
+; Cajori uznáva, že každý znak niekto vymyslel, ale varuje pred jednotlivcami, ktorí chcú vnútiť celý systém: Oughtred mal stopäťdesiat znakov a nikto ich neprevzal. Cajori má pravdu, že vnútiť sa nedá nič. Taký systém však môže poslúžiť ako podklad na rozhovor o zápise: presnosť, ktorú si vynúti jazyk vykonávaný počítačom, odhalí medzery, nejasnosti a miesta, kde sa bežný zápis dá pochopiť dvojako.
+
+; Iverson na to použil J: jazyk navrhnutý ako jednoduchý, presný a spustiteľný zápis na výučbu, s gramatikou na jednu tabuľku, s poľami ľubovoľného rozmeru a s operátormi zaujímavými pre matematiku. Fluent na to isté miesto prináša gramatiku, ktorá sa číta zľava doprava, polia, deriváciu `∇` a to, že každá funkcia je hodnota ako číslo.
+
+; ### Gramatika
+; Výpočet výrazu, napríklad log(a + b) × (a − b), začína rozkladom na slová a pokračuje rozborom podľa slovných druhov: čo je premenná, čo funkcia, čo interpunkcia. Strom tohto výrazu vo Fluente:
+`log(a + b) * (a - b)`,
+
+; Programovacie jazyky si gramatiku požičali z jazykovedy, ale slovné druhy pomenúvajú matematicky. J ich pomenoval po anglicky: sloveso pre funkciu, príslovka a spojka pre operátory. Fluent vystačí s menej druhmi, lebo funkcia, ktorá berie funkciu, je tiež len funkcia:
+;
+; | Matematika | J | Fluent | Príklad vo Fluente |
+; |---|---|---|---|
+; | konštanty | podstatné mená | hodnoty | 2, 3, [1, 2] |
+; | premenná | zámeno | meno | `plocha` |
+; | funkcie | slovesá | funkcie | `^`, `length` |
+; | pomenovaná funkcia | pro-sloveso | meno funkcie | `štvorec` |
+; | operátory | príslovky, spojky | funkcie, ktoré berú funkcie | `⌿`, `⟜`, `⍣` |
+; | | interpunkcia | interpunkcia | ( ) [ ] { } , |
+; | | spona | dvojbodka | : |
+
+; Úryvok, v ktorom sú všetky:
+štvorec: ^ ⟜ 2,
+plocha: štvorec(4),
+scan(fill([4], 3), +),
+
+; Slovo premenná si zaslúži poznámku. Výrazy 2 + 2, 2 × 2 a 2 na druhú dajú to isté len pre dvojku, ale x × x a štvorec(x) sú to isté pre každé x; preto sa x volá premenná. Nazvať premennou π, keď píšeme π = 3.14159, je však zvláštne: nikto nechce, aby sa menilo. Lepšie mu sedí zámeno – Hogben tak volá e, Eulerovo číslo.
+
+; ### Synonymá, bezmenné funkcie a dosadzovanie
+; Synonymá – slová s podobným, no nie vždy rovnakým významom – môžu v zápise miasť. Delenie sa píše a ÷ b aj a / b. Je a / b / c to isté ako a ÷ b ÷ c? A a / b × c to isté ako a / bc? Ľahko sa povie, že také veci sa nepíšu – ale prečo nie, a ako to má vedieť začiatočník? Vo Fluente sú ÷ a / jedna funkcia a obe sa riadia poradím zľava doprava:
+Grid(2)(
+  Text("`12 ÷ 2 ÷ 3`"), 12 ÷ 2 ÷ 3,
+  Text("`12 / 2 / 3`"), 12 / 2 / 3,
+  Text("`12 / 2 * 3`"), 12 / 2 * 3,
+),
+
+; V súčine abc, maticovom súčine MN aj v mocnine xⁿ je funkcia bez mena – len zapísaním vedľa seba. Bezmennosť má následky. Redukcia `⌿` nahradí sigmu a podobné znaky len pre funkcie, ktoré majú meno. A zápis abc zakazuje viacpísmenové mená ako vek a plocha, takže algebra pôsobí ako hra s písmenami, a nie ako práca s menami. Vo Fluente má každá funkcia meno alebo znak: `a * b * c`, `M @ N`, `x ^ n`, a meno môže byť ľubovoľne dlhé.
+
+; Dosadiť rovné za rovné je v matematike cenné, no bežný zápis to nie vždy dovolí. Pre x = 3 a y = 4 je xy dvanásť, ale dosadené čísla 34 sú tridsaťštyri. Vo Fluente sa násobenie vždy píše, a dosadiť sa dá bez obáv:
+Grid(2)(
+  Text("`x * y`"), x * y,
+  Text("`3 * 4`"), 3 * 4,
+  Text("`34`"), 34,
+),
+
+; ### Hierarchia a poradie vykonávania
+; Polynóm 3x + 4x² + 2x⁴ dá správny výsledok len vtedy, keď sa mocnina vykoná pred násobením a násobenie pred sčítaním. Tejto hierarchie sa drží celá matematika aj väčšina programovacích jazykov. APL, J aj Fluent ju nemajú; zátvorky, ktoré by polynóm potreboval, ušetria zoznamy. Koeficienty 3 4 2 a exponenty 1 2 4, pre x = 2:
+x2: 2,
+Σ([3, 4, 2] * x2^[1, 2, 4]),
+
+; Výraz 1 − 2 − 3 − 4 − 5 sa dá uzátvorkovať rôzne. Matematika ho číta zľava, ((((1 − 2) − 3) − 4) − 5), a Fluent tiež; J sprava, 1 − (2 − (3 − (4 − 5))). Prvé je prvé číslo mínus súčet ostatných, druhé striedavý súčet (1 + 3 + 5) − (2 + 4):
+Grid(2)(
+  Text("`1 - 2 - 3 - 4 - 5`"), 1 - 2 - 3 - 4 - 5,
+  Text("`[1, 2, 3, 4, 5] ⌿ -`"), [1, 2, 3, 4, 5] ⌿ -,
+),
+
+; Redukcia odčítaním dáva v J striedavý súčet, ktorý matematika píše ako súčet (−1)ⁱ vᵢ. Vo Fluente sa striedavé znamienka napíšu priamo:
+w: [1, 2, 3, 4, 5],
+Σ(w * ((-1) ^ (0 ..< length(w)))),
+
+; Hierarchia prináša nejasnosti najmä pri synonymách a bezmenných funkciách: majú a / bc a a / b × c rovnaké poradie? Vo Fluente sa taká otázka nepoloží, lebo bc tam nie je súčin.
+
+; ### Konštanty
+; Matematika si vyhradzuje znaky pre niektoré konštanty, ako e a π. Programovacie jazyky zaviedli vedecký zápis 3e6 pre 3 × 10⁶, a ten sa ujal aj v matematike. J má podobné zápisy aj pre ďalšie konštanty – 2p1 pre 2π, 1r2 pre polovicu, 3j4 pre komplexné číslo. Fluent má len vedecký zápis a meno π:
+Grid(2)(
+  Text("`3e6`"), 3e6,
+  Text("`2*π`"), 2*π,
+  Text("`π ÷ 2`"), π ÷ 2,
+),
+
+; ### Neutrálny prvok
+; Graham, Knuth a Patashnik píšu v *Konkrétnej matematike*, že súčin žiadnych činiteľov sa podľa zvyku berie ako 1, tak ako súčet žiadnych sčítancov ako 0. Nie je to len zvyk. Neutrálny prvok funkcie f je hodnota n, pre ktorú n f x dá x pre každé x: nula pre sčítanie, jednotka pre násobenie. Redukcia prázdneho zoznamu dá práve ten:
+Grid(2)(
+  Text("`() ⌿ +`"), () ⌿ +,
+  Text("`() ⌿ *`"), () ⌿ *,
+  Text("`() ⌿ ⌊`"), () ⌿ ⌊,
+),
+
+; Neutrálny prvok menšieho z dvoch je nekonečno – tým sa vlastne definuje. A vďaka neutrálnym prvkom platia vzťahy o súčtoch a súčinoch po častiach zoznamu aj vtedy, keď je jedna časť prázdna. Prvé k prvky a zvyšok:
+čísla: [2, 3, 5, 7, 11],
+k: 3,
+Grid(2)(
+  Text("`take(čísla, k)`"), take(čísla, k),
+  Text("`drop(čísla, k)`"), drop(čísla, k),
+  Text("`Σ(take(čísla, k)) + Σ(drop(čísla, k))`"), Σ(take(čísla, k)) + Σ(drop(čísla, k)),
+  Text("`Σ(čísla)`"), Σ(čísla),
+  Text("`(take(čísla, k) ⌿ *) * (drop(čísla, k) ⌿ *)`"), (take(čísla, k) ⌿ *) * (drop(čísla, k) ⌿ *),
+  Text("`čísla ⌿ *`"), čísla ⌿ *,
+),
+
+; Zmeň k na 0. Prvá časť bude prázdna a vzťahy platia ďalej, lebo jej súčet je 0 a súčin 1.
+
+; ### Prázdne prípady v definíciách
+; Klesajúci faktoriál sa definuje ako x(x − 1)…(x − m + 1), so súčinom m činiteľov. Z takého zápisu nevidno, čo platí pre m = 0. So zoznamom sa definícia napíše ako súčin x mínus 0, 1, …, m − 1, a prípad m = 0 je v nej: prázdny súčin je 1.
+klesajúci: { x, m | (x - (0 ..< m)) ⌿ * },
+Grid(2)(
+  Text("`klesajúci(5, 3)`"), klesajúci(5, 3),
+  Text("`klesajúci(5, 0)`"), klesajúci(5, 0),
+),
+
+; Krokom s v súčine x, x + s, x + 2s, … pokryjeme celú rodinu: s = −1 dá klesajúci faktoriál, s = 0 obyčajnú mocninu a s = 1 rastúci faktoriál. Pre x = 5 a tri činitele:
+schody: { x, s, m | (x + (s * (0 ..< m))) ⌿ * },
+[-1, 0, 1] ' { s | schody(5, s, 3) },
+
+; Činitele sa menia po stupňoch ako schody v bani, a preto Iverson túto rodinu nazval *stopes*. Aj necelé s majú zmysel, v takzvanom konečnom počte.
+
+; ### Duálne operácie
+; Takmer každej úlohe predchádza príprava a po nej nasleduje upratanie, ktoré prípravu odčiní: operácia pod narkózou. V matematike sa to volá dualita: „alebo je duálne k a vzhľadom na negáciu“. Býva to aj skryté v iných menách, napríklad v podobnosti matíc S⁻¹AS.
+
+; Vo Fluente je to `⍢`: x (p ⍢ t) y pripraví oba argumenty funkciou p, urobí úlohu t a výsledok vráti funkciou inverznou k p. Násobenie je sčítanie pod logaritmom, „alebo“ pod negáciou je „a“, a delenie je odčítanie pod desiatkovým logaritmom:
+nie: { x | 1 - x },
+Grid(2)(
+  Text("`3 (log ⍢ +) 4`"), 3 (log ⍢ +) 4,
+  Text("`p (nie ⍢ ∨) q`"), p (nie ⍢ ∨) q,
+  Text("`p ∧ q`"), p ∧ q,
+  Text("`3 (log10 ⍢ -) 4`"), 3 (log10 ⍢ -) 4,
+  Text("`3 (square ⍢ +) 4`"), 3 (square ⍢ +) 4,
+),
+
+; Posledný riadok je Pytagorova veta: sčítanie pod druhou mocninou.
+
+; ### Naučiteľnosť jazyka
+; Ako ľahko sa naučíme odbor, závisí od toho, ako ľahko sa naučíme jeho jazyk. Porovnajme matematický zápis s inými. Dieťa sa rýchlo naučí zahrať melódiu z nôt na klavíri, aj keď len vidí, ako to robí dospelý:
+výška: { h | 100 - (15 * h) },
+osnova: fold(0 ... 4, { obraz, i | obraz . draw(line([[20, výška(i)], [380, výška(i)]]), faint, 1.5) }, canvas(400, 140)),
+tóny: [3.5, 2.5, 1.5, 2.5, 3.5, 2.5],
+miesta: stack((60 + (50 * (0 ..< 6)), výška(tóny)), -1),
+osnova . draw(dots(miesta), ink, 16),
+
+; Dve veci k tomu. Zápis menami tónov, e c a c e c, by sa učil ťažšie, a klavirista by z neho nikdy nehral tak rýchlo. A ľahkosť je aj zásluhou nástroja: klávesy idú po rade zľava doprava tak, ako noty po osnove hore a dolu, kým husle so štyrmi strunami a bez pražcov sa čítajú ťažšie. S počítačom a programovacími jazykmi má matematika nový nástroj, a jej zápis by sa mal v jeho svetle prehodnotiť. Počítač môže slúžiť ako trpezlivý, presný a znalý rodený hovorca matematického zápisu.
+
+; Steven Pinker v *Jazykovom inštinkte* vysvetľuje, prečo sa deti naučia materinský jazyk tak rýchlo, a Terrence Deacon v *Symbolickom druhu* opisuje, ako sa jazyk a mozog vyvíjali spolu. Podľa Deacona má jazyk, aspoň v základoch, jednotnú stavbu, ktorá sa ľahko učí. Vzor vety „drž bábiku“ či „hoď loptu“ sa dá použiť s hocijakým podstatným menom a slovesom, a dieťa ho rozšíri aj na minulý čas – po anglicky povie „holded“ podľa „dropped“, hoci to nikdy nepočulo, a správne „held“ prijme samo, v istom veku, bez ohľadu na opravy dospelých.
+
+; Matematický zápis však jednotný nie je. Porovnaj:
+;
+; | Po slovensky | Bežne | J | Fluent |
+; |---|---|---|---|
+; | desiatkový logaritmus 3 | log₁₀ 3 | 10^.3 | `log10(3)` |
+; | opačné číslo k 3 | −3 | -3 | `-3` |
+; | faktoriál 3 | 3! – sloveso za podstatným menom | !3 | nie je v Prelude |
+; | počet výberov 3 z 5 | 5 nad 3 vo veľkých zátvorkách | 3!5 | nie je v Prelude |
+; | 3 na piatu | 3 s exponentom 5 | 3^5 | `3 ^ 5` |
+; | 3 vedľa 5 | (3, 5) | 3,5 | `[3, 5]` |
+; | toto je 3 | nech t = 3 – len jedno písmeno | this=: 3 | `toto: 3` |
+; | toto plus tamto | t + u | this+that | `toto + tamto` |
+; | je toto menšie ako tamto? | t < u – tvrdenie | this<that | `toto < tamto` – odpoveď 1 alebo 0 |
+
+; Skúsení matematici považujú takú nejednotnosť za prirodzenú a právom sa boja o čitateľnosť staršej literatúry, keby sa zápis menil. Nejde však o nový problém a vie sa, ako sa s ním vyrovnať. Otázka je, či je nejednotnosť pre matematiku podstatná, alebo len pozostatok tej „náhody a improvizácie minulosti“, o ktorej písal Cajori.
+
+; ### Program pre matematický zápis
+; Matematický zápis nebude nikdy taký prístupný ako materinský jazyk: nedá sa s ním experimentovať v každom okamihu a s okamžitou odpoveďou, ako to robia malé deti s rečou. Prístupnejší by však mohol byť, keby sme:
+; - bežný zápis doplnili zápisom s jednoduchou a jednotnou gramatikou, ktorý používa len známe a dostupné znaky,
+; - tento doplnkový zápis vedel vykonať počítač, aby študent ľahko dostal výsledky, ktoré ho povzbudia skúmať,
+; - mali materiál, ktorý skúmanie vedie, ale neberie radosť z vlastného objavu.
+
+; ### Skúmanie
+; Nasledujú námety na skúmanie niekoľkých funkcií a gramatiky samotnej. Skús si pri každom predstaviť, ako by vyzeral v bežnom zápise.
+
+; **Skúmanie 1.** Zo zoznamu funkcií `+`, `-`, `*`, `^`, `⌈`, `⌊`, `<`, `=`, `>` a `mod` vyber niekoľko a skúšaj ich na dvojiciach čísel, napríklad 16 a 36. Skús uhádnuť, čo robia, ale nestrať tým veľa času – ďalší námet dá lepší nástroj.
+Grid(2)(
+  Text("`16 + 36`"), 16 + 36,
+  Text("`16 ⌈ 36`"), 16 ⌈ 36,
+  Text("`36 mod 16`"), 36 mod 16,
+),
+
+; **Skúmanie 2.** Tabuľky funkcií prezradia viac. Sprav tabuľku pre každú funkciu zo Skúmania 1. Ktoré sú komutatívne?
+tabuľka: { f, a |
+  t: a (⊗ f) a,
+  nadpis: { x | Text(StringConcat("**", String(round(x, 3)), "**")) },
+  hore: (Text(""),) ++ (unstack(a) ' nadpis),
+  riadky: ListMap(unstack(a), { x, i | (nadpis(x),) ++ unstack(t_i) }),
+  Grid(length(a) + 1)(hore ++ ListConcat(riadky))
+},
+čísla6: 0 ... 5,
+tabuľka(⌈, čísla6),
+
+; **Skúmanie 3.** Funkciu môžeš poskladať z iných. Aké čísla sú v tejto tabuľke? Porovnaj ju s tabuľkami `-` a `^` pre exponent 2.
+súčin: { a, b | (a + b) * (a - b) },
+tabuľka(súčin, čísla6),
+
+; **Skúmanie 4.** Zopakuj Skúmania 2 a 3 so súmerným zoznamom od −3 po 3 a všimni si, čo majú tabuľky zaujímavé:
+tabuľka(súčin, -3 ... 3),
+
+; **Skúmanie 5.** Vyhodnoť súčet cᵢxⁱ pre x = 0. Často sa tvrdí, že nula na nultú nie je definovaná. Vo Fluente je 0 na nultú jednotka, a súčet preto dá c₀, ako má:
+koeficienty: [7, 2, 5],
+Grid(2)(
+  Text("`0 ^ 0`"), 0 ^ 0,
+  Text("`Σ(koeficienty * 0^(0 ..< 3))`"), Σ(koeficienty * 0^(0 ..< 3)),
+),
+
+; **Skúmanie 6.** `⍨` vymení argumenty funkcie: `3 (⍨ -) 10` je 10 − 3. Porovnaj tabuľku odčítania s tabuľkou odčítania s vymenenými argumentmi a povedz po slovensky aj v bežnom zápise, ako spolu súvisia. Aký slovný druh je `⍨` vo Fluente?
+tabuľka(-, čísla6),
+
+tabuľka(⍨ -, čísla6),
+
+; **Skúmanie 7.** Rozklad na slová a poradie vykonávania ukáže strom. Prezri si stromy výrazov z predošlých skúmaní – napíš ich do spätných úvodzoviek:
+`tabuľka(⍨ -, 0 ... 5)`,
+
+; ### Zhrnutie
+; V tejto časti sme sa pokúsili:
+; - využiť prísnu gramatiku a presný výklad programovacieho jazyka na osvetlenie rozmarov zápisu, ktorý podľa De Morgana rástol bez plánu, podľa pohodlia,
+; - ukázať, čo môže pre naučiteľnosť matematiky urobiť jednoduchý a jednotný zápis spolu s možnosťou samostatne a presne skúmať na počítači,
+; - načrtnúť, ako by sa dal prijať doplnkový zápis, ktorý nie je v rozpore s bežným a dá sa vykonať na počítači.
+
+; Ďalej: [11 Dôkazy](?example=laik-11) · [obsah](?example=laik)

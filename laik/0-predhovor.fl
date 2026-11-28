@@ -1,0 +1,30 @@
+; # 0 Predhovor – matematika ako jazyk
+
+; V roku 1936 vydal Lancelot Hogben knihu *Matematika pre milióny*. Tvrdil v nej, že matematika je jazyk veľkosti, tvaru a poradia, a že rozumieť mu patrí k výbave každého súdneho občana. Ak sú pravidlá matematiky pravidlami gramatiky, nie je nijaká hlúposť, keď nám matematická pravda nepripadá samozrejmá. Ani pravidlá bežnej gramatiky samozrejmé nie sú: treba sa ich naučiť. Nie sú to večné pravdy, ale pomôcky, bez ktorých si ľudia nevedia odovzdať, čo o svete vedia.
+
+; Kenneth Iverson mal ten istý cieľ, ale nové nástroje. Programovanie prinieslo jazyky, ktorých gramatika je jednoduchšia a poslušnejšia ako gramatika bežného matematického zápisu. A počítač, ktorý má dnes každý, dovoľuje s matematickými myšlienkami pohodlne a presne experimentovať.
+
+; Príklad. Škola učí od začiatku desatinné čísla, a tak sa v nej miešajú približné hodnoty ako 0.333333 pre tretinu a 0.857143 pre šesť sedmín s presnými ako 0.046875 pre vrták veľkosti tri šesťdesiatštvrtiny. Iverson preto počítal so zlomkami presne. Fluent to nevie – počíta s desatinnými číslami s asi siedmimi platnými ciframi, a zlomky ukazuje zaokrúhlené. Tabuľka sčítania zlomkov, na tri desatinné miesta:
+tabuľka: { f, a |
+  t: a (⊗ f) a,
+  nadpis: { x | Text(StringConcat("**", String(round(x, 3)), "**")) },
+  hore: (Text(""),) ++ (unstack(a) ' nadpis),
+  riadky: ListMap(unstack(a), { x, i | (nadpis(x),) ++ unstack(t_i) }),
+  Grid(length(a) + 1)(hore ++ ListConcat(riadky))
+},
+zlomky: 1 ÷ (1 ... 8),
+tabuľka({ a, b | round(a + b, 3) }, zlomky),
+
+; Hogben pokračuje tým, že moderná matematika si z antiky požičiava málo. Každý užitočný odbor stojí na staršom, ale zároveň robí zbytočnými nemotornejšie nástroje, ktoré mu predchádzali. Algebra, trigonometria, grafy aj diferenciálny počet stoja na gréckej geometrii, no z dvesto Euklidových viet treba na ich pochopenie sotva tucet; ostatné sú zložité cesty k tomu, čo neskoršia matematika robí jednoducho.
+
+; Preto sa dá laikovi predstaviť diferenciálny počet jednoducho, ako náuka o tom, ako rýchlo sa funkcia mení, a použiť ho na pochopenie sínusu a kosínusu – takých užitočných v trigonometrii a pri kmitoch strojov a elektrických obvodov –, aj exponenciály a jej inverzu, logaritmu – užitočných pri raste a rozpade a napríklad aj v hudobnej stupnici.
+
+; Výklad stojí hlavne na príkladoch, usporiadaných do tabuliek funkcií a ilustrovaných grafmi. Dôkazy a gramatika zápisu prídu až v kapitolách 11 a 10, ale dajú sa čítať takmer kedykoľvek.
+
+; Prehľad dáva [obsah](?example=laik). Kapitoly 1 až 3 zavádzajú čísla, prácu s počítačom a grafy. Kapitoly 4 až 8 predstavujú dôležité nástroje aplikovanej matematiky. Tie sa zvyčajne pokladajú za príliš ťažké pre laika, ale sú presne tým, o čom hovorí Hogben: robia jednoducho to, čo staršie spôsoby robili zložito. Výklad veľmi zjednoduší jazyk, v ktorom sa so zoznamami čísel a s tabuľkami pracuje ľahko.
+
+; Na konci každej kapitoly je doplnok. Rozvíja to, čo kapitola len načrtla; pre hlavnú niť nie je nevyhnutný, ale oplatí sa doň z času na čas nazrieť.
+
+; Hogbenovu knihu netreba poznať, ale laikovi ju vrelo odporúčame, najmä krátky úvod. Končí sa myšlienkou, ktorú si požičiame aj my: zložitosti, ktoré pre matematického technika môžu byť užitočnou disciplínou, človeka, ktorý chce pochopiť miesto matematiky v civilizácii, len rozptyľujú a odrádzajú. Táto kniha je pre tých, ktorých už odradili, ktorí preto zabudli, čo sa naučili, alebo nevidia zmysel toho, čo si pamätajú. Začneme preto úplne od začiatku.
+
+; Ďalej: [1 Čísla](?example=laik-1) · [obsah](?example=laik)
