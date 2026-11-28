@@ -428,6 +428,18 @@ test("a source shown on the page leaves the page's source its ground: the editor
   expect(await ground(source)).toBe("rgb(28, 28, 28)")
 })
 
+test("a table shows its numbers one by one under their headings, each whole on hover, and a cell's table follows the cell", async ({ page }) => {
+  await open(page, 'table(+, 0 ... 2)\n\nt: $([1 ÷ 3, 123456789]), (Table(t, "t"), Button("more", { t:= [2, 0.0001] }))')
+  const tables = page.getByTestId("table")
+  await expect(tables.first().locator("thead th")).toHaveText(["+", "0", "1", "2"])
+  await expect(tables.first().locator("tbody tr").nth(2).locator("td")).toHaveText(["2", "3", "4"])
+  const live = tables.nth(1).locator("td")
+  await expect(live).toHaveText(["0.333333", "1.235e8"])
+  await expect(live.first()).toHaveAttribute("title", "0.33333334")
+  await page.getByRole("button", { name: "more" }).click()
+  await expect(live).toHaveText(["2", "1e-4"])
+})
+
 test("a scrubber given its ends does not take its value past them, by the hand or by the keys", async ({ page }) => {
   await open(page, "n: $(5), Scrubber(n, 1, [2, 8]),\n\nn")
   const knob = page.getByRole("slider", { name: "Scrubber" }), shown = page.getByTestId("cell-value").nth(1)

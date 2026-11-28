@@ -76,7 +76,7 @@
 
 import { signal, computed, effect, batch } from "@preact/signals-core"
 import {
-  tensorView, labelled, heatScale, numberText, documentHash, VERSION, identifierRegexp, numberRegexp, numberRules, stringRegexp, operatorRegexp, delimiterRegexp,
+  tensorView, labelled, heatScale, numberText, tableText, documentHash, VERSION, identifierRegexp, numberRegexp, numberRules, stringRegexp, operatorRegexp, delimiterRegexp,
   connect, mirrors, payloads, root, update, write, call, told, cellsBefore,
   type Desc, type Doc, type SourceKind, type ToPage, type ToWorker, type Tree as SyntaxTree, type Where,
 } from "./protocol"
@@ -588,6 +588,48 @@ const GridView = ({ d }: { d: UIDesc }) => {
   )
 }
 
+// A table: numbers right-aligned, each whole on hover; the headings set apart by thin rules,
+// the names of both in the corner. A wide table scrolls.
+type Heading = { name?: string, labels: (number | string)[] }
+const headingText = (label: number | string | undefined) => typeof label === "number" ? tableText(label) : label ?? ""
+const TableView = ({ d }: { d: UIDesc }) => {
+  useSignals()
+  const { rows, columns } = d.props as { rows?: Heading, columns?: Heading }
+  const v = resolve(d.slots.values)
+  if (v?.k !== "tensor") { return v ? <Cell d={v} /> : <></> }
+  const fresh = payloads.get(v.id)?.value
+  if (typeof fresh === "string") { return <ErrorView d={{ k: "error", chain: [{ message: fresh }] }} /> }
+  const [r = 1, c = 1] = v.shape.length === 2 ? v.shape : [1, v.shape[0] ?? 1]
+  const corner = [rows?.name, columns?.name].filter(Boolean).join(" ")
+  const side = !!rows || !!corner, head = !!columns || !!corner
+  const rule = "border-neutral-600"
+  return (
+    <div className="overflow-x-auto">
+      <table className="tabular-nums border-collapse" data-testid="table">
+        {head && (
+          <thead>
+            <tr>
+              {side && <th className={`text-left font-normal text-neutral-400 pl-0 pr-3 py-0.5 border-b border-r ${rule}`}>{corner}</th>}
+              {Array.from({ length: c }, (_, j) => <th key={j} className={`text-right font-normal text-neutral-400 px-2 py-0.5 border-b ${rule}`}>{headingText(columns?.labels[j])}</th>)}
+            </tr>
+          </thead>
+        )}
+        <tbody>
+          {Array.from({ length: r }, (_, i) => (
+            <tr key={i}>
+              {side && <th className={`text-right font-normal text-neutral-400 pl-0 pr-3 py-0.5 border-r ${rule}`}>{headingText(rows?.labels[i])}</th>}
+              {Array.from({ length: c }, (_, j) => {
+                const n = fresh?.[i * c + j]
+                return <td key={j} className="text-right px-2 py-0.5" style={{ color: `#${tokenColors.number}` }} title={n === undefined ? undefined : numberText(n)}>{n === undefined ? "…" : tableText(n)}</td>
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
 // Grid cells default to top-left, which reads wrong for headers and captions
 const CenterView = ({ d }: { d: UIDesc }) => (
   <div className="grid place-items-center text-center h-full">
@@ -723,7 +765,7 @@ const CodeEditorWidgetView = ({ d }: { d: UIDesc }) => {
 
 const WIDGETS: Record<string, (p: { d: UIDesc }) => JSX.Element> = {
   Text: TextView, Button: ButtonView, TextEditor: TextEditorView, Slider: SliderView, Checkbox: CheckboxView,
-  Scrubber: ScrubberView, ImageUpload: ImageUploadView, Grid: GridView, Center: CenterView, Layers: LayersView,
+  Scrubber: ScrubberView, ImageUpload: ImageUploadView, Grid: GridView, Table: TableView, Center: CenterView, Layers: LayersView,
   Point2D: Point2DView, Pointer: PointerView, Trail: TrailView, Code: CodeWidgetView, CodeEditor: CodeEditorWidgetView,
   Print: ({ d }) => <Framed d={d.children[0] ?? { k: "null" }} />,
   PrettyPrint: ({ d }) => <View d={d.children[0] ?? { k: "null" }} />,

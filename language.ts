@@ -1449,25 +1449,28 @@ const TensorUnstack = (a: Value, b?: Value): Value[] => {
   return [...(axis === 0 ? x : engine.moveaxis(x, axis, 0))]
 }
 // (f ⍤ k): f on each rank-k cell, mapped over the frame of leading axes – a negative k
-// fixes the frame's rank instead. Two frames agree as they do under +. f runs once, on a
-// cell, and the engine gives the graph it built the frame; an f that reads its cell's
-// numbers – a branch on them, a bounds check – or writes state, which it may not do
-// while it is traced, runs cell by cell instead. With no cells, f on a cell of zeros
-// tells the shape of the result's cells, as in J.
+// fixes the frame's rank instead. k may be two ranks, the left argument's and the right's,
+// as in J: (f ⍤ [2, 1]) takes a matrix and a vector; one alone takes the right one. Two
+// frames agree as they do under +. f runs once, on a cell, and the engine gives the graph
+// it built the frame; an f that reads its cell's numbers – a branch on them, a bounds check
+// – or writes state, which it may not do while it is traced, runs cell by cell instead.
+// With no cells, f on a cell of zeros tells the shape of the result's cells, as in J.
 const TensorRank = (map: Value, k?: Value) => {
   const f = asMap(map)
   if (!isFn(f)) { return new Error(`\`(f ⍤ k)\`: \`f\` must be a function, got ${describeArg(f)}`) }
-  const rank = k == null ? 0 : asWhole(k)
+  const ranks = k == null ? [0] : asWholeList(k)
+  if (ranks.length < 1 || ranks.length > 2) { return new Error("`(f ⍤ k)`: k is one rank, or two – the left argument's and the right's") }
   return made(function (this: CurrentScope, a: Value, b?: Value) {
     const args = b == null ? [a] : [a, b], xs = args.map(operand) as engine.Tensor[]
-    const frameRank = (r: number) => rank >= 0 ? Math.max(r - rank, 0) : Math.min(-rank, r)
+    const rankOf = (i: number) => b == null ? ranks.at(-1)! : ranks[i] ?? ranks[0]!
+    const frameRank = (r: number, i: number) => { const rank = rankOf(i); return rank >= 0 ? Math.max(r - rank, 0) : Math.min(-rank, r) }
     let F: number[]
-    try { F = xs.map((x) => engine.zeros(x.shape.slice(0, frameRank(x.ndim)))).reduce((p, q) => engine.add(p, q)).shape } catch (e) {
+    try { F = xs.map((x, i) => engine.zeros(x.shape.slice(0, frameRank(x.ndim, i)))).reduce((p, q) => engine.add(p, q)).shape } catch (e) {
       return new Error("`(f ⍤ k)`: dyadic rank needs frames that match or broadcast", { cause: asError(e) })
     }
     if (!F.length) { return safeApply(f, args, this) }
-    const framed = xs.map((x) => {
-      const r = frameRank(x.ndim), cell = x.shape.slice(r)
+    const framed = xs.map((x, i) => {
+      const r = frameRank(x.ndim, i), cell = x.shape.slice(r)
       return engine.broadcastTo(engine.reshape(x, [...Array(F.length - r).fill(1), ...x.shape]), [...F, ...cell])
     })
     try {

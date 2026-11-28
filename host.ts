@@ -42,6 +42,8 @@ class Widget {
 class Callback { constructor(readonly fn: Function) { } }
 // a quoted program, drawn as its syntax tree
 class CodeTree { constructor(readonly node: SyntaxTreeNode) { } }
+// numbers a table shows one by one: they cross as numbers, never as a picture
+class Numbers { constructor(readonly value: Value) { } }
 
 const widget = (type: string, props?: Record<string, unknown>, slots?: Record<string, Value>, children?: Value[]) =>
   new Widget(type, props, slots, children) as unknown as Value
@@ -417,6 +419,11 @@ const describeBare = (value: unknown, depth: number): Desc => {
   }
   if (value instanceof Callback) { return describeCallback(value.fn) }
   if (value instanceof CodeTree) { return describeTree(value.node) }
+  if (value instanceof Numbers) {
+    if (!isTensor(value.value)) { return inner(value.value) }
+    const id = ++nextId
+    return { k: "tensor", id, shape: [...value.value.shape], ...numbersOf(id, value.value) }
+  }
   if (value instanceof Promise) { return { k: "other", v: "! Promise" } }
   return { k: "record", entries: Object.entries(value).map(([key, v]) => [key, inner(v)]) }
 }
@@ -594,6 +601,40 @@ const Grid = (cols: Value, rows?: Value) => {
   setMeta(cells, { places: "cell" })
   return cells
 }
+// Table(values, rows?, columns?): a number, a vector or a matrix, number by number – a vector
+// is a row. Rows and columns are headed by labels, numbers or texts, or by (name, labels),
+// whose name stands in the corner. A cell's table follows the cell.
+type Heading = { name?: string, labels: (number | string)[] }
+const textual = (v: Value): v is string | String => typeof v === "string" || v instanceof String
+const headingOf = (h: Value | undefined, n: number, what: string): Heading | Error | undefined => {
+  if (h == null) { return undefined }
+  const named = Array.isArray(h) && h.length === 2 && textual(h[0]!) && !textual(h[1]!)
+  const labels = named ? (h as Value[])[1]! : h
+  const label = (v: Value): number | string => textual(v) ? String(v) : isTensor(v) && v.ndim === 0 ? getAsSyncList(v) as number : StringLiteral(v)
+  const list = textual(labels) ? [String(labels)] : isTensor(labels) ? [getAsSyncList(labels)].flat(Infinity) as number[] : Array.isArray(labels) ? labels.map(label) : undefined
+  if (!list) { return new Error(`Table: the ${what}s are headed by numbers or texts, or by (name, labels), got ${StringLiteral(labels)}`) }
+  if (list.length !== n) { return new Error(`Table: ${list.length} heading${list.length === 1 ? "" : "s"} for ${n} ${what}${n === 1 ? "" : "s"}`) }
+  return { ...(named && { name: String((h as Value[])[0]) }), labels: list }
+}
+const Table = (values: Value, rows?: Value, columns?: Value) => {
+  const now = values instanceof Signal ? values.peek() : values
+  if (now instanceof Error) { return now }
+  if (!isTensor(now) || now.ndim > 2) { return new Error(`Table: the values are a number, a vector or a matrix, got ${isTensor(now) ? `a tensor of rank ${now.ndim}` : StringLiteral(now)}`) }
+  const [r = 1, c = 1] = now.ndim === 2 ? now.shape : [1, now.shape[0] ?? 1]
+  const down = headingOf(rows, r, "row"), across = headingOf(columns, c, "column")
+  if (down instanceof Error) { return down }
+  if (across instanceof Error) { return across }
+  const numbers = values instanceof Signal ? computed(() => new Numbers(values.value) as unknown as Value) : new Numbers(values)
+  return widget("Table", { ...(down && { rows: down }), ...(across && { columns: across }) }, { values: numbers as unknown as Value })
+}
+// table(f, a, b?): Iverson's table of a function – f between every a and every b, the rows
+// headed by a, the columns by b, and in the corner the shortest name f has where it is called
+const table = function (this: CurrentScope, f: Value, a: Value, b?: Value) {
+  const columns = b ?? a, values = ((this.outer as (g: Value) => Value)(f) as (x: Value, y: Value) => Value)(a, columns)
+  let name: string | undefined
+  for (const key in this) { if (this[key] === f && (name === undefined || key.length < name.length)) { name = key } }
+  return Table(values, name === undefined ? a : [name, a], columns)
+}
 // Center(Text("Fluent Tour")): a child centered in its cell, both axes
 const Center = (child: Value) => widget("Center", {}, {}, [child])
 // Layers(surface, Point2D(θ, range)): the first child defines the size, the rest overlay it
@@ -671,7 +712,7 @@ const LoadSafeTensorFromURL = (url?: Value) => url == null
   : arriving("LoadSafeTensorFromURL", [], () => withProxy(String(url), cachedFetch).then(parseSafetensors))
 
 // A widget's places: the cell it writes, and the slots and children it shows live
-for (const f of [Text, Button, Slider, Checkbox, Scrubber, ImageUpload, Center, Point2D, Trail, Pointer, Code, CodeEditor, Print]) { setMeta(f, { places: ["cell"] }) }
+for (const f of [Text, Button, Slider, Checkbox, Scrubber, ImageUpload, Center, Point2D, Trail, Pointer, Code, CodeEditor, Print, Table]) { setMeta(f, { places: ["cell"] }) }
 setMeta(TextEditor, { places: ["cell", "cell"] })
 setMeta(Layers, { places: "cell" })
 
@@ -880,7 +921,7 @@ export const startHost = (postMessage: Post): ((message: ToWorker) => void) => {
     Documentation: Text(Documentation),
     Examples: Object.entries(EXAMPLES), // every example, a (name, source) pair
     CodePrint,
-    Button, Center, Checkbox, Grid, ImageUpload, Layers, MousePosition, Point2D, Pointer, Trail, Slider, Scrubber,
+    Button, Center, Checkbox, Grid, ImageUpload, Layers, MousePosition, Point2D, Pointer, Trail, Slider, Scrubber, Table, table,
     Text, TextEditor, Code, CodeEditor,
     Fetch, LoadSafeTensorFromURL, LoadTensorFromImageUrl, Camera, Microphone, MicrophoneSpectrum, SampleRate, Time,
     Print, PrettyPrint,

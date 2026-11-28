@@ -92,6 +92,12 @@ export const numberText = (n: number, digits = Infinity): string => {
   const m = +n.toPrecision(Math.min(p, Math.max(digits, Math.abs(n) < 1e7 ? whole : 0)))
   return Math.abs(m) >= 1e7 ? m.toExponential().replace("e+", "e") : String(m)
 }
+// A number in a table: six significant digits at most, and below 0.001 or from 1e7 up four,
+// with an exponent – 3.215e-4, 1.082e11
+export const tableText = (n: number): string => {
+  const a = Math.abs(n)
+  return Number.isFinite(n) && n !== 0 && (a < 1e-3 || a >= 1e7) ? (+n.toPrecision(4)).toExponential().replace("e+", "e") : numberText(n, 6)
+}
 
 // The version of Fluent a saved program is written in: a link carries it, and a program
 // written in an older one is migrated as it loads (migrate.ts)

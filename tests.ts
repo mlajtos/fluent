@@ -542,6 +542,14 @@ describe("tensors", () => {
     expect(value("(Σ ⍤ -1)([[[1,2],[3,4]],[[5,6],[7,8]]])")).toEqual([10, 26])   // sum each 2×2
     expect(value("(Σ ⍤ 1)([[[1,2],[3,4]],[[5,6],[7,8]]])")).toEqual([[3, 7], [11, 15]])   // sum each row
   })
+  test("rank ⍤ takes two ranks, the left argument's and the right's, as J does", () => {
+    expect(value("[[1, 2], [3, 4]] (@ ⍤ [2, 1]) [[1, 0], [0, 1]]")).toEqual([[1, 3], [2, 4]])   // the matrix times each vector
+    expect(value("[1, 2, 3] (+ ⍤ [0, 1]) [10, 20]")).toEqual([[11, 21], [12, 22], [13, 23]])
+    expect(value("[[1, 2, 3], [4, 5, 6]] (+ ⍤ [1, -1]) [[10, 20, 30], [40, 50, 60]]")).toEqual([[11, 22, 33], [44, 55, 66]])
+    expect(value("(Σ ⍤ [2, 1])([[1, 2], [3, 4]])")).toEqual([3, 7])   // one argument takes the right rank
+    expect(run("[[1, 2], [3, 4]] (+ ⍤ [1, 0]) [10, 20, 30]")).toBeInstanceOf(Error)   // frames [2] and [3]
+    expect(run("(Σ ⍤ [2, 1, 0])([[1, 2], [3, 4]])")).toBeInstanceOf(Error)
+  })
   test("rank ⍤'s two frames agree as they do under +", () => {
     expect(run("[[1,2,3],[4,5,6]] (+ ⍤ 0) [[10,20],[30,40],[50,60]]")).toBeInstanceOf(Error)   // [2 3] vs [3 2]
     expect(run("[1,2,3,4,5,6] (+ ⍤ 0) [[10,20],[30,40],[50,60]]")).toBeInstanceOf(Error)
@@ -2239,6 +2247,11 @@ describe("one vocabulary for items: a tensor's rows, a list's elements, a string
     for (const call of ["StringFind((1, 2), \"a\")", "StringSplit([1, 2], \",\")"]) { expect([call, run(call) instanceof NoMatch]).toEqual([call, true]) }
     for (const call of ['StringFind("ab", 1)', 'StringSplit("ab", 1)']) { expect([call, run(call) instanceof Error]).toEqual([call, true]) }
   })
+  test("StringReplace writes every part as another, left to right", () => {
+    const cases = [["banana", "na", "NA"], ["aaa", "a", "bb"], ["abc", "x", "y"], ["", "x", "y"], ["a-b-c", "-", ""], ["ľúbim ťa", "ťa", "teba"]]
+    expect(cases.map(([s, part, by]) => text(`StringReplace("${s}", "${part}", "${by}")`))).toEqual(["baNANA", "bbbbbb", "abc", "", "abc", "ľúbim teba"])
+    for (const call of ['StringReplace("abc", "", "y")', 'StringReplace("abc", "b", 3)', 'StringReplace(5, "b", "c")']) { expect([call, run(call) instanceof Error]).toEqual([call, true]) }
+  })
   test("⍎ undoes ⍕: ⍎(⍕x) ≡ x for data – numbers, tensors of any rank, text, lists, ◌", () => {
     const data = ["0", "3.5", "1e-7", "-2.25", "1e30", "1 ÷ 3", "1 ÷ 0", "-1 ÷ 0", "[1, 2]", "[[1, 2], [3, 4]]", "[[[1]]]", "fill([2, 0], 0)",
       '""', '"ab"', '"a\\"b"', '"back\\\\slash"', '"–λ🙂"', "()", "(1,)", '(1, "a", [2, 3])', "((1, 2), (3,))", "◌", "(◌, 1)"]
@@ -3487,6 +3500,18 @@ describe("the evaluation host", () => {
     expect(numberIn(lives.find((l: any) => l.id === squared.id).desc)).toBeCloseTo(0.64)
   })
 
+  test("a table's numbers cross as numbers under its headings, and a cell's table follows the cell", async () => {
+    const t = await evaluate("table(+, 0 ... 2)")
+    expect([t.type, t.props]).toEqual(["Table", { rows: { name: "+", labels: [0, 1, 2] }, columns: { labels: [0, 1, 2] } }])
+    expect([...t.slots.values.payload]).toEqual([0, 1, 2, 1, 2, 3, 2, 3, 4])
+    const d = await evaluate('t: $([1, 2]), (Table(t, "t", ("x", ("a", "b"))), Button("b", { t:= [3, 4] }))')
+    const [table, button] = d.items, values = table.slots.values
+    expect([table.props, values.k, [...values.now.payload]]).toEqual([{ rows: { labels: ["t"] }, columns: { name: "x", labels: ["a", "b"] } }, "live", [1, 2]])
+    const start = inbox.length
+    toHost({ t: "call", id: button.slots.onClick.id })
+    expect([...descOf(await after(start, "lives", values.id), values.id).payload]).toEqual([3, 4])
+    for (const call of ["Table(fill([2, 2, 2], 1))", 'Table("ab")', "Table([1, 2], ◌, (1, 2, 3))", "Table([[1, 2]], (1, 2))"]) { expect([call, run(call) instanceof Error]).toEqual([call, true]) }
+  })
   test("a write to a computed value is answered, and the editor says where it can't be made", async () => {
     const d = await evaluate("x: $(5), Slider(x × 2)")
     const target = d.slots.target

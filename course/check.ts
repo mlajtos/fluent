@@ -32,6 +32,7 @@ const show = (v: any, depth = 0): any => {
   if (typeof v === "function") { return "<function>" }
   if (typeof v === "string" || v instanceof String) { return String(v) }
   if (v == null) { return null }
+  if (v?.constructor?.name === "Numbers") { return show(v.value, depth + 1) }
   if (v?.constructor?.name === "Widget") {
     const slots = Object.entries(v.slots).map(([k, s]) => [k, show(s, depth + 1)])
     const children = v.children.map((c: any) => show(c, depth + 1))
