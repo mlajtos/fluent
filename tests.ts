@@ -3500,17 +3500,17 @@ describe("the evaluation host", () => {
     expect(numberIn(lives.find((l: any) => l.id === squared.id).desc)).toBeCloseTo(0.64)
   })
 
-  test("a table's numbers cross as numbers under its headings, and a cell's table follows the cell", async () => {
-    const t = await evaluate("table(+, 0 ... 2)")
-    expect([t.type, t.props]).toEqual(["Table", { rows: { name: "+", labels: [0, 1, 2] }, columns: { labels: [0, 1, 2] } }])
-    expect([...t.slots.values.payload]).toEqual([0, 1, 2, 1, 2, 3, 2, 3, 4])
-    const d = await evaluate('t: $([1, 2]), (Table(t, "t", ("x", ("a", "b"))), Button("b", { t:= [3, 4] }))')
+  test("a table's numbers cross as numbers, any other value as itself, and a cell's table follows the cell", async () => {
+    const t = await evaluate("a: 0 ... 2, Table(a (⊗ +) a, a, a)")
+    expect([t.type, [...t.slots.values.payload], t.slots.rows.items.map(numberIn)]).toEqual(["Table", [0, 1, 2, 1, 2, 3, 2, 3, 4], [0, 1, 2]])
+    const mixed = await evaluate('Table((("a", 1, 2),), ◌, ("x", "y", "z"))')
+    expect([mixed.slots.values.items[0].items.map((d: any) => d.k), mixed.slots.columns.items.map((d: any) => d.v)]).toEqual([["string", "tensor", "tensor"], ["x", "y", "z"]])
+    const d = await evaluate('t: $([1, 2]), (Table(t, "t"), Button("b", { t:= [3, 4] }))')
     const [table, button] = d.items, values = table.slots.values
-    expect([table.props, values.k, [...values.now.payload]]).toEqual([{ rows: { labels: ["t"] }, columns: { name: "x", labels: ["a", "b"] } }, "live", [1, 2]])
+    expect([values.k, [...values.now.payload]]).toEqual(["live", [1, 2]])
     const start = inbox.length
     toHost({ t: "call", id: button.slots.onClick.id })
     expect([...descOf(await after(start, "lives", values.id), values.id).payload]).toEqual([3, 4])
-    for (const call of ["Table(fill([2, 2, 2], 1))", 'Table("ab")', "Table([1, 2], ◌, (1, 2, 3))", "Table([[1, 2]], (1, 2))"]) { expect([call, run(call) instanceof Error]).toEqual([call, true]) }
   })
   test("a write to a computed value is answered, and the editor says where it can't be made", async () => {
     const d = await evaluate("x: $(5), Slider(x × 2)")

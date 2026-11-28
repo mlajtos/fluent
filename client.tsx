@@ -76,7 +76,7 @@
 
 import { signal, computed, effect, batch } from "@preact/signals-core"
 import {
-  tensorView, labelled, heatScale, numberText, tableText, documentHash, VERSION, identifierRegexp, numberRegexp, numberRules, stringRegexp, operatorRegexp, delimiterRegexp,
+  tensorView, labelled, heatScale, numberText, documentHash, VERSION, identifierRegexp, numberRegexp, numberRules, stringRegexp, operatorRegexp, delimiterRegexp,
   connect, mirrors, payloads, root, update, write, call, told, cellsBefore,
   type Desc, type Doc, type SourceKind, type ToPage, type ToWorker, type Tree as SyntaxTree, type Where,
 } from "./protocol"
@@ -588,44 +588,33 @@ const GridView = ({ d }: { d: UIDesc }) => {
   )
 }
 
-// A table: numbers right-aligned, each whole on hover; the headings set apart by thin rules,
-// the names of both in the corner. A wide table scrolls.
-type Heading = { name?: string, labels: (number | string)[] }
-const headingText = (label: number | string | undefined) => typeof label === "number" ? tableText(label) : label ?? ""
+// A table: a matrix's numbers or rows of any values, a number right-aligned and whole on
+// hover, the headings set apart by thin rules. A wide table scrolls.
+type Item = Desc | number | undefined
+const TableItem = ({ d, head }: { d: Item, head?: string }) => {
+  const n = typeof d === "number" ? d : d?.k === "tensor" && !d.shape.length ? payloadOf(d)?.[0] : undefined
+  return (
+    <div className={`px-2 py-0.5 ${n === undefined ? "" : "text-right"} ${head ?? ""}`} style={head || n === undefined ? undefined : { color: `#${tokenColors.number}` }} title={n === undefined ? undefined : numberText(n)}>
+      {n !== undefined ? numberText(n, 6) : d === undefined || typeof d === "number" ? "" : d.k === "string" ? d.v : <Cell d={d} />}
+    </div>
+  )
+}
 const TableView = ({ d }: { d: UIDesc }) => {
   useSignals()
-  const { rows, columns } = d.props as { rows?: Heading, columns?: Heading }
-  const v = resolve(d.slots.values)
-  if (v?.k !== "tensor") { return v ? <Cell d={v} /> : <></> }
-  const fresh = payloads.get(v.id)?.value
-  if (typeof fresh === "string") { return <ErrorView d={{ k: "error", chain: [{ message: fresh }] }} /> }
-  const [r = 1, c = 1] = v.shape.length === 2 ? v.shape : [1, v.shape[0] ?? 1]
-  const corner = [rows?.name, columns?.name].filter(Boolean).join(" ")
-  const side = !!rows || !!corner, head = !!columns || !!corner
-  const rule = "border-neutral-600"
+  const itemsOf = (x?: Desc) => { const r = resolve(x); return r?.k === "list" ? r.items : undefined }
+  const v = resolve(d.slots.values), rows = itemsOf(d.slots.rows), columns = itemsOf(d.slots.columns)
+  const p = v?.k === "tensor" ? payloads.get(v.id)?.value : undefined
+  if (typeof p === "string") { return <ErrorView d={{ k: "error", chain: [{ message: p }] }} /> }
+  const [r = 1, c = 1] = v?.k !== "tensor" ? [] : v.shape.length === 2 ? v.shape : [1, v.shape[0] ?? 1]
+  const body: Item[][] = v?.k === "tensor" ? Array.from({ length: r }, (_, i) => Array.from({ length: c }, (_, j) => p?.[i * c + j]))
+    : v?.k === "list" ? v.items.map((row) => itemsOf(row) ?? [row]) : [[v]]
+  const width = Math.max(columns?.length ?? 0, ...body.map((row) => row.length)), head = "text-neutral-400 border-neutral-600"
   return (
     <div className="overflow-x-auto">
-      <table className="tabular-nums border-collapse" data-testid="table">
-        {head && (
-          <thead>
-            <tr>
-              {side && <th className={`text-left font-normal text-neutral-400 pl-0 pr-3 py-0.5 border-b border-r ${rule}`}>{corner}</th>}
-              {Array.from({ length: c }, (_, j) => <th key={j} className={`text-right font-normal text-neutral-400 px-2 py-0.5 border-b ${rule}`}>{headingText(columns?.labels[j])}</th>)}
-            </tr>
-          </thead>
-        )}
-        <tbody>
-          {Array.from({ length: r }, (_, i) => (
-            <tr key={i}>
-              {side && <th className={`text-right font-normal text-neutral-400 pl-0 pr-3 py-0.5 border-r ${rule}`}>{headingText(rows?.labels[i])}</th>}
-              {Array.from({ length: c }, (_, j) => {
-                const n = fresh?.[i * c + j]
-                return <td key={j} className="text-right px-2 py-0.5" style={{ color: `#${tokenColors.number}` }} title={n === undefined ? undefined : numberText(n)}>{n === undefined ? "…" : tableText(n)}</td>
-              })}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <div className="inline-grid tabular-nums" style={{ gridTemplateColumns: `repeat(${width + (rows ? 1 : 0)}, auto)` }} data-testid="table">
+        {columns && [...(rows ? [<div key="corner" className={`${head} border-b border-r`} />] : []), ...columns.map((h, j) => <TableItem key={`h${j}`} d={h} head={`${head} border-b`} />)]}
+        {body.flatMap((row, i) => [...(rows ? [<TableItem key={`r${i}`} d={rows[i]} head={`${head} border-r`} />] : []), ...Array.from({ length: width }, (_, j) => <TableItem key={`${i},${j}`} d={row[j]} />)])}
+      </div>
     </div>
   )
 }

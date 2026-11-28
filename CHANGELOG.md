@@ -8,11 +8,11 @@
 - A count below 0 in a path steps backwards through the inverse: `(f ⍣ (-3 ... 3))(x)`.
 - The slope of `x ^ 0` is 0 at x = 0 too: a polynomial written with powers has a slope there.
 - `StringReplace(s, part, by)` writes every part of s as by.
+- `table` is a name of `⊗`: `a table(f) b`.
 
 ### IDE
 
-- `Table(values, rows?, columns?)` shows a number, a vector or a matrix number by number: right-aligned, six significant digits at most, each number whole on hover. Rows and columns are headed by labels, or by (name, labels), whose name stands in the corner. A cell's table follows the cell.
-- `table(f, a, b?)` is Iverson's table of a function: `table(*, 0 ... 5)`, with `*` in the corner as it is written.
+- `Table(values, rows?, columns?)` shows a table: a matrix number by number, right-aligned, each number whole on hover – or a list of rows of any values. Its rows and columns are headed by the values listed. A cell's table follows the cell.
 
 ## 2026-11-27 – A program reads as a document, and a course is written in it
 

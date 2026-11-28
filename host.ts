@@ -601,42 +601,16 @@ const Grid = (cols: Value, rows?: Value) => {
   setMeta(cells, { places: "cell" })
   return cells
 }
-// Table(values, rows?, columns?): a number, a vector or a matrix, number by number – a vector
-// is a row. Rows and columns are headed by labels, numbers or texts, or by (name, labels),
-// whose name stands in the corner. A cell's table follows the cell.
-type Heading = { name?: string, labels: (number | string)[] }
-const textual = (v: Value): v is string | String => typeof v === "string" || v instanceof String
-const headingOf = (h: Value | undefined, n: number, what: string): Heading | Error | undefined => {
-  if (h == null) { return undefined }
-  const named = Array.isArray(h) && h.length === 2 && textual(h[0]!) && !textual(h[1]!)
-  const labels = named ? (h as Value[])[1]! : h
-  const label = (v: Value): number | string => textual(v) ? String(v) : isTensor(v) && v.ndim === 0 ? getAsSyncList(v) as number : StringLiteral(v)
-  const list = textual(labels) ? [String(labels)] : isTensor(labels) ? [getAsSyncList(labels)].flat(Infinity) as number[] : Array.isArray(labels) ? labels.map(label) : undefined
-  if (!list) { return new Error(`Table: the ${what}s are headed by numbers or texts, or by (name, labels), got ${StringLiteral(labels)}`) }
-  if (list.length !== n) { return new Error(`Table: ${list.length} heading${list.length === 1 ? "" : "s"} for ${n} ${what}${n === 1 ? "" : "s"}`) }
-  return { ...(named && { name: String((h as Value[])[0]) }), labels: list }
-}
+// Table(values, rows?, columns?): a table – a matrix's numbers, or a list of rows of any
+// values – its rows and its columns headed by the values listed. A cell's table follows it.
+const itemsOf = (v: Value): Value[] => isTensor(v) && v.ndim > 0 ? [...v] : Array.isArray(v) ? v : [v]
 const Table = (values: Value, rows?: Value, columns?: Value) => {
-  const now = values instanceof Signal ? values.peek() : values
-  if (now instanceof Error) { return now }
-  if (!isTensor(now) || now.ndim > 2) { return new Error(`Table: the values are a number, a vector or a matrix, got ${isTensor(now) ? `a tensor of rank ${now.ndim}` : StringLiteral(now)}`) }
-  const [r = 1, c = 1] = now.ndim === 2 ? now.shape : [1, now.shape[0] ?? 1]
-  const down = headingOf(rows, r, "row"), across = headingOf(columns, c, "column")
-  if (down instanceof Error) { return down }
-  if (across instanceof Error) { return across }
-  const numbers = values instanceof Signal ? computed(() => new Numbers(values.value) as unknown as Value) : new Numbers(values)
-  return widget("Table", { ...(down && { rows: down }), ...(across && { columns: across }) }, { values: numbers as unknown as Value })
+  const cells = (v: Value) => (isTensor(v) && v.ndim <= 2 ? new Numbers(v) : Array.isArray(v) ? v.map(itemsOf) : v) as Value
+  return widget("Table", {}, {
+    values: values instanceof Signal ? computed(() => cells(values.value)) as unknown as Value : cells(values),
+    ...(rows != null && { rows: itemsOf(rows) }), ...(columns != null && { columns: itemsOf(columns) }),
+  })
 }
-// table(f, a, b?): Iverson's table of a function – f between every a and every b, the rows
-// headed by a, the columns by b. f is in a name place: a bare name stands in the corner as
-// it is written, table(*, a) under *, and names the function it is bound to.
-const table = function (this: CurrentScope, f: Value, a: Value, b?: Value) {
-  const name = typeof f === "symbol" ? Symbol.keyFor(f) : undefined
-  const g = name !== undefined && name in this ? this[name] ?? null : f
-  const columns = b ?? a, values = ((this.outer as (h: Value) => Value)(g) as (x: Value, y: Value) => Value)(a, columns)
-  return Table(values, name === undefined ? a : [name, a], columns)
-}
-setMeta(table, { places: ["name"] })
 // Center(Text("Fluent Tour")): a child centered in its cell, both axes
 const Center = (child: Value) => widget("Center", {}, {}, [child])
 // Layers(surface, Point2D(θ, range)): the first child defines the size, the rest overlay it
@@ -923,7 +897,7 @@ export const startHost = (postMessage: Post): ((message: ToWorker) => void) => {
     Documentation: Text(Documentation),
     Examples: Object.entries(EXAMPLES), // every example, a (name, source) pair
     CodePrint,
-    Button, Center, Checkbox, Grid, ImageUpload, Layers, MousePosition, Point2D, Pointer, Trail, Slider, Scrubber, Table, table,
+    Button, Center, Checkbox, Grid, ImageUpload, Layers, MousePosition, Point2D, Pointer, Trail, Slider, Scrubber, Table,
     Text, TextEditor, Code, CodeEditor,
     Fetch, LoadSafeTensorFromURL, LoadTensorFromImageUrl, Camera, Microphone, MicrophoneSpectrum, SampleRate, Time,
     Print, PrettyPrint,
