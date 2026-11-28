@@ -265,7 +265,7 @@ test("the page shows a program's prose and values beside its source, row by row,
   await page.keyboard.type("0 + 1,")
   await expect(drawn.getByTestId("cell-value").first()).toContainText("1001")
   await expect(drawn.locator('[data-cell="1"]')).toHaveCSS("border-left-color", "rgb(57, 135, 229)")
-  await expect(source.locator(".row-active").first()).toBeVisible()
+  await expect(page.getByTestId("row-bar")).toBeVisible()
   await expect.poll(() => apart(3, "x1: 1 + 100,")).toBeLessThan(2)
 })
 
@@ -379,13 +379,15 @@ test("the row under the pointer is tinted on both sides, from either side", asyn
   await open(page, "; ## One\n\ncanvas(200, 120) . draw(dots([[50, 50]]), [1, 0.8, 0.2], 20),\n\n; ## Two\n\n2 + 2")
   const drawn = page.getByTestId("split-drawn"), source = page.getByTestId("split-source")
   await expect(drawn.locator("canvas")).toBeVisible()
-  const tinted = () => drawn.locator("[data-cell].row-pointed").evaluateAll((rows) => rows.map((r) => r.getAttribute("data-cell")))
+  // one tint, laid across both sides of the row
+  const tint = page.getByTestId("row-tint")
+  const tinted = () => tint.evaluate((t) => (t as HTMLElement).hidden ? [] : [(t as HTMLElement).dataset.row])
   // over the picture: its row, and the lines that drew it
   await drawn.locator("canvas").hover()
   expect(await tinted()).toEqual(["1"])
   const top = (of: Locator) => of.evaluate((e) => Math.round(e.getBoundingClientRect().top))
-  await expect(source.locator(".view-overlays .row-pointed").first()).toBeVisible()
-  expect(await top(source.locator(".view-overlays .row-pointed").first())).toBe(await top(source.locator(".view-line", { hasText: "canvas" })))
+  expect(await top(tint)).toBe(await top(drawn.locator('[data-cell="1"]')))
+  expect(Math.abs(await top(tint) - await top(source.locator(".view-line", { hasText: "canvas" })))).toBeLessThan(2)
   // over the source – its lines, or the gap that pads them to the picture's height: the same row
   await source.locator(".view-line", { hasText: "2 + 2" }).hover()
   await expect.poll(tinted).toEqual(["3"])
@@ -395,7 +397,7 @@ test("the row under the pointer is tinted on both sides, from either side", asyn
   // straight across, from the source to the drawing and back, a row stays tinted
   await page.mouse.move(picture.x + picture.width / 2, picture.y + picture.height - 10, { steps: 8 })
   await expect.poll(tinted).toEqual(["1"])
-  await expect(source.locator(".view-overlays .row-pointed").first()).toBeVisible()
+  await expect(tint).toBeVisible()
   await page.mouse.move(lines.x + lines.width / 2, picture.y + picture.height - 10, { steps: 8 })
   await expect.poll(tinted).toEqual(["1"])
   // off the page's rows nothing is tinted
@@ -405,6 +407,8 @@ test("the row under the pointer is tinted on both sides, from either side", asyn
   // the line the cursor is in has no frame around it: its row has the bar
   await source.locator(".view-line", { hasText: "2 + 2" }).click()
   expect(await source.locator(".current-line").evaluateAll((lines) => lines.filter((l) => parseFloat(getComputedStyle(l).borderTopWidth) > 0).length)).toBe(0)
+  await expect(page.getByTestId("row-bar")).toHaveAttribute("data-row", "3")
+  expect(Math.abs(await top(page.getByTestId("row-bar")) - await top(source.locator(".view-line", { hasText: "2 + 2" })))).toBeLessThan(2)
 })
 
 test("a source shown on the page leaves the page's source its ground: the editor's own input stays behind it", async ({ page }) => {

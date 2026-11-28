@@ -1946,23 +1946,44 @@ type Gap = { id: string, zone: editor.IViewZone & { marginDomNode: HTMLElement }
 function Page(): JSX.Element {
   useSignals()
   const text = program.value, cells = blocks.value, keys = cellKeys.value, which = opened.value
-  // the row the cursor is in, and the row under the pointer
-  const [active, setActive] = useState(-1), [pointed, setPointed] = useState(-1)
+  // the row the cursor is in
+  const [active, setActive] = useState(-1)
   const narrow = useNarrow(), [shown, setShown] = useState<Side>("drawn"), [listed, setListed] = useState(wasListed)
   const list = (open: boolean) => { setListed(open); try { localStorage.setItem(LISTED_KEY, open ? "open" : "closed") } catch { /* nowhere to keep it */ } }
   // one sheet scrolls both sides: the drawn side, and the source as tall as its text
   const sheet = useRef<HTMLDivElement>(null), drawn = useRef<HTMLDivElement>(null), lead = useRef<HTMLDivElement>(null)
   const box = useRef<HTMLDivElement>(null), source = useRef<editor.IStandaloneCodeEditor | null>(null)
-  const gaps = useRef<Gap[]>([]), marks = useRef<editor.IEditorDecorationsCollection | null>(null), queued = useRef(false)
+  const gaps = useRef<Gap[]>([]), queued = useRef(false)
+  const tint = useRef<HTMLDivElement>(null), bar = useRef<HTMLDivElement>(null), pointed = useRef(-1)
   // the version of the source the gaps were last placed for, and the rows they were placed beside
   const measured = useRef(-1), rowsMeasured = useRef("")
-  const now = useRef({ cells, active, pointed, narrow })
-  now.current = { cells, active, pointed, narrow }
+  const now = useRef({ cells, active, narrow })
+  now.current = { cells, active, narrow }
   const failed = valued.value === which ? resolve(root.desc.value) : undefined
   const example = new URLSearchParams(window.location.search).get("example") ?? ""
 
   // the source is as tall as its text, gaps and all
-  const fit = () => { if (box.current && source.current) { box.current.style.height = `${source.current.getContentHeight()}px` } }
+  const fit = () => { if (box.current && source.current) { box.current.style.height = `${source.current.getContentHeight()}px`; slide(true) } }
+  // The editor is a window onto the source, three screens tall, standing where the sheet is,
+  // scrolled so that each line stands where it is on the sheet: it draws only the lines in it,
+  // and moves with the sheet in every frame. Near its edge it is moved on, which changes
+  // nothing on the screen.
+  const win = useRef<HTMLDivElement>(null), windowAt = useRef(0), sliding = useRef(false)
+  const slide = (moved = false) => {
+    const ed = source.current, w = win.current, pane = sheet.current, b = box.current
+    if (!ed || !w || !pane || !b) { return }
+    const screen = pane.clientHeight, content = ed.getContentHeight(), height = Math.min(3 * screen, content)
+    const seen = pane.getBoundingClientRect().top - b.getBoundingClientRect().top
+    const at = Math.max(0, Math.min(seen - screen, content - height))
+    if (!moved && Math.abs(at - windowAt.current) < screen / 2 && w.offsetHeight === height) { return }
+    windowAt.current = at
+    Object.assign(w.style, { top: `${at}px`, height: `${height}px` })
+    ed.layout()
+    sliding.current = true
+    ed.setScrollTop(at, monaco.editor.ScrollType.Immediate)
+    sliding.current = false
+    ed.render(true)
+  }
   // What takes focus in the source – its input, its find box – the browser scrolls the sheet
   // to, before the cursor is there: the sheet stays where it stood when it was last drawn.
   const stood = useRef(0), held = useRef<number | null>(null)
@@ -1985,18 +2006,20 @@ function Page(): JSX.Element {
   // the row a line of the source is in: its cell's, or the cell's above a blank line
   const rowAt = (line: number) => now.current.cells.findLastIndex((cell) => cell.from <= line)
 
-  // The source's side of what the rows show: a tint over the pointed row's lines and its
-  // gap, a bar beside the cursor's row
+  // A tint across the row under the pointer, both sides and its gap, and a bar beside the
+  // source of the cursor's row: laid over the sheet where the row stands, not into the editor,
+  // which draws every line again when a decoration changes
+  const place = (el: HTMLDivElement | null, row: number) => {
+    const at = row < 0 || now.current.narrow ? null : drawn.current?.querySelector<HTMLElement>(`[data-cell="${row}"]`)
+    if (!el) { return }
+    el.hidden = !at
+    if (at) { Object.assign(el.style, { top: `${at.offsetTop}px`, height: `${at.offsetHeight}px` }); el.dataset.row = String(row) }
+  }
+  const point = (row: number) => { pointed.current = row; place(tint.current, row) }
   const mark = () => {
-    const ed = source.current, model = ed?.getModel(), { cells, active, pointed } = now.current
-    if (!ed || !model) { return }
-    const lines = (i: number) => new monaco.Range(cells[i]!.from + 1, 1, i < cells.length - 1 ? cells[i + 1]!.from : model.getLineCount(), 1)
-    marks.current ??= ed.createDecorationsCollection()
-    marks.current.set([
-      ...(cells[pointed] ? [{ range: lines(pointed), options: { isWholeLine: true, className: "row-pointed", marginClassName: "row-pointed" } }] : []),
-      ...(cells[active] ? [{ range: lines(active), options: { isWholeLine: true, linesDecorationsClassName: "row-active" } }] : []),
-    ])
-    for (const { zone, row } of gaps.current) { zone.domNode.className = zone.marginDomNode.className = row >= 0 && row === pointed ? "row-pointed" : "" }
+    place(tint.current, pointed.current)
+    place(bar.current, now.current.active)
+    if (bar.current && source.current) { bar.current.style.left = `${source.current.getLayoutInfo().decorationsLeft + 3}px` }
   }
 
   // Each row as tall as its taller side. The source is measured line by line, each as tall as
@@ -2048,10 +2071,10 @@ function Page(): JSX.Element {
         for (const { id } of had.values()) { to.removeZone(id) }
         gaps.current = now
       })
-      mark()
       // left to the editor's next frame, the source would stand a frame behind the drawn side
       if (atOnce) { ed.render() }
     }
+    mark()
   }
   const realign = () => {
     if (queued.current) { return }
@@ -2073,7 +2096,7 @@ function Page(): JSX.Element {
     if (drawn.current) { watch.observe(drawn.current) }
     return () => watch.disconnect()
   }, [cells, narrow])
-  useEffect(mark, [cells, active, pointed])
+  useEffect(mark, [cells, active])
   // a program opened is read from its top
   useEffect(() => { if (sheet.current) { sheet.current.scrollTop = 0 } }, [which])
 
@@ -2123,12 +2146,13 @@ function Page(): JSX.Element {
       {/* in the corner, whatever is scrolled: every example, by name – the editor's ⌘O for a pointer, and for a phone */}
       <button className="fixed left-2 top-2 z-40 w-7 h-7 rounded bg-neutral-900/80 text-neutral-400 hover:bg-neutral-800 hover:text-neutral-100 cursor-pointer" onClick={() => list(!listed)} aria-label="examples" aria-expanded={listed} data-testid="examples-toggle">☰</button>
       {listed && <Examples current={example} over={narrow} close={() => list(false)} />}
-      <div ref={sheet} className="overflow-y-auto overscroll-none min-h-0" onScroll={() => { stood.current = sheet.current!.scrollTop }} data-testid="split-sheet">
-      <div className="grid" style={{ gridTemplateColumns: narrow ? "minmax(0, 1fr)" : "minmax(0, 1fr) minmax(0, 1fr)" }}>
+      <div ref={sheet} className="overflow-y-auto overscroll-none min-h-0" onScroll={() => { stood.current = sheet.current!.scrollTop; slide() }} data-testid="split-sheet">
+      <div className="grid relative" style={{ gridTemplateColumns: narrow ? "minmax(0, 1fr)" : "minmax(0, 1fr) minmax(0, 1fr)" }}>
+      <div ref={tint} className="row-pointed absolute inset-x-0 z-10 pointer-events-none" hidden data-testid="row-tint" />
       {/* The pointer is heard as the editor hears it, by the mouse's events, and on every move:
           a browser sends the pointer's enter before the mouse's leave, and the editor's leave
           would take the tint from the row the pointer has come to. */}
-      <div ref={drawn} className={`relative min-w-0 overflow-x-auto ${hidden("drawn")}`} onMouseLeave={() => setPointed(-1)} data-testid="split-drawn">
+      <div ref={drawn} className={`relative min-w-0 overflow-x-auto ${hidden("drawn")}`} onMouseLeave={() => point(-1)} data-testid="split-drawn">
         <div className="pb-[100vh]">
           {/* the room the examples' button stands over while the page is at its top; scrolled, a wide page's left margin is under it */}
           <div ref={lead} className="h-10" />
@@ -2137,8 +2161,8 @@ function Page(): JSX.Element {
             <div
               key={keys[i]}
               data-cell={i}
-              className={`border-l-2 pl-1 pr-1 sm:pl-10 sm:pr-4 ${i === active ? "border-[#3987e5]" : "border-transparent"} ${i === pointed ? "row-pointed" : ""}`}
-              onMouseMove={() => setPointed(i)}
+              className={`border-l-2 pl-1 pr-1 sm:pl-10 sm:pr-4 ${i === active ? "border-[#3987e5]" : "border-transparent"}`}
+              onMouseMove={() => point(i)}
             >
               <div className="flow-root"><DrawnCell kind={cell.kind} source={cell.source} n={cell.kind === "code" ? ++n : 0} /></div>
             </div>
@@ -2146,8 +2170,10 @@ function Page(): JSX.Element {
         </div>
       </div>
       {/* either side scrolls a screen past its end */}
-      <div className={`min-w-0 pb-[100vh] ${hidden("source")}`} onFocusCapture={hold} data-testid="split-source">
-        <div ref={box}>
+      <div className={`relative min-w-0 pb-[100vh] ${hidden("source")}`} onFocusCapture={hold} data-testid="split-source">
+        <div ref={bar} className="row-active absolute z-10 w-[2px] pointer-events-none" hidden data-testid="row-bar" />
+        <div ref={box} className="relative">
+        <div ref={win} className="absolute inset-x-0 top-0 h-full">
         <CodeEditorView
           value={text}
           onChange={(next) => { program.value = next }}
@@ -2163,13 +2189,16 @@ function Page(): JSX.Element {
             // over a gap the pointer is on the row the gap pads
             ed.onMouseMove(({ target }) => {
               const line = target.type === monaco.editor.MouseTargetType.CONTENT_VIEW_ZONE ? target.detail.afterLineNumber : target.position?.lineNumber
-              setPointed(line === undefined ? -1 : rowAt(line - 1))
+              point(line === undefined ? -1 : rowAt(line - 1))
             })
-            ed.onMouseLeave(() => setPointed(-1))
+            ed.onMouseLeave(() => point(-1))
             ed.onDidLayoutChange(realign)
+            // scrolled by itself – to the cursor, which takes the sheet along – it stands where the sheet is again
+            ed.onDidScrollChange((e) => { if (!sliding.current && e.scrollTopChanged) { slide(true) } })
             realign()
           }}
         />
+        </div>
         </div>
       </div>
       </div>

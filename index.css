@@ -51,10 +51,8 @@ html, body {
 .row-pointed {
   background-color: rgba(255, 255, 255, 0.035);
 }
-.monaco-editor .row-active {
+.row-active {
   background-color: #3987e5;
-  width: 2px !important;
-  margin-left: 3px;
 }
 
 /* a cell's prose starts at its row's top, where its source starts on the other side */
