@@ -58,8 +58,8 @@ Grid(2)(
 ; Inverz funkcie dá aj opakovanie: opakovať −1-krát znamená urobiť jeden krok späť. Fluent si inverz k `ďalšie` nájde sám:
 (ďalšie ⍣ -1)(prvočísla),
 
-; Tri kroky späť a potom nula až šesť krokov dopredu – riadky idú od „o tri menej“ po „o tri viac“:
-výpis((ďalšie ⍣ (0 ... 6))((ďalšie ⍣ -3)(prvočísla))),
+; Aj v zozname počtov môže byť záporný počet: znamená toľko krokov späť. Od troch krokov späť po tri kroky dopredu – riadky idú od „o tri menej“ po „o tri viac“:
+výpis((ďalšie ⍣ (-3 ... 3))(prvočísla)),
 
 ; ## 1E Sčítanie a odčítanie
 ; Trikrát ďalšie je to isté, čo pripočítať 3. Na sčítanie máme svätojurský krížik:

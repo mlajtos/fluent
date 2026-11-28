@@ -31,7 +31,8 @@ const MATH_JVP: Record<string, (u: UOp, x: UOp, y: UOp) => UOp[]> = {
   cbrt: (u) => [recip(mul(konst(3), sq(u)))],
   atan2: (_u, y, x) => { const r = recip(add(sq(x), sq(y))); return [mul(x, r), neg(mul(y, r))]; },  // (x·dy − y·dx) ÷ (x² + y²)
   div: (u, _x, y) => { const r = recip(y); return [r, neg(mul(u, r))]; },  // dx ÷ y − (x ÷ y)·dy ÷ y
-  pow: (u, x, y) => [mul(y, math("pow", x, add(y, konst(-1)))), mul(u, log(x))],  // y·xʸ⁻¹·dx + xʸ·ln x·dy
+  // y·xʸ⁻¹·dx + xʸ·ln x·dy; x⁰ is 1 everywhere, so its slope is 0, where y·xʸ⁻¹ is 0·∞ at x = 0
+  pow: (u, x, y) => [where(y, mul(y, math("pow", x, add(y, konst(-1)))), konst(0)), mul(u, log(x))],
   mul0: (_u, x, y) => [y, x],                                                // a product's: y·dx + x·dy
 };
 

@@ -1321,8 +1321,12 @@ describe("function power validation", () => {
     // ∇ goes through the whole path
     expect(value("(∇{ a | Σ(({ x | x × a } ⍣ (0 ... 3))(1)) })(2)")).toBe(17)
   })
-  test("a path has no count below 0, and counts are one list", () => {
-    expect(String(run("({ x | x × 2 } ⍣ [0, -1])(6)"))).toContain("no count below 0")
+  test("a count below 0 in a path steps backwards, through the inverse; counts are one list", () => {
+    expect(value("({ x | x × 2 } ⍣ [0, -1, -2, 1])(8)")).toEqual([8, 4, 2, 16])
+    expect(value("({ x | x + 1 } ⍣ (-3 ... 3))([2, 3, 5])")).toEqual([[-1, 0, 2], [0, 1, 3], [1, 2, 4], [2, 3, 5], [3, 4, 6], [4, 5, 7], [5, 6, 8]])
+    // a matrix steps back by solving, and x (f ⍣ counts) y holds x
+    expect(value("([[2, 0], [0, 4]] ⍣ [-1, 0, 1])([4, 8])")).toEqual([[2, 2], [4, 8], [8, 32]])
+    expect(value("2 (× ⍣ (-2 ... 2)) 8")).toEqual([2, 4, 8, 16, 32])
     expect(run("({ x | x + 1 } ⍣ [[0, 1], [2, 3]])(0)")).toBeInstanceOf(Error)
   })
   test("⍣ rounds a fractional (slider-driven) count, like linspace", () => {
