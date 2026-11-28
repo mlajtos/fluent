@@ -1,0 +1,97 @@
+; # Pomôcky – Iversonove slová v J a ich náprotivky vo Fluente
+
+; V dodatku ku knihe Iverson zhrnul pomocné slová, ktoré si v J pomenoval, aby sa výrazy čítali ako veta. Tu sú v jeho poradí, podľa abecedy. Pri každom je jeho definícia v J, náprotivok vo Fluente, hodnota, ktorú ten riadok Fluentu práve vypočítal, a časť knihy, kde sa slovo objaví. Kde Fluent náprotivok nemá, stojí to v riadku.
+
+; Riadok Fluentu stojí v spätných apostrofoch: je to program, ktorý `format` ukáže ako text a `execute` spustí. Riadok tak ukazuje presne ten kód, ktorý počíta jeho hodnotu.
+nový: CodesToString([10]),
+blok: { jazyk, kód | Text(StringConcat("```", jazyk, nový, kód, nový, "```")) },
+zápis: { program |
+  zdroj: format(program),
+  StringTake(StringDrop(zdroj, 1), StringLength(zdroj) - 2)
+},
+je: { slovo, j, program, kde | (Text(slovo), blok("text", j), blok("fluent", zápis(program)), execute(program), Text(kde)) },
+nie: { slovo, j, veta, kde | (Text(slovo), blok("text", j), Text(veta), Text(""), Text(kde)) },
+stĺpce: [2, 4, 6, 3, 1],
+Grid(stĺpce)(
+  Text("**slovo**"), Text("**v J**"), Text("**vo Fluente**"), Text("**hodnota**"), Text("**kde**"),
+  je("and", "*.", `1 ∧ 0`, "[13B](?example=laik-13)"),
+  je("ant", "0:,] % next i. on #", `c: [1, 2, 3], [0] ++ (c ÷ (1 ... length(c)))`, "[18C](?example=laik-18)"),
+  nie("anti", "d. _1", "Operátor na antideriváciu Fluent nemá; pre polynóm ju dá `ant` z koeficientov.", "[18A](?example=laik-18)"),
+  je("cos", "2&o.", `cos(0)`, "[19D](?example=laik-19)"),
+  je("cube", "^ with 3", `(^ ⟜ 3)(2)`, "[14G](?example=laik-14)"),
+),
+
+Grid(stĺpce)(
+  nie("dec", "rat^:_1", "Netreba: Fluent počíta vždy s desatinnými číslami, asi na sedem platných cifier.", "[2A](?example=laik-2)"),
+  je("der", "1: |. ] * i. on #", `c: [1, 2, 3], drop(c * (0 ..< length(c)), 1)`, "[6B](?example=laik-6)"),
+  je("derv", "d.1", `(∇ sin)(0)`, "[18A](?example=laik-18)"),
+  je("decay", "^ on -", `{ x | exp(-x) }(1)`, "[8C](?example=laik-8)"),
+  nie("det", "-/ . *", "Fluent determinant nemá; kapitola 20 ho píše cez permutácie.", "[20B](?example=laik-20)"),
+),
+
+Grid(stĺpce)(
+  nie("diag", "/.", "Operátor uhlopriečok Fluent nemá; súčty uhlopriečok si píše kapitola 16.", "[11F](?example=laik-11)"),
+  je("dp", "+/ . *", `[1, 2, 3] @ [4, 5, 6]`, "[15A](?example=laik-15)"),
+  je("each", "\"0", `({ x | x * 2 } ⍤ 0)([1, 2, 3])`, "[11F](?example=laik-11)"),
+  je("eachbox", "&.>", `((1, 2), (3, 4, 5)) ' length`, "[11F](?example=laik-11)"),
+  je("eachrow", "\"1", `(Σ ⍤ 1)([[1, 2], [3, 4]])`, "[13D](?example=laik-13)"),
+),
+
+Grid(stĺpce)(
+  je("exp", "^", `exp(1)`, "[6C](?example=laik-6)"),
+  je("for", "^:", `({ n | n * 2 } ⍣ 3)(1)`, "[1C](?example=laik-1)"),
+  nie("gcd", "+.", "Fluent ho nemá; kapitola 14 ho píše Euklidovým postupom ako `nsd`.", "[2E](?example=laik-2)"),
+  je("INV", "^:_1", `({ x | x ^ 3 } ⍣ -1)(8)`, "[9A](?example=laik-9)"),
+  nie("lcm", "*.", "Fluent ho nemá; kapitola 14 ho píše ako `nsn`.", "[2E](?example=laik-2)"),
+),
+
+Grid(stĺpce)(
+  nie("load 'plot'", "load 'plot'", "Netreba nič načítať: `canvas`, `figure` a `plot` sú vo Fluente vždy.", "[3A](?example=laik-3)"),
+  je("mean", "+/ % #", `μ([1, 2, 3, 4])`, "[9C](?example=laik-9)"),
+  je("next", ">:", `(+ ⟜ 1)(5)`, "[1A](?example=laik-1)"),
+  je("not", "-.", `¬[0, 1]`, "[13B](?example=laik-13)"),
+  je("on", "@", `((+ ⟜ 1) ∘ √)(8)`, "[2D](?example=laik-2)"),
+),
+
+; Pri slove on pozor na poradie. V J znamená sqrt on next „odmocnina z nasledovníka“: najprv sa vykoná pravá funkcia. Fluentov `∘` ide v poradí čítania: `(f ∘ g)(x)` je g(f(x)), najprv ľavá.
+
+Grid(stĺpce)(
+  je("or", "+.", `1 ∨ 0`, "[13B](?example=laik-13)"),
+  je("over", "2 :'(u.@v.)=((u.@[)v.(u.@]))'\"0", `distributívna: { f, g | { x, y | f(x g y) = (f(x) g f(y)) } }, distributívna({ x | 2 * x }, +)(3, 5)`, "[14E](?example=laik-14)"),
+  je("pa", "p.", `p: { c, x | x ' { v | Σ(c * v^(0 ..< length(c))) } }, p([1, 2, 3], 2)`, "[16A](?example=laik-16)"),
+  nie("pc", "+//. on (*/)", "Fluent ho nemá; kapitola 16 ho píše ako `súčin`, súčty uhlopriečok tabuľky násobenia.", "[16B](?example=laik-16)"),
+  je("pd", "|. on [ pa ]", `p: { c, x | x ' { v | Σ(c * v^(0 ..< length(c))) } }, p(reverse([1, 2, 3]), 10)`, "[16A](?example=laik-16)"),
+),
+
+Grid(stĺpce)(
+  je("PLOT", "'line,stick'&plot", `canvas(200, 120) . figure((mark(line, blue, 2, [0, 1, 2, 3], [0, 1, 4, 9]),), "x", "y")`, "[3A](?example=laik-3)"),
+  je("pref", "\\", `scan([1, 2, 3, 4], +)`, "[11F](?example=laik-11)"),
+  je("previous", "<:", `(- ⟜ 1)(5)`, "[1A](?example=laik-1)"),
+  je("pw", "1 : '2 with (u.\\)'", `stencil(2, Σ, [1, 4, 9, 16])`, "[3C](?example=laik-3)"),
+  nie("rat", "x:", "Fluent presné zlomky nemá: tretina je 0.33333334.", "[2A](?example=laik-2)"),
+),
+
+Grid(stĺpce)(
+  nie("roots", "> on {: on p.", "Všetky korene polynómu Fluent nedá; jeden koreň blízko odhadu nájde `⍣ -1`, Newtonovou metódou.", "[9E](?example=laik-9)"),
+  je("set", "9!:11", `round(π, 3)`, "[2B](?example=laik-2)"),
+  je("sign", "*", `sign([-2, 0, 3])`, "[2D](?example=laik-2)"),
+  je("sin", "1&o.", `sin(π ÷ 2)`, "[5B](?example=laik-5)"),
+  je("sort", "/:~", `sort([3, 1, 2])`, "[12A](?example=laik-12)"),
+),
+
+Grid(stĺpce)(
+  je("sqr", "*:", `square(3)`, "[9A](?example=laik-9)"),
+  je("sqrt", "%:", `√9`, "[9A](?example=laik-9)"),
+  je("sum", "+/", `Σ([1, 2, 3])`, "[11F](?example=laik-11)"),
+  je("trans", "|:", `transpose([[1, 2], [3, 4]])`, "[12A](?example=laik-12)"),
+  je("under", "&.", `3 (square ⍢ +) 4`, "[10D](?example=laik-10)"),
+),
+
+Grid(stĺpce)(
+  je("with", "&", `((- ⟜ 3)(10), (10 ⊸ -)(3))`, "[1F](?example=laik-1)"),
+  je("zero", "**|", `{ x | where(abs(x) < 0.000001, 0, x) }([1, 0.000000001])`, "[9E](?example=laik-9)"),
+),
+
+; Dve poznámky k tabuľke. Kde J píše with, viaže Fluent pravý argument znakom `⟜` a ľavý znakom `⊸`; J má na oboje jeden znak. A zero v J zmení na nulu čísla, ktoré sú od nuly bližšie, než J pri porovnávaní rozoznáva; Fluent také tolerantné porovnanie nemá, a tak hranicu, tu jednu milióntinu, píšeme sami.
+
+; [obsah](?example=laik)

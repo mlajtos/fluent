@@ -1,0 +1,254 @@
+; # 9 Inverzy a rovnice – funkcia pustená odzadu
+
+; Inverz funkcie odčiní, čo funkcia urobí. Kapitola ukazuje, kde treba inverz, ako ho nájsť hádaním, pólením intervalu a Newtonovou metódou, ako sa hľadajú korene polynómov a čo je logaritmus.
+
+; ## 9A Inverz
+; Funkcia `predošlé` z 1D je inverzná k funkcii `ďalšie`, lebo odčiní jej prácu:
+ďalšie: { n | n + 1 },
+predošlé: { n | n - 1 },
+Grid(2)(
+  Text("`ďalšie([1, 2, 3, 4, 5])`"), ďalšie([1, 2, 3, 4, 5]),
+  Text("`predošlé(ďalšie([1, 2, 3, 4, 5]))`"), predošlé(ďalšie([1, 2, 3, 4, 5])),
+),
+
+; Naopak, aj `ďalšie` je inverzná k `predošlé`; stačí povedať, že sú to navzájom inverzné funkcie.
+
+; Inverzné funkcie treba často. Teplo, ktoré dáva elektrický ohrievač, je napríklad funkcia napätia h: štvornásobok štvorca. Aby sme vedeli, aké napätie treba na želané teplo, potrebujeme inverz v: odmocninu zo štvrtiny.
+h: { u | 4 * u^2 },
+v: { w | √(w ÷ 4) },
+u: 0 ... 7,
+Grid(2)(
+  Text("`h(u)`"), h(u),
+  Text("`v(h(u))`"), v(h(u)),
+  Text("`v(u)`"), v(u),
+  Text("`h(v(u))`"), h(v(u)),
+),
+
+; Pre mnohé funkcie, nie však pre všetky, dá inverz opakovanie −1-krát, `⍣ -1`, ako v 1D. Inverz k `predošlé`, tretia odmocnina ako inverz tretej mocniny a štvrtá odmocnina ako inverz štvrtej mocniny:
+kocka: { x | x^3 },
+odmocnina3: kocka ⍣ -1,
+Grid(2)(
+  Text("`(predošlé ⍣ -1)(u)`"), (predošlé ⍣ -1)(u),
+  Text("`kocka(u)`"), kocka(u),
+  Text("`odmocnina3(kocka(u))`"), odmocnina3(kocka(u)),
+  Text("`((^ ⟜ 4) ⍣ -1)(u)`"), ((^ ⟜ 4) ⍣ -1)(u),
+  Text("`(^ ⟜ 4)(((^ ⟜ 4) ⍣ -1)(u))`"), (^ ⟜ 4)(((^ ⟜ 4) ⍣ -1)(u)),
+),
+
+; Funkcia f, súčet tretej a štvrtej mocniny, je ťažší prípad. Inverzný operátor v J pozná inverzy len k známym funkciám a pre f ohlási chybu. Fluent inverz nehľadá v zozname; počíta ho Newtonovou metódou z 9D, ktorej sklon dodá `∇`. Preto ho nájde aj pre f:
+f: { x | x^3 + x^4 },
+Grid(2)(
+  Text("`f(u)`"), f(u),
+  Text("`(f ⍣ -1)(u)`"), (f ⍣ -1)(u),
+  Text("`f((f ⍣ -1)(u))`"), f((f ⍣ -1)(u)),
+),
+
+; ## 9B Rovnice
+; Ako by sme inverz f našli sami, pre jeden argument, povedzme y = 20? Môžeme hádať výsledok x, použiť naň f a podľa výsledku odhad zväčšiť alebo zmenšiť. Začneme dvojkou: f(2) je 24, priveľa, tak uberieme polovicu; f(1.5) je primálo, tak pridáme štvrtinu, a tak ďalej, zakaždým o polovicu menším krokom. Odhady a hodnoty f, v dvoch stĺpcoch:
+y: 20,
+výpis: { t | Grid(shape(t)_1)(unstack(flat(t))) },
+kroky: [0, -1÷2, 1÷4, 1÷8, 1÷16, -1÷32, -1÷64, 1÷128, 1÷256, 1÷512],
+odhady: 2 + (kroky ⍀ +),
+výpis(transpose(stack((odhady, f(odhady))))),
+
+; Skús to sám: ťahaj x do strán, kým f(x) nie je 20.
+x: $2,
+Grid(2)(
+  Text("x"), Scrubber(x, 0.001, [0, 3]),
+  Text("`f(x)`"), f(x),
+),
+
+; Úloha sa zvyčajne zapisuje ako rovnica f(x) = y: treba nájsť x, pre ktoré to platí. A zvyčajne sa predkladá bez slova o tom, prečo by na nej malo záležať – tu je dôvod: hľadáme inverz.
+
+; Funkcia g sa od f líši tým, že od výsledku odčíta y. Riešenie rovnice g(x) = 0 je preto riešením f(x) = y. Riešeniu g(x) = 0 sa hovorí koreň funkcie g:
+g: { x | f(x) - y },
+g(odhady),
+
+; ## 9C Metóda pólenia
+; Ak poznáme dve čísla a, b, v ktorých má g opačné znamienka, musí koreň g ležať niekde medzi nimi; hovoríme, že dvojica a, b koreň uzatvára. V strede m dvojice je g buď nula – a m je koreň –, alebo má opačné znamienko ako v jednom z koncov:
+ab: [1, 2],
+m: μ(ab),
+Grid(2)(
+  Text("`g(ab)`"), g(ab),
+  Text("`m`"), m,
+  Text("`g(m)`"), g(m),
+  Text("`[m, ab_1]`"), [m, ab_1],
+  Text("`g([m, ab_1])`"), g([m, ab_1]),
+),
+
+; Koniec, kde je znamienko opačné, spolu so stredom m uzatvára koreň tesnejšie, a stred novej dvojice je lepším priblížením koreňa. Opakovaním sa dostaneme k priblíženiu také presné, aké chceme. Krok pólenia robí funkcia `zúžiť(g)`: porovná znamienko g v prvom prvku dvojice so znamienkom g v strede; ak sú rovnaké, vezme druhý prvok, inak prvý, a pred neho dá stred:
+zúžiť: { g | { ab |
+  m: μ(ab),
+  [m, where(sign(g(ab_0)) = sign(g(m)), ab_1, ab_0)]
+} },
+zúž: zúžiť(g),
+Grid(2)(
+  Text("`zúž(ab)`"), zúž(ab),
+  Text("`zúž(zúž(zúž(ab)))`"), zúž(zúž(zúž(ab))),
+  Text("`g(zúž(zúž(zúž(ab))))`"), g(zúž(zúž(zúž(ab)))),
+),
+
+; Opakovanie `⍣` z kapitoly 1 použije funkciu opakovane. Dvojice po 0 až 12 krokoch a hodnoty g v nich:
+z: (zúž ⍣ (0 ... 12))(ab),
+Grid(2)(výpis(z), výpis(g(z))),
+
+; ## 9D Newtonova metóda
+; Ak je x = 2 priblížením koreňa g, dobrú opravu dá podiel g(x) a sklonu dotyčnice v bode x, (∇g)(x). Napovie to malý trojuholník na grafe: dotyčnica (oranžová) z bodu x, g(x) pretne vodorovnú os o tento podiel ďalej doľava.
+t: linspace([1.5, 2.1], 61),
+dotyk: 2 - (g(2) ÷ (∇g)(2)),
+canvas(480, 300) . figure((
+  mark(line, faint, 1, [1.5, 2.1], [0, 0]),
+  mark(line, blue, 2, t, g(t)),
+  mark(line, orange, 2, [dotyk, 2.05], [0, g(2) + ((∇g)(2) * 0.05)]),
+  mark(segments, faint, 1, [2], [0], [2], [g(2)]),
+  mark(dots, ink, 6, [2, dotyk], [g(2), 0]),
+), "x", "g(x)"),
+
+; Hodnota g, sklon a ich podiel v bode 2; potom dve opravy a hodnota g po každej:
+Grid(2)(
+  Text("`g(2)`"), g(2),
+  Text("`(∇g)(2)`"), (∇g)(2),
+  Text("`g(2) ÷ (∇g)(2)`"), g(2) ÷ (∇g)(2),
+  Text("`g(dotyk)`"), g(dotyk),
+  Text("`g(dotyk - (g(dotyk) ÷ (∇g)(dotyk)))`"), g(dotyk - (g(dotyk) ÷ (∇g)(dotyk))),
+),
+
+; Krok Newtonovej metódy ako funkcia, a jej cesta z dvojky po 0 až 3 krokoch:
+newtonKrok: { x | x - (g(x) ÷ (∇g)(x)) },
+Grid(2)(
+  Text("`newtonKrok(2)`"), newtonKrok(2),
+  Text("`g(newtonKrok(2))`"), g(newtonKrok(2)),
+  Text("`(newtonKrok ⍣ (0 ..< 4))(2)`"), (newtonKrok ⍣ (0 ..< 4))(2),
+  Text("`g((newtonKrok ⍣ (0 ..< 4))(2))`"), g((newtonKrok ⍣ (0 ..< 4))(2)),
+),
+
+; Z hodnoty 25, ďaleko od koreňa, trvá cesta dlhšie. Hodnoty g po 0 až 14 krokoch, po piatich v riadku:
+výpis(g((newtonKrok ⍣ (0 ..< 15))(25)) ⍴ [3, 5]),
+
+; V J klesnú posledné hodnoty až k 10^−14. Fluent počíta len so siedmimi ciframi, a tak hodnoty g klesnú len tak nízko, ako táto presnosť dovolí: bližšie ku koreňu 1.9028 desatinné číslo nevie. Presne takto počíta aj `⍣ -1` z 9A – Newtonovou metódou s `∇` –, a nájde ten istý koreň:
+(f ⍣ -1)(20),
+
+; Newtonova metóda tu prišla ku koreňu rýchlo, no vo všeobecnosti to zaručené nie je, najmä keď začneme ďaleko od koreňa.
+
+; ## 9E Korene polynómov
+; Korene polynómu – môže ich byť viac – sa dajú v zásade nájsť metódami z 9C a 9D, no nájsť vhodné uzatvárajúce dvojice alebo počiatočné odhady môže byť ťažké. J má funkciu, ktorá z koeficientov dá všetky korene naraz; Fluent ju nemá. Má však `solve(f, y, odhad)`: Newtonovou metódou nájde x blízko odhadu, pre ktoré f(x) = y, pre každý odhad zvlášť. Odhady prečítame z grafu. Polynóm `p` je z kapitoly 4. Koeficienty −1 0 1 dávajú x² − 1:
+p: { c, x | fold(reverse(c), { s, k | s * x + k }, x * 0) },
+c: [-1, 0, 1],
+r: solve(c ⊸ p, 0, [2, -2]),
+Grid(2)(
+  Text("`r`"), r,
+  Text("`p(c, r)`"), p(c, r),
+),
+
+; Polynóm s koeficientmi 6 1 −4 1 pretína os pri −1, 2 a 3:
+d: [6, 1, -4, 1],
+x4: linspace([-2, 4], 61),
+canvas(480, 300) . figure((
+  mark(line, faint, 1, [-2, 4], [0, 0]),
+  mark(line, blue, 2, x4, p(d, x4)),
+), "x", "p(d, x)"),
+
+s: solve(d ⊸ p, 0, [-1.5, 1.5, 3.5]),
+Grid(2)(
+  Text("`s`"), s,
+  Text("`p(d, s)`"), p(d, s),
+  Text("`round(p(d, s), 4)`"), round(p(d, s), 4),
+),
+
+; Pre obmedzenú presnosť výpočtu nie sú hodnoty polynómu v nájdených koreňoch presne nuly, len drobné čísla. `round` na štyri miesta ich ukáže ako nuly.
+
+; Graf polynómu s koeficientmi 1 0 1, jedna plus štvorec, ukazuje, že koreň nemá: graf nikdy neklesne k nule.
+e: [1, 0, 1],
+x5: linspace([-4, 4], 81),
+canvas(480, 300) . figure((mark(line, blue, 2, x5, p(e, x5)),), "x", ("p(e, x)", [0, 17])),
+
+; `solve` preto nič nenájde a dá chybu:
+Text(String(solve(e ⊸ p, 0, 1))),
+
+; J napriek tomu nájde dva korene, imaginárne čísla, ktoré J píše 0j1 a 0j_1. Sú to čísla, ktorých štvorec je −1, a príde o nich reč v kapitole 19. Fluent komplexné čísla nemá. Ich úlohu však môže hrať matica 2 × 2: matica im nižšie vynásobená sama sebou dá mínus jednotkovú maticu, teda „−1“:
+im: [[0, -1], [1, 0]],
+im @ im,
+
+; ## 9F Logaritmy
+; Logaritmus, `log`, je funkcia inverzná k exponenciále:
+x8: 0 ..< 8,
+Grid(2)(
+  Text("`exp(x8)`"), exp(x8),
+  Text("`log(exp(x8))`"), log(exp(x8)),
+  Text("`(exp ⍣ -1)(exp(x8))`"), (exp ⍣ -1)(exp(x8)),
+  Text("`log(x8)`"), log(x8),
+  Text("`exp(log(x8))`"), exp(log(x8)),
+),
+
+; Logaritmus nuly je −∞: exponenciála sa k nule len blíži, keď jej argument klesá bez konca.
+
+; Ako ukázala 7B, exponenciála je mocnina Eulerovho čísla, exp(1). Podobne je logaritmus so základom exp(1) inverzný k nej. `x log b` je logaritmus čísla x so základom b:
+eu: exp(1),
+Grid(2)(
+  Text("`(eu ⊸ ^)(x8)`"), (eu ⊸ ^)(x8),
+  Text("`(eu ⊸ ^)(x8) log eu`"), (eu ⊸ ^)(x8) log eu,
+  Text("`(10 ⊸ ^)(x8)`"), (10 ⊸ ^)(x8),
+  Text("`(10 ⊸ ^)(x8) log 10`"), (10 ⊸ ^)(x8) log 10,
+  Text("`[1, 10, 100, 1000, 10000, 100000] log 10`"), [1, 10, 100, 1000, 10000, 100000] log 10,
+),
+
+; Logaritmus so základom 10 sa v školskej matematike používa častejšie než prirodzený logaritmus `log` a Fluent ho má aj pod vlastným menom, `log10`. O logaritme bude ešte reč v kapitole 20.
+
+; ## Doplnok
+; ### K 9A
+; Vyskúšaj inverzný operátor na ďalších funkciách:
+a: 0 ..< 5,
+Grid(2)(
+  Text("`(^ ⟜ 3)(a)`"), (^ ⟜ 3)(a),
+  Text("`((^ ⟜ 3) ⍣ -1)(a)`"), ((^ ⟜ 3) ⍣ -1)(a),
+  Text("`(^ ⟜ 3)(((^ ⟜ 3) ⍣ -1)(a))`"), (^ ⟜ 3)(((^ ⟜ 3) ⍣ -1)(a)),
+  Text("`(^ ⟜ (1 ÷ 3))(a)`"), (^ ⟜ (1 ÷ 3))(a),
+  Text("`exp(a)`"), exp(a),
+  Text("`(exp ⍣ -1)(exp(a))`"), (exp ⍣ -1)(exp(a)),
+),
+
+; Iverson tu skúša aj inverz faktoriálu. Faktoriál v J je definovaný aj pre necelé čísla, a tak k nemu inverz existuje. Náš `faktoriál` z kapitoly 5 pozná len celé čísla – medzi nimi nemá sklon, a Newtonova metóda sa nemá čoho chytiť.
+
+; ### K 9B
+; Zopakuj prvé kroky z 9B a nájdi priblíženia koreňa funkcie g: ťahaním x vyššie, alebo prepísaním čísel v zozname `kroky`.
+
+; ### K 9C
+; Polynóm s koeficientmi 4 6 −8 2 má tri korene. Pólenie z dvojice −1, 1 nájde jeden z nich; iné dvojice nájdu ďalšie dva. Hodnoty polynómu v nich ukážu, že sú to naozaj (takmer) korene:
+c3: [4, 6, -8, 2],
+koreň: { ab | μ((zúžiť(c3 ⊸ p) ⍣ 30)(ab)) },
+korene: [koreň([-1, 1]), koreň([1.5, 2.2]), koreň([2.2, 3])],
+Grid(2)(
+  Text("`korene`"), korene,
+  Text("`p(c3, korene)`"), p(c3, korene),
+),
+
+; J dá korene aj funkciou na korene polynómu; Fluent takú nemá, ale tieto tri sa dajú nájsť aj rukou: polynóm je 2 × (x − 2) × (x² − 2x − 1), a jeho korene sú 2 a 1 ± √2:
+[1 - (√2), 2, 1 + (√2)],
+
+; Skús aj iné polynómy. Polynóm má najviac o jeden koreň menej, než má koeficientov, no niektoré z nich môžu byť komplexné v zmysle kapitoly 19. Pólenie nájde len reálne korene.
+
+; ### K 9D
+; Použi Newtonovu metódu – `newtonKrok` z 9D s inou funkciou g, alebo `solve` – na korene rôznych polynómov.
+
+; ### K 9E: komplexné čísla ako dvojice
+; Gullberg na stranách 87 a 88 stručne opisuje dejiny komplexných čísel. Píše ich obvyklým spôsobom: i je imaginárna odmocnina z −1 a a + bi je komplexné číslo, ktoré vznikne pripočítaním reálneho čísla a k súčinu reálneho čísla b s i.
+
+; Fluent komplexné čísla nemá, ale komplexné číslo a + bi sa dá zapísať ako dvojica [a, b]. Súčin roznásobí obe zátvorky ako obyčajné súčty a použije i × i = −1. 3 + 4i krát 5 + 12i:
+kkrát: { a, b | [(a_0 * b_0) - (a_1 * b_1), (a_0 * b_1) + (a_1 * b_0)] },
+kkrát([3, 4], [5, 12]),
+
+; Ten istý súčin rozpísaný: (3 × 5) + (3 × 12i) + (4i × 5) + (4i × 12i), kde posledný člen je 48 × (i × i), teda −48:
+[(3 * 5) - (4 * 12), (3 * 12) + (4 * 5)],
+
+; Združené číslo k a + bi je a − bi. Súčin čísla so združeným je reálne číslo, a jeho odmocnina je veľkosť čísla:
+združené: { a | [a_0, -(a_1)] },
+Grid(2)(
+  Text("`združené([5, 12])`"), združené([5, 12]),
+  Text("`kkrát([5, 12], združené([5, 12]))`"), kkrát([5, 12], združené([5, 12])),
+  Text("`√(kkrát([5, 12], združené([5, 12]))_0)`"), √(kkrát([5, 12], združené([5, 12]))_0),
+  Text("`norm([5, 12])`"), norm([5, 12]),
+),
+
+; Vynásob aj iné dvojice komplexných čísel a over, že súčin 3 + 4i so združeným 3 − 4i je reálne číslo. Viac v kapitole 19.
+
+; Ďalej: [10 Jazyk a gramatika](?example=laik-10) · [obsah](?example=laik)

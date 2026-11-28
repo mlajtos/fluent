@@ -1,0 +1,128 @@
+; # 5 Mocninové rady – polynómy bez konca
+
+; Mocninový rad je polynóm, ktorého koeficienty sa dajú vypočítať z ich poradia. Niektoré rady sa po čase skončia nulami, iné nie; aj tie nekonečné sa však dajú useknúť a dobre približujú funkcie ako sínus.
+
+; ## 5A Úvod
+; Prvok zoznamu vyberieme jeho poradím, ktoré sa počíta od nuly. Tretie mocniny čísel od 1 po 6:
+a: (1 ... 6)^3,
+Grid(2)(
+  Text("`a`"), a,
+  Text("`a_0`"), a_0,
+  Text("`a_1`"), a_1,
+  Text("`a_5`"), a_5,
+  Text("`a_(-1)`"), a_(-1),
+),
+
+; Záporné poradie počíta od konca, takže `a_(-1)` je posledný prvok. Prvok s poradím 6 v zozname nie je – zoznam má len šesť prvkov – a `a_6` je preto chyba:
+Text(String(a_6)),
+
+; Polynóm, ktorého koeficienty sú funkciou ich poradia, sa volá mocninový rad. Funkcia `nad` z kapitoly 2 dá kombinačné čísla; g dá pre poradie i číslo „3 nad i“. Polynóm `p` je z kapitoly 4:
+nad: { n, k |
+  kroky: 0 ..< (max(k) ⌈ 1),
+  zlomky: kroky ' { j | where(j < k, (n - j) ÷ (j + 1), 1) },
+  round(Π(zlomky, 0))
+},
+p: { c, x | fold(reverse(c), { s, k | s * x + k }, x * 0) },
+g: { i | 3 nad i },
+Grid(2)(
+  Text("`g(0 ..< 8)`"), g(0 ..< 8),
+  Text("`p(g(0 ..< 8), 0 ... 6)`"), p(g(0 ..< 8), 0 ... 6),
+),
+
+; g(0) je počet spôsobov, ako vybrať nič z troch vecí; g(1) počet spôsobov, ako vybrať jednu vec, a tak ďalej, až po g(4): štyri veci sa z troch nedajú vybrať nijako. Sú to koeficienty c3 zo 4A, a „4 nad i“ dá koeficienty c4.
+
+; Aj koeficienty fs a fc z 3A sa dajú zapísať ako mocninový rad. V oboch sú to prevrátené faktoriály, ako 1/24 a 1/120, vynásobené číslom −1, 0 alebo 1. Faktoriál čísla k je 1 × 2 × … × k a faktoriál nuly je 1; `faktoriál` ho spočíta pre každé číslo zoznamu:
+faktoriál: { n | Π((1 ... (max(n) ⌈ 1)) ' { j | where(j ≤ n, j, 1) }, 0) },
+k: 0 ... 10,
+faktoriál(k),
+
+; Rad pre fs: nepárne poradie dá 1, párne 0 (zvyšok po delení dvoma), a kde dáva poradie po delení štyrmi zvyšok 3, zmení sa znamienko. Výsledok sa vydelí faktoriálom:
+ps: { k | (k % 2) * (-1)^(k % 4 = 3) ÷ faktoriál(k) },
+ps(k),
+
+; Desatinné čísla tu vzor zakrývajú. Vynásobené faktoriálom ukážu, čím sa prevrátené faktoriály násobia:
+ps(k) * faktoriál(k),
+
+; **Cvičenie.** Napíš podobnú funkciu pc pre koeficienty fc.
+
+; ## 5B Useknutý mocninový rad
+; Pri rade g sú všetky koeficienty za prvými štyrmi nulové. Useknutý rad `g(0 ..< 4)` preto dáva ten istý polynóm ako dlhší `g(0 ..< 8)`:
+x: 0 ... 6,
+Grid(2)(
+  Text("`g(0 ..< 4)`"), g(0 ..< 4),
+  Text("`p(g(0 ..< 4), x)`"), p(g(0 ..< 4), x),
+  Text("`g(0 ..< 8)`"), g(0 ..< 8),
+  Text("`p(g(0 ..< 8), x)`"), p(g(0 ..< 8), x),
+),
+
+; Rad ps sa však nulami nikdy „neskončí“. Prevrátený faktoriál v ňom zaručí, že členy rýchlo klesajú, a krátky rad preto môže byť dobrým priblížením. Rad useknutý po dvanástich a po desiatich členoch, v bode 2:
+c12: ps(0 ..< 12),
+c10: ps(0 ..< 10),
+Grid(2)(
+  Text("`p(c12, 2)`"), p(c12, 2),
+  Text("`p(c10, 2)`"), p(c10, 2),
+),
+
+; Podľa 1I sa však koeficienty násobia čoraz vyššími mocninami argumentu. Pri veľkom argumente môže rast mocnín prevážiť pokles koeficientov. V bode 5 sa oba useknuté rady rozchádzajú:
+Grid(2)(
+  Text("`p(c12, 5)`"), p(c12, 5),
+  Text("`p(c10, 5)`"), p(c10, 5),
+),
+
+; Pri malých argumentoch, najmä menších ako 1, dávajú dosť krátke rady s prevráteným faktoriálom dobré priblíženie. Pri 5 treba členov viac – 20 a 18 sa už zhodujú na tri miesta:
+Grid(2)(
+  Text("`p(ps(0 ..< 20), 5)`"), p(ps(0 ..< 20), 5),
+  Text("`p(ps(0 ..< 18), 5)`"), p(ps(0 ..< 18), 5),
+),
+
+; Pre pätiny od −1 po 1: rad s desiatimi členmi, rad s ôsmimi členmi a sínus, každý v jednom stĺpci:
+výpis: { t | Grid(shape(t)_1)(unstack(flat(t))) },
+y: (-5 ... 5) ÷ 5,
+výpis(transpose(stack((p(ps(0 ..< 10), y), p(ps(0 ..< 8), y), sin(y))))),
+
+; Ako ukazuje posledný stĺpec, useknuté rady približujú sínus – funkciu z trigonometrie, ktorej argument je uhol v radiánoch, meraný dĺžkou oblúka. J má Taylorov operátor, ktorý dá koeficienty radu pre sínus priamo. Vo Fluente ho napíšeme z derivácie `∇`, ako v kapitole 4:
+taylor: { f, i | i ' { j | ((∇ ⍣ j)(f))(0) ÷ faktoriál(j) } },
+s: taylor(sin, 0 ..< 12),
+Grid(2)(
+  Text("`s`"), s,
+  Text("`s * faktoriál(0 ..< 12)`"), s * faktoriál(0 ..< 12),
+  Text("`sign(s)`"), sign(s),
+),
+
+; **Cvičenia.**
+; 1. Skús Taylorove rady iných funkcií, napríklad exponenciály, `exp`.
+; 2. Pohovor o tabuľke nižšie. V stĺpcoch sú koeficienty radov pre `exp`, `sin` a `cos`, vynásobené faktoriálom poradia, a za nimi ich znamienka.
+
+i12: 0 ..< 12,
+q: transpose(stack((taylor(exp, i12), taylor(sin, i12), taylor(cos, i12))) * faktoriál(i12)),
+výpis(concat((q, sign(q)), 1)),
+
+; ## 5C Poznámky
+; Mocninové rady sú v matematike veľmi dôležité a láka zastaviť sa pri dôvodoch, ako sme to urobili pri polynómoch v 4A. Tam však stačili jednoduché myšlienky, kým zmysluplný rozhovor o použití mocninových radov by rýchlo zabŕdol do pojmov, s ktorými mnohí čitatelia nemajú skúsenosť.
+
+; To isté platí o mnohých témach – derivácii, symbolickej logike, množinách, permutáciách. Ich dôležitosť nech čitateľ posúdi sám, keď ich uvidí pracovať v ďalších kapitolách. Trochu dôvery sa teda od neho čaká: že téma príde na rad, len ak je dôležitá aj zaujímavá.
+
+; ## Doplnok
+; ### K 5A: z čoho je zložený rad ps
+; Funkcia `ps` je zložená z niekoľkých častí. Prezri si každú zvlášť a vysvetli, čo robí:
+Grid(2)(
+  Text("`k % 4`"), k % 4,
+  Text("`k % 4 = 3`"), k % 4 = 3,
+  Text("`(-1)^(k % 4 = 3)`"), (-1)^(k % 4 = 3),
+  Text("`k % 2`"), k % 2,
+  Text("`(k % 2) * (-1)^(k % 4 = 3)`"), (k % 2) * (-1)^(k % 4 = 3),
+  Text("`1 ÷ faktoriál(k)`"), 1 ÷ faktoriál(k),
+),
+
+; ### K 5B: rad pre rast
+; Prevrátené faktoriály samy, bez znamienok a núl, sú mocninový rad exponenciály, funkcie rastu z kapitoly 7. Polynóm zo siedmich členov tohto radu a exponenciála, od −2 po 4:
+pg: { k | 1 ÷ faktoriál(k) },
+t: linspace([-2, 4], 61),
+canvas(480, 300) . figure((
+  mark(line, blue, 2, t, exp(t)),
+  mark(line, orange, 2, t, p(pg(0 ..< 7), t)),
+), "x", "exp a jeho rad"),
+
+; Skús viac alebo menej členov a sleduj, kde sa čiary rozídu.
+
+; Ďalej: [6 Sklon a derivácia](?example=laik-6) · [obsah](?example=laik)

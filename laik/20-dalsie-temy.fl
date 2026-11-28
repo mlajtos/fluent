@@ -1,0 +1,200 @@
+; # 20 Ďalšie témy – kam ďalej
+
+; Posledná kapitola ukazuje, kam sa dá pokračovať: dve knihy, niekoľko tém z nich vo Fluente a nástroje, s ktorými sa dá skúšať ďalej.
+
+; ## 20A Úvod
+; V predhovore sme si dali takýto cieľ. Za vyše sedemdesiat rokov od vydania Hogbenovej knihy priniesli počítače programovacie jazyky, ktorých gramatika je jednoduchšia a poddajnejšia než gramatika bežného matematického zápisu. A počítač, ktorý má dnes skoro každý, dovoľuje s matematickými myšlienkami pohodlne a presne experimentovať.
+
+; Vďaka tomu sa dá laikovi ukázať jednoduchý pohľad na matematickú analýzu ako na náuku o tom, ako rýchlo sa funkcia mení. A cez ňu sa dá porozumieť sínusu a kosínusu, ktoré sú užitočné v trigonometrii a pri mechanických a elektrických kmitoch, aj exponenciále a jej inverzu, logaritmu, ktoré sú užitočné pri raste a pri veciach, ako je hudobná stupnica.
+
+; To sme urobili. Zostáva veľa praktických a zaujímavých tém, napríklad pravdepodobnosť a štatistika, ktoré laik zvládne a ktoré ho môžu zaujať. Namiesto nich na záver odporučíme, kde sa dá študovať ďalej.
+
+; Výborných úvodov do matematiky je veľa, aj medzi stredoškolskými učebnicami. Všetky však píšu bežným zápisom, ktorý sme okrem kapitoly 10 takmer obišli, a to môže ich štúdium sťažiť. Cudzí, teda nezvyčajný jazyk má však aj výhodu: námaha prekladu často prinúti pozrieť sa za slová a lepšie pochopiť, čo znamenajú.
+
+; Spomenieme len dve knihy, a k nim nástroje na počítači.
+
+; Prvá je kniha Jana Gullberga *Mathematics: From the Birth of Numbers*: vážna, zábavná, rozsiahla a plná zaujímavých historických podrobností. Peter Hilton, emeritný profesor matematiky, v jej predslove píše, že kniha stojí na predpoklade, s ktorým by súhlasil takmer každý matematik: matematika, tak ako hudba, stojí za to sama pre seba. Autor je povolaním lekár, no matematiku má rád a chce, aby ju mali radi aj iní. Hilton užitočnosť matematiky nepopiera, no práve užitočnosť podľa neho zakrýva jej kultúrnu stránku. Štúdium matematiky sa začína aritmetikou, ktorá má od skutočnej matematiky ďaleko, ale pokladá sa za užitočnú. Mnoho inteligentných ľudí sa tak matematike vyhýba, hoci sa s ňou nikdy nestretli, a ich túžba vyhnúť sa nudným postupom a zbytočnému drilu je celkom prirodzená a zdravá. Takým ľuďom sa musí zdať absurdné prirovnávať matematiku k hudbe, k umeniu, ktoré si človek vychutná aj vo voľnom čase. A predsa by sa im tak mala javiť. Tak ako k vzdelanému človeku patrí, že rozumie hudbe, malo by k nemu patriť, že rozumie matematike.
+
+; Druhá je kniha Grahama, Knutha a Patashnika *Concrete Mathematics* s podtitulom „základ informatiky“. Podľa jej predhovoru mal názov kurzu, konkrétna matematika, pôvodne vyvážiť abstraktnú matematiku: konkrétne klasické výsledky vtedy z učebných osnov vytláčala vlna abstraktných myšlienok, ktorej sa hovorilo „nová matematika“. Abstraktná matematika je krásna, no jej stúpenci si začali myslieť, že zvyšok matematiky je menejcenný a nestojí za pozornosť. Iverson túto knihu odporúča pre jej jasnosť a rozsah, a aj preto, že k nej napísal *Concrete Math Companion*, podrobný komentár v jazyku J, ktorý pomôže so zápisom.
+
+; ## 20B Gullbergova kniha
+; Zo štyroch tém, ktoré Gullberg rozoberá, ukážeme hlavne to, ako sa zapíšu – Iverson v J, my vo Fluente – a ako sa s nimi dá experimentovať.
+
+; **Reťazové zlomky.** Gullberg píše, že každé reálne číslo sa dá zapísať ako desatinné číslo, periodické alebo nie, konečné alebo nekonečné. Racionálne číslo sa dá zapísať aj ako reťazový zlomok, skrátene N = [a0, a1, a2, a3, …]:
+; ```text
+; N = a0 + 1/(a1 + 1/(a2 + 1/(a3 + 1/(a4 + …))))
+; ```
+; Zlomok sa skladá z jedinej funkcie dvoch argumentov, a + 1/b, ktorá sa použije sprava doľava. `⌿` skladá zľava, a tak ho pustíme na obrátený zoznam s vymenenými argumentmi, `⍨ zlom`:
+zlom: { a, b | a + (1 ÷ b) },
+reťazový: { a | reverse(a) ⌿ (⍨ zlom) },
+gullberg: [5, 2, 1, 1, 3, 2],
+Grid(2)(
+  Text("`2 zlom 5`"), 2 zlom 5,
+  Text("`reťazový(gullberg)`"), reťazový(gullberg),
+  Text("`221 ÷ 41`"), 221 ÷ 41,
+),
+
+; Gullbergov príklad je zlomok 221/41. J ho vypočíta presne ako zlomok; Fluent počíta s desatinnými číslami, a tak vidíme jeho desatinný zápis. Reťazový zlomok z prvých k členov sa volá k-ty zblížený zlomok. Postupne sa blížia k celému zlomku; presne sú to 5, 11/2, 16/3, 27/5, 97/18 a 221/41:
+Grid(2)(
+  Text("`(1 ... 6) ' { k | reťazový(take(gullberg, k)) }`"), (1 ... 6) ' { k | reťazový(take(gullberg, k)) },
+  Text("`[5, 11 ÷ 2, 16 ÷ 3, 27 ÷ 5, 97 ÷ 18, 221 ÷ 41]`"), [5, 11 ÷ 2, 16 ÷ 3, 27 ÷ 5, 97 ÷ 18, 221 ÷ 41],
+),
+
+; Aj Fibonacciho čísla, o ktorých Gullberg píše inde, vyjdú z reťazových zlomkov – zo zlomkov zo samých jednotiek. Zblížené zlomky sú 1, 2, 3/2, 5/3, 8/5, 13/8, 21/13, … a desatinné čísla sa stále viac blížia k zlatému rezu:
+Grid(2)(
+  Text("`(1 ... 10) ' { k | reťazový(fill([k], 1)) }`"), (1 ... 10) ' { k | reťazový(fill([k], 1)) },
+  Text("`(1 + (√5)) ÷ 2`"), (1 + (√5)) ÷ 2,
+),
+
+; Gullberg ukazuje aj reťazové zlomky pre iracionálne čísla, napríklad pre odmocninu zo šiestich:
+šesť: reťazový([2, 2, 4, 2, 4, 2, 4, 2, 4]),
+Grid(2)(
+  Text("`šesť`"), šesť,
+  Text("`šesť * šesť`"), šesť * šesť,
+),
+
+; **Determinanty.** Podľa Gullberga je determinant číslo, ktoré vznikne zo súčtov a súčinov prvkov štvorcovej matice. Pri matici 3×3 je to 3! = 6 súčinov po troch prvkoch, z každého riadka a z každého stĺpca jeden, a žiadne dva súčiny nie sú rovnaké. Stĺpce, z ktorých sa berú prvky, tvoria permutáciu. Každý súčin sa vezme so znamienkom podľa počtu inverzií v permutácii – dvojíc, ktoré sú v opačnom poradí: + pri párnom počte, − pri nepárnom.
+; ```text
+; a11 a22 a33   a11 a23 a32   a12 a21 a33   a12 a23 a31   a13 a21 a32   a13 a22 a31
+;    1-2-3         1-3-2         2-1-3         2-3-1         3-1-2         3-2-1
+;    žiadna        jedna         jedna         dve           dve           tri
+;     +1            −1            −1            +1            +1            −1
+; ```
+; J má na determinant krátky zápis; Fluent nie, a tak ho napíšeme presne podľa tohto opisu. Permutácie dá funkcia z kapitoly 12. `znamienko(p)` je +1 pri párnom počte inverzií a −1 pri nepárnom. `oneHot(p, n)` má v riadku i jednotku v stĺpci p_i, a tak vyberie z matice A prvky súčinu:
+pred: { j, t | ({ r | [j] ++ r } ⍤ 1)(t) },
+permutácie: { n | cond(
+  guard(n < 2, { [[0]] }),
+  {
+    P: permutácie(n - 1),
+    concat(unstack(0 ..< n) ' { j | pred(j, P + (P ≥ j)) })
+  }
+) },
+inverzie: { p |
+  miesta: 0 ..< length(p),
+  Σ((p (⊗ >) p) * (miesta (⊗ <) miesta))
+},
+znamienko: { p | 1 - (2 * (inverzie(p) % 2)) },
+det: { A |
+  n: #A,
+  Σ(permutácie(n) ' { p | znamienko(p) * Π(Σ(A * oneHot(p, n), 1)) })
+},
+výpis: { t | Grid(shape(t)_1)(unstack(flat(t))) },
+A: [[2, 0, 4], [3, 1, 0], [4, 2, 2]],
+Grid(2)(
+  Text("`A`"), výpis(A),
+  Text("`det(A)`"), det(A),
+),
+
+; Gullberg uvádza tieto vlastnosti. Keď vymeníme dva riadky, determinant zmení znamienko. Keď všetky prvky jedného riadka vynásobíme nejakým číslom, determinant sa vynásobí tým istým číslom. Stĺpec `[[1], [3], [1]]` násobí riadky:
+Grid(3)(
+  výpis(A _ [0, 2, 1]), Text("`det(A _ [0, 2, 1])`"), det(A _ [0, 2, 1]),
+  výpis([[1], [3], [1]] * A), Text("`det([[1], [3], [1]] * A)`"), det([[1], [3], [1]] * A),
+  výpis([[2], [3], [4]] * A), Text("`det([[2], [3], [4]] * A)`"), det([[2], [3], [4]] * A),
+),
+
+Grid(2)(
+  Text("`3 * det(A)`"), 3 * det(A),
+  Text("`Π([2, 3, 4]) * det(A)`"), Π([2, 3, 4]) * det(A),
+),
+
+; Ďalšia vlastnosť: plocha trojuholníka je polovica absolútnej hodnoty determinantu matice, ktorú dostaneme, keď k tabuľke súradníc jeho vrcholov, troch riadkov po dvoch číslach, pridáme stĺpec jednotiek:
+trojuholník: [[3, -2], [-4, 1], [8, 3]],
+bt: ({ r | r ++ [1] } ⍤ 1)(trojuholník),
+Grid(2)(
+  Text("`bt`"), výpis(bt),
+  Text("`det(bt)`"), det(bt),
+  Text("`det(bt _ [0, 2, 1])`"), det(bt _ [0, 2, 1]),
+  Text("`abs(det(bt)) ÷ 2`"), abs(det(bt)) ÷ 2,
+),
+
+; To súhlasí s Gullbergom: absolútna hodnota determinantu je dvojnásobok plochy trojuholníka. Všeobecnejšie však determinant dáva plochu so znamienkom, a to znamienko hovorí, či vrcholy idú v smere hodinových ručičiek, alebo proti nemu.
+
+; Podobne štvorsten, zadaný tabuľkou štyroch bodov v priestore, po pridaní stĺpca jednotiek dáva determinant, ktorý je 3! = 6-násobkom jeho objemu so znamienkom:
+štvorsten: [[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]],
+štvorsten2: [[1, 7, 4], [5, 2, 0], [6, 6, 9], [3, 5, 8]],
+jednotky: { t | ({ r | r ++ [1] } ⍤ 1)(t) },
+Grid(2)(
+  Text("`det(jednotky(štvorsten))`"), det(jednotky(štvorsten)),
+  Text("`det(jednotky(štvorsten2))`"), det(jednotky(štvorsten2)),
+),
+
+; **Logaritmy.** Gullberg píše, že logaritmus je exponent: hovorí, na koľkú treba umocniť základ a, aby vyšlo x. Používajú sa dekadický logaritmus so základom 10, prirodzený so základom e a dvojkový so základom 2; logaritmus so základom a je prirodzený logaritmus delený prirodzeným logaritmom čísla a. Vo Fluente sa volajú `log10`, `ln` a `log2`:
+x: [1, 2, 4, 10, 100],
+Grid(2)(
+  Text("`ln(x)`"), ln(x),
+  Text("`log10(x)`"), log10(x),
+  Text("`log2(x)`"), log2(x),
+  Text("`ln(x) ÷ ln(10)`"), ln(x) ÷ ln(10),
+),
+
+; J dá aj logaritmus záporného čísla – komplexné číslo. Prirodzený logaritmus čísla −v je ln(v) + πi, lebo exponenciála z neho je exp(ln(v))·(cos π + i·sin π), čo je −v. Fluent komplexné čísla nemá a ln záporného čísla je NaN; s dvojicami z kapitoly 19 to však vieme overiť, zaokrúhlené na štyri miesta:
+round(stack(unstack(x) ' { v | exp(ln(v)) * [cos(π), sin(π)] }), 4),
+
+; **Peanove axiómy.** Gullberg píše, že prirodzené čísla axiomaticky definoval v roku 1899 Giuseppe Peano a neskôr svoje axiómy upravil tak, aby zahŕňali aj nulu: nula je číslo a každé prirodzené číslo alebo nula a má bezprostredného nasledovníka a + 1. Kapitola 1 stojí na Peanovej pôvodnej podobe, ktorá nulu medzi prirodzené čísla nepočítala: nasledovníka tam dáva funkcia `ďalšie` a jej inverz, predchodcu, funkcia `predošlé`.
+
+; ## 20C Konkrétna matematika
+; Knihu Grahama, Knutha a Patashnika budeme volať GKP a Iversonov komentár k nej CMC.
+
+; **Vytvárajúce funkcie a Taylorove rady.** GKP píše vytvárajúcu funkciu postupnosti g0, g1, g2, … ako G(z) = g0 + g1·z + g2·z² + …; koeficient gn pri zⁿ sa niekedy píše [zⁿ] G(z). CMC to číta takto: G je limita polynómu s koeficientmi g(0), g(1), …, g(n − 1), keď n rastie. Inými slovami, g(k) je k-ty Taylorov koeficient funkcie G. J má na Taylorove koeficienty operátor. Vo Fluente ich dá `∇`: `(∇ ⍣ (0 ..< 6))(f)` je zoznam funkcie f a jej prvých piatich derivácií, každú vezmeme v nule a vydelíme k!. Prvých šesť koeficientov exponenciály, sínusu a súčinu sínusu s exponenciálou:
+faktoriál: { n | Π(1 ..< n+1) },
+taylor: { f, počet | ListMap((∇ ⍣ (0 ..< počet))(f), { g, k | g(0) ÷ faktoriál(k) }) },
+Grid(2)(
+  Text("`taylor(exp, 6)`"), stack(taylor(exp, 6)),
+  Text("`taylor(sin, 6)`"), stack(taylor(sin, 6)),
+  Text("`taylor({ x | sin(x) * exp(x) }, 6)`"), stack(taylor({ x | sin(x) * exp(x) }, 6)),
+),
+
+; **Indexy a funkcie.** GKP pracuje so súčtami tvaru a1 + a2 + … + an, kde každé ak je nejako určené číslo. CMC navrhuje brať a ako funkciu a zoznam indexov ako ďalšiu funkciu, napríklad čísla od 0 po n:
+indexy: { n | 0 ... n },
+člen: ^ ⟜ 2,
+Grid(2)(
+  Text("`indexy(5)`"), indexy(5),
+  Text("`člen(indexy(5))`"), člen(indexy(5)),
+  Text("`Σ(člen(indexy(5)))`"), Σ(člen(indexy(5))),
+),
+
+; **Stirlingove čísla.** GKP ich definuje dvojako. Stirlingovo číslo prvého druhu hovorí, koľkými spôsobmi sa dá n predmetov usporiadať do k cyklov; číslo druhého druhu, koľkými spôsobmi sa dá množina n vecí rozdeliť na k neprázdnych podmnožín. CMC ich dostáva ako matice, ktoré prevádzajú koeficienty medzi dvoma druhmi polynómov: obyčajnými mocninami xᵏ a klesajúcimi mocninami x·(x − 1)·…·(x − k + 1). Riadok k matice s1 sú koeficienty k-tej klesajúcej mocniny. Iverson ich dostáva maticovým delením; my si pomôžeme súčinom polynómov z kapitoly 16: klesajúca mocnina je súčin polynómov x, x − 1, x − 2 a ďalších, s koeficientmi [0, 1], [-1, 1], [-2, 1] …
+uhlopriečky: { t |
+  m: shape(t)_0,
+  n: shape(t)_1,
+  s: (0 ..< m) (⊗ +) (0 ..< n),
+  (0 ..< m+n-1) ' { k | Σ(t * (s = k)) }
+},
+súčin: { c1, c2 | uhlopriečky(c1 (⊗ *) c2) },
+klesajúca: { k | ListReduce(unstack(0 ..< k) ' { j | [-j, 1] }, súčin, [1]) },
+doplň: { c, n | c ++ fill([n - length(c)], 0) },
+s1: stack(unstack(0 ..< 8) ' { k | doplň(klesajúca(k), 8) }),
+výpis(s1),
+
+; Matica s2 je inverzná k s1 a prevádza koeficienty opačne. `inverzná` je funkcia z kapitoly 15; Fluent počíta s desatinnými číslami, a tak výsledok zaokrúhlime na celé čísla:
+inverzná: { A | transpose((A ⍣ -1)(eye(#A))) },
+s2: round(inverzná(s1)),
+výpis(s2),
+
+; Tabuľky Stirlingových čísel v GKP sú absolútne hodnoty matice s1 a samotná matica s2:
+výpis(abs(s1)),
+
+; ## 20D Nástroje na počítači
+; Iverson tu opisuje laboratóriá a ukážky, ktoré prichádzajú s jazykom J: výklad, do ktorého môže čitateľ kedykoľvek písať vlastné výrazy. Fluent má na to galériu príkladov, [galéria](?example=gallery), celý jazyk na jednej stránke, [Fluent](?example=fluent), a pravidlá zápisu, [štýl](?example=style). Každý riadok v nich sa dá zmeniť a spustiť.
+
+; Jedno z laboratórií J, o fraktáloch, ukazuje funkciu, ktorá z matice m urobí väčšiu: hore dve kópie m vedľa seba, dolu m a vedľa nej nuly. Opakovaná na matici s jedinou jednotkou dá zaujímavý vzor:
+f: { m | concat((concat((m, m), 1), concat((m, m * 0), 1))) },
+Grid(3)(
+  výpis(f([[1]])), výpis(f(f([[1]]))), výpis((f ⍣ 3)([[1]])),
+),
+
+; J na obrázok matice potrebuje osobitnú funkciu. Fluent ukáže maticu ako obrázok sám – po ôsmich krokoch má 256 riadkov a 256 stĺpcov:
+(f ⍣ 8)([[1]]),
+
+; Ukážky v J obsahujú hru, tabuľku vzdialeností medzi mestami a mnoho obrázkov v rovine aj v priestore; programy, ktoré ich robia, sa dajú študovať a meniť. Aj v galérii Fluentu je každý obrázok program na tej istej stránke. Význam slova J zistí čitateľ v slovníku; vo Fluente stačí ukázať na meno v programe a zobrazí sa jeho karta. Funkciu pre polkruh z častí 3B a 18B, odmocninu z 1 − x², sme si napísali sami.
+
+; ## 20E Záver
+; Táto kniha z nikoho matematika neurobí. Iverson dúfa, že presný jazyk, ktorý sa dá spustiť a ktorý má jednoduchú a prísnu gramatiku, pomôže veci, ktorú Hogben vyslovil v predhovore. Matematika je podľa neho jazyk veľkosti, tvaru a poriadku, a rozumieť mu patrí k výbave rozumného občana. Ak sú pravidlá matematiky pravidlami gramatiky, nie je na tom nič hlúpe, keď nevidíme, že je nejaká matematická pravda samozrejmá. Ani pravidlá bežnej gramatiky nie sú samozrejmé; treba sa ich naučiť. Nie sú to večné pravdy, ale pomôcky, bez ktorých by si ľudia nemohli odovzdávať pravdy o veciach sveta.
+
+; Pre laika je možno najdôležitejšie poučenie, že sa matematiky ani matematikov netreba báť. Posledné slovo má Hogben a jeho príbeh o Diderotovi, encyklopedistovi a jednej z vedúcich postáv myšlienkového prebudenia pred Francúzskou revolúciou. Diderot bol na ruskom dvore a jeho elegantný vtip bavil šľachtu. Povedali mu, že istý matematik dokázal existenciu Boha. Pred zhromaždeným dvorom ho potom Euler s vážnou tvárou oslovil: (a + bⁿ)/n = x, a teda Boh existuje – odpovedzte!
+
+; Algebra bola pre Diderota španielskou dedinou, no nevedel, že v tom je celý problém. Keby si bol uvedomil, že algebra je len jazyk, ktorým sa opisujú veľkosti vecí, bol by Eulera požiadal, aby to preložil do francúzštiny. Ako mnohí z nás, dostal pred vetou v jazyku veľkostí trému. Za smiechu prítomných odišiel, zavrel sa vo svojich komnatách, vyžiadal si list na bezpečný návrat a vrátil sa do Francúzska.
+
+; Historici pokladajú tento príbeh skôr za legendu – Diderot sám písal o matematike. Hogbenovo poučenie však platí: veta v jazyku matematiky sa dá preložiť, a kto ju vie preložiť, nemusí mať trému.
+
+; [obsah](?example=laik)

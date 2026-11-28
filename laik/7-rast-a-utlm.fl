@@ -1,0 +1,107 @@
+; # 7 Rast a útlm – keď rýchlosť zmeny závisí od veľkosti
+
+; Čo rastie, často rastie tým rýchlejšie, čím je väčšie. Kapitola hľadá polynóm, ktorého derivácia je on sám, a nájde exponenciálu. Potom vysvetlí, prečo sa jej tak hovorí, a nájde jej základ, Eulerovo číslo.
+
+; ## 7A Polynómy rastu
+; Je bežná skúsenosť, že čo rastie – mladé rastliny a zvieratá, mladé firmy, kolónia baktérií –, nemení sa stálou rýchlosťou, ale rýchlosťou zhruba úmernou tomu, aké je veľké.
+
+; Najjednoduchší prípad je, keď sa rýchlosť rastu rovná veľkosti. Ten opisuje exponenciála, `exp`. Na grafe to približne vidno na sklonoch sečníc: čím vyššie je čiara, tým strmšie stúpa. Polovice od 0 po 5:
+x: (0 ... 10) ÷ 2,
+exp(x),
+
+canvas(480, 300) . figure((
+  mark(line, blue, 2, x, exp(x)),
+  mark(dots, ink, 5, x, exp(x)),
+), "x", "exp(x)"),
+
+; Derivácia `∇` to potvrdí presne: sklon exponenciály je v každom bode rovný jej hodnote.
+Grid(2)(
+  Text("`exp(x)`"), exp(x),
+  Text("`(∇exp)(x)`"), (∇exp)(x),
+),
+
+; Polynóm vie priblížiť takmer každú funkciu, takže by mal existovať aj taký, ktorý približuje exponenciálu. Skúsme koeficienty c nižšie. Funkcia `der` zo 6B dá koeficienty derivácie a `p` je polynóm z kapitoly 4:
+p: { c, x | fold(reverse(c), { s, k | s * x + k }, x * 0) },
+der: { c | roll(c * (0 ..< (#c)), -1) },
+c: [1, 1, 1÷2, 1÷6, 1÷24, 1÷120, 1÷720, 1÷5040],
+d: der(c),
+Grid(2)(
+  Text("`c`"), c,
+  Text("`d`"), d,
+  Text("`p(c, x)`"), p(c, x),
+  Text("`p(d, x)`"), p(d, x),
+),
+
+; Oba polynómy sa líšia len členom x^7 ÷ 5040, a pre nie príliš veľké x sú preto skoro rovnaké: polynóm sa takmer rovná svojej derivácii. Vzor ďalších koeficientov je jasný: koeficient s poradím k musí byť 1 delené faktoriálom k. Faktoriály a polynóm s dvanástimi takými koeficientmi, jeho derivácia a exponenciála, v stĺpcoch:
+faktoriál: { n | Π((1 ... (max(n) ⌈ 1)) ' { j | where(j ≤ n, j, 1) }, 0) },
+faktoriál(0 ..< 12),
+
+výpis: { t | Grid(shape(t)_1)(unstack(flat(t))) },
+a: 1 ÷ faktoriál(0 ..< 12),
+b: der(a),
+výpis(transpose(stack((p(a, x), p(b, x), exp(x))))),
+
+; **Cvičenia.**
+; 1. Porovnaj `exp(x + 3)` s `exp(x) * exp(3)` a pohovor o výsledkoch.
+; 2. Vyskúšaj riadky nižšie a pohovor o výsledkoch. `- ∘ exp` je funkcia „opačné číslo, potom exponenciála“; nazveme ju útlm.
+
+útlm: - ∘ exp,
+Grid(2)(
+  Text("`exp(x + 3)`"), exp(x + 3),
+  Text("`exp(x) * exp(3)`"), exp(x) * exp(3),
+  Text("`exp(x) * exp(-x)`"), exp(x) * exp(-x),
+  Text("`exp(x + (-x))`"), exp(x + (-x)),
+  Text("`exp(-x)`"), exp(-x),
+  Text("`÷exp(x)`"), ÷exp(x),
+  Text("`útlm(x)`"), útlm(x),
+),
+
+; Taylorove koeficienty útlmu, funkciou `taylor` z kapitoly 4. Vynásobené faktoriálom poradia ukážu striedavé znamienka:
+taylor: { f, i | i ' { j | ((∇ ⍣ j)(f))(0) ÷ faktoriál(j) } },
+Grid(2)(
+  Text("`taylor(útlm, 0 ..< 10)`"), taylor(útlm, 0 ..< 10),
+  Text("`taylor(útlm, 0 ..< 10) * faktoriál(0 ..< 10)`"), taylor(útlm, 0 ..< 10) * faktoriál(0 ..< 10),
+),
+
+; Rýchlosť rastu nemusí byť rovná veľkosti; stačí, že je jej úmerná. Funkcia rast s mierou k rastie k-krát takou rýchlosťou, aká je jej veľkosť. Potiahni k do strán; podiel sklonu a hodnoty zostáva v každom bode k, aj keď je k záporné a z rastu sa stane útlm:
+k: $0.5,
+rast: { t | exp(k * t) },
+Grid(2)(
+  Text("miera k"), Scrubber(k, 0.1, [-2, 2]),
+  Text("`(∇rast)(x) ÷ rast(x)`"), (∇rast)(x) ÷ rast(x),
+),
+
+; ## 7B Prečo „exponenciála“
+; Vo výraze `x ^ n` sa x volá základ a n exponent. Funkcia `3 ⊸ ^`, mocnina trojky, sa preto dá nazvať exponenciálna funkcia: jej argument je exponent. Desatiny od 0 po 1:
+t: (0 ... 10) ÷ 10,
+Grid(2)(
+  Text("`3 ^ t`"), 3 ^ t,
+  Text("`(3 ⊸ ^)(t)`"), (3 ⊸ ^)(t),
+  Text("`exp(t)`"), exp(t),
+  Text("`(2 ⊸ ^)(t)`"), (2 ⊸ ^)(t),
+),
+
+; Exponenciála `exp` zjavne leží medzi mocninami dvojky a trojky. V stĺpcoch nižšie je exp a mocniny základov 2.5, 2.75, 2.71 a 2.718, so všetkými ciframi:
+výpis(transpose(stack((exp(t), 2.5 ^ t, 2.75 ^ t, 2.71 ^ t, 2.718 ^ t)))),
+
+; Základ, pre ktorý vyjde presne exponenciála, sa volá Eulerovo číslo a v matematike sa označuje písmenom e. Fluent preň meno nemá; je to exp(1), čiže `^(1)`:
+Grid(2)(
+  Text("`exp(1)`"), exp(1),
+  Text("`exp(1) ^ t`"), exp(1) ^ t,
+  Text("`exp(t)`"), exp(t),
+),
+
+; ## Doplnok
+; ### K 7A
+; Vyskúšaj riadky nižšie a pohovor o výsledkoch. `Φ(exp, *, útlm)` je vidlička z 2E: exponenciála krát útlm.
+x2: -2 ... 2,
+Grid(2)(
+  Text("`x2`"), x2,
+  Text("`exp(x2)`"), exp(x2),
+  Text("`exp(-x2)`"), exp(-x2),
+  Text("`÷exp(x2)`"), ÷exp(x2),
+  Text("`exp(x2) * exp(-x2)`"), exp(x2) * exp(-x2),
+  Text("`Φ(exp, *, útlm)(x2)`"), Φ(exp, *, útlm)(x2),
+),
+
+; Ďalej: [8 Kmity](?example=laik-8) · [obsah](?example=laik)

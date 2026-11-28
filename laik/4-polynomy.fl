@@ -1,0 +1,161 @@
+; # 4 Polynómy – koeficienty viazané k funkcii
+
+; Polynóm je funkcia dvoch argumentov: koeficientov a čísla, v ktorom ho počítame. Kapitola viaže koeficienty k funkcii, aby vznikol jeden konkrétny polynóm, a ukazuje, že súčet, súčin aj zloženie polynómov je zase polynóm.
+
+; ## 4A Väzba
+; Polynóm z kapitoly 1 je funkcia dvoch argumentov. Prvému sa hovorí koeficienty. Funkciu `p` napíšeme tentoraz tak, ako počíta Hornerova schéma: 2 + 3x + 4x² je to isté ako 2 + x × (3 + x × 4). Počíta sa zvnútra von, od posledného koeficientu: medzivýsledok vynásob číslom x a pripočítaj ďalší koeficient. `fold` nesie medzivýsledok cez obrátený zoznam koeficientov. Mocniny netreba a hodnota je tá istá ako v 2F:
+p: { c, x | fold(reverse(c), { s, k | s * x + k }, x * 0) },
+x: 4,
+c: [2, 3, 4],
+Grid(2)(
+  Text("`p([2, 3, 4], x)`"), p([2, 3, 4], x),
+  Text("`p(c, x)`"), p(c, x),
+  Text("`Σ(c * x^(0 ..< (#c)))`"), Σ(c * x^(0 ..< (#c))),
+),
+
+; `c ⊸ p` je funkcia „polynóm s koeficientmi c“. Znak `⊸` viaže k funkcii ľavý argument, tak ako `⟜` v 1F viazal pravý:
+g: c ⊸ p,
+g(x),
+
+; Väzba urobí z funkcie p a zoznamu koeficientov jeden konkrétny polynóm, tu g. Ďalšie príklady, s koeficientmi z cvičenia v 1I:
+c2: [1, 2, 1],
+c3: [1, 3, 3, 1],
+c4: [1, 4, 6, 4, 1],
+y: 0 ... 5,
+f2: c2 ⊸ p,
+f3: c3 ⊸ p,
+Grid(2)(
+  Text("`f2(y)`"), f2(y),
+  Text("`f3(y)`"), f3(y),
+  Text("`f2(y) * f3(y)`"), f2(y) * f3(y),
+),
+
+; Súčin dvoch funkcií je tiež funkcia. Vidlička `Φ(f2, *, f3)` z 2E použije na argument f2 aj f3 a výsledky vynásobí:
+f5: Φ(f2, *, f3),
+f5(y),
+
+; J má Taylorov operátor: z polynómu urobí funkciu, ktorá pre celé číslo i dá koeficient s poradím i. Fluent taký operátor nemá, ale dá sa napísať z derivácie `∇`, o ktorej je kapitola 6. Koeficient s poradím i je i-ta derivácia polynómu v nule, vydelená súčinom 1 × 2 × … × i; `∇ ⍣ i` derivuje i-krát. Prečo to platí, ukáže kapitola 6. Zatiaľ si overme, že to funguje – koeficienty f3, a potom f5, ktoré sme nikde nezapísali:
+faktoriál: { n | Π((1 ... (max(n) ⌈ 1)) ' { j | where(j ≤ n, j, 1) }, 0) },
+taylor: { f, i | i ' { k | ((∇ ⍣ k)(f))(0) ÷ faktoriál(k) } },
+Grid(2)(
+  Text("`taylor(f3, 2)`"), taylor(f3, 2),
+  Text("`taylor(f3, 0 ... 6)`"), taylor(f3, 0 ... 6),
+  Text("`taylor(f5, 0 ... 6)`"), taylor(f5, 0 ... 6),
+),
+
+; Výsledok f2(f3(y)) je výsledok funkcie f2 použitej na výsledok funkcie f3. Zodpovedajúca funkcia je `f3 ∘ f2`: najprv f3, potom f2. Znak `∘` čítaj „potom“, ako v 2D:
+h: f3 ∘ f2,
+Grid(2)(
+  Text("`f3(y)`"), f3(y),
+  Text("`f2([1, 8, 27, 64, 125, 216])`"), f2([1, 8, 27, 64, 125, 216]),
+  Text("`f2(f3(y))`"), f2(f3(y)),
+  Text("`h(y)`"), h(y),
+  Text("`taylor(h, 0 ... 8)`"), taylor(h, 0 ... 8),
+),
+
+; **Cvičenia.** Urč koeficienty ďalších polynómov, najprv rukou a potom funkciou `taylor`. Prvé tri:
+g1: Φ(f2, *, f2),
+g2: Φ(g1, *, f2),
+g3: Φ(f3, -, f2),
+Grid(2)(
+  Text("`taylor(g1, 0 ... 5)`"), taylor(g1, 0 ... 5),
+  Text("`taylor(g2, 0 ... 6)`"), taylor(g2, 0 ... 6),
+  Text("`taylor(g3, 0 ... 4)`"), taylor(g3, 0 ... 4),
+),
+
+; Štvrtý je zloženie `f5 ∘ f3`, teda f3 použitá na výsledok f5. Je to polynóm 15. stupňa, a na ten je `taylor` priťažký: každá ďalšia derivácia znásobí prácu. Jeho koeficienty sa dajú nájsť priamo z koeficientov, nástrojmi z doplnku.
+
+; Polynómy sú dôležité z viacerých dôvodov. Koeficienty sa dajú voliť tak voľne, že polynóm dokáže priblížiť väčšinu funkcií, na ktorých v praxi záleží. A ako ukázali súčty, súčiny a zloženia, polynómy sú uzavreté na mnohé dôležité operácie: výsledok je zase polynóm. Patria k nim:
+; - súčet, `Φ(f, +, g)`,
+; - rozdiel, `Φ(f, -, g)`,
+; - súčin, `Φ(f, *, g)`,
+; - zloženie, `f ∘ g`,
+; - sklon, čiže priemerná rýchlosť rastu na nejakom úseku,
+; - derivácia, čiže to, k čomu sa sklon blíži na veľmi krátkych úsekoch, `∇f`,
+; - úhrn, čiže plocha pod grafom,
+; - integrál, čiže to, k čomu sa úhrn blíži pri veľmi úzkych pásikoch.
+;
+; Vo väčšine týchto prípadov dá koeficienty výsledného polynómu Taylorov operátor.
+
+; ## 4B Poznámky
+; Toto krátke pojednanie o polynómoch stačí ako základ pre ďalšie štyri kapitoly: mocninové rady, sklon a deriváciu, rast a útlm a kmity. O polynómoch bude viac v kapitole 16, Polynómy a číselné sústavy, ktorú však možno čítať kedykoľvek.
+
+; Čím viac skúšame na počítači, tým viac sa oplatí poznať nástroje. Program vpravo sa upravuje ako text v hocijakom editore: šípky posúvajú kurzor, Delete a Backspace mažú. Po každej zmene sa stránka prepočíta. Neznáme meno v programe vysvetlí jeho kartička: ukáž naň myšou.
+
+; Neznámy pojem, napríklad sínus alebo absolútna hodnota, sa dá nájsť v slovníku. Alebo ho možno zatiaľ preskočiť a vrátiť sa k nemu neskôr, ako radil Hogben v 1L.
+
+; ## Doplnok
+; ### K 4A: súčet, súčin a mocniny
+; Ak majú zoznamy c a d rovnakú dĺžku, polynóm s koeficientmi c + d je súčtom polynómov s koeficientmi c a d. Ak je jeden kratší, treba ho najprv doplniť nulami na konci. Funkcia `doplň` predĺži zoznam nulami na danú dĺžku. Over to pre rôzne c a d:
+doplň: { c, n | concat((c, fill([n - (#c)], 0))) },
+ca: [1, 2, 4],
+da: [3, 1],
+Grid(2)(
+  Text("`doplň(da, 3)`"), doplň(da, 3),
+  Text("`p(ca + doplň(da, 3), y)`"), p(ca + doplň(da, 3), y),
+  Text("`p(ca, y) + p(da, y)`"), p(ca, y) + p(da, y),
+),
+
+; Zoznam koeficientov s jediným nenulovým prvkom dáva násobok mocniny argumentu, teda monóm v zmysle 1I:
+x4: -4 ... 4,
+Grid(2)(
+  Text("`p([0, 0, 1], x4)`"), p([0, 0, 1], x4),
+  Text("`x4^2`"), x4^2,
+  Text("`p([0, 0, 3], x4)`"), p([0, 0, 3], x4),
+  Text("`3 * x4^2`"), 3 * x4^2,
+),
+
+; Súčin polynómov má za koeficienty súčty uhlopriečok tabuľky násobenia `c (⊗ *) d`. Funkcia `súčin` ich sčíta: číslo z riadku i a stĺpca j patrí ku koeficientu s poradím i + j, a `scatterAdd` pripočíta každé číslo na jeho miesto. Over to pre rôzne koeficienty:
+súčin: { c, d |
+  miesta: (0 ..< (#c)) (⊗ +) (0 ..< (#d)),
+  scatterAdd(flat(miesta), flat(c (⊗ *) d), (#c) + (#d) - 1)
+},
+Grid(2)(
+  Text("`súčin(ca, da)`"), súčin(ca, da),
+  Text("`p(súčin(ca, da), y)`"), p(súčin(ca, da), y),
+  Text("`p(ca, y) * p(da, y)`"), p(ca, y) * p(da, y),
+),
+
+; Polynóm s koeficientmi 1 1 je 1 + x a súčin dvoch takých je (1 + x)^2. Ďalšie mocniny 1 + x – urč ich rukou aj počítačom. Vynásobiť 1 + x znamená pripočítať k zoznamu koeficientov ten istý zoznam posunutý o jedno miesto. Riadok k tabuľky nižšie je zoznam koeficientov (1 + x)^k:
+krát1x: { c | c + concat(([0], drop(c, -1))) },
+výpis: { t | Grid(shape(t)_1)(unstack(flat(t))) },
+výpis((krát1x ⍣ (0 ..< 8))([1, 0, 0, 0, 0, 0, 0, 0])),
+
+; Porovnaj s tabuľkou kombinačných čísel z kapitoly 2:
+nad: { n, k |
+  kroky: 0 ..< (max(k) ⌈ 1),
+  zlomky: kroky ' { j | where(j < k, (n - j) ÷ (j + 1), 1) },
+  round(Π(zlomky, 0))
+},
+výpis((0 ..< 8) (⊗ nad) (0 ..< 8)),
+
+; ### K 4A: koeficienty derivácie
+; Ako ukáže 6B, deriváciu polynómu s koeficientmi c dostaneme, keď koeficienty vynásobíme ich poradím, `0 ..< (#c)`, a prvý prvok vynecháme. Pre c = 1 2 1:
+c1: [1, 2, 1],
+d1: drop(c1 * (0 ..< (#c1)), 1),
+x3: -3 ... 3,
+Grid(2)(
+  Text("`c1 * (0 ..< (#c1))`"), c1 * (0 ..< (#c1)),
+  Text("`d1`"), d1,
+  Text("`p(c1, x3)`"), p(c1, x3),
+  Text("`p(d1, x3)`"), p(d1, x3),
+),
+
+; Nakresli polynóm spolu s jeho deriváciou a všimni si, že derivácia naozaj hovorí, ako rýchlo sa polynóm mení: kde polynóm klesá, je záporná, na dne je nula a čím strmšie polynóm stúpa, tým je väčšia. Zopakuj pre iné polynómy.
+canvas(480, 300) . figure((
+  mark(line, blue, 2, x3, p(c1, x3)),
+  mark(line, orange, 2, x3, p(d1, x3)),
+), "x", "polynóm a derivácia"),
+
+; Operátor `∇` z kapitoly 6 dá deriváciu priamo, a jej Taylorove koeficienty sú d1, doplnené nulami:
+Grid(2)(
+  Text("`(∇ (c1 ⊸ p))(x3)`"), (∇ (c1 ⊸ p))(x3),
+  Text("`taylor(∇ (c1 ⊸ p), 0 ..< 5)`"), taylor(∇ (c1 ⊸ p), 0 ..< 5),
+),
+
+; `∇ ⍣ 2` dá druhú deriváciu, deriváciu derivácie. Skús ju. Skús aj Taylorove koeficienty súčtov, rozdielov, súčinov a zložení rôznych polynómov.
+((∇ ⍣ 2)(c1 ⊸ p))(x3),
+
+; J má aj operátor, ktorý dá antideriváciu, čiže integrál. Fluent taký operátor nemá; o integráli je kapitola 18.
+
+; Ďalej: [5 Mocninové rady](?example=laik-5) · [obsah](?example=laik)

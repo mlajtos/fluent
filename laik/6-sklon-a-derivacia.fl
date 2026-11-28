@@ -1,0 +1,196 @@
+; # 6 Sklon a derivácia – ako rýchlo sa funkcia mení
+
+; Sklon úsečky medzi dvoma blízkymi bodmi grafu hovorí, ako rýchlo funkcia rastie. Čím sú body bližšie, tým lepšie; to, k čomu sa sklon blíži, je derivácia. Kapitola ju odhadne, nechá ju vypočítať operátorom `∇` a odvodí, ako sa derivácia polynómu dá vyčítať priamo z koeficientov.
+
+; ## 6A Priblíženie derivácie
+; Ako sme videli v 3B, sklony úsečiek grafu ukazujú priemernú rýchlosť zmeny funkcie medzi susednými bodmi. Viac bodov v menších rozostupoch dá lepšie priblíženie. Polynóm s koeficientmi 4 −3 −2 1 v bodoch 0 až 3, v desatinách od 0 po 3 a v stotinách od 0 po 3. Polynóm `p` je z kapitoly 4:
+p: { c, x | fold(reverse(c), { s, k | s * x + k }, x * 0) },
+c: [4, -3, -2, 1],
+f: c ⊸ p,
+x1: 0 ..< 4,
+x2: (0 ..< 31) ÷ 10,
+x3: (0 ..< 301) ÷ 100,
+malý: { x, farba |
+  canvas(200, 170) . figure((mark(line, farba, 2, x, f(x)), mark(dots, farba, 4, x, f(x))), "x", ("f(x)", [-3, 5]))
+},
+Grid(3)(malý(x1, orange), malý(x2, blue), malý(x3, green)),
+
+; Ak body berieme ako vzorky z plynulej krivky – grafu s nekonečne veľa bodmi –, sú šikmé úsečky sečnice, priamky, ktoré krivku pretínajú. Sklon v jednom bode je sklon dotyčnice, priamky, ktorá sa krivky len dotkne, a dá sa priblížiť sečnicou na krátkom úseku.
+
+; Výraz `(f(x + r) - f(x)) ÷ r` dá sklon grafu medzi argumentmi x a x + r: pomer stúpania f(x + r) − f(x) a kroku r. Pre x = 2 a r = 1/10:
+sečnica: { x, r | (f(x + r) - f(x)) ÷ r },
+sečnica(2, 0.1),
+
+; V presných zlomkoch vyjde 1.41; ak sa posledné cifry líšia, je to zaokrúhlenie desatinných čísel. Pre x od 0 po 6 a kroky jedna tisícina a jedna desaťtisícina:
+x: 0 ... 6,
+Grid(2)(
+  Text("`sečnica(x, 0.001)`"), sečnica(x, 0.001),
+  Text("`sečnica(x, 0.0001)`"), sečnica(x, 0.0001),
+),
+
+; Pri malých krokoch sa sklony zdanlivo blížia k hraničnej hodnote, k číslam −3, −4, 1, 12, 29, 52, 81. To je derivácia funkcie f, sklon dotyčnice. V J sa hodnoty pri kroku desaťtisícina líšia od hranice až na štvrtom mieste. Vo Fluente, ktorý drží len asi sedem cifier, sa pri takom malom kroku stráca presnosť: f(x + r) a f(x) sú takmer rovnaké a ich rozdiel stratí väčšinu cifier. Pri najmenšom kroku preto môžu byť čísla horšie než pri väčšom.
+
+; Krok nula by sa mohol zdať najlepší, ale dá len nezmyselné delenie nulového stúpania nulovým krokom. Nula delená nulou nie je žiadne číslo:
+sečnica(x, 0),
+
+; Hľadaný výsledok dá operátor derivácie `∇`. `∇f` je funkcia, ktorá dá prvú deriváciu f, a `(∇ ⍣ 2)(f)` druhú, deriváciu derivácie. ∇ neodhaduje krokom: prejde výpočet f a derivuje ho presne, podľa pravidiel, ktoré si odvodíme v 6B:
+Grid(2)(
+  Text("`(∇f)(x)`"), (∇f)(x),
+  Text("`((∇ ⍣ 2)(f))(x)`"), ((∇ ⍣ 2)(f))(x),
+),
+
+; Prvá až piata derivácia, v stĺpcoch, pre x od 0 po 6:
+výpis: { t | Grid(shape(t)_1)(unstack(flat(t))) },
+výpis(transpose((1 ... 5) ' { k | ((∇ ⍣ k)(f))(x) })),
+
+; Taylorove koeficienty derivácií – funkcia `taylor` je z kapitoly 4 – ukazujú, že derivácie sú mocninové rady, ktoré sa skončia nulami, teda obyčajné polynómy:
+faktoriál: { n | Π((1 ... (max(n) ⌈ 1)) ' { j | where(j ≤ n, j, 1) }, 0) },
+taylor: { f, i | i ' { j | ((∇ ⍣ j)(f))(0) ÷ faktoriál(j) } },
+d: taylor(∇f, 0 ..< 7),
+Grid(2)(
+  Text("`d`"), d,
+  Text("`taylor((∇ ⍣ 2)(f), 0 ..< 7)`"), taylor((∇ ⍣ 2)(f), 0 ..< 7),
+  Text("`p(d, x)`"), p(d, x),
+  Text("`(∇ (d ⊸ p))(x)`"), (∇ (d ⊸ p))(x),
+  Text("`((∇ ⍣ 2)(f))(x)`"), ((∇ ⍣ 2)(f))(x),
+),
+
+; Koeficienty d prvej derivácie musia nejako súvisieť s koeficientmi c pôvodného polynómu. Preskúmame ich podiely v tabuľke delenia: v riadku d a stĺpci c. Pomocník `tabuľka` je z kapitoly 2:
+tabuľka: { f, a, b |
+  stĺpce: cond(guard(identical(b, ◌), { a }), { b }),
+  t: a (⊗ f) stĺpce,
+  nadpis: { x | Text(StringConcat("**", String(round(x, 3)), "**")) },
+  hore: (Text(""),) ++ (unstack(stĺpce) ' nadpis),
+  riadky: ListMap(unstack(a), { x, i | (nadpis(x),) ++ unstack(t_i) }),
+  Grid(length(stĺpce) + 1)(hore ++ ListConcat(riadky))
+},
+tabuľka({ a, b | round(a ÷ b, 3) }, d, c),
+
+; Uhlopriečka po sebe idúcich celých čísel 1, 2, 3 napovedá, že d dostaneme z c, keď ho vynásobíme po sebe idúcimi celými číslami a výsledok otočíme o jedno miesto doľava. `roll(z, -1)` otočí zoznam z o jedno miesto doľava – prvý prvok prejde na koniec:
+Grid(2)(
+  Text("`c`"), c,
+  Text("`#c`"), #c,
+  Text("`0 ..< (#c)`"), 0 ..< (#c),
+  Text("`c * (0 ..< (#c))`"), c * (0 ..< (#c)),
+  Text("`roll(c * (0 ..< (#c)), -1)`"), roll(c * (0 ..< (#c)), -1),
+  Text("`d`"), d,
+),
+
+; Vzťah najprv vyskúšame na inom polynóme a v ďalšej časti sa pozrieme, prečo platí vždy. Kombinačné čísla „5 nad k“, funkcia `nad` z kapitoly 2:
+nad: { n, k |
+  kroky: 0 ..< (max(k) ⌈ 1),
+  zlomky: kroky ' { j | where(j < k, (n - j) ÷ (j + 1), 1) },
+  round(Π(zlomky, 0))
+},
+c2: 5 nad (0 ..< 6),
+f2: c2 ⊸ p,
+Grid(2)(
+  Text("`c2`"), c2,
+  Text("`taylor(∇f2, 0 ..< 5)`"), taylor(∇f2, 0 ..< 5),
+  Text("`roll(c2 * (0 ..< (#c2)), -1)`"), roll(c2 * (0 ..< (#c2)), -1),
+),
+
+; ## 6B Derivácie polynómov
+; Polynóm s koeficientmi 4 1 3 2 je súčtom štyroch monómov:
+g: [4, 1, 3, 2] ⊸ p,
+g0: { x | 4 * x^0 },
+g1: { x | 1 * x^1 },
+g2: { x | 3 * x^2 },
+g3: { x | 2 * x^3 },
+Grid(2)(
+  Text("`stack((g0(x), g1(x), g2(x), g3(x)))`"), výpis(stack((g0(x), g1(x), g2(x), g3(x)))),
+  Text("`g0(x) + g1(x) + g2(x) + g3(x)`"), g0(x) + g1(x) + g2(x) + g3(x),
+  Text("`g(x)`"), g(x),
+),
+
+; Každý sklon súčtu funkcií je súčtom zodpovedajúcich sklonov jednotlivých funkcií. Preto je aj derivácia súčtu súčtom derivácií:
+Grid(2)(
+  Text("derivácie monómov"), výpis(stack((∇g0, ∇g1, ∇g2, ∇g3) ' { h | h(x) })),
+  Text("`(∇g0)(x) + (∇g1)(x) + (∇g2)(x) + (∇g3)(x)`"), (∇g0)(x) + (∇g1)(x) + (∇g2)(x) + (∇g3)(x),
+  Text("`(∇g)(x)`"), (∇g)(x),
+),
+
+; Podobne je to s násobením v monómoch. V g2 sa štvorec násobí tromi; tým sa trojnásobí každý jeho sklon, a teda aj derivácia.
+
+; Zostáva určiť deriváciu mocnín, napríklad štvorca. Stúpanie štvorca z x do x + r je (x + r) × (x + r) mínus x × x. Roznásobením dostaneme x × x + 2 × x × r + r × r, a po odčítaní x × x ostane stúpanie 2 × x × r + r × r. Vydelené krokom r dá sklon 2 × x + r. Derivácia je prípad r = 0, teda 2 × x, čiže 2 × x^1.
+
+; Podobný výpočet pre (x + r) × (x + r) × (x + r) dá deriváciu tretej mocniny 3 × x^2 a vo všeobecnosti je derivácia x^n rovná n × x^(n − 1). Monóm c × x^n teda prispeje k derivácii monómom n × c × x^(n − 1): v zozname koeficientov sa objaví koeficient n × c, posunutý o jedno miesto doľava. To všetko robí výpočet z predošlej časti. Zhrnieme ho do funkcie `der`, ktorá zo zoznamu koeficientov polynómu urobí zoznam koeficientov jeho derivácie:
+der: { c | roll(c * (0 ..< (#c)), -1) },
+der(c),
+
+; Polynóm z 6A nakreslíme spolu s deriváciou (oranžová), aby sa dali porovnať:
+canvas(480, 300) . figure((
+  mark(line, faint, 1, [0, 3], [0, 0]),
+  mark(line, blue, 2, x2, p(c, x2)),
+  mark(line, orange, 2, x2, p(der(c), x2)),
+), "x", "f a jeho derivácia"),
+
+; Derivácia je nulová tam, kde má pôvodná funkcia najnižší bod, teda kde je jej graf vodorovný. Podľa grafu je to blízko 2. Presne to miesto nájde `solve(g, y, odhad)`: Newtonovou metódou z kapitoly 9 hľadá blízko odhadu číslo x, pre ktoré g(x) = y – tu číslo, v ktorom je derivácia nula:
+solve(der(c) ⊸ p, 0, 2),
+
+; Slovné spojenie „derivácia f“ správne napovedá, že je to funkcia odvodená z f. Je to však len jedna z mnohých funkcií odvodených z f – odvodený je aj inverz. Výstižnejšie by bolo „sklon f“, ktorý by sa dal odlíšiť od sklonu sečnice.
+
+; ## 6C Taylorove koeficienty
+; Zaujímavé je porovnať Taylorove koeficienty derivácie polynómu s koeficientmi d s výsledkom funkcie `der`:
+Grid(2)(
+  Text("`taylor(∇ (d ⊸ p), 0 ..< 8)`"), taylor(∇ (d ⊸ p), 0 ..< 8),
+  Text("`der(d)`"), der(d),
+),
+
+; Ako ochutnávku funkcií rastu a kmitov z ďalších dvoch kapitol uvedieme Taylorove rady exponenciály a sínusu. Koeficienty exponenciály sú prevrátené faktoriály; vynásobené faktoriálom poradia dajú samé jednotky. A rovnaké koeficienty má jej derivácia aj druhá derivácia:
+i10: 0 ..< 10,
+Grid(2)(
+  Text("`taylor(exp, i10)`"), taylor(exp, i10),
+  Text("`taylor(exp, i10) * faktoriál(i10)`"), taylor(exp, i10) * faktoriál(i10),
+  Text("`taylor(∇exp, i10) * faktoriál(i10)`"), taylor(∇exp, i10) * faktoriál(i10),
+  Text("`taylor((∇ ⍣ 2)(exp), i10) * faktoriál(i10)`"), taylor((∇ ⍣ 2)(exp), i10) * faktoriál(i10),
+),
+
+; Rad pre sínus a funkcia `der` použitá naň raz až štyrikrát. Aby boli vidno vzory, každý riadok je vynásobený faktoriálom poradia. Štvrtá derivácia dá znova sínus, len s nulami na konci, ktoré `der` pridáva:
+i12: 0 ..< 12,
+sr: taylor(sin, i12),
+výpis(stack((sr, der(sr), der(der(sr)), der(der(der(sr))), der(der(der(der(sr)))))) * faktoriál(i12)),
+
+; Prvá derivácia sínusu, Taylorovým operátorom – to isté ako druhý riadok, bez nuly na konci:
+taylor(∇sin, 0 ..< 11) * faktoriál(0 ..< 11),
+
+; ## 6D Poznámky
+; Pre ľubovoľnú funkciu f, napríklad pre ktorúkoľvek funkciu trigonometrie, otvára otázka, k čomu sa blíži sklon sečnice `(f(x + r) - f(x)) ÷ r`, keď sa r „blíži“ k nule, ťažké problémy. Poriadne ich zodpovie až dlhý rozbor pojmu limity. Práve preto má diferenciálny počet povesť odpudzujúceho predmetu.
+
+; V tejto kapitole sme sa tomu vyhli tým, že sme sa obmedzili na polynómy, pre ktoré sa hranica sklonu sečnice nájde ľahko. Výsledky však rozšírime na mnohé dôležité funkcie, ktoré sa dajú priblížiť mocninovými radmi z kapitoly 5 – a tie sú tiež polynómy.
+
+; Môžeme si byť istí, že derivácia polynómu, ktorý približuje funkciu f, dobre približuje deriváciu f? Áno, ale len pre funkcie, ktoré sú „rovnomerne spojité“. To platí pre široký okruh funkcií, na ktorých v praxi záleží, vrátane všetkých v ďalších kapitolách.
+
+; Operátor `∇` limity nepočíta. Pozná deriváciu každého základného kroku – súčtu, súčinu, mocniny, sínusu, exponenciály – a skladá ich podľa pravidiel, ako sme v 6B skladali derivácie monómov. Preto je presný aj pre funkcie, ktoré nie sú polynómy.
+
+; ## Doplnok
+; ### K 6B: dve podoby der a inflexný bod
+; Porovnaj `der` s funkciou `der2`, ktorá prvý prvok namiesto otočenia vynechá. Ako koeficienty polynómu sú výsledky rovnocenné, no `der` dá zoznam rovnakej dĺžky ako jej argument, čo sa niekedy hodí:
+der2: { c | drop(c * (0 ..< (#c)), 1) },
+Grid(2)(
+  Text("`der(c)`"), der(c),
+  Text("`der2(c)`"), der2(c),
+  Text("`p(der(c), x)`"), p(der(c), x),
+  Text("`p(der2(c), x)`"), p(der2(c), x),
+),
+
+; Bod, kde derivácia funkcie dosiahne najnižšiu hodnotu – derivácia tam prestane klesať a začne rásť –, sa volá inflexný bod funkcie. Polynóm, jeho derivácia a druhá derivácia; pohovor o grafe:
+canvas(480, 300) . figure((
+  mark(line, faint, 1, [0, 3], [0, 0]),
+  mark(line, blue, 2, x2, p(c, x2)),
+  mark(line, orange, 2, x2, p(der(c), x2)),
+  mark(line, green, 2, x2, p(der(der(c)), x2)),
+), "x", "f, derivácia a druhá derivácia"),
+
+; ### K 6C: priblíženia radmi
+; Vyskúšaj priblíženia exponenciály, sínusu a kosínusu radmi zo 6C – a priblíženia ich derivácií – pre šesť argumentov od −1 po 1. Napríklad rad sínusu useknutý po ôsmich členoch a sínus:
+x6: linspace([-1, 1], 6),
+Grid(2)(
+  Text("`x6`"), x6,
+  Text("`p(taylor(sin, 0 ..< 8), x6)`"), p(taylor(sin, 0 ..< 8), x6),
+  Text("`sin(x6)`"), sin(x6),
+  Text("`p(der(taylor(sin, 0 ..< 8)), x6)`"), p(der(taylor(sin, 0 ..< 8)), x6),
+  Text("`cos(x6)`"), cos(x6),
+),
+
+; Ďalej: [7 Rast a útlm](?example=laik-7) · [obsah](?example=laik)

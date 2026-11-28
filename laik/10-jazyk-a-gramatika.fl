@@ -27,12 +27,12 @@ Grid(2)(
   Text("3*-2"), Text(String(execute("3*-2"))),
 ),
 
-; Meno, ktoré nič nepomenúva, je hodnota samo osebe a chybou sa stane, až keď s ním chceme počítať. `xy` je jedno meno, nie x krát y:
+; Meno, ktoré nič nepomenúva, je hodnota samo osebe a chybou sa stane, až keď s ním chceme počítať. xy je jedno meno, nie x krát y:
 x: 3,
 y: 4,
 Grid(2)(
   Text("`x * y`"), x * y,
-  Text("`xy`"), xy,
+  Text("xy"), Text(String(execute("xy"))),
 ),
 
 ; Číslo hneď pred zátvorkou alebo menom nie je násobenie. 2π by znamenalo „použi číslo 2 ako funkciu na π“; dve pí sa píše `2*π`:

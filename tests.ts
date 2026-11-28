@@ -2774,8 +2774,9 @@ describe("every name in shipped Fluent source resolves", () => {
     }
     for (const source of [PRELUDE, TOUR_SOURCE, ...Object.values(EXAMPLES)]) { walk(CodeParse(source)) }
     // the dreamers keep a name's letters up to its end mark: a count, from argmax; the
-    // course takes the first n throws, 30 learned lines and 300 new examples
-    expect(counts.sort()).toEqual(["#b", "arrow", "dots", "Σ(k)", "argmax((more ++ [0]) = 0)", "argmax((more ++ [0]) = 0)", "n", "30", "300", "300", "300", "300"].sort())
+    // course takes the first n throws, 30 learned lines and 300 new examples; the book
+    // takes the first k numbers, a word up to its i-th letter and the last two of a list
+    expect(counts.sort()).toEqual(["#b", "arrow", "dots", "Σ(k)", "argmax((more ++ [0]) = 0)", "argmax((more ++ [0]) = 0)", "n", "30", "300", "300", "300", "300", "2 ⌊ length(r)", "i", "k", "k", "k", "k"].sort())
   })
 
   test("the README's names at a glance are each one function", async () => {

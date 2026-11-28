@@ -1,0 +1,104 @@
+; # 8 Kmity – keď zrýchlenie mieri späť
+
+; Závažie na pružine sa po vychýlení kýve hore a dolu. Kapitola hľadá funkciu, ktorej druhá derivácia je jej opakom, nájde sínus, potom kreslí jeho harmonické a nakoniec kmity, ktoré trením slabnú.
+
+; ## 8A Úvod
+; Kmity bežne vidno na kyvadle hodín, na strune klavíra alebo na závaží, ktoré visí na gumičke či oceľovej pružine. Ak závažie potiahneme z pokojovej polohy priamo dolu a pustíme, kýve sa nad ňou a pod ňou, až kým ho trenie vo vzduchu a v závese nezastaví.
+
+; Nech b je funkcia, ktorá dá polohu závažia v čase. Jeho rýchlosť je potom `∇b`, rýchlosť zmeny polohy, a zrýchlenie druhá derivácia `(∇ ⍣ 2)(b)`, rýchlosť zmeny rýchlosti.
+
+; Zrýchlenie spôsobuje sila pružiny, ktorá ťahá závažie späť. Je úmerná tomu, o koľko je pružina natiahnutá, teda polohe b. Inými slovami: druhá derivácia b je úmerná −b.
+
+; V najjednoduchšom prípade sa druhá derivácia b rovná −b, a hľadáme polynóm s touto vlastnosťou. Vezmime koeficienty funkcie fs z 3A. Funkcia `der` zo 6B dá koeficienty derivácie:
+der: { c | roll(c * (0 ..< (#c)), -1) },
+c: [0, 1, 0, -1÷6, 0, 1÷120, 0, -1÷5040],
+Grid(2)(
+  Text("`c`"), c,
+  Text("`der(c)`"), der(c),
+  Text("`der(der(c))`"), der(der(c)),
+  Text("`-(der(der(c)))`"), -(der(der(c))),
+),
+
+; Desatinné čísla vzor zakrývajú. Vynásobené faktoriálom poradia sú to celé čísla:
+faktoriál: { n | Π((1 ... (max(n) ⌈ 1)) ' { j | where(j ≤ n, j, 1) }, 0) },
+výpis: { t | Grid(shape(t)_1)(unstack(flat(t))) },
+výpis(stack((c, der(c), der(der(c)), -(der(der(c))))) * faktoriál(0 ..< 8)),
+
+; Až na posledný koeficient, ktorý pri derivovaní useknutého radu vypadol, je −(der(der(c))) to isté ako c. Hľadaný vzor je zrejmý: je to ten istý vzor ako pri exponenciále z kapitoly 7, len každý druhý koeficient je nula a ostatné striedajú znamienko. Funkcia s touto vlastnosťou je sínus, `sin`. Jeho Taylorove koeficienty, funkciou `taylor` z kapitoly 4:
+taylor: { f, i | i ' { j | ((∇ ⍣ j)(f))(0) ÷ faktoriál(j) } },
+taylor(sin, 0 ..< 12),
+
+; Koeficienty s poradím 20 až 23 sú drobné. Dvadsaťtri derivácií za sebou by bolo pre `taylor` priveľa práce, ale vzor už poznáme – je to rad ps z 5A: nula pri párnom poradí, inak jedna delená faktoriálom, so striedavým znamienkom. Druhý z nich je jedna delená faktoriálom 21, číslom s dvadsiatimi ciframi:
+ps: { k | (k % 2) * (-1)^(k % 4 = 3) ÷ faktoriál(k) },
+Grid(2)(
+  Text("`ps(20 ... 23)`"), ps(20 ... 23),
+  Text("`faktoriál(21)`"), faktoriál(21),
+),
+
+; Vlastnosť, ktorú sme hľadali, overí aj `∇` priamo: druhá derivácia sínusu plus sínus je v každom bode nula, až na zaokrúhlenie.
+čas: linspace([0, 6], 7),
+((∇ ⍣ 2)(sin))(čas) + sin(čas),
+
+; ## 8B Harmonické
+; Funkcia `(* ⟜ 2) ∘ sin` – „krát dva, potom sínus“ – použije sínus na dvojnásobok argumentu, a tak dá kmit s dvojnásobnou frekvenciou. Volá sa harmonická kmitu sin. Vidno to na spoločnom grafe oboch funkcií:
+x: (0 ..< 65) ÷ 10,
+canvas(480, 300) . figure((
+  mark(line, blue, 2, x, sin(x)),
+  mark(line, orange, 2, x, ((* ⟜ 2) ∘ sin)(x)),
+), "x", "sin a jeho harmonická"),
+
+; **Cvičenia.**
+; 1. Nahraď dvojku inými celými číslami a nakresli ďalšie harmonické. Číslo n nižšie sa dá ťahať do strán.
+; 2. Nakresli kosínus `cos` a niektoré jeho harmonické.
+; 3. Nakresli kosínus v závislosti od jeho harmonickej `(* ⟜ 2) ∘ cos`.
+
+n: $3,
+harmonická: { m | (* ⟜ m) ∘ sin },
+Grid(1)(
+  Grid(2)(Text("n"), Scrubber(n, 1, [1, 8])),
+  canvas(480, 300) . figure((
+    mark(line, blue, 2, x, sin(x)),
+    mark(line, orange, 2, x, harmonická(n)(x)),
+  ), "x", "sin a harmonická n"),
+),
+
+canvas(360, 334) . figure((
+  mark(line, blue, 2, ((* ⟜ 2) ∘ cos)(x), cos(x)),
+), ("cos(2x)", [-1.1, 1.1]), ("cos(x)", [-1.1, 1.1])),
+
+; ## 8C Útlm
+; Pre trenie nejakého druhu kmity obyčajne slabnú, zvyčajne zhruba exponenciálne. Útlm s rýchlosťou r opisuje funkcia `útlm`: exponenciála zo záporného podielu času t a čísla r. Čím je r väčšie, tým pomalšie kmit slabne:
+útlm: { r, t | exp(-(t ÷ r)) },
+canvas(480, 300) . figure((
+  mark(line, faint, 1, x, útlm(6, x)),
+  mark(line, blue, 2, x, sin(x) * útlm(6, x)),
+), "x", "sin(x) × útlm(6, x)"),
+
+; **Cvičenia.**
+; 1. Nakresli slabnúci sínus `sin(x) * útlm(6, x)`, ako vyššie.
+; 2. Nakresli sínus a kosínus s inými rýchlosťami útlmu než 6, spolu s ich neslabnúcimi náprotivkami. Rýchlosť r nižšie sa dá ťahať.
+
+r: $3,
+Grid(1)(
+  Grid(2)(Text("r"), Scrubber(r, 0.5, [0.5, 20])),
+  canvas(480, 300) . figure((
+    mark(line, faint, 1, x, sin(x)),
+    mark(line, faint, 1, x, cos(x)),
+    mark(line, blue, 2, x, sin(x) * útlm(r, x)),
+    mark(line, orange, 2, x, cos(x) * útlm(r, x)),
+  ), "x", "slabnúci sínus a kosínus"),
+),
+
+; ## Doplnok
+; ### K 8A
+; Sínus a kosínus spolu, od −3 po 3 v sto krokoch:
+y: linspace([-3, 3], 101),
+canvas(480, 300) . figure((
+  mark(line, blue, 2, y, sin(y)),
+  mark(line, orange, 2, y, cos(y)),
+), "y", "sin a cos"),
+
+; ### K 8B
+; O harmonickej analýze, rozklade kmitu na harmonické, píše Gullberg v 31. kapitole svojej knihy *Mathematics: From the Birth of Numbers*.
+
+; Ďalej: [9 Inverzy a rovnice](?example=laik-9) · [obsah](?example=laik)

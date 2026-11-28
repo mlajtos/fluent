@@ -1,0 +1,117 @@
+; # 18 Antiderivácia a integrál – plocha pod grafom
+
+; Antiderivácia funkcie f je funkcia, ktorej derivácia je f. Kapitola ju nájde pre polynómy z ich koeficientov, ukáže, že plocha pod grafom funkcie je jej antiderivácia, a pre iné funkcie si pomôže polynómom, ktorý ich približuje.
+
+; ## 18A Úvod
+; Deriváciu funkcie dáva `∇`. Antiderivácia funkcie f je opačný pojem: funkcia, ktorej derivácia je f. J má na ňu operátor, ktorý pracuje s polynómami a s niektorými ďalšími funkciami; Fluent taký operátor nemá. Pre polynóm ju však ľahko nájdeme z koeficientov. Člen c·xᵏ má deriváciu k·c·xᵏ⁻¹, a antiderivácia ide opačne: z c·xᵏ urobí c ÷ (k + 1)·xᵏ⁺¹. Funkcie `der` a `ant` to robia s celým zoznamom koeficientov naraz, `p` je polynóm z kapitoly 1:
+p: { c, x | x ' { v | Σ(c * v^(0 ..< length(c))) } },
+der: { c | drop(c * (0 ..< length(c)), 1) },
+ant: { c | [0] ++ (c ÷ (1 ... length(c))) },
+c: [1, 2, 3, 4, 5, 6],
+Grid(2)(
+  Text("`c`"), c,
+  Text("`der(c)`"), der(c),
+  Text("`ant(c)`"), ant(c),
+  Text("`der(ant(c))`"), der(ant(c)),
+),
+
+; `∇` potvrdí, že derivácia antiderivácie je pôvodná funkcia:
+x: linspace([-1, 1], 11),
+Grid(2)(
+  Text("`p(c, x)`"), p(c, x),
+  Text("`(∇ { x | p(ant(c), x) })(x)`"), (∇ { x | p(ant(c), x) })(x),
+),
+
+; **Cvičenia.**
+; 1. Skúšaj `∇` s funkciami `exp`, `sin`, `cos` a `cosh` a hľadaj ich antiderivácie – funkcie, ktorých deriváciou je daná funkcia. Svoj odhad over pomocou `∇`.
+; 2. Porovnaj derivácie polynómov s koeficientmi 1 2 3 4 5 a 7 2 3 4 5 a vysvetli, prečo sa zhodujú.
+Grid(2)(
+  Text("`der([1, 2, 3, 4, 5])`"), der([1, 2, 3, 4, 5]),
+  Text("`der([7, 2, 3, 4, 5])`"), der([7, 2, 3, 4, 5]),
+),
+
+; ## 18B Plocha pod grafom ako funkcia
+; Graf z časti 3B, ktorý približoval kružnicu, naznačuje, že plocha pod grafom funkcie f od argumentu −1 (alebo od iného pevného bodu) po argument x je sama funkciou x – funkciou, ktorá závisí od f. Nakreslíme podobný graf, horný polkruh s polomerom 1, s jemnejšou mriežkou: body budú od seba 0.05:
+a: linspace([-1, 1], 41),
+kruh: { x | √(1 - x^2) },
+canvas(480, 260) . figure((
+  mark(line, blue, 2, a, kruh(a)),
+  mark(dots, ink, 4, a, kruh(a)),
+), ("x", [-1, 1]), ("y", [0, 1])),
+
+; Ako rýchlo sa plocha mení? Vezmime bod x = 0.5, krok s = 0.05 a ďalší bod x + s. Plocha pribudne o štvoruholník so základňou s a výškami kruh(x) a kruh(x + s); jeho plocha je s krát priemer oboch výšok:
+bod: 0.5,
+s: 0.05,
+prírastok: s * (kruh(bod) + kruh(bod + s)) ÷ 2,
+Grid(2)(
+  Text("`prírastok`"), prírastok,
+  Text("`prírastok ÷ s`"), prírastok ÷ s,
+  Text("`kruh(bod)`"), kruh(bod),
+),
+
+; Rýchlosť zmeny, prírastok delený s, je teda priemer kruh(x) a kruh(x + s). Keď je s stále menšie, tento priemer sa blíži ku kruh(x):
+kroky: [0.1, 0.01, 0.001],
+Grid(2)(
+  Text("`kroky ' { s | kruh(bod) + kruh(bod + s) ÷ 2 }`"), kroky ' { s | kruh(bod) + kruh(bod + s) ÷ 2 },
+  Text("`kruh(bod)`"), kruh(bod),
+),
+
+; Derivácia plochy pod grafom funkcie kruh je teda sama funkcia kruh. Inými slovami: plocha pod grafom funkcie je antiderivácia tej funkcie. Plochu si môžeme predstaviť ako zložený súčet mnohých malých plôšok – ich integráciu –, a preto sa jej hovorí aj integrál funkcie.
+
+; Overme to. Funkcia `plocha` sčíta tisíc tenkých pásikov pod grafom od −1 po x: každý pásik má šírku (x + 1) ÷ 1000 a výšku grafu vo svojom strede. Celá plocha polkruhu má byť polovica π:
+stredy: (0 ..< 1000) + 0.5 ÷ 1000,
+plocha: { x | Σ(kruh((x + 1) * stredy - 1)) * (x + 1) ÷ 1000 },
+Grid(2)(
+  Text("`plocha(1)`"), plocha(1),
+  Text("`π ÷ 2`"), π ÷ 2,
+),
+
+; Modrá je graf funkcie kruh, oranžová plocha pod ním od −1 po x. Kde je graf najvyšší, plocha rastie najrýchlejšie:
+canvas(480, 300) . figure((
+  mark(line, blue, 2, a, kruh(a)),
+  mark(line, orange, 2, a, a ' plocha),
+), ("x", [-1, 1]), ("y", [0, 1.6])),
+
+; A `∇` ukáže, ako rýchlo plocha rastie: presne tak, ako vysoko je graf.
+body: [-0.5, 0, 0.5, 0.9],
+Grid(2)(
+  Text("`body ' (∇ plocha)`"), body ' (∇ plocha),
+  Text("`kruh(body)`"), kruh(body),
+),
+
+; ## 18C Približovanie polynómami
+; Ako v časti 3B, plocha pod krivkou dá hodnotu antiderivácie v bode, ktorý si zvolíme; `plocha` ju vyráta zakaždým znova, z tisíc pásikov. Nie je to však predpis, aký pre polynóm dáva `ant`. Podobne riešenie rovníc v kapitole 9 dávalo inverz funkcie v zvolenom bode, nie inverznú funkciu.
+
+; Praktické riešenie je nájsť koeficienty polynómu, ktorý funkciu približuje, a potom využiť, že antiderivácia aj derivácia polynómu sa nájdu ľahko.
+
+; Koeficienty polynómu s n členmi, ktorý v bodoch x najlepšie sedí na funkciu f, dáva metóda najmenších štvorcov. J na to má funkciu. Vo Fluente vyriešime takzvané normálne rovnice: X je tabuľka mocnín x⁰ až xⁿ⁻¹ v bodoch x a hľadané koeficienty sú riešením rovnice Xᵀ X c = Xᵀ y. Pre sínus a päť členov, zaokrúhlené na šesť miest:
+X: x (⊗ ^) (0 ..< 5),
+Xt: transpose(X),
+cs: ((Xt @ X) ⍣ -1)(Xt @ sin(x)),
+round(cs, 6),
+
+; Koeficienty pri párnych mocninách sú nuly, ako sa na nepárnu funkciu patrí. Hodnoty polynómu a sínusu v bodoch −1, 0 a 1 a potom vo všetkých bodoch x, polynóm vľavo, sínus vpravo:
+výpis: { t | Grid(shape(t)_1)(unstack(flat(t))) },
+Grid(2)(
+  Text("`p(cs, [-1, 0, 1])`"), p(cs, [-1, 0, 1]),
+  Text("`sin([-1, 0, 1])`"), sin([-1, 0, 1]),
+),
+
+výpis(round(stack((p(cs, x), sin(x)), 1), 6)),
+
+; Mimo bodov, na ktoré sme polynóm prispôsobili, však môže byť úplne vedľa. Modrá je sínus, oranžová polynóm; prispôsobili sme ho len medzi −1 a 1:
+široké: linspace([-4, 4], 161),
+canvas(480, 300) . figure((
+  mark(line, blue, 2, široké, sin(široké)),
+  mark(line, orange, 2, široké, p(cs, široké)),
+  mark(dots, ink, 5, x, sin(x)),
+), ("x", [-4, 4]), ("y", [-3, 3])),
+
+; Funkcia `der` z 18A (a z časti 6B) dá z koeficientov polynómu koeficienty jeho derivácie, `ant` koeficienty antiderivácie. Antiderivácia sínusu, ktorá je v nule nulová, je 1 − cos(x). Polynóm `ant(cs)` ju približuje, a `∇` z neho vráti polynóm sínusu:
+Grid(2)(
+  Text("`p(ant(cs), x)`"), p(ant(cs), x),
+  Text("`1 - cos(x)`"), 1 - cos(x),
+  Text("`(∇ { x | p(ant(cs), x) })(x) ≈ p(cs, x)`"), (∇ { x | p(ant(cs), x) })(x) ≈ p(cs, x),
+),
+
+; Ďalej: [19 Komplexné čísla a exponenciálna rodina](?example=laik-19) · [obsah](?example=laik)
