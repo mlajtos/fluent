@@ -58,8 +58,8 @@ Grid(2)(
   ukáž(`((∇ ⍣ 2)(f))(x)`),
 ),
 
-; Koeficienty d prvej derivácie musia nejako súvisieť s koeficientmi c pôvodného polynómu. Preskúmame ich podiely v tabuľke delenia: v riadku d a stĺpci c. `table` s dvoma zoznamami je z kapitoly 2:
-Grid(1)(ukáž(`table({ a, b | round(a ÷ b, 3) }, d, c)`)),
+; Koeficienty d prvej derivácie musia nejako súvisieť s koeficientmi c pôvodného polynómu. Preskúmame ich podiely v tabuľke delenia: v riadku d a stĺpci c. Tabuľku s dvoma zoznamami poznáme z kapitoly 2:
+Grid(1)(ukáž(`Table(d (⊗ { a, b | round(a ÷ b, 3) }) c, d, c)`)),
 
 ; Uhlopriečka po sebe idúcich celých čísel 1, 2, 3 napovedá, že d dostaneme z c, keď ho vynásobíme po sebe idúcimi celými číslami a výsledok otočíme o jedno miesto doľava. `roll(z, -1)` otočí zoznam z o jedno miesto doľava – prvý prvok prejde na koniec:
 Grid(2)(

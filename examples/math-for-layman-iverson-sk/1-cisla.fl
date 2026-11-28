@@ -77,8 +77,8 @@ Grid(2)(
 ; Dva zoznamy rovnakej dĺžky sa sčítajú po prvkoch:
 Grid(2)(ukáž(`[0, 1, 2, 3, 4, 5] + [0, 1, 2, 3, 4, 5]`)),
 
-; Tabuľka sčítania: v riadku s nadpisom 3 a stĺpci s nadpisom 4 je 3 + 4. `a (⊗ f) a` použije funkciu f na každú dvojicu čísel zo zoznamu a; `table(f, a)` k tomu pridá nadpisy riadkov a stĺpcov a do rohu meno funkcie, aby sa dala čítať:
-Grid(1)(ukáž(`table(+, 0 ... 5)`)),
+; Tabuľka sčítania: v riadku s nadpisom 3 a stĺpci s nadpisom 4 je 3 + 4. `a (⊗ f) a` použije funkciu f na každú dvojicu čísel zo zoznamu a; Iverson tomu hovorí tabuľka a Fluent má pre `⊗` aj meno `table`. `Table` ukáže výsledok číslo po čísle, s nadpismi riadkov a stĺpcov z druhého a tretieho argumentu:
+Grid(1)(ukáž(`a: 0 ... 5, Table(a (⊗ +) a, a, a)`)),
 
 ; Tabuľka je len jedna z tabuliek funkcií; použiť môžeme ktorúkoľvek funkciu dvoch argumentov. Odčítanie, ktoré je k pripočítaniu inverzné:
 Grid(2)(
@@ -86,7 +86,7 @@ Grid(2)(
   ukáž(`prvočísla - 3`),
 ),
 
-Grid(1)(ukáž(`table(-, 0 ... 5)`)),
+Grid(1)(ukáž(`a: 0 ... 5, Table(a (⊗ -) a, a, a)`)),
 
 ; **Cvičenie.** Prečítaj z tabuľky sčítania 2 + 5 a 5 + 2 a over, že sa rovnajú. Porovnaj aj iné dvojice s vymenenými číslami. Keď výmena nič nemení, hovoríme, že sčítanie je komutatívne. Je komutatívne odčítanie? Pozri sa do tabuľky odčítania.
 
@@ -109,12 +109,12 @@ Grid(2)(
   ukáž(`3 * 4`),
 ),
 
-Grid(1)(ukáž(`table(*, 0 ... 10)`)),
+Grid(1)(ukáž(`a: 0 ... 10, Table(a (⊗ *) a, a, a)`)),
 
 ; **Cvičenia.**
 ; 1. Preskúmaj tabuľku násobenia. Je násobenie komutatívne?
 ; 2. Čísla v stĺpci 5 sú násobky piatich: rastú „po pätiach“. Nájdi podobné vlastnosti v iných stĺpcoch a riadkoch, aj na uhlopriečkach.
-; 3. Sprav tabuľku `table(*, 2 ... 10)` a vypíš čísla od 2 do 19, ktoré v nej nie sú. Tie sa dajú zapísať len ako 1 krát ony samy – sú to prvočísla.
+; 3. Sprav tabuľku `a: 2 ... 10, Table(a (⊗ *) a, a, a)` a vypíš čísla od 2 do 19, ktoré v nej nie sú. Tie sa dajú zapísať len ako 1 krát ony samy – sú to prvočísla.
 
 ; ## 1H Mocnina
 ; Opakované sčítanie je násobenie; opakované násobenie je mocnina, `^`. Tri na štvrtú je 3 * 3 * 3 * 3. Pravému argumentu hovoríme exponent:
@@ -124,7 +124,7 @@ Grid(2)(
   ukáž(`[0, 1, 2, 3, 4, 5] ^ 2`),
 ),
 
-Grid(1)(ukáž(`table(^, 0 ... 5)`)),
+Grid(1)(ukáž(`a: 0 ... 5, Table(a (⊗ ^) a, a, a)`)),
 
 ; ## 1I Monómy a polynómy
 ; Výraz 5 * 4^3 je monóm: koeficient 5, argument 4 a exponent 3. Súčet monómov je polynóm:
@@ -171,13 +171,13 @@ Grid(2)(ukáž(`1 ÷ 3 + (1 ÷ 3)`)),
 ; Zlomky do tabuliek, zaokrúhlené na tri miesta:
 zlomky: [0, 1÷2, 1÷3, 1÷4, 1÷5, 1÷6],
 na3: { f | { a, b | round(f(a, b), 3) } },
-Grid(1)(ukáž(`table(na3(+), zlomky)`)),
+Grid(1)(ukáž(`Table(zlomky (⊗ na3(+)) zlomky, zlomky, zlomky)`)),
 
-Grid(1)(ukáž(`table(na3(-), zlomky)`)),
+Grid(1)(ukáž(`Table(zlomky (⊗ na3(-)) zlomky, zlomky, zlomky)`)),
 
-Grid(1)(ukáž(`table(na3(*), zlomky)`)),
+Grid(1)(ukáž(`Table(zlomky (⊗ na3(*)) zlomky, zlomky, zlomky)`)),
 
-Grid(1)(ukáž(`table(na3(÷), zlomky)`)),
+Grid(1)(ukáž(`Table(zlomky (⊗ na3(÷)) zlomky, zlomky, zlomky)`)),
 
 ; **Cvičenia.**
 ; 1. Preskúmaj tabuľky a pomenuj ich vlastnosti, ako v cvičeniach z 1G.

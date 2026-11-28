@@ -311,14 +311,14 @@ Grid(2)(
 
 ; **Skúmanie 2.** Tabuľky funkcií prezradia viac. Sprav tabuľku pre každú funkciu zo Skúmania 1. Ktoré sú komutatívne?
 čísla6: 0 ... 5,
-Grid(1)(ukáž(`table(⌈, čísla6)`)),
+Grid(1)(ukáž(`Table(čísla6 (⊗ ⌈) čísla6, čísla6, čísla6)`)),
 
 ; **Skúmanie 3.** Funkciu môžeš poskladať z iných. Aké čísla sú v tejto tabuľke? Porovnaj ju s tabuľkami `-` a `^` pre exponent 2.
 súčin: { a, b | (a + b) * (a - b) },
-Grid(1)(ukáž(`table(súčin, čísla6)`)),
+Grid(1)(ukáž(`Table(čísla6 (⊗ súčin) čísla6, čísla6, čísla6)`)),
 
 ; **Skúmanie 4.** Zopakuj Skúmania 2 a 3 so súmerným zoznamom od −3 po 3 a všimni si, čo majú tabuľky zaujímavé:
-Grid(1)(ukáž(`table(súčin, -3 ... 3)`)),
+Grid(1)(ukáž(`a: -3 ... 3, Table(a (⊗ súčin) a, a, a)`)),
 
 ; **Skúmanie 5.** Vyhodnoť súčet cᵢxⁱ pre x = 0. Často sa tvrdí, že nula na nultú nie je definovaná. Vo Fluente je 0 na nultú jednotka, a súčet preto dá c₀, ako má:
 koeficienty: [7, 2, 5],
@@ -328,12 +328,12 @@ Grid(2)(
 ),
 
 ; **Skúmanie 6.** `⍨` vymení argumenty funkcie: `3 (⍨ -) 10` je 10 − 3. Porovnaj tabuľku odčítania s tabuľkou odčítania s vymenenými argumentmi a povedz po slovensky aj v bežnom zápise, ako spolu súvisia. Aký slovný druh je `⍨` vo Fluente?
-Grid(1)(ukáž(`table(-, čísla6)`)),
+Grid(1)(ukáž(`Table(čísla6 (⊗ -) čísla6, čísla6, čísla6)`)),
 
-Grid(1)(ukáž(`table(⍨ -, čísla6)`)),
+Grid(1)(ukáž(`Table(čísla6 (⊗ (⍨ -)) čísla6, čísla6, čísla6)`)),
 
 ; **Skúmanie 7.** Rozklad na slová a poradie vykonávania ukáže strom. Prezri si stromy výrazov z predošlých skúmaní – napíš ich do spätných úvodzoviek:
-`table(⍨ -, 0 ... 5)`,
+`čísla6 (⊗ (⍨ -)) čísla6`,
 
 ; ### Zhrnutie
 ; V tejto časti sme sa pokúsili:

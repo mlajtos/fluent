@@ -112,10 +112,16 @@ Grid(2)(
 ; ### K 13B
 ; Na číslach 0 a 1 je násobenie to isté ako a, a preto ho Boole písal znakom násobenia. Sčítanie ako alebo už tak dobre nesedí, lebo 1 + 1 je 2; Boole aj tak písal pre alebo znak +. Mimo núl a jednotiek treba aritmetické a logické funkcie rozlišovať: `*` a `+` sú aritmetické, `∧` a `∨` logické:
 pravda: [0, 1],
-Grid(4)(table(*, pravda), table(∧, pravda), table(+, pravda), table(∨, pravda)),
+Grid(4)(
+  Text("`*`"), Text("`∧`"), Text("`+`"), Text("`∨`"),
+  Table(pravda (⊗ *) pravda, pravda, pravda), Table(pravda (⊗ ∧) pravda, pravda, pravda), Table(pravda (⊗ +) pravda, pravda, pravda), Table(pravda (⊗ ∨) pravda, pravda, pravda),
+),
 
 ; Ako logické poslúžia aj iné aritmetické funkcie. Na nulách a jednotkách je menšie z dvoch, `⌊`, to isté ako a; väčšie z dvoch, `⌈`, to isté ako alebo; a rôzne, `≠`, je výlučné alebo, „buď – alebo“, ktoré má vo Fluente aj vlastný znak `⊻`. Napokon `p ≤ q` hovorí, či z p vyplýva q: nepravdivé je to len vtedy, keď p platí a q nie.
-Grid(4)(table(⌊, pravda), table(⌈, pravda), table(≠, pravda), table(≤, pravda)),
+Grid(4)(
+  Text("`⌊`"), Text("`⌈`"), Text("`≠`"), Text("`≤`"),
+  Table(pravda (⊗ ⌊) pravda, pravda, pravda), Table(pravda (⊗ ⌈) pravda, pravda, pravda), Table(pravda (⊗ ≠) pravda, pravda, pravda), Table(pravda (⊗ ≤) pravda, pravda, pravda),
+),
 
 ; ### K 13C
 ; **Cvičenia.**

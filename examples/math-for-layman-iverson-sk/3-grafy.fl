@@ -3,14 +3,14 @@
 ; Tabuľka funkcie ukáže čísla; graf ukáže tvar. Kapitola kreslí grafy funkcií, z grafu polkruhu odhadne číslo π a potom ukáže, ako sa to, čo graf ukazuje medzi susednými bodmi, dá vyčítať aj z tabuľky.
 
 ; ## 3A Kreslenie
-; Funkcia „dvadsaťpäť mínus štvorec“ pre celé čísla od −5 po 5. Hore sú argumenty, pod nimi hodnoty. `Table` z kapitoly 1 dostane hodnoty, nadpis riadku a nadpisy stĺpcov:
+; Funkcia „dvadsaťpäť mínus štvorec“ pre celé čísla od −5 po 5. Hore sú argumenty, pod nimi hodnoty. `Table` z kapitoly 1 dostane oba riadky a ich nadpisy:
 blok: { text | Text(StringConcat("```fluent", CodesToString([10]), text, CodesToString([10]), "```")) },
 kód: { q | z: format(q), blok(StringTake(StringDrop(z, 1), StringLength(z) - 2)) },
 ukáž: { ukážka | (kód(ukážka), execute(ukážka)) },
 definícia: { meno, f | (blok(StringConcat(meno, ": ", format(f))), Text("")) },
 f: { x | 25 - x^2 },
 x: -5 ... 5,
-Grid(1)(ukáž(`Table(f(x), "f(x)", ("x", x))`)),
+Grid(1)(ukáž(`Table(stack((x, f(x))), ("x", "f(x)"))`)),
 
 ; Z tabuľky sa dá o funkcii vyčítať veľa. Od nuly pri −5 rastie, stále pomalšie, až k najvyššiemu bodu 25 pri nule, a potom klesá, stále rýchlejšie, k nule pri 5.
 
