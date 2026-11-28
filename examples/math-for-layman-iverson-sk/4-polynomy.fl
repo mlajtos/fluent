@@ -4,8 +4,7 @@
 
 ; ## 4A Väzba
 ; Polynóm z kapitoly 1 je funkcia dvoch argumentov. Prvému sa hovorí koeficienty. Funkciu `p` napíšeme tentoraz tak, ako počíta Hornerova schéma: 2 + 3x + 4x² je to isté ako 2 + x × (3 + x × 4). Počíta sa zvnútra von, od posledného koeficientu: medzivýsledok vynásob číslom x a pripočítaj ďalší koeficient. `fold` nesie medzivýsledok cez obrátený zoznam koeficientov. Mocniny netreba a hodnota je tá istá ako v 2F:
-nový: CodesToString([10]),
-blok: { text | Text(StringConcat("```fluent", nový, text, nový, "```")) },
+blok: { text | Text(StringConcat("```fluent", CodesToString([10]), text, CodesToString([10]), "```")) },
 kód: { q | z: format(q), blok(StringTake(StringDrop(z, 1), StringLength(z) - 2)) },
 ukáž: { ukážka | (kód(ukážka), execute(ukážka)) },
 definícia: { meno, f | (blok(StringConcat(meno, ": ", format(f))), Text("")) },

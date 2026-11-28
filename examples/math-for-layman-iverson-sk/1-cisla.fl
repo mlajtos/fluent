@@ -3,8 +3,7 @@
 ; Kapitola začína pri počítaní a končí pri zlomkoch. Po ceste stretne funkciu, zoznam, meno, opakovanie a inverz: s nimi pracuje celá kniha.
 
 ; Program stojí vpravo. Riadky, ktoré treba vidieť, ukazuje stránka aj vľavo, v rámčeku, a vedľa nich, čo vypočítali. `ukáž` dostane program v spätných úvodzovkách, `format` z neho urobí text a `execute` ho spustí – vľavo je teda presne ten kód, ktorý počítal. `definícia` ukáže pomenovanú funkciu tak, ako je napísaná:
-nový: CodesToString([10]),
-blok: { text | Text(StringConcat("```fluent", nový, text, nový, "```")) },
+blok: { text | Text(StringConcat("```fluent", CodesToString([10]), text, CodesToString([10]), "```")) },
 kód: { q | z: format(q), blok(StringTake(StringDrop(z, 1), StringLength(z) - 2)) },
 ukáž: { ukážka | (kód(ukážka), execute(ukážka)) },
 definícia: { meno, f | (blok(StringConcat(meno, ": ", format(f))), Text("")) },

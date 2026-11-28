@@ -10,8 +10,7 @@
 ; Zrýchlenie spôsobuje sila pružiny, ktorá ťahá závažie späť. Je úmerná tomu, o koľko je pružina natiahnutá, teda polohe b. Inými slovami: druhá derivácia b je úmerná −b.
 
 ; V najjednoduchšom prípade sa druhá derivácia b rovná −b, a hľadáme polynóm s touto vlastnosťou. Vezmime koeficienty funkcie fs z 3A. Funkcia `der` zo 6B dá koeficienty derivácie:
-nový: CodesToString([10]),
-blok: { text | Text(StringConcat("```fluent", nový, text, nový, "```")) },
+blok: { text | Text(StringConcat("```fluent", CodesToString([10]), text, CodesToString([10]), "```")) },
 kód: { q | z: format(q), blok(StringTake(StringDrop(z, 1), StringLength(z) - 2)) },
 ukáž: { ukážka | (kód(ukážka), execute(ukážka)) },
 definícia: { meno, f | (blok(StringConcat(meno, ": ", format(f))), Text("")) },

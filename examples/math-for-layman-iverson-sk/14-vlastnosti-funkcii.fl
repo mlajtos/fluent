@@ -6,8 +6,7 @@
 ; Dva výrazy, ktoré dávajú rovnaký výsledok pre všetky hodnoty argumentov, ako x * y a y * x, tvoria identitu. Identity sú dôležité, lebo tú istú funkciu dovoľujú zapísať viacerými spôsobmi. Jeden zápis sa ľahšie počíta, iný lepšie ukáže, ako sa funkcia správa.
 
 ; V kapitole 11 sme videli, že súčet prvých n nepárnych čísel je to isté ako jednoduchší súčin n * n:
-nový: CodesToString([10]),
-blok: { text | Text(StringConcat("```fluent", nový, text, nový, "```")) },
+blok: { text | Text(StringConcat("```fluent", CodesToString([10]), text, CodesToString([10]), "```")) },
 kód: { q | z: format(q), blok(StringTake(StringDrop(z, 1), StringLength(z) - 2)) },
 ukáž: { ukážka | (kód(ukážka), execute(ukážka)) },
 definícia: { meno, f | (blok(StringConcat(meno, ": ", format(f))), Text("")) },

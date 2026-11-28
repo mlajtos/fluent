@@ -5,8 +5,7 @@
 ; Kenneth Iverson mal ten istý cieľ, ale nové nástroje. Programovanie prinieslo jazyky, ktorých gramatika je jednoduchšia a poslušnejšia ako gramatika bežného matematického zápisu. A počítač, ktorý má dnes každý, dovoľuje s matematickými myšlienkami pohodlne a presne experimentovať.
 
 ; Príklad. Škola učí od začiatku desatinné čísla, a tak sa v nej miešajú približné hodnoty ako 0.333333 pre tretinu a 0.857143 pre šesť sedmín s presnými ako 0.046875 pre vrták veľkosti tri šesťdesiatštvrtiny. Iverson preto počítal so zlomkami presne. Fluent to nevie – počíta s desatinnými číslami s asi siedmimi platnými ciframi, a zlomky ukazuje zaokrúhlené. Tabuľka sčítania zlomkov, na tri desatinné miesta:
-nový: CodesToString([10]),
-blok: { text | Text(StringConcat("```fluent", nový, text, nový, "```")) },
+blok: { text | Text(StringConcat("```fluent", CodesToString([10]), text, CodesToString([10]), "```")) },
 kód: { q | z: format(q), blok(StringTake(StringDrop(z, 1), StringLength(z) - 2)) },
 ukáž: { ukážka | (kód(ukážka), execute(ukážka)) },
 definícia: { meno, f | (blok(StringConcat(meno, ": ", format(f))), Text("")) },

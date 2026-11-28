@@ -6,8 +6,7 @@
 ; O vzťahoch a dôkazoch sme už hovorili, no argumentmi boli doteraz len čísla. Mohlo by sa zdať, že matematika je len o číslach. Nie je: vzťahy majú aj slová. Začneme tým, že písmená slova zoradíme.
 
 ; Písmeno je vo Fluente uložené ako číslo, jeho kód. `StringToCodes` dá kódy slova, `sort` zoradí čísla od najmenšieho a `CodesToString` urobí z kódov znova slovo. V jazyku J zoraďuje tá istá funkcia čísla aj písmená; `sort` vo Fluente zoraďuje len čísla, preto ide cez kódy:
-nový: CodesToString([10]),
-blok: { text | Text(StringConcat("```fluent", nový, text, nový, "```")) },
+blok: { text | Text(StringConcat("```fluent", CodesToString([10]), text, CodesToString([10]), "```")) },
 kód: { q | z: format(q), blok(StringTake(StringDrop(z, 1), StringLength(z) - 2)) },
 ukáž: { ukážka | (kód(ukážka), execute(ukážka)) },
 definícia: { meno, f | (blok(StringConcat(meno, ": ", format(f))), Text("")) },

@@ -8,8 +8,7 @@
 ; Každá stránka knihy má dve strany. Vpravo je program, vľavo text a pri ňom hodnoty, ktoré program vypočítal. Ktorýkoľvek riadok programu sa dá prepísať – číslo v ňom aj celý výraz – a stránka sa prepočíta. Hodnoty vľavo potom ukazujú, čo urobil zmenený program.
 
 ; Tabuľka delenia pre čísla od 1 po 6: v riadku s nadpisom 2 a stĺpci s nadpisom 3 je 2 ÷ 3. Pomocník `tabuľka` je z kapitoly 1; teraz vie aj dva rôzne zoznamy, jeden pre riadky a druhý pre stĺpce:
-nový: CodesToString([10]),
-blok: { text | Text(StringConcat("```fluent", nový, text, nový, "```")) },
+blok: { text | Text(StringConcat("```fluent", CodesToString([10]), text, CodesToString([10]), "```")) },
 kód: { q | z: format(q), blok(StringTake(StringDrop(z, 1), StringLength(z) - 2)) },
 ukáž: { ukážka | (kód(ukážka), execute(ukážka)) },
 definícia: { meno, f | (blok(StringConcat(meno, ": ", format(f))), Text("")) },

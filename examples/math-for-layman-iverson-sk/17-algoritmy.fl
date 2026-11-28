@@ -6,8 +6,7 @@
 ; V kuchyni sa zoznamu pokynov hovorí recept; v matematike a v informatike program alebo algoritmus.
 
 ; Recept môže potrebovať niečo, napríklad holandskú omáčku, čo má vlastný recept. V matematike a v programovaní sa takej veci častejšie hovorí funkcia alebo pomocná funkcia. V tomto programe funkcia `nepárne` používa funkciu `párne`, a každú z nich môžeme použiť aj samostatne:
-nový: CodesToString([10]),
-blok: { text | Text(StringConcat("```fluent", nový, text, nový, "```")) },
+blok: { text | Text(StringConcat("```fluent", CodesToString([10]), text, CodesToString([10]), "```")) },
 kód: { q | z: format(q), blok(StringTake(StringDrop(z, 1), StringLength(z) - 2)) },
 ukáž: { ukážka | (kód(ukážka), execute(ukážka)) },
 definícia: { meno, f | (blok(StringConcat(meno, ": ", format(f))), Text("")) },

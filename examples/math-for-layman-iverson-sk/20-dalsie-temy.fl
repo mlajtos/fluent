@@ -25,8 +25,7 @@
 ; N = a0 + 1/(a1 + 1/(a2 + 1/(a3 + 1/(a4 + …))))
 ; ```
 ; Zlomok sa skladá z jedinej funkcie dvoch argumentov, a + 1/b, ktorá sa použije sprava doľava. `⌿` skladá zľava, a tak ho pustíme na obrátený zoznam s vymenenými argumentmi, `⍨ zlom`:
-nový: CodesToString([10]),
-blok: { text | Text(StringConcat("```fluent", nový, text, nový, "```")) },
+blok: { text | Text(StringConcat("```fluent", CodesToString([10]), text, CodesToString([10]), "```")) },
 kód: { q | z: format(q), blok(StringTake(StringDrop(z, 1), StringLength(z) - 2)) },
 ukáž: { ukážka | (kód(ukážka), execute(ukážka)) },
 definícia: { meno, f | (blok(StringConcat(meno, ": ", format(f))), Text("")) },
