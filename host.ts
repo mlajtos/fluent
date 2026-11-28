@@ -628,13 +628,15 @@ const Table = (values: Value, rows?: Value, columns?: Value) => {
   return widget("Table", { ...(down && { rows: down }), ...(across && { columns: across }) }, { values: numbers as unknown as Value })
 }
 // table(f, a, b?): Iverson's table of a function – f between every a and every b, the rows
-// headed by a, the columns by b, and in the corner the shortest name f has where it is called
+// headed by a, the columns by b. f is in a name place: a bare name stands in the corner as
+// it is written, table(*, a) under *, and names the function it is bound to.
 const table = function (this: CurrentScope, f: Value, a: Value, b?: Value) {
-  const columns = b ?? a, values = ((this.outer as (g: Value) => Value)(f) as (x: Value, y: Value) => Value)(a, columns)
-  let name: string | undefined
-  for (const key in this) { if (this[key] === f && (name === undefined || key.length < name.length)) { name = key } }
+  const name = typeof f === "symbol" ? Symbol.keyFor(f) : undefined
+  const g = name !== undefined && name in this ? this[name] ?? null : f
+  const columns = b ?? a, values = ((this.outer as (h: Value) => Value)(g) as (x: Value, y: Value) => Value)(a, columns)
   return Table(values, name === undefined ? a : [name, a], columns)
 }
+setMeta(table, { places: ["name"] })
 // Center(Text("Fluent Tour")): a child centered in its cell, both axes
 const Center = (child: Value) => widget("Center", {}, {}, [child])
 // Layers(surface, Point2D(θ, range)): the first child defines the size, the rest overlay it
