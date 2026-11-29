@@ -2048,9 +2048,12 @@ function Page(): JSX.Element {
       const inset = box.current!.getBoundingClientRect().top - pane.getBoundingClientRect().top
       const head = lead.current.offsetHeight - (inset + ed.getOption(monaco.editor.EditorOption.padding).top + through[cells[0]!.from]!)
       if (head > 0.5) { want.push({ after: 0, height: head, row: -1 }) }
+      // every drawing's height, read before any row's is set: a read after a write lays the
+      // page out again, once a row
+      const drawings = rows.map((row) => (row.firstElementChild as HTMLElement).offsetHeight)
       cells.forEach((cell, i) => {
         const written = through[i < cells.length - 1 ? cells[i + 1]!.from : last]! - through[cell.from]!
-        const row = rows[i]!, height = Math.ceil(Math.max(written, (row.firstElementChild as HTMLElement).offsetHeight))
+        const row = rows[i]!, height = Math.ceil(Math.max(written, drawings[i]!))
         row.style.height = `${height}px`
         if (height - written > 0.5) { want.push({ after: i < cells.length - 1 ? cells[i + 1]!.from : last, height: height - written, row: i }) }
       })
