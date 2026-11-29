@@ -527,7 +527,8 @@ export const optimize = (root: UOp): UOp => optimizeMany([root])[0]!;
 // A plan's identity is its structure: ops, args and shapes in a canonical order, leaves
 // numbered by position — a device buffer or a tensor constant is rebound on every run, so
 // a training step built afresh each tick finds the plan it compiled on the first. A scalar
-// constant is part of the structure: the printer folds it into the kernel text.
+// constant is part of the structure: the plan's kernels read it from their parameters,
+// so a plan for another value shares their shaders.
 export function canonical(roots: UOp[]): { key: string; leaves: UOp[] } {
   const index = new Map<number, number>(), leaves: UOp[] = [];
   const parts = toposort(roots).map((u, i) => {

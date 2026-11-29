@@ -44,12 +44,36 @@ const fn1 = (f: string) => (r: (i: number) => string) => `${f}(${r(0)})`;
 const REDUCE: Record<string, { start: string; step: (a: string, b: string) => string }> = {
   ADD: { start: "0.0", step: (a, b) => `ordered(${a} + ${b})` }, MUL: { start: "1.0", step: (a, b) => `${a} * ${b}` }, MAX: { start: "-inff()", step: (a, b) => `maxf(${a}, ${b})` },
 };
+// A kernel's numbers are not its text: a value constant but 0 and 1, and the constant term
+// of an index – where a row read at its step starts – are read from the kernel's
+// parameters, a uniform bound after its output. Kernels that differ only in their numbers
+// – a loop's steps – share one shader. Strides and divisors stay in the text, where the
+// compiler divides by them cheaply. `params` gathers a kernel's words as it is printed,
+// each once.
+let params: { words: number[]; at: Map<number, number> } | null = null;
+const slotOf = (w: number): string => {
+  let j = params!.at.get(w);
+  if (j === undefined) { j = params!.words.push(w) - 1; params!.at.set(w, j); }
+  return `P[${j >> 2}][${j & 3}]`;
+};
+const word = new Uint32Array(1), wordF32 = new Float32Array(word.buffer);
+const param = (v: number): string => {
+  if (!params || Object.is(v, 0) || v === 1) return wgslF32(v);
+  wordF32[0] = v;
+  return `bitcast<f32>(${slotOf(word[0]!)})`;
+};
+// a negative offset wraps, as u32 arithmetic does
+const u32Of = (u: UOp): number => { const v = u.arg as number; return v < 0 ? 4294967296 + v : v; };
+const offset = (u: UOp, r: () => string): string => (u.op !== "ICONST" ? r() : params && u32Of(u) !== 0 ? slotOf(u32Of(u)) : `${u32Of(u)}u`);
 const WGSL: Syntax = {
   op: {
     ...INDEX_SYNTAX,
-    ICONST: (_, u) => { const v = u.arg as number; return `${v < 0 ? 4294967296 + v : v}u`; },   // a negative offset wraps, as u32 arithmetic does
-    CONSTANT: (_, u) => wgslF32((u.arg as Float32Array)[0]!),
-    IDIV: infix("/"), IIDX: fn1("u32"), IVAL: fn1("f32"),
+    ICONST: (_, u) => `${u32Of(u)}u`,
+    IADD: (r, u) => `(${offset(u.src[0]!, () => r(0))} + ${offset(u.src[1]!, () => r(1))})`,
+    LOAD: (r, u) => `a${(u.arg as { slot: number }).slot}[${offset(u.src[0]!, () => r(0))}]`,
+    CONSTANT: (_, u) => param((u.arg as Float32Array)[0]!),
+    IDIV: infix("/"), IIDX: fn1("u32"),
+    IVAL: (r, u) => (u.src[0]!.op === "ICONST" ? param(u32Of(u.src[0]!)) : `f32(${r(0)})`),
     ADD: (r) => `ordered(${r(0)} + ${r(1)})`, MULTIPLY: infix("*"), RECIPROCAL: (r) => `(1.0 / ${r(0)})`, EXP: fn1("exp"), LOG: fn1("log"), SQRT: fn1("sqrt"),
     LESS_THAN: (r) => `select(0.0, 1.0, ${r(0)} < ${r(1)})`,
     WHERE: (r) => `select(${r(2)}, ${r(1)}, ${r(0)} != 0.0)`,
@@ -300,14 +324,22 @@ export function lowerMany(roots: UOp[]): UOp[] {
     if (u.op !== "FUSED") return null;
     const ins = kInputs(u);
     if (ins.length + 1 > MAX_BINDINGS) throw new Error(`gpu: kernel needs ${ins.length + 1} bindings — over the ${MAX_BINDINGS} storage buffers per stage (shape [${u.shape}])`);
-    // `work` counts the loop steps a kernel runs, for the profile's FLOP rate
-    const kernel = (src: readonly UOp[], wgsl: string, dispatch: number[], shape: readonly number[], work: number): UOp => {
+    // `work` counts the loop steps a kernel runs, for the profile's FLOP rate; `words` are
+    // its parameters, declared after its output
+    const kernel = (src: readonly UOp[], wgsl: string, dispatch: number[], shape: readonly number[], work: number, words: number[] = []): UOp => {
       if (dispatch.some((d) => d > MAX_GROUPS)) throw new Error(`gpu: dispatch [${dispatch}] is over ${MAX_GROUPS} workgroups on an axis (shape [${u.shape}])`);
-      return node("KERNEL", src, { wgsl: withHelpers(wgsl), dispatch, work }, shape);
+      const declared = words.length ? `@group(0) @binding(${src.length + 1}) var<uniform> P: array<vec4<u32>, ${Math.ceil(words.length / 4)}>;\n` : "";
+      return node("KERNEL", src, { wgsl: withHelpers(declared + wgsl), dispatch, work, params: words.length ? Uint32Array.from(words) : undefined }, shape);
     };
-    const k = tileNest(u, ins.length) ?? coopReduce(u, ins.length) ?? printFused(u, ins.length), work = numel(u.shape) * accCost(u.src[1]!);
+    // each schedule prints with its own parameters: one that declines keeps none
+    let words: number[] = [];
+    const printed = (print: () => Printed | null): Printed | null => {
+      params = { words: [], at: new Map() };
+      try { const k = print(); words = params.words; return k; } finally { params = null; }
+    };
+    const k = printed(() => tileNest(u, ins.length)) ?? printed(() => coopReduce(u, ins.length)) ?? printed(() => printFused(u, ins.length))!, work = numel(u.shape) * accCost(u.src[1]!);
     // a split: the partials' kernel, then the kernel combining them
-    return k.wgsl2 ? kernel([kernel(ins, k.wgsl, k.dispatch, k.pShape!, work)], k.wgsl2, k.dispatch2!, u.shape, numel(k.pShape!)) : kernel(ins, k.wgsl, k.dispatch, u.shape, work);
+    return k.wgsl2 ? kernel([kernel(ins, k.wgsl, k.dispatch, k.pShape!, work, words)], k.wgsl2, k.dispatch2!, u.shape, numel(k.pShape!)) : kernel(ins, k.wgsl, k.dispatch, u.shape, work, words);
   }]);
 }
 
@@ -397,8 +429,24 @@ export class GPU {
       if (p) p.plans++;
       else this.#pipes.set(code, { pipe: this.#dev.createComputePipeline({ layout: "auto", compute: { module: this.#dev.createShaderModule({ code }), entryPoint: "main" } }), plans: 1 });
     }
-    return { lowered, waves, leaves, codes };
-  }, (plan) => { for (const code of plan.codes) if (--this.#pipes.get(code)!.plans === 0) this.#pipes.delete(code); });
+    // the kernels' parameters, each in a slot of one uniform buffer, written once: a plan's
+    // numbers are part of its structure. A slot starts on 256 bytes, the alignment every
+    // device allows
+    const slots = new Map<number, { offset: number; size: number }>(), align = 256;
+    let end = 0;
+    for (const k of waves.flat()) {
+      const words = (k.arg as { params?: Uint32Array }).params;
+      if (words) { slots.set(k.id, { offset: end, size: Math.ceil(words.length / 4) * 16 }); end += Math.ceil(words.length * 4 / align) * align; }
+    }
+    let uniform: GPUBuffer | null = null;
+    if (end) {
+      const all = new Uint32Array(end / 4);
+      for (const k of waves.flat()) { const s = slots.get(k.id); if (s) all.set((k.arg as { params: Uint32Array }).params, s.offset / 4); }
+      uniform = this.#dev.createBuffer({ size: end, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+      this.#dev.queue.writeBuffer(uniform, 0, all);
+    }
+    return { lowered, waves, leaves, codes, uniform, slots };
+  }, (plan) => { for (const code of plan.codes) if (--this.#pipes.get(code)!.plans === 0) this.#pipes.delete(code); plan.uniform?.destroy(); });
 
   // Buffers are recycled by size: a fresh buffer is zero-cleared by the browser before its
   // first use – a pass over memory every step for nothing – and queue order makes reusing
@@ -504,6 +552,8 @@ export class GPU {
         if (timed && j) { p.end(); p = encoding().beginComputePass(tw(j)); }
         const a = u.arg as { wgsl: string; dispatch: number[] }, pipe = this.#pipes.get(a.wgsl)!.pipe;
         const entries: GPUBindGroupEntry[] = [...u.src, u].map((x, i) => ({ binding: i, resource: { buffer: bufOf(x) } }));
+        const slot = plan.slots.get(u.id);
+        if (slot) entries.push({ binding: u.src.length + 1, resource: { buffer: plan.uniform!, offset: slot.offset, size: slot.size } });
         p.setPipeline(pipe); p.setBindGroup(0, dev.createBindGroup({ layout: pipe.getBindGroupLayout(0), entries }));
         p.dispatchWorkgroups(a.dispatch[0]!, a.dispatch[1] ?? 1, a.dispatch[2] ?? 1); dispatched++;
       });

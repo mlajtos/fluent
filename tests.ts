@@ -4290,6 +4290,14 @@ describe("the engine", () => {
     const [c] = gpu.computeSync([ir.mul(ir.buffer("a", [8]), ir.konst(4))], () => a!)
     await expect(gpu.readAsync(c!, 8)).rejects.toThrow("gpu validation: invalid")
   })
+  test("kernels that differ only in their numbers share one pipeline: the numbers are its parameters", async () => {
+    const ir = await import("./engine/ir.ts")
+    const { gpu, log, buffer } = await fakeGpu(), x = ir.buffer("x", [8]), xb = buffer(32)
+    for (let c = 2; c < 22; c++) gpu.computeSync([ir.mul(x, ir.konst(c))], () => xb)
+    // a row read at its step: the read's offset is a parameter too (a read from 0 has none)
+    for (let k = 1; k < 21; k++) gpu.computeSync([ir.mul(x, ir.slice(ir.buffer("t", [40]), 0, k, 8))], () => xb)
+    expect(log.pipelines).toBe(2)
+  })
   test("roots that compute one value still get a buffer each", async () => {
     const ir = await import("./engine/ir.ts")
     const { gpu, buffer } = await fakeGpu(), W = ir.buffer("W", [64]), w = buffer(256)
@@ -4301,12 +4309,13 @@ describe("the engine", () => {
     const { gpu, log, buffer } = await fakeGpu(), x = ir.buffer("x", [8]), xb = buffer(32)
     for (let i = 0; i < 40; i++) gpu.release(buffer(2 ** 26))           // 40 × 64 MB: 2 GB are kept
     expect(log.destroyed).toBe(8)
-    const run = (c: number) => gpu.computeSync([ir.mul(x, ir.konst(c))], () => xb)
-    run(1.5)
-    run(1.5)
+    // a length is in a kernel's text, so each length is a shader of its own
+    const run = (n: number) => gpu.computeSync([ir.mul(n === 8 ? x : ir.buffer("x", [n]), ir.konst(1.5))], () => xb)
+    run(8)
+    run(8)
     expect(log.pipelines).toBe(1)
-    for (let c = 2; c < 2 + 512; c++) run(c)                             // 512 other plans push the first out
-    run(1.5)
+    for (let n = 9; n < 9 + 512; n++) run(n)                             // 512 other plans push the first out
+    run(8)
     expect(log.pipelines).toBe(514)                                    // and its pipeline with it
     await new Promise((r) => setTimeout(r, 0))
     Bun.gc(true)
