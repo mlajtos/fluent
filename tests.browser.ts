@@ -290,6 +290,27 @@ test("far down a page longer than the editor's window, a row's two sides stand t
   await expect.poll(() => apart(92, "; part 92")).toBeLessThan(2)
 })
 
+test("back at the top of a long page, the source's first lines stand beside the first row", async ({ page }) => {
+  await open(page, Array.from({ length: 120 }, (_, i) => `; part ${i}\ncanvas(200, 120),`).join("\n\n"))
+  const sheet = page.getByTestId("split-sheet"), drawn = page.getByTestId("split-drawn")
+  await expect(drawn.locator("[data-cell]")).toHaveCount(120)
+  const apart = (cell: number, line: string) => page.evaluate(([cell, line]) => {
+    const row = document.querySelector(`[data-testid="split-drawn"] [data-cell="${cell}"]`)!.getBoundingClientRect().top
+    const written = [...document.querySelectorAll('[data-testid="split-source"] .view-line')].find((l) => (l.textContent ?? "").replace(/ /g, " ") === line)
+    return written ? Math.abs(written.getBoundingClientRect().top - row) : Infinity
+  }, [cell, line] as const)
+  // far down; then a screen and a bit from the top, where the editor's window starts under
+  // the page's top; then the top – less than half a screen for the window, more than a
+  // screen for the sheet
+  await sheet.evaluate((pane) => { pane.scrollTop = (pane.querySelector('[data-cell="90"]') as HTMLElement).offsetTop })
+  await expect.poll(() => apart(90, "; part 90")).toBeLessThan(2)
+  await sheet.evaluate((pane) => { pane.scrollTop = pane.clientHeight * 1.4 })
+  await page.waitForTimeout(300)
+  await sheet.evaluate((pane) => { pane.scrollTop = 0 })
+  await page.waitForTimeout(300)
+  expect(await apart(0, "; part 0")).toBeLessThan(2)
+})
+
 test("a line added to the source beside a taller drawing, or taken from it, moves nothing under it in any frame painted", async ({ page }) => {
   // each code cell draws a picture taller than its one line: the source has room under it
   await open(page, Array.from({ length: 15 }, (_, i) => `; ## Part ${i}\n; words\n\nx${i}: [[${i}, 2], [3, 4]],`).join("\n\n"))

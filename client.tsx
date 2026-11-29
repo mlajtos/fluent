@@ -1978,7 +1978,10 @@ function Page(): JSX.Element {
     const screen = pane.clientHeight, content = ed.getContentHeight(), height = Math.min(3 * screen, content)
     const seen = pane.getBoundingClientRect().top - b.getBoundingClientRect().top
     const at = Math.max(0, Math.min(seen - screen, content - height))
-    if (!moved && Math.abs(at - windowAt.current) < screen / 2 && w.offsetHeight === height) { return }
+    // it stays while the screen is half a screen or more inside it – or at the source's own end
+    const top = windowAt.current, bottom = top + height
+    const near = (top > 0 && seen - top < screen / 2) || (bottom < content && bottom - (seen + screen) < screen / 2)
+    if (!moved && !near && w.offsetHeight === height) { return }
     windowAt.current = at
     Object.assign(w.style, { top: `${at}px`, height: `${height}px` })
     ed.layout()
