@@ -625,7 +625,7 @@ const isScalarTensor = (v: Value): boolean => isTensorish(v) && shapeOf(v).lengt
 // hardware, once the new UI has replaced the old – a still-shown old island keeps moving
 // until then – so retirement waits for the next frame, or a macrotask headless; tests and
 // the host can flush at once.
-type Generation = { disposables: Set<() => void> }
+type Generation = { disposables: Set<() => void>, open: boolean }
 let currentGeneration: Generation | null = null
 const registerDisposable = (dispose: () => void) => { currentGeneration?.disposables.add(dispose) }
 
@@ -637,10 +637,14 @@ const flushRetirements = () => {
   pendingRetirements.clear()
 }
 
-// the next display frame, or a macrotask where there is no display
-const nextFrame = (cb: (t: number) => void): void => {
+// the next display frame, or a macrotask where there is no display. A run is one instant,
+// even one that gives the thread away between its cells: what waits for a frame while it
+// runs – a ⟳ step, a tick of Time – waits for the run to end.
+const held: ((t: number) => void)[] = []
+const frameNow = (cb: (t: number) => void): void => {
   if (typeof globalThis.requestAnimationFrame === "function") { globalThis.requestAnimationFrame(cb) } else { setTimeout(() => cb(performance.now()), 0) }
 }
+const nextFrame = (cb: (t: number) => void): void => { if (currentGeneration?.open) { held.push(cb) } else { frameNow(cb) } }
 let retirementFlushScheduled = false
 const scheduleRetirementFlush = () => {
   if (retirementFlushScheduled) { return }
@@ -648,22 +652,30 @@ const scheduleRetirementFlush = () => {
   nextFrame(() => { retirementFlushScheduled = false; flushRetirements() })
 }
 
-function evaluateGeneration<T>(evaluate: () => T): T {
-  const previous = currentGeneration
-  currentGeneration = { disposables: new Set() }
+// A generation begins with its run and ends with it: kept, the one before retires; dropped –
+// a newer text made the run stale before it ended – what it started retires, and the one
+// before stays current
+const beginGeneration = (): ((kept: boolean) => void) => {
+  const previous = currentGeneration, own: Generation = currentGeneration = { disposables: new Set(), open: true }
   // every run draws the same random numbers, so the same program trains the same weights:
   // the draws count from none, and seed is the Prelude's again until the program writes it
   draws.clear()
   if (prelude?.seed instanceof Signal) { prelude.seed.value = engine.tensor(0) }
-  try {
-    return evaluate()
-  } finally {
-    // the previous generation retires even if this one threw, so nothing of it leaks
-    if (previous) {
-      pendingRetirements.add(previous)
+  return (kept) => {
+    own.open = false
+    if (!kept) { currentGeneration = previous }
+    held.splice(0).forEach(frameNow)
+    const gone = kept ? previous : own
+    if (gone) {
+      pendingRetirements.add(gone)
       scheduleRetirementFlush()
     }
   }
+}
+function evaluateGeneration<T>(evaluate: () => T): T {
+  const end = beginGeneration()
+  // the previous generation retires even if this one threw, so nothing of it leaks
+  try { return evaluate() } finally { end(true) }
 }
 
 // MARK: Applying
@@ -2087,7 +2099,7 @@ export {
   engine, FluentVariable, isTensor, TensorScalarLive,
   CodeParse, getParseErrors,
   evaluateSyntaxTreeNode, evaluateProgram, evaluateCells, CodeEvaluate, getAsSyncList, getMeta, setMeta, getOrigin,
-  evaluateGeneration, flushRetirements, registerDisposable, nextFrame, stepsWaiting, asError,
+  evaluateGeneration, beginGeneration, flushRetirements, registerDisposable, nextFrame, stepsWaiting, asError,
   NoMatch, StringLiteral,
   DefaultEnvironment, extendEnvironment, setCodeNodePrinter, PRELUDE, createScope,
   SignalCreate, SignalUpdate, Signal, signal, computed, onWrite, awaiting, occurrence, keepingFrom, density,

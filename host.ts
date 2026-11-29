@@ -6,7 +6,7 @@
 
 import {
   CodeParse, getParseErrors, evaluateProgram, evaluateCells, CodeEvaluate, createScope, DefaultEnvironment,
-  extendEnvironment, setCodeNodePrinter, evaluateGeneration, registerDisposable,
+  extendEnvironment, setCodeNodePrinter, beginGeneration, registerDisposable,
   getAsSyncList, getMeta, setMeta, getOrigin, SignalCreate, SignalUpdate, StringLiteral,
   Signal, computed, signal, onWrite, awaiting, occurrence, keepingFrom, density,
   engine, isTensor, TensorScalarLive, asError, nextFrame, stepsWaiting,
@@ -704,6 +704,9 @@ let lastCells: string[] | null = null
 // run was of; and the same of the page's messages themselves
 let opened = 0, ran = 0, sent = 0, answered = 0
 let runScheduled = false
+// a run is on: what the page sends meanwhile, but a new text, waits for it to end
+let running = false
+const waiting: ToWorker[] = []
 
 // a burst of edits runs only the latest
 const scheduleRun = () => {
@@ -711,6 +714,14 @@ const scheduleRun = () => {
   runScheduled = true
   setTimeout(run, 0)
 }
+// A run gives the thread away every few milliseconds, so a new text is heard while it runs:
+// the run that has gone stale stops at its next cell, and the newest runs. A turn of the
+// event loop through a channel, as a timer turn waits 4 ms once timers nest.
+const SLICE = 5
+const turn = new MessageChannel(), turns: (() => void)[] = []
+turn.port1.onmessage = () => turns.shift()?.()
+;(turn.port1 as { unref?: () => void }).unref?.()
+const nextTurn = () => new Promise<void>((go) => { turns.push(go); turn.port2.postMessage(0) })
 
 // The program's value is live 0, which the page holds from the start: each run sends it
 const program = signal<Value>(null)
@@ -721,24 +732,44 @@ lives.set(0, root)
 // The program runs once, at the instant its text arrives: what it reads at its top level
 // is read then, and what it shows live follows. Each run's value replaces the last one's;
 // the page lets go of what it showed of the last one as it shows the new one.
-const run = () => {
+const run = async () => {
   runScheduled = false
-  if (source === null) { return }
+  // the run on now hears of the newer text, stops, and runs it
+  if (source === null || running) { return }
   documentIds.clear()
   sampleRateRead = false
   warnings.clear()
-  const code = source, scope = createScope(), from = lastScope
-  ran = opened
-  answered = sent
-  let value: Value
+  const code = source, scope = createScope(), from = lastScope, of = { opened, sent }
+  running = true
+  const end = beginGeneration()
+  let value: Value = null, stale = false
   try {
     // the cells the last run trained are this run's, where the program still makes them
     // an Error that a statement before the last gives is shown nowhere, so it is marked where it is
     const dropped = (v: Value, statement: SyntaxTreeNode) => { if (v instanceof Error) { warn(v, statement.origin) } }
-    value = evaluateGeneration(() => keepingFrom(from, scope, () => typeof code === "string" ? evaluateProgram(CodeParse(code), scope, dropped) : evaluateCells(code, scope, dropped)))
+    if (typeof code === "string") {
+      value = keepingFrom(from, scope, () => evaluateProgram(CodeParse(code), scope, dropped))
+    } else {
+      const values: Value[] = []
+      let since = performance.now()
+      for (const text of code) {
+        values.push(keepingFrom(from, scope, () => evaluateCells([text], scope, dropped)[0]!))
+        if (performance.now() - since < SLICE) { continue }
+        await nextTurn()
+        since = performance.now()
+        if (source !== code) { stale = true; break }
+      }
+      value = values
+    }
   } catch (e) {
     value = asError(e)
+  } finally {
+    end(!stale)
+    running = false
   }
+  if (stale) { afterRun(code); return }
+  ran = of.opened
+  answered = of.sent
   // an edit's value is the last run's, edited: cell by cell where both ran cells
   const before = program.peek()
   if (from && Array.isArray(code) && lastCells && Array.isArray(before) && Array.isArray(value)) {
@@ -753,6 +784,12 @@ const run = () => {
   dirty.add(root)
   flush()
   sendWarnings()
+  afterRun(code)
+}
+// what waited for the run is heard now, in order; a newer text runs next
+const afterRun = (code: string | string[]) => {
+  for (const m of waiting.splice(0)) { receive(m) }
+  if (source !== code) { scheduleRun() }
 }
 
 // a value written by the page, as the language holds it
@@ -781,6 +818,7 @@ const errorsOf = (source: string): ParseError[] => blocksOf(source).flatMap((blo
   return errors.map((e) => ({ message: e.message.replace(/^Line (\d+)/, (_, n) => `Line ${Number(n) + block.from}`), start: line(e.start), end: line(e.end) }))
 })
 const receive = (m: ToWorker) => {
+  if (running && m.t !== "code" && m.t !== "cells" && m.t !== "parse") { waiting.push(m); return }
   switch (m.t) {
     case "code": {
       source = m.source
