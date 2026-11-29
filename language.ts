@@ -431,10 +431,17 @@ const linesOfProgram = (tree: SyntaxTreeNode): SyntaxTreeNode[] => tree.type ===
 const evaluateProgram = (tree: SyntaxTreeNode, env: CurrentScope, dropped?: (value: Value, node: SyntaxTreeNode) => void): Value =>
   statements(linesOfProgram(tree), env, false, dropped)
 // A page's cells are one program, in one scope, and each has a value. A cell that fails is
-// its own Error: the cells after it still run.
+// its own Error: the cells after it still run. A cell's text is parsed once: an edit parses
+// the cells it changed.
+const trees = new Map<string, SyntaxTreeNode>()
+const treeOf = (text: string): SyntaxTreeNode => {
+  let tree = trees.get(text)
+  if (!tree) { if (trees.size > 4096) { trees.clear() } trees.set(text, tree = CodeParse(text)) }
+  return tree
+}
 const evaluateCells = (texts: string[], env: CurrentScope, dropped?: (value: Value, node: SyntaxTreeNode) => void): Value[] =>
   texts.map((text) => {
-    try { return evaluateProgram(CodeParse(text), env, dropped) } catch (e) { return asError(e) }
+    try { return evaluateProgram(treeOf(text), env, dropped) } catch (e) { return asError(e) }
   })
 
 engine.Tensor.prototype.toString = function () {

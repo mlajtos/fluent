@@ -10,13 +10,14 @@ import {
   getAsSyncList, getMeta, setMeta, getOrigin, SignalCreate, SignalUpdate, StringLiteral,
   Signal, computed, signal, onWrite, awaiting, occurrence, keepingFrom, density,
   engine, isTensor, TensorScalarLive, asError, nextFrame, stepsWaiting,
-  type Value, type SyntaxTreeNode, type Origin, type CurrentScope,
+  type Value, type SyntaxTreeNode, type Origin, type CurrentScope, type ParseError,
 } from "./language"
 import {
   tensorView, labelled, heatScale, documentHash, cellsBefore,
   type Desc, type Doc, type Given, type SourceKind, type TensorView, type ToPage, type ToWorker, type Tree, type Where,
 } from "./protocol"
 import { Documentation } from "./documentation"
+import { blocksOf } from "./notebook"
 import { TOUR_SOURCE } from "./tour"
 import { EXAMPLES } from "./examples"
 import { CpuPainter, GpuPainter, type Picture } from "./painter"
@@ -769,6 +770,16 @@ const given = (value: Given): Value =>
     : Array.isArray(value) ? value.map(given)
       : engine.tensor(value.values, { shape: value.shape })
 
+// A document's parse errors, cell by cell as its cells run, each cell's once for its text:
+// an error stands in its cell's lines, and stretches to the cell's end
+const cellErrors = new Map<string, ParseError[]>()
+const errorsOf = (source: string): ParseError[] => blocksOf(source).flatMap((block) => {
+  if (block.kind !== "code") { return [] }
+  let errors = cellErrors.get(block.source)
+  if (!errors) { if (cellErrors.size > 4096) { cellErrors.clear() } cellErrors.set(block.source, errors = getParseErrors(block.source)) }
+  const line = (p: ParseError["start"]) => ({ line: p.line + block.from, column: p.column })
+  return errors.map((e) => ({ message: e.message.replace(/^Line (\d+)/, (_, n) => `Line ${Number(n) + block.from}`), start: line(e.start), end: line(e.end) }))
+})
 const receive = (m: ToWorker) => {
   switch (m.t) {
     case "code": {
@@ -786,8 +797,7 @@ const receive = (m: ToWorker) => {
     }
     case "parse": {
       const d = documentHash(m.source)
-      const errors = getParseErrors(m.source).map(({ message, start, end }) => ({ message, o: { s: [start.line, start.column], e: [end.line, end.column], d } as Where }))
-      post({ t: "parsed", d, errors })
+      post({ t: "parsed", d, errors: errorsOf(m.source).map(({ message, start, end }) => ({ message, o: { s: [start.line, start.column], e: [end.line, end.column], d } as Where })) })
       return
     }
     case "set": {
