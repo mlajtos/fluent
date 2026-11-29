@@ -178,8 +178,9 @@ const server = serve({
   tls: process.env.TLS_CERT ? { cert: Bun.file(process.env.TLS_CERT), key: Bun.file(process.env.TLS_KEY!) } : undefined,
   // no hot reload: with its socket open over TLS, Bun 1.4.3 spins a core for as long as a
   // page is open, and it hands a text import that changed on disk to the page as an asset
-  // path, so an edited course/*.fl would open as "/_bun/asset/….fl"
-  development: { hmr: false },
+  // path, so an edited course/*.fl would open as "/_bun/asset/….fl". NODE_ENV=production
+  // serves the page as the deploy builds it, with React's production build, bundled once
+  development: process.env.NODE_ENV === "production" ? false : { hmr: false },
 });
 
 // One address for a tablet, whatever scheme its browser picks: $FRONT_PORT takes both. A
