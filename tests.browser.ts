@@ -269,6 +269,27 @@ test("the page shows a program's prose and values beside its source, row by row,
   await expect.poll(() => apart(3, "x1: 1 + 100,")).toBeLessThan(2)
 })
 
+test("far down a page longer than the editor's window, a row's two sides stand together, scrolled and edited", async ({ page }) => {
+  // 120 cells, each a text and a picture taller than its source
+  await open(page, Array.from({ length: 120 }, (_, i) => `; part ${i}\nfill([4, 4], ${i}),`).join("\n\n"))
+  const sheet = page.getByTestId("split-sheet"), drawn = page.getByTestId("split-drawn"), source = page.getByTestId("split-source")
+  await expect(drawn.locator("[data-cell]")).toHaveCount(120)
+  const apart = (cell: number, line: string) => page.evaluate(([cell, line]) => {
+    const row = document.querySelector(`[data-testid="split-drawn"] [data-cell="${cell}"]`)!.getBoundingClientRect().top
+    const written = [...document.querySelectorAll('[data-testid="split-source"] .view-line')].find((l) => (l.textContent ?? "").replace(/ /g, " ") === line)
+    return written ? Math.abs(written.getBoundingClientRect().top - row) : Infinity
+  }, [cell, line] as const)
+  await sheet.evaluate((pane) => { pane.scrollTop = (pane.querySelector('[data-cell="90"]') as HTMLElement).offsetTop })
+  await expect.poll(() => apart(90, "; part 90")).toBeLessThan(2)
+  // an edit there: every row on the screen keeps its two sides together
+  await source.locator(".view-line", { hasText: "fill([4, 4], 90)," }).click()
+  await page.keyboard.press("End")
+  await page.keyboard.press("Enter")
+  await page.keyboard.type("2 + 2,")
+  await expect.poll(() => apart(90, "; part 90")).toBeLessThan(2)
+  await expect.poll(() => apart(92, "; part 92")).toBeLessThan(2)
+})
+
 test("a line added to the source beside a taller drawing, or taken from it, moves nothing under it in any frame painted", async ({ page }) => {
   // each code cell draws a picture taller than its one line: the source has room under it
   await open(page, Array.from({ length: 15 }, (_, i) => `; ## Part ${i}\n; words\n\nx${i}: [[${i}, 2], [3, 4]],`).join("\n\n"))

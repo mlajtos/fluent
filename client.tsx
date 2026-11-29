@@ -1240,7 +1240,7 @@ function TensorPlot({ d }: { d: TensorDesc }): JSX.Element {
   const m = d.size || Math.max(w, h) >= 128 ? 1 : heatScale(h, w), [width, height] = d.size ?? [w * m, h * m]
   return (
     <div className="grid gap-1">
-      <PaintedCanvas id={d.id} style={{ width: "100%", maxWidth: `${width}px`, minHeight: "4px", aspectRatio: `${width / height}`, imageRendering: m > 1 ? "pixelated" : "auto" }} />
+      <PaintedCanvas id={d.id} style={{ width: `${width}px`, maxWidth: "100%", minHeight: "4px", aspectRatio: `${width / height}`, imageRendering: m > 1 ? "pixelated" : "auto" }} />
       {/* empty, it takes no row: layers over the picture map onto the picture alone */}
       <div className="flex items-center gap-2 text-xs text-neutral-500 font-mono empty:hidden">
         {values && <Legend range={values} ramp={view === "heat"} />}
@@ -1274,7 +1274,10 @@ const PaintedCanvas = ({ id, style, fill = false }: { id: number, style?: CSSPro
     }
   }, [])
   useEffect(() => { if (!fill || size.current[0]) { toWorker({ t: "paint", slot: slot.current, id, size: size.current }) } }, [id, density.value])
-  return <canvas ref={ref} style={fill ? { width: "100%", height: "100%" } : style} />
+  // A picture off the screen is not drawn – Safari would composite every canvas on the page
+  // as the page scrolls – and its box keeps the size it has.
+  const { imageRendering, ...box } = fill ? { width: "100%", height: "100%" } : style ?? {}
+  return <div style={{ ...box, contentVisibility: "auto" }}><canvas ref={ref} style={{ display: "block", width: "100%", height: "100%", imageRendering }} /></div>
 }
 
 // MARK: Examples
@@ -2039,7 +2042,7 @@ function Page(): JSX.Element {
       const last = model.getLineCount(), through = [0]
       for (let line = 1; line <= last; line++) { through.push(through[line - 1]! + ed.getBottomForLineNumber(line) - ed.getTopForLineNumber(line)) }
       // the first cell's source stands where its drawing does, under the drawn side's header
-      const inset = ed.getDomNode()!.getBoundingClientRect().top - pane.getBoundingClientRect().top
+      const inset = box.current!.getBoundingClientRect().top - pane.getBoundingClientRect().top
       const head = lead.current.offsetHeight - (inset + ed.getOption(monaco.editor.EditorOption.padding).top + through[cells[0]!.from]!)
       if (head > 0.5) { want.push({ after: 0, height: head, row: -1 }) }
       cells.forEach((cell, i) => {
@@ -2075,6 +2078,24 @@ function Page(): JSX.Element {
       if (atOnce) { ed.render() }
     }
     mark()
+    stand()
+  }
+  // The row at the top of the sheet stays where it stands when rows above it change height –
+  // values arriving, a picture drawn: the sheet's own anchoring would move it, and a frame later
+  const anchor = useRef({ row: 0, above: 0 })
+  const rowsOf = () => drawn.current ? [...drawn.current.querySelectorAll<HTMLElement>("[data-cell]")] : []
+  const note = () => {
+    const pane = sheet.current, rows = rowsOf()
+    if (!pane || now.current.narrow || !rows.length) { return }
+    let lo = 0, hi = rows.length - 1
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (rows[mid]!.offsetTop + rows[mid]!.offsetHeight > pane.scrollTop) { hi = mid } else { lo = mid + 1 } }
+    anchor.current = { row: lo, above: pane.scrollTop - rows[lo]!.offsetTop }
+  }
+  const stand = () => {
+    const pane = sheet.current, row = rowsOf()[anchor.current.row]
+    if (!pane || now.current.narrow || !row) { return }
+    const top = row.offsetTop + anchor.current.above
+    if (Math.abs(top - pane.scrollTop) > 0.5) { pane.scrollTop = top }
   }
   const realign = () => {
     if (queued.current) { return }
@@ -2146,7 +2167,7 @@ function Page(): JSX.Element {
       {/* in the corner, whatever is scrolled: every example, by name – the editor's ⌘O for a pointer, and for a phone */}
       <button className="fixed left-2 top-2 z-40 w-7 h-7 rounded bg-neutral-900/80 text-neutral-400 hover:bg-neutral-800 hover:text-neutral-100 cursor-pointer" onClick={() => list(!listed)} aria-label="examples" aria-expanded={listed} data-testid="examples-toggle">☰</button>
       {listed && <Examples current={example} over={narrow} close={() => list(false)} />}
-      <div ref={sheet} className="overflow-y-auto overscroll-none min-h-0" onScroll={() => { stood.current = sheet.current!.scrollTop; slide() }} data-testid="split-sheet">
+      <div ref={sheet} className="overflow-y-auto overscroll-none [overflow-anchor:none] min-h-0" onScroll={() => { stood.current = sheet.current!.scrollTop; note(); slide() }} data-testid="split-sheet">
       <div className="grid relative" style={{ gridTemplateColumns: narrow ? "minmax(0, 1fr)" : "minmax(0, 1fr) minmax(0, 1fr)" }}>
       <div ref={tint} className="row-pointed absolute inset-x-0 z-10 pointer-events-none" hidden data-testid="row-tint" />
       {/* The pointer is heard as the editor hears it, by the mouse's events, and on every move:
