@@ -17,6 +17,9 @@
 - A matrix of up to 24 columns and 600 numbers shows each number in its cell; the numbers size to the cell, and the whole number shows on hover. It was 19 numbers.
 - A saved link no longer carries the version it was written in, and links from before 2026-10-24 are no longer rewritten as they load: `migrate.ts` is gone.
 - `Table(values, rows?, columns?)` shows a table: a matrix number by number, right-aligned, each number whole on hover – or a list of rows of any values. Its rows and columns are headed by the values listed. A cell's table follows the cell.
+- A newer text stops the run of an older one at its next cell, so the keys typed while a program runs cost one run more, not two. In the one-file book the values show 1.46 s after the last of ten keys typed, from 2.18.
+- A cell is parsed once for its text: an edit parses the cells it changed. In the one-file book parsing took about a second of every run.
+- A picture off the screen is not drawn, so Safari scrolls a page of many pictures without compositing each one, and the page no longer jumps after an evaluation in Chrome.
 
 ## 2026-11-27 – A program reads as a document, and a course is written in it
 
