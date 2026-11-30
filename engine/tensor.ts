@@ -30,9 +30,11 @@ export const cellMatmul = (A: UOp, B: UOp): UOp => {
 // A computed node gets one stable leaf that stands for it in every later graph, so nothing
 // is computed twice and a long-lived value never drags its history along: a data leaf when
 // the CPU computed it, a device leaf naming its buffer when a GPU did. The buffer lives as
-// long as that leaf. A small graph over host data runs on the CPU — the metadata a program
-// computes (axes, shapes, index tables) never waits on the GPU; the work, not the size of
-// the inputs, decides: small weights still make a large training step.
+// long as that leaf. A small graph over host data is computed on the CPU node by node, as a
+// fold is – the metadata a program computes (axes, shapes, index tables) never waits on the
+// GPU, nor on a plan; the work, not the size of the inputs, decides: small weights still
+// make a large training step. A large graph is planned and fused: on the GPU, or on the CPU
+// where there is none.
 const cpu = new CPU();
 let gpu: GPU | null = null;
 const SMALL = 1 << 16;
@@ -109,11 +111,10 @@ function computeOwn(fresh: UOp[]): void {
   // a root that was a loop ran in the cut
   const need = all.filter((n) => !leafOf.has(n)), roots = cutAll.roots.filter((_, i) => !leafOf.has(all[i]!));
   if (!need.length) return;
-  if (!gpu || hostOnly) {
-    cpu.realizeSync(roots).forEach((t, i) => {
-      const n = need[i]!, size = ir.numel(n.shape), d = t.data.length === size ? t.data : t.data.subarray(0, size);   // a kernel writes at least one element
-      hostData.set(n, d); leafOf.set(n, held(d, n.shape));
-    });
+  if (hostOnly || !gpu) {
+    // a kernel writes at least one element
+    const data = hostOnly ? interpret(roots).values : cpu.realizeSync(roots).map((t, i) => t.data.subarray(0, ir.numel(need[i]!.shape)));
+    data.forEach((d, i) => { const n = need[i]!; hostData.set(n, d); leafOf.set(n, held(d, n.shape)); });
     return;
   }
   gpu.computeSync(roots, (name) => onDevice.get(name)).forEach((b, i) => {
@@ -426,14 +427,19 @@ function fold(root: UOp): UOp {
     return folded(evaluate(root, ins), root.shape, root.src.every((s) => isLiteral(isData(s) ? s : s.src[0]!)));
   }
   if (!foldable(root)) return root;
-  const vals = new Map<UOp, Float32Array>();
+  const { values: [d], literal } = interpret([root]);
+  return folded(d!, root.shape, literal);
+}
+// A graph over host data, each node computed from its sources' numbers – and whether it read
+// literals alone: a tensor, a held scalar, a ramp or a draw makes data of what reads it
+function interpret(roots: readonly UOp[]): { values: Float32Array[]; literal: boolean } {
+  const vals = new Map<number, Float32Array>();
   let literal = true;
-  for (const u of ir.toposort(root)) {
-    if (isData(u) && u.shape.length) literal = false;                         // a tensor or a held scalar: the result is data too
-    if (u.op === "IOTA" || u.op === "RANDOM") literal = false;
-    vals.set(u, isData(u) ? constData(u) : evaluate(u, u.src.map((s) => vals.get(s)!)));
+  for (const u of ir.toposort(roots)) {
+    if ((isData(u) && u.shape.length) || u.op === "IOTA" || u.op === "RANDOM") literal = false;
+    vals.set(u.id, isData(u) ? constData(u) : evaluate(u, u.src.map((s) => vals.get(s.id)!)));
   }
-  return folded(vals.get(root)!, root.shape, literal);
+  return { values: roots.map((r) => vals.get(r.id)!), literal };
 }
 // the value ∇ differentiates with respect to: an identity of its own, never folded away,
 // and followed until ∇ has the graph it differentiates
