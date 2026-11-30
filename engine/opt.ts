@@ -146,25 +146,24 @@ function readers(roots: UOp[]): { reads: Map<number, number>; ways: Map<number, 
   return { reads, ways };
 }
 
-const accMemo = new WeakMap<UOp, number>();                                     // values are immutable; the memo keeps the DAG walk linear and dies with the nodes
 // the loop work one element of a kernel costs: a loop is its extent times its body's, a
-// nest multiplies down, side-by-side loops count once – the costliest of them
+// nest multiplies down, side-by-side loops count once – the costliest of them. Kept on the
+// node, so the walk over a DAG stays linear
 export const accCost = (v: UOp): number => {
-  const m = accMemo.get(v); if (m !== undefined) return m;
+  if (v.loopCost !== undefined) return v.loopCost;
   let c = 1;
   for (const s of v.src) c = Math.max(c, accCost(s));
   if (v.op === "ACC") c *= (v.src[0]!.arg as { extent: number }).extent;
-  accMemo.set(v, c);
+  v.loopCost = c;
   return c;
 };
 
 // the loop variables an index reads
-const rangeMemo = new WeakMap<UOp, ReadonlySet<UOp>>();
 export const rangesIn = (u: UOp): ReadonlySet<UOp> => {
-  const m = rangeMemo.get(u); if (m) return m;
+  if (u.ranges) return u.ranges;
   const out = new Set<UOp>(u.op === "RANGE" ? [u] : []);
   for (const s of u.src) for (const r of rangesIn(s)) out.add(r);
-  rangeMemo.set(u, out);
+  u.ranges = out;
   return out;
 };
 

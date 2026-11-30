@@ -22,7 +22,14 @@ export type Op =
   | "LOAD" | "ACC" | "IIDX" | "IVAL"                         // read input[slot]; fold body over a range; idx↔val casts
   | "RAND";                                                  // uniform [0,1) from (index, seed)
 
-export interface UOp { readonly op: Op; readonly src: readonly UOp[]; readonly arg: unknown; readonly shape: readonly number[]; readonly id: number; readonly instant: number; readonly site?: Site }
+export interface UOp {
+  readonly op: Op; readonly src: readonly UOp[]; readonly arg: unknown; readonly shape: readonly number[]; readonly id: number; readonly instant: number; readonly site?: Site;
+  // facts that follow from the node, filled in when first asked: an index's bounds, the loop
+  // variables it reads, the loop work of a value an element, whether the host folds it, the
+  // work it would take there. On the node, not in a WeakMap: they are asked of millions of
+  // nodes, and a field is many times cheaper to write and to collect
+  bounds?: readonly [number, number]; ranges?: ReadonlySet<UOp>; loopCost?: number; foldable?: boolean; hostWork?: number;
+}
 let NEXT = 0, NOW = 0;
 // the language's time moves on: a node belongs to the instant it is made at
 export const tick = (): void => { NOW++; };
@@ -32,7 +39,8 @@ export const tick = (): void => { NOW++; };
 // Never part of a plan's key: one plan serves every site that builds its structure.
 export type Site = { readonly source: string; readonly start: { readonly line: number; readonly column: number } };
 export const at: { site?: Site } = {};
-export const node = (op: Op, src: readonly UOp[], arg: unknown, shape: readonly number[], site = at.site): UOp => ({ op, src, arg, shape, id: NEXT++, instant: NOW, site });
+export const node = (op: Op, src: readonly UOp[], arg: unknown, shape: readonly number[], site = at.site): UOp =>
+  ({ op, src, arg, shape, id: NEXT++, instant: NOW, site, bounds: undefined, ranges: undefined, loopCost: undefined, foldable: undefined, hostWork: undefined });
 // how many nodes have been made: a node made later has a larger id
 export const made = (): number => NEXT;
 export const siteLabel = (s: Site | undefined): string => (s ? `line ${s.start.line} «${s.source.length > 40 ? s.source.slice(0, 39) + "…" : s.source}»` : "");
@@ -255,9 +263,8 @@ export const iconst = (v: number): UOp => {
   return u;
 };
 const iv = (u: UOp): number | null => (u.op === "ICONST" ? (u.arg as number) : null);
-const boundsMemo = new WeakMap<UOp, readonly [number, number]>();
 export const bounds = (u: UOp): readonly [number, number] => {
-  const hit = boundsMemo.get(u); if (hit) return hit;
+  if (u.bounds) return u.bounds;
   let b: [number, number];
   const [x, y] = [u.src[0], u.src[1]];
   switch (u.op) {
@@ -270,7 +277,7 @@ export const bounds = (u: UOp): readonly [number, number] => {
     case "IMOD": { const p = bounds(x!), c = iv(y!); b = c && c > 0 && p[0] >= 0 ? (p[1] < c ? [p[0], p[1]] : [0, c - 1]) : [-Infinity, Infinity]; break; }
     default: b = [-Infinity, Infinity];
   }
-  boundsMemo.set(u, b);
+  u.bounds = b;
   return b;
 };
 // an index as Σ coefficient·atom + constant

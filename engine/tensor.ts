@@ -129,14 +129,13 @@ export { runFinished } from "./opt.ts";
 export const materialize = (arrays: readonly Tensor[]): void => compute(arrays.map((a) => a.node));
 // The work a node's graph would take on the host, or Infinity when it reads the GPU or a
 // large constant – memoized per node, so asking along a growing chain stays linear.
-const hostWorkMemo = new WeakMap<UOp, number>();
 const hostWork = (root: UOp): number => {
-  for (const u of ir.toposort(root, (u) => (hostWorkMemo.has(u) ? [] : toLeaves(u)))) {
-    if (hostWorkMemo.has(u)) continue;
+  for (const u of ir.toposort(root, (u) => (u.hostWork !== undefined ? [] : toLeaves(u)))) {
+    if (u.hostWork !== undefined) continue;
     const l = leaf(u);
-    hostWorkMemo.set(u, l ? (remote(l) ? Infinity : 0) : u.src.reduce((w, x) => w + hostWorkMemo.get(x)!, ir.numel(u.shape)));
+    u.hostWork = l ? (remote(l) ? Infinity : 0) : u.src.reduce((w, x) => w + x.hostWork!, ir.numel(u.shape));
   }
-  return hostWorkMemo.get(root)!;
+  return root.hostWork!;
 };
 // a value's data when it is on the host or cheap to compute there — never a GPU read
 export function hostValue(a: Tensor): Float32Array | undefined {
@@ -328,7 +327,6 @@ const FOLD = 256;
 const FOLDS = new Set(["ADD", "MULTIPLY", "RECIPROCAL", "EXP", "LOG", "SQRT", "LESS_THAN", "WHERE", "DETACH", "MATH", "RANDOM", "IOTA", "REDUCE",
   "BROADCAST", "PERMUTE", "RESHAPE", "SLICE", "WINDOW", "PAD", "GATHER", "SCATTER_ADD"]);
 const differentiable = new WeakSet<UOp>();
-const foldMemo = new WeakMap<UOp, boolean>();
 function isData(u: UOp): boolean {
   return u.op === "CONSTANT" || (u.op === "RESHAPE" && !u.shape.length && u.src[0]!.op === "CONSTANT" && ir.sameShape(u.src[0]!.shape, [1]));
 }
@@ -336,22 +334,22 @@ function foldable(root: UOp): boolean {
   const stack: UOp[] = [root];
   while (stack.length) {
     const u = stack[stack.length - 1]!;
-    if (foldMemo.has(u)) { stack.pop(); continue; }
+    if (u.foldable !== undefined) { stack.pop(); continue; }
     let f: boolean;
     if (differentiable.has(u)) f = false;
     else if (isData(u)) f = true;
     else if (!FOLDS.has(u.op) || ir.numel(u.shape) > FOLD) f = false;
     else {
-      if (u.src.some((s) => foldMemo.get(s) === false)) f = false;
+      if (u.src.some((s) => s.foldable === false)) f = false;
       else {
-        const pending = u.src.filter((s) => !foldMemo.has(s));
+        const pending = u.src.filter((s) => s.foldable === undefined);
         if (pending.length) { stack.push(...pending); continue; }
         f = true;
       }
     }
-    foldMemo.set(u, f); stack.pop();
+    u.foldable = f; stack.pop();
   }
-  return foldMemo.get(root)!;
+  return root.foldable!;
 }
 function evaluate(u: UOp, ins: Float32Array[]): Float32Array {
   const n = ir.numel(u.shape), out = new Float32Array(n), [a, b, c] = ins;
