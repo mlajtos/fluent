@@ -2087,6 +2087,12 @@ describe("values that cross time carry no history", () => {
     expect([size(scope.c), unwrap(scope.b)]).toEqual([1, value("max(sin(0..<1000) × 2)")])
     expect(size(scope.b)).toBeLessThan(size(scopeOf("b: max(sin(0..<1000) × 2)").b))
   })
+  test("a value larger than what it is made of is worked out where a later line reads it, not written out – seen through a view too", () => {
+    for (const e of ["[1, 2, 3] ⊗(+) (0..<1000)", "moveaxis([1, 2, 3] ⊗(+) (0..<1000), 1, 0)"]) {
+      const scope = scopeOf(`e: ${e}, a: Σ(e), b: max(e)`)
+      expect([unwrap(scope.a), unwrap(scope.b), size(scope.e) > 1]).toEqual([value("Σ([1, 2, 3] ⊗(+) (0..<1000))"), 1002, true])
+    }
+  })
   test("∇ leaves what its body read untouched", () => {
     expect(value("θ: ~([1, 2]), c: [3, 4], ∇({ z | Σ(z × c × θ) })([1, 1]), θ")).toEqual([1, 2])
     expect(value("θ: ~([1, 2]), c: [3, 4], ∇({ z | Σ(z × c × θ) })([1, 1]), c")).toEqual([3, 4])
