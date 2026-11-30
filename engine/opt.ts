@@ -171,11 +171,12 @@ export const rangesIn = (u: UOp): ReadonlySet<UOp> => {
 // the loop steps a value at index ix runs for each of its kernel's threads: the loops its
 // index reads, the thread's own index aside
 const steps = (ix: UOp, gid: UOp): number => { let n = 1; for (const r of rangesIn(ix)) if (r !== gid) n *= (r.arg as { extent: number }).extent; return n; };
-// the ops one element of a map costs computed in place, down to what is not a map; and the
-// same with the loops it computes in place, each its source's ops a step, and those loops
-const mapOps = (u: UOp): number => {
+// the ops one element of a map costs computed in place, down to what is not a map, counted
+// until they pass `most`; and the same with the loops it computes in place, each its
+// source's ops a step, and those loops
+const mapOps = (u: UOp, most: number): number => {
   let n = 0;
-  const seen = new Set<number>(), go = (v: UOp): void => { if (seen.has(v.id) || n > REGION || (!ELEM.has(v.op) && !VIEW.has(v.op) && v.op !== "PAD")) return; seen.add(v.id); if (!VIEW.has(v.op)) n++; v.src.forEach(go); };
+  const seen = new Set<number>(), go = (v: UOp): void => { if (seen.has(v.id) || n > most || (!ELEM.has(v.op) && !VIEW.has(v.op) && v.op !== "PAD")) return; seen.add(v.id); if (!VIEW.has(v.op)) n++; v.src.forEach(go); };
   go(u);
   return n;
 };
@@ -219,7 +220,7 @@ function stores(roots: UOp[], reads: Map<number, number>, ways: Map<number, Map<
     if (!store.has(u.id)) {
       if (u.op === "REDUCE") { if ((r > 1 && steps > UNROLL) || (a > 1 && (!crowded || stored(loopOps(u, store).ops, a)))) store.add(u.id); }
       else if (ELEM.has(u.op) && r > 1 && a > 1) {
-        if (stored(mapOps(u), a)) store.add(u.id);
+        if (stored(mapOps(u, Math.min(REGION, (COST.recompute + a) / (a - 1))), a)) store.add(u.id);
         else { const l = loopOps(u, store); if (stored(l.ops, a)) for (const x of l.loops) store.add(x.id); }
       }
     }
