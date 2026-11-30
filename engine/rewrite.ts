@@ -36,7 +36,10 @@ export function graphRewriteMany(roots: UOp[], rules: Rule[]): UOp[] {
         f.stage = 1;
         for (let i = u.src.length - 1; i >= 0; i--) if (!done.has(u.src[i]!.id)) stack.push({ u: u.src[i]!, stage: 0 });
       } else if (f.stage === 1) {
-        const built = u.src.length ? node(u.op, u.src.map((s) => done.get(s.id)!), u.arg, u.shape, u.site) : u;
+        // a node whose sources stand as they were is itself
+        let same = true;
+        for (const s of u.src) if (done.get(s.id) !== s) { same = false; break; }
+        const built = same ? u : node(u.op, u.src.map((s) => done.get(s.id)!), u.arg, u.shape, u.site);
         const key = structKey(built);
         const hit = cache.get(key);
         if (hit) { done.set(u.id, hit); stack.pop(); continue; }

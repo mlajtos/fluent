@@ -245,7 +245,15 @@ export const loop = (inits: readonly UOp[], carries: readonly UOp[], outs: reado
 // is (x / c) % k; and (x / c)·c + x % c is x. A view composed of views no longer
 // re-divides the index at every level — and integer division is costly on a GPU.
 export const range = (extent: number): UOp => node("RANGE", [], { extent }, []);
-export const iconst = (v: number): UOp => node("ICONST", [], v, []);
+// an integer is one node for its value: index arithmetic asks for the same few thousand
+// values millions of times. −0 is a node of its own
+const iconsts = new Map<number, UOp>();
+export const iconst = (v: number): UOp => {
+  if (Object.is(v, -0)) return node("ICONST", [], v, []);
+  let u = iconsts.get(v);
+  if (!u) { if (iconsts.size >= 1 << 16) iconsts.clear(); u = node("ICONST", [], v, []); iconsts.set(v, u); }
+  return u;
+};
 const iv = (u: UOp): number | null => (u.op === "ICONST" ? (u.arg as number) : null);
 const boundsMemo = new WeakMap<UOp, readonly [number, number]>();
 export const bounds = (u: UOp): readonly [number, number] => {

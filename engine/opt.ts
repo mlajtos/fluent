@@ -242,6 +242,14 @@ function fuseWith(roots: UOp[], reads: Map<number, number>, store: Set<number>, 
   // a gather's row, by identity. A key names its sources by their numbers, so it is as short
   // for an index nested many views deep as for a flat one
   const iNums = new WeakMap<UOp, number>(), byKey = new Map<string, number>();
+  // a literal is one node for its value in the plan
+  const literals = new Map<string, UOp>();
+  const literal = (v: number): UOp => {
+    const k = Object.is(v, -0) ? "-0" : String(v);
+    let u = literals.get(k);
+    if (!u) literals.set(k, (u = konst(v)));
+    return u;
+  };
   const iNum = (u: UOp): number => {
     let n = iNums.get(u);
     if (n === undefined) {
@@ -312,7 +320,7 @@ function fuseWith(roots: UOp[], reads: Map<number, number>, store: Set<number>, 
     // v at flat index ix, `whole` while v is all the kernel computes
     const value = (v: UOp, ix: UOp, whole = false): UOp => {
       const s = scalarOf(v);
-      if (s !== null) return konst(s);                                         // a scalar constant is a literal — no buffer, no slot
+      if (s !== null) return literal(s);                                       // a scalar constant is a literal — no buffer, no slot
       const at = iNum(ix);
       let o = memo.get(at)?.get(v.id);
       if (o) return o;
