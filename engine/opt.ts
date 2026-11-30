@@ -261,9 +261,10 @@ function fuseWith(roots: UOp[], reads: Map<number, number>, store: Set<number>, 
   };
 
   // one kernel's body: `outN` threads, `gid` a thread's index, `cap` its bindings. Computing
-  // in place stops at the cap, but mandatory reads may still push past it – the caller
-  // retries an over-wide kernel with cap 0 (load everything not mandatory).
-  const body = (outN: number, gid: UOp, cap: number) => {
+  // in place stops at the cap – a map larger than the kernel and than all it reads there, at
+  // the device's slots when `grow` – but mandatory reads may still push past them: the caller retries an
+  // over-wide kernel without `grow`, then with cap 0 (load everything not mandatory).
+  const body = (outN: number, gid: UOp, cap: number, grow: boolean) => {
     const inputs: UOp[] = [], slot = new Map<number, number>(), memo = new Map<number, Map<number, UOp>>(), keys: [number, number][] = [], here: [UOp, UOp, number][] = [], loads: [UOp, UOp][] = [];
     const over = new Set<number>();                                           // the maps whose reads took the kernel past its cap
     const loops = new Map<number, number>(), loop = (u: UOp) => loops.get(u.id) ?? 1;   // the steps a value's loops run, for each of its own
@@ -339,12 +340,16 @@ function fuseWith(roots: UOp[], reads: Map<number, number>, store: Set<number>, 
         const inside = before ? node("MULTIPLY", [below, node("ADD", [konst(1), node("MULTIPLY", [node("LESS_THAN", [c, konst(before)], null, []), konst(-1)], null, [])], null, [])], null, []) : below;
         o = node("WHERE", [inside, value(src, iadd(srcIdx, iconst(-before * sst[axis]!))), konst(0)], null, []);   // wraps below 0 only where `inside` is 0
       } else if (inPlace(v, ix, whole) && !costlier(v, ix)) {
-        // a map whose reads take the kernel past its cap is undone, and loaded
+        // a map whose reads take the kernel past its cap is undone, and loaded – but not one
+        // larger than the kernel and than all it reads here, while the device binds them:
+        // storing it, read many elements to a thread, would write more than the kernel and
+        // than computing it here reads – a gather's rows, the pixels of a picture's text
         const mark = [inputs.length, keys.length, here.length, noted.length] as const, entry: [UOp, UOp, number] = [v, ix, 0];
         here.push(entry);
         o = own(v, ix, whole);
         entry[2] = (here.length - mark[2]) * loop(o);                     // its work: the values it computes here, each as often as its loops run
-        if (v.op !== "REDUCE" && wide()) {
+        const larger = () => numel(v.shape) > Math.max(outN, inputs.slice(mark[0]).reduce((n, x) => n + Math.max(numel(x.shape), 1), 0));
+        if (v.op !== "REDUCE" && wide() && !(grow && bindings(inputs) <= HARD_INPUTS && larger())) {
           for (const x of inputs.splice(mark[0])) { slot.delete(x.id); if (small(x)) smalls--; }
           for (const [i, id] of keys.splice(mark[1])) memo.get(i)!.delete(id);
           here.length = mark[2];
@@ -409,14 +414,17 @@ function fuseWith(roots: UOp[], reads: Map<number, number>, store: Set<number>, 
       // the kernel computes its own node at each element; a view that reaches here is a root,
       // a strided copy, and an unfoldable reshape copies its source's region
       const top = VIEW.has(u.op) && viewMap(u).base === u ? u.src[0]! : u;
-      const mk = (cap: number): UOp => {
-        const n = Math.max(numel(u.shape), 1), gid = range(n), b = body(n, gid, cap);
+      const mk = (cap: number, grow = false): UOp => {
+        const n = Math.max(numel(u.shape), 1), gid = range(n), b = body(n, gid, cap, grow);
         const k = fused(gid, ELEM.has(top.op) || top.op === "REDUCE" || top.op === "GATHER" ? b.own(top, gid, true) : b.value(top, gid, true), b.inputs, u.shape);
         computed.set(k, { outN: n, gid, here: b.here, loads: b.loads });
         return k;
       };
-      out = mk(MAX_INPUTS);
-      if (bindings(kInputs(out)) > HARD_INPUTS) out = mk(0);                   // mandatory reads overflowed the device's binding slots: load everything
+      // mandatory reads that overflow the device's binding slots leave the larger maps to be
+      // loaded, and then everything
+      out = mk(MAX_INPUTS, true);
+      if (bindings(kInputs(out)) > HARD_INPUTS) out = mk(MAX_INPUTS);
+      if (bindings(kInputs(out)) > HARD_INPUTS) out = mk(0);
     }
     built.set(u.id, out); owner.set(out, u); kept.kernels.set(u.id, { k: out, rec: computed.get(out) });
     at.site = outer;
