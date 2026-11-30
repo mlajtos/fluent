@@ -95,6 +95,8 @@ import { type editor } from "monaco-editor"
 import { renderMarkdown } from "monaco-editor/esm/vs/base/browser/markdownRenderer.js"
 // @ts-ignore
 import { IQuickInputService } from "monaco-editor/esm/vs/platform/quickinput/common/quickInput"
+// @ts-ignore
+import { QuickInputController } from "monaco-editor/esm/vs/platform/quickinput/browser/quickInputController.js"
 import dedent from "ts-dedent"
 import { Base64 } from "js-base64"
 import "./index.css"
@@ -1732,6 +1734,22 @@ const openExample = (name: string, into: editor.ICodeEditor | null = mainEditor)
     into?.getModel()?.setValue(exampleSource(name))
   })
   setUrl("example", name)
+}
+
+// Monaco lays out its palette – the command palette, the gallery – in the editor it is opened
+// from: at the editor's top, its list 0.4 of the editor tall. The page's editor is a window
+// three screens tall that stands above and below the screen (Page), so the palette is laid out
+// in the part of the editor on the sheet's screen; an editor all on the screen is that part.
+const paletteLayout = QuickInputController.prototype.updateLayout
+QuickInputController.prototype.updateLayout = function (this: any) {
+  paletteLayout.call(this)
+  const host: HTMLElement | null = this.ui?.container.parentElement
+  if (!host || !this.isVisible() || !this.dimension) { return }
+  const own = host.getBoundingClientRect(), pane = host.closest("[data-testid=split-sheet]")?.getBoundingClientRect() ?? { top: 0, bottom: innerHeight }
+  const above = Math.max(0, pane.top - own.top), shown = Math.max(0, Math.min(this.dimension.height, pane.bottom - own.top) - above)
+  this.ui.container.style.top = `${above + this.titleBarOffset}px`
+  this.ui.list.layout(shown * 0.4)
+  this.ui.tree.layout(shown * 0.4)
 }
 
 // the gallery (⌘O) and sharing as a URL (⌘S), for every editor
