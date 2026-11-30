@@ -228,7 +228,8 @@ const stored = (work: number, a: number): boolean => work * (a - 1) > COST.recom
 // kernel of the last pass (`kept`) is kept when nothing it computes or loads, and none of its
 // inputs, changed (`changed`).
 // `planNotes` counts the copies the plans have noted – their work, the same on any machine
-let notes = 0;
+// `fusions` counts the passes of fusion so far
+let notes = 0, fusions = 0;
 export const planNotes = (): number => notes;
 type Built = { outN: number; gid: UOp; here: [UOp, UOp, number][]; loads: [UOp, UOp][] };
 type Kept = { kernels: Map<number, { k: UOp; rec?: Built }>; owner: Map<UOp, UOp> };
@@ -239,8 +240,9 @@ function fuseWith(roots: UOp[], reads: Map<number, number>, store: Set<number>, 
   const computed = new Map<UOp, Built>();
   // an index by its structure – the same index built twice is one number – and a value in it,
   // a gather's row, by identity. A key names its sources by their numbers, so it is as short
-  // for an index nested many views deep as for a flat one
-  const iNums = new WeakMap<UOp, number>(), byKey = new Map<string, number>();
+  // for an index nested many views deep as for a flat one. The numbers are this pass's: a
+  // node keeps its number with the pass that gave it
+  const pass = ++fusions, byKey = new Map<string, number>();
   // a literal is one node for its value in the plan
   const literals = new Map<string, UOp>();
   const literal = (v: number): UOp => {
@@ -250,13 +252,11 @@ function fuseWith(roots: UOp[], reads: Map<number, number>, store: Set<number>, 
     return u;
   };
   const iNum = (u: UOp): number => {
-    let n = iNums.get(u);
-    if (n === undefined) {
-      const k = u.op === "ICONST" ? `${u.arg}` : INDEX.has(u.op) ? `${u.op}(${u.src.map(iNum).join(",")})` : `#${u.id}`;
-      n = byKey.get(k);
-      if (n === undefined) byKey.set(k, (n = byKey.size));
-      iNums.set(u, n);
-    }
+    if (u.inumPass === pass) return u.inum!;
+    const k = u.op === "ICONST" ? `${u.arg}` : INDEX.has(u.op) ? `${u.op}(${u.src.map(iNum).join(",")})` : `#${u.id}`;
+    let n = byKey.get(k);
+    if (n === undefined) byKey.set(k, (n = byKey.size));
+    u.inum = n; u.inumPass = pass;
     return n;
   };
 
