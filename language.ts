@@ -283,12 +283,23 @@ const placeAt = (fn: Value, i: number): Place => {
   return places === "cell" ? "cell" : places?.[i] ?? null
 }
 
-// Where a value came from in the source. A WeakMap, so a function or a frozen value
-// has one too – a composed closure prints the source that made it.
+// Where a value came from in the source – a function's too: a composed closure prints the
+// source that made it. It rides on the value as a hidden property – no listing or
+// comparison of the value sees it. A value that takes no new property – a frozen one, a
+// React tree – keeps it in a WeakMap, and so does one frozen after it took a property: for
+// those the WeakMap's is the newer. Every value an expression makes gets an origin, so it
+// is a property where it can be: a WeakMap entry costs several times as much to write.
+const ORIGIN = Symbol("origin")
 const originMap = new WeakMap<object, Origin>()
 const isObject = (v: unknown): v is object => v !== null && (typeof v === "object" || typeof v === "function")
-const setOrigin = (value: unknown, origin: Origin | undefined): void => { if (origin && isObject(value)) { originMap.set(value, origin) } }
-const getOrigin = (value: unknown): Origin | undefined => isObject(value) ? originMap.get(value) : undefined
+const setOrigin = (value: unknown, origin: Origin | undefined): void => {
+  if (!origin || !isObject(value)) { return }
+  const held = Object.hasOwn(value, ORIGIN) ? Reflect.set(value, ORIGIN, origin)
+    : Object.isExtensible(value) && Reflect.defineProperty(value, ORIGIN, { value: origin, writable: true })
+  if (!held) { originMap.set(value, origin) }
+}
+const getOrigin = (value: unknown): Origin | undefined => !isObject(value) ? undefined
+  : Object.isExtensible(value) ? (value as { [ORIGIN]?: Origin })[ORIGIN] : originMap.get(value) ?? (value as { [ORIGIN]?: Origin })[ORIGIN]
 // a quoted program's tree, by the value its literal gave – whatever the host draws it as
 const quoted = new WeakMap<object, SyntaxTreeNode>()
 const quoteOf = (value: unknown): SyntaxTreeNode | undefined => isObject(value) ? quoted.get(value) : undefined
