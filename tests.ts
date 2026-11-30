@@ -4251,11 +4251,11 @@ describe("the engine", () => {
   // a WebGPU device that only counts what the GPU executor asks of it
   const fakeGpu = async ({ failFirst = false } = {}) => {
     const { GPU } = await import("./engine/gpu.ts")
-    const log = { pipelines: 0, destroyed: 0, popped: 0, done: [] as WeakRef<Promise<void>>[] }
+    const log = { pipelines: 0, destroyed: 0, popped: 0, created: 0, done: [] as WeakRef<Promise<void>>[] }
     const buffer = (size: number) => ({ size, destroy: () => { log.destroyed++ } }) as unknown as GPUBuffer
     const pass = { setPipeline() {}, setBindGroup() {}, dispatchWorkgroups() {}, end() {} }
     const dev = {
-      createBuffer: ({ size }: { size: number }) => buffer(size), createShaderModule: () => ({}), createBindGroup: () => ({}),
+      createBuffer: ({ size }: { size: number }) => { log.created++; return buffer(size) }, createShaderModule: () => ({}), createBindGroup: () => ({}),
       createComputePipeline: () => { log.pipelines++; return { getBindGroupLayout: () => ({}) } },
       createCommandEncoder: () => ({ beginComputePass: () => pass, copyBufferToBuffer() {}, finish: () => ({}) }),
       queue: { writeBuffer() {}, submit() {}, onSubmittedWorkDone: () => { const p = Promise.resolve(); log.done.push(new WeakRef(p)); return p } },
@@ -4297,6 +4297,18 @@ describe("the engine", () => {
     // a row read at its step: the read's offset is a parameter too (a read from 0 has none)
     for (let k = 1; k < 21; k++) gpu.computeSync([ir.mul(x, ir.slice(ir.buffer("t", [40]), 0, k, 8))], () => xb)
     expect(log.pipelines).toBe(2)
+  })
+  test("a result read no more lends its buffer to a later kernel: a longer chain takes no more buffers", async () => {
+    const ir = await import("./engine/ir.ts")
+    // each round reads the one before twice – its sum, then itself – so each is a kernel
+    const buffers = async (rounds: number) => {
+      const { gpu, log, buffer } = await fakeGpu(), x = ir.buffer("x", [64]), xb = buffer(256)
+      let v = x
+      for (let i = 0; i < rounds; i++) v = ir.add(v, ir.mul(ir.sum(v), ir.konst(-1 / 64)))
+      gpu.computeSync([v], () => xb)
+      return log.created
+    }
+    expect(await buffers(24)).toBe(await buffers(12))
   })
   test("roots that compute one value still get a buffer each", async () => {
     const ir = await import("./engine/ir.ts")

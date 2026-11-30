@@ -445,7 +445,13 @@ export class GPU {
       uniform = this.#dev.createBuffer({ size: end, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
       this.#dev.queue.writeBuffer(uniform, 0, all);
     }
-    return { lowered, waves, leaves, codes, uniform, slots };
+    // the wave after which a kernel's result is read no more: its buffer is free then, for a
+    // kernel of a later wave – a later pass – to write. A root's buffer is the caller's.
+    const lastRead = new Map<number, number>(), returned = new Set(lowered.map((r) => r.id));
+    waves.forEach((ks, w) => { for (const k of ks) for (const s of k.src) if (s.op === "KERNEL") lastRead.set(s.id, w); });
+    const frees: number[][] = waves.map(() => []);
+    for (const [id, w] of lastRead) if (!returned.has(id)) frees[w]!.push(id);
+    return { lowered, waves, leaves, codes, uniform, slots, frees };
   }, (plan) => { for (const code of plan.codes) if (--this.#pipes.get(code)!.plans === 0) this.#pipes.delete(code); plan.uniform?.destroy(); });
 
   // Buffers are recycled by size: a fresh buffer is zero-cleared by the browser before its
@@ -519,7 +525,9 @@ export class GPU {
   computeSync(roots: UOp[], resolve: (name: string) => GPUBuffer | undefined): GPUBuffer[] {
     const { plan, bind } = this.#plan(roots), dev = this.#dev;
     dev.pushErrorScope("validation");
-    const store = new Map<number, GPUBuffer>(), transient: GPUBuffer[] = [];
+    // a result read no more waits in `free` for a later kernel of its size; the pool gets the
+    // call's buffers back once its work is submitted
+    const store = new Map<number, GPUBuffer>(), transient = new Set<GPUBuffer>(), free = new Map<number, GPUBuffer[]>();
     const bufOf = (u0: UOp): GPUBuffer => {
       const u = bind.get(u0.id) ?? u0;
       if (u.op === "BUFFER") return resolve(bufName(u)) ?? ((): never => { throw new Error(`gpu: unbound leaf '${bufName(u)}'`); })();
@@ -533,7 +541,7 @@ export class GPU {
         return b;
       }
       let b = store.get(u.id);
-      if (!b) { b = this.#take(this.#bytes(u)); store.set(u.id, b); transient.push(b); }
+      if (!b) { const bytes = this.#bytes(u); b = free.get(bytes)?.pop() ?? this.#take(bytes); store.set(u.id, b); transient.add(b); }
       return b;
     };
     for (const r of plan.lowered) if (r.op === "KERNEL" && !store.has(r.id)) store.set(r.id, this.#take(this.#bytes(r)));   // the roots' buffers outlive the call
@@ -545,7 +553,7 @@ export class GPU {
     const encoding = () => (enc ??= dev.createCommandEncoder());
     const flush = () => { if (enc) dev.queue.submit([enc.finish()]); enc = null; dispatched = 0; };
     const timed = this.profile && this.#timestamps && kernels.length ? { qs: dev.createQuerySet({ type: "timestamp", count: Math.min(4096, 2 * kernels.length) }), labels: [] as string[], kernels: [] as UOp[] } : null;
-    for (const ks of plan.waves) {
+    for (const [wave, ks] of plan.waves.entries()) {
       const tw = (j: number) => (timed ? { timestampWrites: { querySet: timed.qs, beginningOfPassWriteIndex: 2 * (timed.labels.length + j), endOfPassWriteIndex: 2 * (timed.labels.length + j) + 1 } } : undefined);
       let p = encoding().beginComputePass(tw(0));
       ks.forEach((u, j) => {
@@ -558,6 +566,7 @@ export class GPU {
         p.dispatchWorkgroups(a.dispatch[0]!, a.dispatch[1] ?? 1, a.dispatch[2] ?? 1); dispatched++;
       });
       p.end();
+      for (const id of plan.frees[wave]!) { const b = store.get(id)!; store.delete(id); (free.get(b.size) ?? free.set(b.size, []).get(b.size)!).push(b); }
       if (timed) for (const u of ks) { const w = (u.arg as { wgsl: string }).wgsl; timed.kernels.push(u); timed.labels.push(`${u.site ? siteLabel(u.site) + " " : ""}[${u.shape}] ${w.includes("var<workgroup> As") ? "tile" : w.includes("var<workgroup> part") ? "coop" : "map"}/${u.src.length}in`); }
       if (dispatched >= SUBMIT_CHUNK) flush();
     }
