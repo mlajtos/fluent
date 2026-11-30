@@ -663,7 +663,7 @@ const beginGeneration = (): ((kept: boolean) => void) => {
   if (prelude?.seed instanceof Signal) { prelude.seed.value = engine.tensor(0) }
   return (kept) => {
     own.open = false
-    if (!kept) { currentGeneration = previous }
+    if (!kept) { currentGeneration = previous } else { engine.runFinished() }
     held.splice(0).forEach(frameNow)
     const gone = kept ? previous : own
     if (gone) {

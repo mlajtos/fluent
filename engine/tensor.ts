@@ -123,6 +123,8 @@ function computeOwn(fresh: UOp[]): void {
 }
 // the site the ops built now come from – the Fluent call the language is making
 export const at = ir.at;
+// a run of the program finished: the plans it used stay for the runs after it
+export { runFinished } from "./opt.ts";
 // compute without reading: what a step commits stays where it was computed
 export const materialize = (arrays: readonly Tensor[]): void => compute(arrays.map((a) => a.node));
 // The work a node's graph would take on the host, or Infinity when it reads the GPU or a

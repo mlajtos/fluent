@@ -551,23 +551,34 @@ export const placeholders = (roots: UOp[], leaves: UOp[]): { roots: UOp[]; slots
   }
   return { roots: roots.map((r) => memo.get(r.id)!), slots };
 };
-// A backend's plans, the 512 used last: for a graph, its plan and the run's leaves bound to
-// the plan's slots. A plan pushed out is handed to `drop`. `plansBuilt` counts the plans
+// A backend's plans: for a graph, its plan and the run's leaves bound to the plan's slots.
+// A plan stays while the last run to finish, or a run since, uses it: a program keeps its
+// plans however many it has, and the plans an edit left behind go. A run stopped for a newer
+// text finishes nothing, so what it did not reach stays. Past MAX_PLANS the plan used
+// longest ago goes. A plan let go is handed to `drop`. `plansBuilt` counts the plans
 // built: a structure found again builds none.
-let built = 0;
+const MAX_PLANS = 8192;
+let built = 0, finished = 0;
 export const plansBuilt = (): number => built;
+export const runFinished = (): void => { finished++; };
 export function planner<P>(build: (roots: UOp[]) => P, drop: (plan: P) => void = () => {}): (roots: UOp[]) => { plan: P; bind: Map<number, UOp> } {
-  const plans = new Map<string, { plan: P; slots: UOp[] }>();
+  const plans = new Map<string, { plan: P; slots: UOp[]; run: number }>();
+  let swept = finished;
   return (roots) => {
+    if (swept !== finished) {
+      swept = finished;
+      for (const [k, p] of plans) if (p.run < finished - 1) { plans.delete(k); drop(p.plan); }
+    }
     const { key, leaves } = canonical(roots);
     let hit = plans.get(key);
     if (hit) plans.delete(key);                                                // most recently used last
     else {
       const p = placeholders(roots, leaves);
-      hit = { plan: build(p.roots), slots: p.slots };
+      hit = { plan: build(p.roots), slots: p.slots, run: finished };
       built++;
-      if (plans.size >= 512) { const [k, old] = plans.entries().next().value!; plans.delete(k); drop(old.plan); }
+      if (plans.size >= MAX_PLANS) { const [k, old] = plans.entries().next().value!; plans.delete(k); drop(old.plan); }
     }
+    hit.run = finished;
     plans.set(key, hit);
     return { plan: hit.plan, bind: new Map(hit.slots.map((s, i) => [s.id, leaves[i]!])) };
   };

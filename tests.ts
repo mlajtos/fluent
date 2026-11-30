@@ -4316,19 +4316,24 @@ describe("the engine", () => {
     const [a, b] = gpu.computeSync([ir.mul(W, ir.konst(0.9)), ir.mul(W, ir.konst(0.9))], () => w)
     expect(a).not.toBe(b)
   })
-  test("the GPU's caches shrink: buffers past the budget, pipelines with their plans, finished work", async () => {
-    const ir = await import("./engine/ir.ts")
+  test("the GPU's caches shrink: buffers past the budget, plans no finished run used, finished work", async () => {
+    const ir = await import("./engine/ir.ts"), { runFinished } = await import("./engine/opt.ts")
     const { gpu, log, buffer } = await fakeGpu(), x = ir.buffer("x", [8]), xb = buffer(32)
     for (let i = 0; i < 40; i++) gpu.release(buffer(2 ** 26))           // 40 × 64 MB: 2 GB are kept
     expect(log.destroyed).toBe(8)
     // a length is in a kernel's text, so each length is a shader of its own
     const run = (n: number) => gpu.computeSync([ir.mul(n === 8 ? x : ir.buffer("x", [n]), ir.konst(1.5))], () => xb)
     run(8)
+    run(9)
+    runFinished()                                                        // a run used 8 and 9
     run(8)
-    expect(log.pipelines).toBe(1)
-    for (let n = 9; n < 9 + 512; n++) run(n)                             // 512 other plans push the first out
+    expect(log.pipelines).toBe(2)                                       // the next run finds 8 built
+    runFinished()                                                        // and used 8 alone
+    run(10)                                                              // 9, which the last run did not use, goes
+    run(9)
+    expect(log.pipelines).toBe(4)                                       // and its pipeline with it
     run(8)
-    expect(log.pipelines).toBe(514)                                    // and its pipeline with it
+    expect(log.pipelines).toBe(4)
     await new Promise((r) => setTimeout(r, 0))
     Bun.gc(true)
     expect(log.done.filter((d) => d.deref()).length).toBe(0)
