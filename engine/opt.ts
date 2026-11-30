@@ -83,7 +83,8 @@ export const checkMemory = (roots: readonly UOp[], materialized: Op): void => {
 // reshape or permute in the way of one. A body joins only while one kernel can read it: a
 // weight a loop reads every round has a cotangent a round, and their products joined past
 // MAX_INPUTS split into partial sums the size of the product – [M, k, n] for a matrix's.
-const SCHED_REWRITES: Rule[] = [(u) => {
+// The schedule rewrites by the exact laws and this one in one pass.
+const SCHED_REWRITES: Rule[] = [...SIMPLIFY, (u) => {
   const [x, y] = u.src as [UOp, UOp];
   if (u.op !== "ADD" || x.op !== y.op || !(x.op === "RESHAPE" || x.op === "PERMUTE" || (x.op === "REDUCE" && (x.arg as { op: string }).op === "ADD"))) return null;
   const a = x.src[0]!, b = y.src[0]!;
@@ -513,7 +514,7 @@ const packMany = (plan: UOp[]): UOp[] => {
 
 // ---- optimize: simplify → schedule → fuse → pack; result = leaves + FUSED only ---------
 export function optimizeMany(roots: UOp[]): UOp[] {
-  const s = graphRewriteMany(simplifyMany(roots), SCHED_REWRITES), { reads, ways } = readers(s);
+  const s = graphRewriteMany(roots, SCHED_REWRITES), { reads, ways } = readers(s);
   const g = packMany(fuseWith(s, reads, stores(s, reads, ways)));
   for (const u of toposort(g))                                                 // legality: only leaves and kernels may reach the executor
     if (u.op !== "FUSED" && u.op !== "CONSTANT" && u.op !== "BUFFER" && u.shape.length) throw new Error(`optimize: ${u.op} survived to the kernel boundary`);

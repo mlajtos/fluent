@@ -10,20 +10,10 @@ export type Rule = (u: UOp) => UOp | null;
 
 // A RANGE is a loop VARIABLE: {extent} says how far it counts, not which loop it is —
 // CSE merging two equal-extent ranges would collapse a nested loop into one variable.
-// A printed kernel keys its text by a number, one for each text: the text runs to kilobytes,
-// and building and hashing a key that long for every kernel was a third of the keys' work.
-const texts = new Map<string, number>();
-let textNumbers = 0;
 const argKey = (u: UOp): string => {
   if (u.op === "RANGE") return `#${u.id}`;
   if (u.arg instanceof Float32Array)                                          // scalar constants key by VALUE (two konst(0.5) are one node); tensors by identity
     return u.shape.length === 0 ? (Number.isNaN(u.arg[0]!) ? "C:NaN" : Object.is(u.arg[0], -0) ? "C:-0" : `C:${u.arg[0]}`) : `#${u.id}`;
-  if (u.op === "KERNEL") {
-    const { wgsl, ...rest } = u.arg as { wgsl: string };
-    let n = texts.get(wgsl);
-    if (n === undefined) { if (texts.size >= 1 << 14) texts.clear(); texts.set(wgsl, (n = textNumbers++)); }
-    return `W${n}:${JSON.stringify(rest)}`;
-  }
   return JSON.stringify(u.arg ?? null);
 };
 const structKey = (u: UOp) => `${u.op}|${u.src.map((s) => s.id).join(",")}|${argKey(u)}|${u.shape}`;

@@ -4,7 +4,6 @@
 
 import type { UOp, Syntax, Site } from "./ir.ts";
 import { siteLabel, node, numel, kInputs, bufName, toposort, MATHS, WGSL_HASH_UNIFORM, range, iconst, iadd, imul, idiv, imod, load, rebuild, nest, planUses, render, bind, infix, INDEX_SYNTAX } from "./ir.ts";
-import { graphRewriteMany } from "./rewrite.ts";
 import { optimizeMany, COST, planner, checkMemory, rangesIn, accCost, MEMORY_BUDGET } from "./opt.ts";
 
 // Dispatches per queue.submit. Submitting each kernel alone costs ~15× in dispatch
@@ -318,29 +317,30 @@ fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_id) lid
 const withHelpers = (wgsl: string): string =>
   `${wgsl.includes("ordered(") ? WGSL_ORDERED + "\n" : ""}${wgsl.includes("hashUniform(") ? WGSL_HASH_UNIFORM + "\n" : ""}${/\b(nanf|inff|negzf|maxf)\(/.test(wgsl) ? WGSL_SPECIALS + "\n" : ""}${wgsl}`;
 
-// codegen as a rewrite: FUSED → KERNEL (src = inputs; wgsl + dispatch in arg)
+// codegen: each FUSED becomes a KERNEL (src = its inputs' kernels; wgsl + dispatch in arg), inputs first
 export function lowerMany(roots: UOp[]): UOp[] {
-  return graphRewriteMany(optimizeMany(roots), [(u) => {
-    if (u.op !== "FUSED") return null;
-    const ins = kInputs(u);
-    if (ins.length + 1 > MAX_BINDINGS) throw new Error(`gpu: kernel needs ${ins.length + 1} bindings — over the ${MAX_BINDINGS} storage buffers per stage (shape [${u.shape}])`);
-    // `work` counts the loop steps a kernel runs, for the profile's FLOP rate; `words` are
-    // its parameters, declared after its output
-    const kernel = (src: readonly UOp[], wgsl: string, dispatch: number[], shape: readonly number[], work: number, words: number[] = []): UOp => {
-      if (dispatch.some((d) => d > MAX_GROUPS)) throw new Error(`gpu: dispatch [${dispatch}] is over ${MAX_GROUPS} workgroups on an axis (shape [${u.shape}])`);
-      const declared = words.length ? `@group(0) @binding(${src.length + 1}) var<uniform> P: array<vec4<u32>, ${Math.ceil(words.length / 4)}>;\n` : "";
-      return node("KERNEL", src, { wgsl: withHelpers(declared + wgsl), dispatch, work, params: words.length ? Uint32Array.from(words) : undefined }, shape);
-    };
-    // each schedule prints with its own parameters: one that declines keeps none
-    let words: number[] = [];
-    const printed = (print: () => Printed | null): Printed | null => {
-      params = { words: [], at: new Map() };
-      try { const k = print(); words = params.words; return k; } finally { params = null; }
-    };
-    const k = printed(() => tileNest(u, ins.length)) ?? printed(() => coopReduce(u, ins.length)) ?? printed(() => printFused(u, ins.length))!, work = numel(u.shape) * accCost(u.src[1]!);
-    // a split: the partials' kernel, then the kernel combining them
-    return k.wgsl2 ? kernel([kernel(ins, k.wgsl, k.dispatch, k.pShape!, work, words)], k.wgsl2, k.dispatch2!, u.shape, numel(k.pShape!)) : kernel(ins, k.wgsl, k.dispatch, u.shape, work, words);
-  }]);
+  const plan = optimizeMany(roots), done = new Map<number, UOp>();
+  for (const u of toposort(plan, (u) => (u.op === "FUSED" ? kInputs(u) : []))) done.set(u.id, u.op === "FUSED" ? lower(u, kInputs(u).map((x) => done.get(x.id)!)) : u);
+  return plan.map((r) => done.get(r.id)!);
+}
+function lower(u: UOp, ins: UOp[]): UOp {
+  if (ins.length + 1 > MAX_BINDINGS) throw new Error(`gpu: kernel needs ${ins.length + 1} bindings — over the ${MAX_BINDINGS} storage buffers per stage (shape [${u.shape}])`);
+  // `work` counts the loop steps a kernel runs, for the profile's FLOP rate; `words` are
+  // its parameters, declared after its output
+  const kernel = (src: readonly UOp[], wgsl: string, dispatch: number[], shape: readonly number[], work: number, words: number[] = []): UOp => {
+    if (dispatch.some((d) => d > MAX_GROUPS)) throw new Error(`gpu: dispatch [${dispatch}] is over ${MAX_GROUPS} workgroups on an axis (shape [${u.shape}])`);
+    const declared = words.length ? `@group(0) @binding(${src.length + 1}) var<uniform> P: array<vec4<u32>, ${Math.ceil(words.length / 4)}>;\n` : "";
+    return node("KERNEL", src, { wgsl: withHelpers(declared + wgsl), dispatch, work, params: words.length ? Uint32Array.from(words) : undefined }, shape, u.site);
+  };
+  // each schedule prints with its own parameters: one that declines keeps none
+  let words: number[] = [];
+  const printed = (print: () => Printed | null): Printed | null => {
+    params = { words: [], at: new Map() };
+    try { const k = print(); words = params.words; return k; } finally { params = null; }
+  };
+  const k = printed(() => tileNest(u, ins.length)) ?? printed(() => coopReduce(u, ins.length)) ?? printed(() => printFused(u, ins.length))!, work = numel(u.shape) * accCost(u.src[1]!);
+  // a split: the partials' kernel, then the kernel combining them
+  return k.wgsl2 ? kernel([kernel(ins, k.wgsl, k.dispatch, k.pShape!, work, words)], k.wgsl2, k.dispatch2!, u.shape, numel(k.pShape!)) : kernel(ins, k.wgsl, k.dispatch, u.shape, work, words);
 }
 
 // ── the synchronous read: WebGPU has none, so a buffer is copied into the texture of a
