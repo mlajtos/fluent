@@ -170,19 +170,67 @@ export const rangesIn = (u: UOp): ReadonlySet<UOp> => {
 // the loop steps a value at index ix runs for each of its kernel's threads: the loops its
 // index reads, the thread's own index aside
 const steps = (ix: UOp, gid: UOp): number => { let n = 1; for (const r of rangesIn(ix)) if (r !== gid) n *= (r.arg as { extent: number }).extent; return n; };
-// The maps a plan starts by storing. One read more than one way – at other indices – whose
-// ways take more elements than it has: computed in place it would be computed again at
-// each, and its sources at each of theirs; a pass frees it where that costs less. Ways that
-// take each element once at most, the coordinates of a point, cost nothing to compute in
-// place. And, settled, one whose expression down to what is stored is larger than REGION
-// ops, where it is no larger than its sources – never a product broadcast to be summed: its
-// size is at most its sources' sizes added up, and at most the stretch of the topological
-// order its nodes lie in; past REGION by both, its nodes are counted one by one.
-function starts(roots: UOp[], ways: Map<number, Map<string, number>>, settled: Set<number>): Set<number> {
-  const taken = (w?: Map<string, number>) => (w && w.size > 1 ? [...w.values()].reduce((p, q) => p + q, 0) : 0);
-  const order = toposort(roots), store = new Set(order.filter((u) => ELEM.has(u.op) && taken(ways.get(u.id)) > numel(u.shape)).map((u) => u.id));
-  const at = new Map(order.map((u, i) => [u.id, i])), base = (x: UOp): UOp => { while (VIEW.has(x.op)) x = x.src[0]!; return x; };
-  const srcs = order.map((u) => u.src.map((x) => at.get(base(x).id)!)), size = new Int32Array(order.length), first = new Int32Array(order.length), seen = new Int32Array(order.length);
+// the ops one element of a map costs computed in place, down to what is not a map; and the
+// same with the loops it computes in place, each its source's ops a step, and those loops
+const mapOps = (u: UOp): number => {
+  let n = 0;
+  const seen = new Set<number>(), go = (v: UOp): void => { if (seen.has(v.id) || n > REGION || (!ELEM.has(v.op) && !VIEW.has(v.op) && v.op !== "PAD")) return; seen.add(v.id); if (!VIEW.has(v.op)) n++; v.src.forEach(go); };
+  go(u);
+  return n;
+};
+const INLINE = new Set<Op>([...ELEM, ...VIEW, "PAD", "GATHER", "REDUCE"]);
+const loopOps = (u: UOp, store: Set<number>): { ops: number; loops: UOp[] } => {
+  let ops = 0;
+  const seen = new Set<number>(), loops: UOp[] = [], go = (v: UOp, k: number): void => {
+    if (seen.has(v.id) || ops > REGION || (v !== u && store.has(v.id)) || !INLINE.has(v.op)) return;
+    seen.add(v.id);
+    if (!VIEW.has(v.op)) ops += k;
+    if (v.op === "REDUCE" && v !== u) loops.push(v);
+    for (const s of v.src) go(s, v.op === "REDUCE" ? k * v.src[0]!.shape[(v.arg as { axis: number }).axis]! : k);
+  };
+  go(u, 1);
+  return { ops, loops };
+};
+// What a plan stores, decided once, before a kernel is built. Readers first: how often each
+// node would be computed in place, in each kernel that computes it – an element of a stored
+// node once, a reduction's source once each step of its loop, a node read one way once in a
+// kernel however many of its ops read it. Then, as each node is reached:
+// - a reduction more than one op reads, past UNROLL steps, is stored, as is one computed again
+//   in each of several kernels, or computed in one kernel again and again where that costs
+//   more than storing it;
+// - a map more than one op reads, computed in place more often than it has elements, is stored
+//   where that costs more than storing it – unless what costs is a loop it computes in place:
+//   then the loop is stored, and the map is computed where it is read.
+// And one whose expression down to what is stored is larger than REGION ops, where it is no
+// larger than its sources – never a product broadcast to be summed: its size is at most its
+// sources' sizes added up, and at most the stretch of the topological order its nodes lie in;
+// past REGION by both, its nodes are counted one by one.
+function stores(roots: UOp[], reads: Map<number, number>, ways: Map<number, Map<string, number>>): Set<number> {
+  const order = toposort(roots), store = new Set(roots.map((r) => r.id)), at = new Map<number, Map<number, number>>();
+  const base = (x: UOp): UOp => { while (VIEW.has(x.op)) x = x.src[0]!; return x; };
+  for (let i = order.length - 1; i >= 0; i--) {
+    const u = order[i]!;
+    if (VIEW.has(u.op)) continue;
+    const n = Math.max(numel(u.shape), 1), m = at.get(u.id) ?? new Map([[u.id, n]]), r = reads.get(u.id) ?? 1;
+    let e = 0, crowded = false;
+    for (const c of m.values()) { e += c; crowded ||= c > n; }
+    const a = e / n, steps = u.op === "REDUCE" ? u.src[0]!.shape[(u.arg as { axis: number }).axis]! : 1;
+    if (!store.has(u.id)) {
+      if (u.op === "REDUCE") { if ((r > 1 && steps > UNROLL) || (a > 1 && (!crowded || stored(loopOps(u, store).ops, a)))) store.add(u.id); }
+      else if (ELEM.has(u.op) && r > 1 && a > 1) {
+        if (stored(mapOps(u), a)) store.add(u.id);
+        else { const l = loopOps(u, store); if (stored(l.ops, a)) for (const x of l.loops) store.add(x.id); }
+      }
+    }
+    const mine = store.has(u.id) ? new Map([[u.id, n]]) : m;
+    for (const s of new Set(u.src.map(base))) {
+      const t = at.get(s.id) ?? new Map<number, number>(), one = (ways.get(s.id)?.size ?? 1) === 1;
+      for (const [k, c] of mine) t.set(k, one ? Math.max(t.get(k) ?? 0, c * steps) : (t.get(k) ?? 0) + c * steps);
+      at.set(s.id, t);
+    }
+  }
+  for (const r of roots) store.delete(r.id);
+  const index = new Map(order.map((u, i) => [u.id, i])), srcs = order.map((u) => u.src.map((x) => index.get(base(x).id)!)), size = new Int32Array(order.length), first = new Int32Array(order.length), seen = new Int32Array(order.length);
   for (let i = 0; i < order.length; i++) {
     let n = 1, from = i;
     for (const j of srcs[i]!) if (!store.has(order[j]!.id)) { n += size[j]!; from = Math.min(from, first[j]!); }
@@ -191,58 +239,41 @@ function starts(roots: UOp[], ways: Map<number, Map<string, number>>, settled: S
       const stack = [i];
       n = 0;
       while (stack.length && n <= REGION) { const x = stack.pop()!; if (seen[x] === i + 1) continue; seen[x] = i + 1; n++; for (const y of srcs[x]!) if (!store.has(order[y]!.id)) stack.push(y); }
-      if (n > REGION && ELEM.has(order[i]!.op) && numel(order[i]!.shape) <= Math.max(...srcs[i]!.map((j) => numel(order[j]!.shape)))) { store.add(order[i]!.id); settled.add(order[i]!.id); n = 0; first[i] = i; }
+      if (n > REGION && ELEM.has(order[i]!.op) && numel(order[i]!.shape) <= Math.max(...srcs[i]!.map((j) => numel(order[j]!.shape)))) { store.add(order[i]!.id); n = 0; first[i] = i; }
     }
     size[i] = Math.min(n, i - from + 1);
   }
   return store;
 }
-// a kernel's work for one of its elements: its ops, each as often as the loops it reads run –
-// a loop's variables as bits, a node's the bits of what it reads
-const workMemo = new WeakMap<UOp, number>();
-const work = (k: UOp): number => {
-  let n = workMemo.get(k);
-  if (n !== undefined) return n;
-  const bit = new Map<number, number>(), extents: number[] = [], mask = new Map<number, number>();
-  n = 0;
-  for (const u of toposort(k.src[1]!)) {
-    let m = 0;
-    if (u.op === "RANGE" && u !== k.src[0] && bit.size < 30) { bit.set(u.id, bit.size); extents.push((u.arg as { extent: number }).extent); m = 1 << (bit.size - 1); }
-    for (const s of u.src) m |= mask.get(s.id) ?? 0;
-    mask.set(u.id, u.op === "ACC" ? m & ~(1 << (bit.get(u.src[0]!.id) ?? 31)) : m);
-    if (u.op !== "RANGE" && u.op !== "ICONST" && u.op !== "CONSTANT") { let s = 1; for (let i = 0; i < extents.length; i++) if (m & (1 << i)) s *= extents[i]!; n += s; }
-  }
-  workMemo.set(k, n);
-  return n;
-};
 // Whether a node of `work` ops an element, computed `a` times an element, costs more than
 // storing it and reading it back: an element's store and first read cost COST.recompute
 // ops, and each read after it, from the cache, one op.
 const stored = (work: number, a: number): boolean => work * (a - 1) > COST.recompute + a;
 
-// Fusion builds each kernel from the graph. A node read at an index is computed there, once
-// for each (node, index) in a kernel – a fork read twice at one index is one value, x·x·x·x
-// is 2 multiplies – unless the plan stores it: then every reader loads it. `store` names the
-// nodes a plan stores; `settled`, those a pass has freed or stored by what its plan shows,
-// which no pass frees again. optimizeMany passes again until the plan stops changing. A
-// kernel of the last pass (`kept`) is kept when nothing it computes or loads, and none of its
-// inputs, changed (`changed`).
+// Fusion builds each kernel from the graph, once. A node read at an index is computed there,
+// once for each (node, index) in a kernel – a fork read twice at one index is one value,
+// x·x·x·x is 2 multiplies – unless the plan stores it: then every reader loads it. `store`
+// names the nodes the plan stores; it grows as the kernels are built, by what their bodies
+// show.
 // `planNotes` counts the copies the plans have noted – their work, the same on any machine
-// `fusions` counts the passes of fusion so far
+// `fusions` counts the plans fused so far
 let notes = 0, fusions = 0;
 export const planNotes = (): number => notes;
-type Built = { outN: number; gid: UOp; here: [UOp, UOp, number][]; loads: [UOp, UOp][] };
-type Kept = { kernels: Map<number, { k: UOp; rec?: Built }>; owner: Map<UOp, UOp> };
-function fuseWith(roots: UOp[], reads: Map<number, number>, store: Set<number>, settled: Set<number>, kept: Kept, changed: Set<number>): UOp[] {
-  const built = new Map<number, UOp>(), owner = kept.owner;                  // a node's kernel this pass, and a kernel's node
-  let fresh = 0; // the nodes this pass stores as it builds
-  // per kernel: its threads, its index, and each node it computes in place or loads, at its index
-  const computed = new Map<UOp, Built>();
+function fuseWith(roots: UOp[], reads: Map<number, number>, store: Set<number>): UOp[] {
+  // a node's kernel
+  const built = new Map<number, UOp>();
   // an index by its structure – the same index built twice is one number – and a value in it,
   // a gather's row, by identity. A key names its sources by their numbers, so it is as short
-  // for an index nested many views deep as for a flat one. The numbers are this pass's: a
-  // node keeps its number with the pass that gave it
+  // for an index nested many views deep as for a flat one. The numbers are this plan's: a
+  // node keeps its number with the plan that gave it
   const pass = ++fusions, byKey = new Map<string, number>();
+  // The plan's rule for storing a node, as its kernels grow: each node's copies computed in
+  // place so far, in any kernel – the computations they make, the most work one does – and a
+  // node whose next copy would take them past what storing it costs is stored now, and that
+  // copy, and every later one, loads it. Deciding it as copies are made keeps a chain of forks
+  // read at two indices each, butterflies, from building 2^depth copies first. Each note keeps
+  // the count it replaces, so an undone copy, or a body built again, takes its notes back.
+  const tally = new Map<number, [number, number]>();
   // a literal is one node for its value in the plan
   const literals = new Map<string, UOp>();
   const literal = (v: number): UOp => {
@@ -265,26 +296,20 @@ function fuseWith(roots: UOp[], reads: Map<number, number>, store: Set<number>, 
   // the device's slots when `grow` – but mandatory reads may still push past them: the caller retries an
   // over-wide kernel without `grow`, then with cap 0 (load everything not mandatory).
   const body = (outN: number, gid: UOp, cap: number, grow: boolean) => {
-    const inputs: UOp[] = [], slot = new Map<number, number>(), memo = new Map<number, Map<number, UOp>>(), keys: [number, number][] = [], here: [UOp, UOp, number][] = [], loads: [UOp, UOp][] = [];
+    const inputs: UOp[] = [], slot = new Map<number, number>(), memo = new Map<number, Map<number, UOp>>(), keys: [number, number][] = [], here: [UOp, UOp, number][] = [];
     const over = new Set<number>();                                           // the maps whose reads took the kernel past its cap
     const loops = new Map<number, number>(), loop = (u: UOp) => loops.get(u.id) ?? 1;   // the steps a value's loops run, for each of its own
     const input = (b: UOp): number => { let i = slot.get(b.id); if (i === undefined) { i = inputs.length; inputs.push(b); slot.set(b.id, i); if (small(b)) smalls++; } return i; };
     let smalls = 0;
     const wide = () => inputs.length - smalls + Math.ceil(smalls / HARD_INPUTS) > cap;           // the bindings, as `bindings` counts them, past the cap
-    // The plan's rule for storing a node, as the body grows: each node's finished copies here
-    // – the computations they make, the most work one does – and a node whose next copy
-    // would take them past what storing it costs is stored now, and that copy loads it. The
-    // plan counts at least as many, so it would store the node too; deciding it here keeps a
-    // chain of forks read at two indices each, butterflies, from building 2^depth copies first.
-    // Each note keeps the count it replaces, so an undone copy takes its notes back.
-    const tally = new Map<number, [number, number]>(), noted: [number, [number, number] | undefined][] = [];
+    const noted: [number, [number, number] | undefined][] = [];
     const note = ([x, i, w]: [UOp, UOp, number]) => { notes++; const t = tally.get(x.id); noted.push([x.id, t]); tally.set(x.id, [(t?.[0] ?? 0) + outN * steps(i, gid), Math.max(t?.[1] ?? 0, w)]); };
     const costlier = (v: UOp, ix: UOp): boolean => {
       const t = tally.get(v.id);
       if (!t || v.op === "GATHER" || (reads.get(v.id) ?? 1) < 2) return false;
       const n = Math.max(numel(v.shape), 1), e = t[0] + outN * steps(ix, gid);
       if (e <= n || !stored(t[1], e / n)) return false;
-      store.add(v.id); settled.add(v.id); fresh++;
+      store.add(v.id);
       return true;
     };
     // whether v, read at ix, is computed here or loaded from its own kernel. A map is computed
@@ -357,7 +382,11 @@ function fuseWith(roots: UOp[], reads: Map<number, number>, store: Set<number>, 
           over.add(v.id);
           o = load(input(kernelOf(v)), ix);
         } else note(entry);
-      } else { o = load(input(kernelOf(v)), ix); loads.push([v, ix]); }
+      } else {
+        // a loop one reader loads is stored: every later reader loads it too
+        if (v.op === "REDUCE") store.add(v.id);
+        o = load(input(kernelOf(v)), ix);
+      }
       let row = memo.get(at);
       if (!row) memo.set(at, (row = new Map()));
       row.set(v.id, o); keys.push([at, v.id]);
@@ -385,17 +414,12 @@ function fuseWith(roots: UOp[], reads: Map<number, number>, store: Set<number>, 
       const e = bcIndex(vm.strides, t.shape, row);
       return load(input(kernelOf(vm.base)), vm.offset ? iadd(e, iconst(vm.offset)) : e);
     };
-    return { inputs, here, loads, value, own };
+    const undo = () => { for (const [id, t] of noted.splice(0).reverse()) t ? tally.set(id, t) : tally.delete(id); };
+    return { inputs, value, own, undo };
   };
 
   const kernelOf = (u: UOp): UOp => {
     const m = built.get(u.id); if (m) return m;
-    const last = kept.kernels.get(u.id), moved = (x: UOp) => changed.has(x.id);
-    if (last && !last.rec?.here.some(([x]) => moved(x)) && !last.rec?.loads.some(([x]) => moved(x)) && kInputs(last.k).every((x) => x.op !== "FUSED" || kernelOf(owner.get(x)!) === x)) {
-      built.set(u.id, last.k);
-      if (last.rec) computed.set(last.k, last.rec);
-      return last.k;
-    }
     const outer = at.site;
     at.site = u.site;                                                          // a kernel comes from the node it computes
     let out: UOp;
@@ -414,58 +438,27 @@ function fuseWith(roots: UOp[], reads: Map<number, number>, store: Set<number>, 
       // the kernel computes its own node at each element; a view that reaches here is a root,
       // a strided copy, and an unfoldable reshape copies its source's region
       const top = VIEW.has(u.op) && viewMap(u).base === u ? u.src[0]! : u;
+      let undo = () => {};
       const mk = (cap: number, grow = false): UOp => {
+        undo();
         const n = Math.max(numel(u.shape), 1), gid = range(n), b = body(n, gid, cap, grow);
-        const k = fused(gid, ELEM.has(top.op) || top.op === "REDUCE" || top.op === "GATHER" ? b.own(top, gid, true) : b.value(top, gid, true), b.inputs, u.shape);
-        computed.set(k, { outN: n, gid, here: b.here, loads: b.loads });
-        return k;
+        undo = b.undo;
+        return fused(gid, ELEM.has(top.op) || top.op === "REDUCE" || top.op === "GATHER" ? b.own(top, gid, true) : b.value(top, gid, true), b.inputs, u.shape);
       };
       // mandatory reads that overflow the device's binding slots leave the larger maps to be
-      // loaded, and then everything
+      // loaded, and then everything; a body built again first takes its notes back
       out = mk(MAX_INPUTS, true);
       if (bindings(kInputs(out)) > HARD_INPUTS) out = mk(MAX_INPUTS);
       if (bindings(kInputs(out)) > HARD_INPUTS) out = mk(0);
     }
-    built.set(u.id, out); owner.set(out, u); kept.kernels.set(u.id, { k: out, rec: computed.get(out) });
+    built.set(u.id, out);
     at.site = outer;
     return out;
   };
   // Pre-build every loop nest and every node the plan stores, in topological order, so
   // kernelOf() seldom recurses deeper than one kernel — real graphs are thousands of nodes deep.
   for (const u of toposort(roots)) if (u.op === "REDUCE" || u.op === "SCATTER_ADD" || store.has(u.id)) kernelOf(u);
-  // How often the plan computes each node in place, and how often it loads each: readers
-  // first, a kernel whose node this pass frees counted as often as its node would be
-  // computed in place, so a fork freed under a freed fork is counted at both multiples.
-  const plan = roots.map(kernelOf), kernels = toposort(plan, (u) => (u.op === "FUSED" ? kInputs(u) : [])).filter((u) => u.op === "FUSED").reverse();
-  const here = new Map<UOp, number>(), loads = new Map<UOp, number>(), works = new Map<UOp, number>(), times = new Map<number, number>(), top = new Set<UOp>(), crowded = new Set<UOp>();
-  const add = (m: Map<UOp, number>, v: UOp, n: number) => m.set(v, (m.get(v) ?? 0) + n);
-  for (const k of kernels) {
-    const c = computed.get(k), v = owner.get(k)!;
-    if (!c) continue;
-    // its node, decided once every kernel that reads it is counted: a loop nest one kernel
-    // loads is computed once, and every reader loads it; a stored fork computed where it is
-    // read for less than it costs stored is freed
-    const n = Math.max(numel(v.shape), 1), e = loads.get(v) ?? 0;
-    if (v.op === "REDUCE" && e) store.add(v.id);
-    if (ELEM.has(v.op) && store.has(v.id) && !settled.has(v.id) && e && !stored(work(k), e / n)) { store.delete(v.id); settled.add(v.id); times.set(v.id, e / n); }
-    const m = times.get(v.id) ?? 1;
-    const once = new Map<UOp, number>();
-    for (const [x, ix, w] of c.here) { const t = c.outN * steps(ix, c.gid); add(here, x, m * t); add(once, x, t); works.set(x, Math.max(works.get(x) ?? 0, w)); if (t <= c.outN) top.add(x); }
-    for (const [x, t] of once) if (t > Math.max(numel(x.shape), 1)) crowded.add(x);
-    for (const [x, ix] of c.loads) add(loads, x, m * c.outN * steps(ix, c.gid));
-  }
-  // a node more than one op reads, computed in place more often than it has elements, is
-  // stored where that costs less than recomputing it. A gather is a read and never stored,
-  // and neither is a node only loops read, each of its elements once a kernel – pixels ×
-  // pieces, read where they are reduced: it is computed as often as its loops are, so a
-  // loop, or what reads it, is stored instead. A loop nest computed more often than it has
-  // elements, each of them once a kernel – in two kernels – is stored, computed once as one
-  // more than one op reads is, by a pass that stores nothing else: a node it stores may
-  // compute the loop once, in its own kernel
-  const more = [...here].map(([v, e]) => [v, e / Math.max(numel(v.shape), 1)] as const).filter(([, a]) => a > 1);
-  const forks = more.filter(([v, a]) => (reads.get(v.id) ?? 1) > 1 && v.op !== "GATHER" && (crowded.has(v) || top.has(v)) && stored(works.get(v)!, a));
-  const loops = forks.length || fresh ? [] : more.filter(([v]) => v.op === "REDUCE" && !crowded.has(v) && accCost(built.get(v.id)!.src[1]!) > UNROLL);
-  for (const [v] of [...forks, ...loops]) { store.add(v.id); settled.add(v.id); }
+  const plan = roots.map(kernelOf);
   return plan;
 }
 
@@ -520,18 +513,8 @@ const packMany = (plan: UOp[]): UOp[] => {
 
 // ---- optimize: simplify → schedule → fuse → pack; result = leaves + FUSED only ---------
 export function optimizeMany(roots: UOp[]): UOp[] {
-  const s = graphRewriteMany(simplifyMany(roots), SCHED_REWRITES), { reads, ways } = readers(s), settled = new Set<number>(), store = starts(s, ways, settled);
-  // a node the plan stores is computed once: fuse again, every reader loading what the last
-  // plan stores, until the plan stops changing – three passes at most, the last plan built
-  // from what the one before it decided
-  const kept: Kept = { kernels: new Map(), owner: new Map() };
-  let g: UOp[], changed = new Set<number>(), passes = 0;
-  do {
-    const before = new Set(store);
-    g = fuseWith(s, reads, store, settled, kept, changed);
-    changed = new Set([...before].filter((x) => !store.has(x)).concat([...store].filter((x) => !before.has(x))));
-  } while (changed.size && ++passes < 3);
-  g = packMany(g);
+  const s = graphRewriteMany(simplifyMany(roots), SCHED_REWRITES), { reads, ways } = readers(s);
+  const g = packMany(fuseWith(s, reads, stores(s, reads, ways)));
   for (const u of toposort(g))                                                 // legality: only leaves and kernels may reach the executor
     if (u.op !== "FUSED" && u.op !== "CONSTANT" && u.op !== "BUFFER" && u.shape.length) throw new Error(`optimize: ${u.op} survived to the kernel boundary`);
   return g;
