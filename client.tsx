@@ -1762,11 +1762,8 @@ const editorOnMount = (editor: editor.IStandaloneCodeEditor) => {
     contextMenuOrder: 1.5,
     keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyO],
     run: (editor) => {
-      // an example's first comment line describes it
-      const items = Object.entries(EXAMPLES).map(([label, code]) => {
-        const first = code.trim().split("\n")[0] ?? ""
-        return { label, description: first.startsWith(";") ? first.replace(/^;\s*(?:# )?/, "") : "" }
-      })
+      // the examples the side lists, each described by its first line
+      const items = LISTED.map(({ name, title }) => ({ label: name, description: title }))
       editor.trigger("", quickInput, (service: any) => {
         service.pick(items, { placeHolder: "Select an example to load" }).then((selected: any) => {
           if (selected) { openExample(selected.label, editor) }
@@ -1875,8 +1872,8 @@ const SOURCE_OPTIONS: editor.IStandaloneEditorConstructionOptions = {
   scrollbar: { vertical: "hidden", handleMouseWheel: false, alwaysConsumeMouseWheel: false },
 }
 
-// Every example by the head of its first line, the gallery's and then the course's; the
-// Slovak Math for the Layman opens by its link alone
+// Every example by the head of its first line, the gallery's and then the course's – the side
+// lists them, and so does ⌘O; the Slovak Math for the Layman opens by its link alone
 const LISTED = Object.entries(EXAMPLES).filter(([name]) => !(name in LAIK)).map(([name, code]) => {
   const first = code.trim().split("\n")[0] ?? "", title = first.startsWith(";") ? first.replace(/^;\s*(?:# )?/, "") : name
   return { name, title, head: title.split(" – ")[0]! }
