@@ -1387,7 +1387,7 @@ const asWholeList = (v: Value): number[] => asNumberList(v).map((n) => Math.roun
 // and the message says how to join text or call the function.
 const numericArg = (v: Value): any => {
   if (isText(v)) {
-    throw new Error(`a string (${JSON.stringify(String(v))}) is not a number – join text with StringConcat, compare it with ≡`)
+    throw new Error(`a string (${JSON.stringify(String(v))}) is not a number – join text with ++, compare it with = or ≡`)
   }
   if (isFn(v)) { throw new Error("a function is not a number – + and × need numbers; call it first, f(x)") }
   return operand(v)

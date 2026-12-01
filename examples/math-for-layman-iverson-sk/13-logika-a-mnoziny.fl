@@ -52,15 +52,15 @@ pravdivosť: stack((f1(x), ¬f1(x), g(x), ¬g(x), h(x), ¬h(x)), 1),
 Grid(2)(ukáž(`mriežka(unstack(x) ' String, ("f1", "¬f1", "g", "¬g", "h", "¬h"), pravdivosť)`)),
 
 ; ## 13C Zoznamy a množiny
-; Množinu samohlások definuje výrok, ktorý zostavíme takto. `(⊗ =)` porovná každú samohlásku s každým písmenom vety; písmená porovnáva cez ich kódy. V riadku je samohláska, v stĺpci písmeno vety:
+; Množinu samohlások definuje výrok, ktorý zostavíme takto. `(⊗ =)` porovná každú samohlásku s každým písmenom vety. V riadku je samohláska, v stĺpci písmeno vety:
 s: "do you love me",
-porovnania: StringToCodes("aeiou") (⊗ =) StringToCodes(s),
+porovnania: "aeiou" (⊗ =) s,
 Grid(2)(ukáž(`mriežka("aeiou", s, porovnania)`)),
 
 ; Písmeno je samohláska, keď sa rovná aspoň jednej z piatich. Riadky tabuľky preto spojíme funkciou alebo: `⌿ ∨` ju vloží medzi riadky, tak ako súčet vkladá medzi čísla `+`:
 Grid(2)(ukáž(`porovnania ⌿ ∨`)),
 
-samohlásky: { s | StringToCodes("aeiou") (⊗ =) StringToCodes(s) ⌿ ∨ },
+samohlásky: { s | "aeiou" (⊗ =) s ⌿ ∨ },
 Grid(2)(
   definícia("samohlásky", samohlásky),
   ukáž(`samohlásky(s)`),
@@ -73,7 +73,7 @@ abeceda: "abcdefghijklmnopqrstuvwxyz ",
 Grid(2)(ukáž(`mask(abeceda, samohlásky(abeceda))`)),
 
 ; Treba si uvedomiť, že množinu samohlások definuje funkcia `samohlásky`, nie zoznam aeiou – ani ten istý zoznam, ktorý vyšiel z celej abecedy. Inak by sa dalo zmiešať poradie písmen v zozname aeiou a ich prípadné opakovanie, ktoré na funkcii nič nemenia, s otázkou, či je množina usporiadaná. Nie je. Zoznam v inom poradí a s opakovaním dá ten istý výrok:
-výrok: { zoznam | { s | StringToCodes(zoznam) (⊗ =) StringToCodes(s) ⌿ ∨ } },
+výrok: { zoznam | { s | zoznam (⊗ =) s ⌿ ∨ } },
 Grid(2)(
   Text("`výrok(\"uoiea\")(abeceda) ≡ samohlásky(abeceda)`"), výrok("uoiea")(abeceda) ≡ samohlásky(abeceda),
   Text("`výrok(\"aaeiouu\")(abeceda) ≡ samohlásky(abeceda)`"), výrok("aaeiouu")(abeceda) ≡ samohlásky(abeceda),

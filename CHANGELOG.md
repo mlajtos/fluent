@@ -4,6 +4,7 @@
 
 ### Language
 
+- Text is a row of characters, as in J. `sort`, `⍋`, `=`, `<`, `shape`, `⍴` and `permute` take a string – and so do `transpose`, `⊗`, `≠`, `>`, `≤` and `≥`, which are made of them: `sort("REVEL")` is "EELRV", `"REVEL" = "LEVER"` is [0, 1, 1, 1, 0], `"aeiou" (⊗ =) s` finds the vowels of s. A ( … ) list of strings of one length is the table of them, a string a row: `transpose(("ab", "cd"))` is ("ac", "bd"). Each verb is the cascade of its Tensor member and its String one – `StringSort`, `StringArgSort`, `StringEqual`, `StringLess`, `StringShape`, `StringReshape`, `StringPermute`, each the Tensor one on the codes – and `StringOnly(f)` keeps a member for text as `TensorOnly(f)` keeps one for numbers. `StringToCodes` takes a table of words to the table of their codes, and `CodesToString` gives it back.
 - `⍤` takes two ranks, the left argument's and the right's, as J does: `a (@ ⍤ [2, 1]) vs` is the matrix a times each vector of vs. One argument takes the right rank.
 - A count below 0 in a path steps backwards through the inverse: `(f ⍣ (-3 ... 3))(x)`.
 - The slope of `x ^ 0` is 0 at x = 0 too: a polynomial written with powers has a slope there.

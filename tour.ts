@@ -23,7 +23,7 @@
 // – A challenge's check gets the cell's value and its SOURCE. It tests what
 //   the code does by running it again with a line after it (cube(4)) or
 //   with a built-in switched off before it, so a typed-in answer fails. A
-//   challenge about how code is written counts characters (StringToCodes):
+//   challenge about how code is written counts characters (Σ(s = "(")):
 //   keep those characters out of the seed's comments, or the seed passes.
 export const TOUR_SOURCE = `
 ; The Fluent tour – sixteen rooms, from 1 + 2 to a value that learns.
@@ -81,7 +81,7 @@ s1: Grid(1)(
   challenge("1 + 2 * 3 ; ← make this say 7",
     { r, s |
       min(r = 7)
-        ∧ (Σ(StringToCodes(s) = 40) = 0)
+        ∧ (Σ(s = "(") = 0)
         ∧ (prepended("(+): { a, b | 0 }", s) ≠ 7)
         ∧ (prepended("(*): (×): { a, b | 0 }", s) ≠ 7)
     },
@@ -108,7 +108,7 @@ s3: Grid(1)(
 **One number at a time is no way to live.** Square brackets make a list of numbers — and a list does math as one thing, no loops: \`[1, 2, 3] + 10\` lands the 10 on *each*. To reach inside, use a spaced \`_\` — item 0 comes first."),
   demo("[1, 2, 3] + 10 ; the 10 lands on each"),
   challenge("[10, 20, 30] _ 0 ; ← fish out the 30",
-    { r, s | c: StringToCodes(s), min(r = 30) ∧ (Σ(c = 95) ≥ 1) },
+    { r, s | min(r = 30) ∧ (Σ(s = "_") ≥ 1) },
     Text("✅ **30.** Third item, index 2. You will never be off by one again. (You will.)"),
     Text("🎯 *Make the lower box say **30** — with \`_\`, not by typing 30. Counting starts at 0.*")
   )
@@ -121,7 +121,7 @@ s4: Grid(1)(
 
 **Writing long lists by hand is beneath you: \`1 ... 5\` counts from 1 through 5.** A run is a list like any other, so everything from the last room applies to it. Mind the spaces around \`...\` — you know why by now."),
   challenge("1 ... 5 ; ← turn this into [2, 4, 6, 8, 10]",
-    { r, s | c: StringToCodes(s), min(r = [2, 4, 6, 8, 10]) ∧ (Σ(c = 46) ≥ 3) },
+    { r, s | min(r = [2, 4, 6, 8, 10]) ∧ (Σ(s = ".") ≥ 3) },
     Text("✅ **The evens.** A run, times two — you composed two ideas and no loop appeared. None ever will."),
     Text("🎯 *Make it say **[2, 4, 6, 8, 10]** — grow it from a range, don’t type the list.*")
   )
@@ -135,7 +135,7 @@ s5: Grid(1)(
 **Anything worth keeping deserves a name.** A \`:\` gives one to anything, and then you spend the name instead of retyping the value. Words work, Greek works — type \`theta\`, press **Tab**, get \`θ\`. Even \`🍌\` works."),
   challenge("🍌: 7,
 🍌 + 🍌 ; ← a waste of good bananas. make 49.",
-    { r, s | c: StringToCodes(s), min(r = 49) ∧ (Σ(c = 127820) ≥ 3) },
+    { r, s | min(r = 49) ∧ (Σ(s = "🍌") ≥ 3) },
     Text("✅ **49.** One name, three bananas, not a digit wasted. Naming things is compression."),
     Text("🎯 *Make the box say **49** — out of bananas, not out of numbers.*")
   )
@@ -175,7 +175,7 @@ s7: Grid(1)(
 plus(40, 2) ; ← now put plus in the middle",
     { r, s |
       min(r = 42)
-        ∧ (Σ(StringToCodes(s) = 40) = 0)
+        ∧ (Σ(s = "(") = 0)
         ∧ (prepended("add: { a, b | a - b }", s) = 38)
     },
     Text("✅ **42.** You taught the language a word. Next room: teach it a whole function."),

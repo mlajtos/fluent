@@ -73,7 +73,7 @@ Grid(stĺpce)(
   je("set", "9!:11", `round(π, 3)`, "[2B](?example=laik-2)"),
   je("sign", "*", `sign([-2, 0, 3])`, "[2D](?example=laik-2)"),
   je("sin", "1&o.", `sin(π ÷ 2)`, "[5B](?example=laik-5)"),
-  je("sort", "/:~", `sort([3, 1, 2])`, "[12A](?example=laik-12)"),
+  je("sort", "/:~", `sort("REVEL")`, "[12A](?example=laik-12)"),
 ),
 
 Grid(stĺpce)(

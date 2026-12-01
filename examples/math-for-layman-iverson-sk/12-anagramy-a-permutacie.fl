@@ -5,24 +5,23 @@
 ; ## 12A Anagramy
 ; O vzťahoch a dôkazoch sme už hovorili, no argumentmi boli doteraz len čísla. Mohlo by sa zdať, že matematika je len o číslach. Nie je: vzťahy majú aj slová. Začneme tým, že písmená slova zoradíme.
 
-; Písmeno je vo Fluente uložené ako číslo, jeho kód. `StringToCodes` dá kódy slova, `sort` zoradí čísla od najmenšieho a `CodesToString` urobí z kódov znova slovo. V jazyku J zoraďuje tá istá funkcia čísla aj písmená; `sort` vo Fluente zoraďuje len čísla, preto ide cez kódy:
+; Slovo je rad písmen, tak ako zoznam je rad čísel, a `sort` zoradí jedno aj druhé – písmená podľa abecedy:
 blok: { text | nový: CodesToString([10]), Text("```fluent" ++ nový ++ text ++ nový ++ "```") },
 kód: { q | blok(format(q) drop 1 drop -1) },
 ukáž: { ukážka | (kód(ukážka), execute(ukážka)) },
 definícia: { meno, f | (blok(meno ++ ": " ++ format(f)), Text("")) },
-zoraď: { w | CodesToString(sort(StringToCodes(w))) },
 w0: "REVEL",
-Grid(2)(definícia("zoraď", zoraď), ukáž(`zoraď(w0)`)),
+Grid(2)(ukáž(`sort(w0)`)),
 
 w1: "LEVER",
-Grid(2)(ukáž(`zoraď(w1)`)),
+Grid(2)(ukáž(`sort(w1)`)),
 
-; Porovnajme slová písmeno po písmene. Aj písmená porovnávame cez kódy: 1 znamená rovnaké, 0 rôzne. `≡` porovná slová celé:
+; Porovnajme slová písmeno po písmene: 1 znamená rovnaké, 0 rôzne. `≡` porovná slová celé:
 Grid(2)(
-  ukáž(`StringToCodes(w0) = StringToCodes(w1)`),
-  ukáž(`StringToCodes(zoraď(w0)) = StringToCodes(zoraď(w1))`),
+  ukáž(`w0 = w1`),
+  ukáž(`sort(w0) = sort(w1)`),
   ukáž(`w0 ≡ w1`),
-  ukáž(`zoraď(w0) ≡ zoraď(w1)`),
+  ukáž(`sort(w0) ≡ sort(w1)`),
 ),
 
 ; Slová sa nerovnajú, no sú si blízke: majú tie isté písmená, len v inom poradí. Hovoríme, že jedno je anagramom druhého, alebo jeho permutáciou. Anagramom budeme volať aj EELVR, hoci také slovo v žiadnom jazyku nie je.
@@ -56,12 +55,11 @@ Grid(2)(ukáž(`#anagramy(w3)`)),
 w4a: "SPOT",
 Grid(2)(ukáž(`anagramy(w4a)`)),
 
-; Tabuľku sa oplatí otočiť, aby sa riadky stali stĺpcami. Čísla otočí `transpose`. Slová otočíme cez ich kódy: kódy slov uložíme pod seba, otočíme ich a z každého riadka urobíme znova slovo:
-otoč: { slová | unstack(transpose(stack(slová ' StringToCodes))) ' CodesToString },
-Grid(2)(definícia("otoč", otoč), ukáž(`otoč(anagramy(w4a))`)),
+; Tabuľku sa oplatí otočiť, aby sa riadky stali stĺpcami. Zoznam slov rovnakej dĺžky je tabuľka písmen, každé slovo jej riadok, a `transpose` ju otočí, tak ako otočí tabuľku čísel:
+Grid(2)(ukáž(`transpose(anagramy(w4a))`)),
 
 w4b: "ABCD",
-Grid(2)(ukáž(`otoč(anagramy(w4b))`)),
+Grid(2)(ukáž(`transpose(anagramy(w4b))`)),
 
 ; Anagramy sa dajú robiť aj zo zoznamu čísel. Tu sú anagramy zoznamu 0 1 2 3, otočené:
 indexy: transpose(stack(anagramy(0 ..< 4))),
@@ -71,10 +69,10 @@ Grid(1)(ukáž(`Table(indexy)`)),
 s: "arst",
 Grid(2)(
   ukáž(`unstack(indexy) ' { r | s _ r }`),
-  ukáž(`otoč(anagramy(s))`),
+  ukáž(`transpose(anagramy(s))`),
 ),
 
-; **Cvičenie.** Skúšaj `otoč(anagramy(w))` s rôznymi slovami w a `transpose(stack(anagramy(x)))` s rôznymi zoznamami čísel x.
+; **Cvičenie.** Skúšaj `transpose(anagramy(w))` s rôznymi slovami w a `transpose(stack(anagramy(x)))` s rôznymi zoznamami čísel x.
 
 ; Prvé dve tabuľky z cvičení sa dali napísať aj naslepo, ako anagramy prišli na um. Pri väčších sa však ťažko vyhnúť opakovaniu a ťažko vedieť, či sú tam všetky – najmä keď nevieme, koľko ich má byť.
 

@@ -1376,6 +1376,37 @@ describe("lists and strings", () => {
   })
 })
 
+// a string is a row of characters, as in J, and a ( … ) list of strings of one length the
+// table of them: a verb on numbers takes text by its String member
+describe("text is a row of characters", () => {
+  test("sort, ⍋, = and < take text, and ≠ and > are made of them", () => {
+    expect(value(`sort("REVEL")`)).toBe("EELRV")
+    expect(value(`⍋"bca"`)).toEqual([2, 0, 1])
+    expect(value(`"REVEL" = "LEVER"`)).toEqual([0, 1, 1, 1, 0])
+    expect(value(`"REVEL" ≠ "LEVER"`)).toEqual([1, 0, 0, 0, 1])
+    expect(value(`"abc" < "b"`)).toEqual([1, 0, 0])
+    expect(value(`"abc" > "b"`)).toEqual([0, 0, 1])
+  })
+  test("a list of strings of one length is the table of them", () => {
+    expect(value(`shape(("ab", "cd", "ef"))`)).toEqual([3, 2])
+    expect(value(`transpose(("SPOT", "SPTO"))`)).toEqual(["SS", "PP", "OT", "TO"])
+    expect(value(`"abcd" ⍴ [2, 2]`)).toEqual(["ab", "cd"])
+    expect(value(`⍴"abc"`)).toEqual([3])
+    expect(value(`sort(("ba", "dc"))`)).toEqual(["ab", "cd"])
+    expect(value(`StringToCodes(("ab", "cd"))`)).toEqual([[97, 98], [99, 100]])
+    expect(value(`CodesToString([[97, 98], [99, 100]])`)).toEqual(["ab", "cd"])
+  })
+  test("⊗ compares every letter with every letter", () => {
+    expect(value(`s: "do you love me", mask(s, "aeiou" (⊗ =) s ⌿ ∨)`)).toBe("oouoee")
+  })
+  test("anything else says what it is, as before", () => {
+    expect((run(`transpose(("ab", "c"))`) as Error).message).toBe("`StringToCodes(text)`: the strings of a table have one length")
+    expect((run(`(1, 2) = 1`) as Error).message).toBe("( … ) holds values side by side but does no math – write the numbers in [ … ]")
+    expect((run(`"abc" = 97`) as Error).message).toBe("`StringToCodes(text)`: expected a string")
+    expect((run(`97 = "abc"`) as Error).message).toContain("is not a number")
+  })
+})
+
 describe("prelude list helpers", () => {
   test("ListZip pairs elements up to the shorter length", () => {
     expect(value("ListLength(ListZip((1, 2, 3), (4, 5)))")).toBe(2)
@@ -1614,7 +1645,7 @@ describe("choosing: a candidate answers or declines", () => {
 
 // a block drops every value but its last, so an Error before the last would be lost
 describe("a failing statement fails its block", () => {
-  const failure = "a string (\"a\") is not a number – join text with StringConcat, compare it with ≡"
+  const failure = "a string (\"a\") is not a number – join text with ++, compare it with = or ≡"
   test("the block's value is the first failure, and the block stops there", () => {
     expect((run(`{ 1 + "a", 5 }()`) as Error).message).toBe(failure)
     expect((run(`{ a: 1 + "a", 5 }()`) as Error).message).toBe(failure)
@@ -2118,9 +2149,13 @@ describe("adversarial edge cases", () => {
   })
   test("⍴ of one argument is its shape, and says what isn't numbers", () => {
     expect(value("⍴([[1, 2, 3], [4, 5, 6]])")).toEqual([2, 3])
-    for (const [x, got] of [[`"abc"`, "a string"], ["(1, 2)", "a ( … ) list of 2"], ["{ x | x }", "a function"], ["◌", "◌"], ["nope", "the unknown name nope"]] as const) {
+    // text is a row of characters: its shape is its length
+    expect(value(`⍴("abc")`)).toEqual([3])
+    for (const [x, got] of [["(1, 2)", "a ( … ) list of 2"], ["{ x | x }", "a function"], ["◌", "◌"]] as const) {
       expect((run(`⍴(${x})`) as Error).message).toBe(`shape: expected numbers, got ${got}`)
     }
+    // an unknown name is a mistake, as in every cascade of kinds
+    expect((run("⍴(nope)") as Error).message).toBe("unknown name: nope")
   })
   test("∇ nests to third order", () => {
     expect(value("∇(∇(∇({ x | x^3 })))([5])")).toEqual([6])
@@ -2804,9 +2839,9 @@ describe("every name in shipped Fluent source resolves", () => {
     // the dreamers keep a name's letters up to its end mark: a count, from argmax; the
     // course takes the first n throws, 30 learned lines and 300 new examples; the book
     // takes the first k numbers, a word up to its i-th letter and the last two of a list –
-    // in its chapters, and again on its one page
+    // in its chapters, and again on its one page; the gallery's list reads a title's "# "
     const book = ["2 ⌊ length(r)", "i", "k", "k", "k", "k"]
-    expect(counts.sort()).toEqual(["#b", "arrow", "dots", "Σ(k)", "argmax((more ++ [0]) = 0)", "argmax((more ++ [0]) = 0)", "n", "30", "300", "300", "300", "300", ...book, ...book].sort())
+    expect(counts.sort()).toEqual(["#b", "arrow", "dots", "Σ(k)", "argmax((more ++ [0]) = 0)", "argmax((more ++ [0]) = 0)", "n", "30", "300", "300", "300", "300", "2", ...book, ...book].sort())
   })
 
   test("the README's names at a glance are each one function", async () => {
@@ -2929,10 +2964,12 @@ describe("error messages carry context", () => {
     for (let e: unknown = unwrap(run(source)); e instanceof Error; e = e.cause) { links.unshift(e) }
     return links.map((e) => ({ message: e.message, user: getOrigin(e)?.document === source, line: getOrigin(e)?.start.line }))
   }
-  test("text and functions are no numbers: [ … ] and every array op say so, never the engine", () => {
+  test("text and functions are no numbers: [ … ] and every op that computes says so, never the engine", () => {
     expect(value(`["a", "bc"]`).message).toBe("[ … ] holds numbers, got a string – ( … ) holds anything side by side")
     expect(value("[sin, cos]").message).toBe("[ … ] holds numbers, got a function – ( … ) holds anything side by side")
-    expect([value(`Σ("ab")`).message, value(`sort("ba")`).message]).toEqual(["expected numbers, got a string", "expected numbers, got a string"])
+    // text is a row of characters: sort moves them, Σ adds numbers only
+    expect(value(`Σ("ab")`).message).toBe("expected numbers, got a string")
+    expect(value(`sort("ba")`)).toBe("ab")
   })
   test("an Error in arithmetic is that Error, unchanged", () => {
     const scope = scopeOf(`e: Error("x"), r: e × 2 + 1`)
