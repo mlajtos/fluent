@@ -1,0 +1,39 @@
+; # Advent of Code 2026 – the puzzles in Fluent, a day at a time
+
+; Each day keeps its puzzle's example input and a program that solves it. Paste your own input over the example and the page gives your answer. The puzzles are at [adventofcode.com/2026](https://adventofcode.com/2026).
+
+; ## Tools
+; A line of input is a number; unique keeps each value once, sorted
+newline: CodesToString([10]),
+numbers: { text | stack(StringSplit(text, newline) ' ⍎) },
+unique: { x | s: sort(x), mask(s, [1] ++ (drop(s, 1) ≠ drop(s, -1))) },
+
+; ## Day 1: Dusty Shed
+; [The puzzle](https://adventofcode.com/2026/day/1): which three IDs turn up most often? Their product is the answer.
+day1: "57
+57
+55
+57
+76
+78
+57
+45
+43
+78
+43
+76
+43
+78
+57
+45
+57
+76
+43
+43
+76",
+
+; Each kind of ID, how many times it is seen, and the three seen most
+ids: numbers(day1),
+kinds: unique(ids),
+times: Σ(kinds (⊗ =) ids, 1),
+Π(kinds_(take(⍋(-times), 3))),
