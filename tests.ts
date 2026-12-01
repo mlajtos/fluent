@@ -2879,7 +2879,7 @@ describe("every name in shipped Fluent source resolves", () => {
     // in its chapters, and again on its one page; the gallery's list reads a title's "# ",
     // Advent of Code's first day the three longest runs, and groupBy a run
     const book = ["2 ⌊ length(r)", "i", "k", "k", "k", "k"]
-    expect(counts.sort()).toEqual(["#b", "arrow", "dots", "Σ(k)", "argmax((more ++ [0]) = 0)", "argmax((more ++ [0]) = 0)", "n", "30", "300", "300", "300", "300", "2", "-3", "ends_g - starts_g", ...book, ...book].sort())
+    expect(counts.sort()).toEqual(["#b", "arrow", "dots", "Σ(k)", "argmax((more ++ [0]) = 0)", "argmax((more ++ [0]) = 0)", "n", "30", "300", "300", "300", "300", "2", "-3", "-3", "ends_g - starts_g", ...book, ...book].sort())
   })
 
   test("the README's names at a glance are each one function", async () => {

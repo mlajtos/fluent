@@ -38,3 +38,6 @@ day1
     take -3
     each (_ ⟜ 0)
     reduce *,
+
+; The same in one line, a glyph wherever a word has one
+day1 StringSplit "\n" ¨ ⍎ . stack . sort groupBy = sort # take -3 ¨ (_ ⟜ 0) ⌿ *,
