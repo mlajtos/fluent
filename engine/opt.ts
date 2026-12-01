@@ -517,7 +517,7 @@ const packMany = (plan: UOp[]): UOp[] => {
 export function optimizeMany(roots: UOp[]): UOp[] {
   const s = graphRewriteMany(roots, SCHED_REWRITES), { reads, ways } = readers(s);
   const g = packMany(fuseWith(s, reads, stores(s, reads, ways)));
-  for (const u of toposort(g))                                                 // legality: only leaves and kernels may reach the executor
+  for (const u of toposort(g, (u) => (u.op === "FUSED" ? kInputs(u) : [])))   // legality: only leaves and kernels may reach the executor
     if (u.op !== "FUSED" && u.op !== "CONSTANT" && u.op !== "BUFFER" && u.shape.length) throw new Error(`optimize: ${u.op} survived to the kernel boundary`);
   return g;
 }
