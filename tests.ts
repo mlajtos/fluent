@@ -1425,6 +1425,12 @@ describe("chunk, split and sort by a key", () => {
     expect(value(`chunk([], =)`)).toEqual([])
     expect(value(`chunk([7], =) ≡ ([7],)`)).toBe(1)
   })
+  test("cut gives pieces of the lengths given, in any kind, and says when they do not add up", () => {
+    expect(value(`[1, 2, 3, 4, 5] cut [2, 3] ≡ ([1, 2], [3, 4, 5])`)).toBe(1)
+    expect(value(`(1, 2, 3) cut [0, 3] ≡ ((), (1, 2, 3))`)).toBe(1)
+    expect(value(`"abcd" cut [1, 3]`)).toEqual(["a", "bcd"])
+    expect((run(`[1, 2] cut [1, 2]`) as Error).message).toBe("cut: the lengths add up to 3, and there are 2 items")
+  })
   test("split cuts at every item equal to the separator and leaves it out", () => {
     expect(value(`[1, 0, 2, 3, 0, 4] split 0 ≡ ([1], [2, 3], [4])`)).toBe(1)
     expect(value(`[0, 1, 0] split 0 ≡ ([], [1], [])`)).toBe(1)
@@ -2887,9 +2893,10 @@ describe("every name in shipped Fluent source resolves", () => {
     // course takes the first n throws, 30 learned lines and 300 new examples; the book
     // takes the first k numbers, a word up to its i-th letter and the last two of a list –
     // in its chapters, and again on its one page; the gallery's list reads a title's "# ",
-    // Advent of Code's first day the three longest runs, and chunk a run and split a piece
+    // Advent of Code's first day the three longest runs, and split its pieces but the last
+    // and the last
     const book = ["2 ⌊ length(r)", "i", "k", "k", "k", "k"]
-    expect(counts.sort()).toEqual(["#b", "arrow", "dots", "Σ(k)", "argmax((more ++ [0]) = 0)", "argmax((more ++ [0]) = 0)", "n", "30", "300", "300", "300", "300", "2", "-3", "-3", "ends_g - starts_g", "ends_g - starts_g", ...book, ...book].sort())
+    expect(counts.sort()).toEqual(["#b", "arrow", "dots", "Σ(k)", "argmax((more ++ [0]) = 0)", "argmax((more ++ [0]) = 0)", "n", "30", "300", "300", "300", "300", "2", "-3", "-3", "#at", "-1", ...book, ...book].sort())
   })
 
   test("the README's names at a glance are each one function", async () => {

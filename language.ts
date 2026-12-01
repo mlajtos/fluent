@@ -1873,6 +1873,31 @@ const ListDrop = (a: Value, n: Value) => Array.isArray(a) ? cut(a, n, false) : d
 const StringTake = (a: Value, n: Value) => isText(a) ? cut(chars(a), n, true).join("") : decline("a string", a)
 const StringDrop = (a: Value, n: Value) => isText(a) ? cut(chars(a), n, false).join("") : decline("a string", a)
 
+// x cut into pieces of the lengths given, in order – a tensor's a view each. The lengths are
+// read at once, so the pieces of a long x cost one read, not one a piece
+const piecesOf = (length: number, lengths: Value): [number, number][] | Error => {
+  const ns = asWholeList(lengths), total = ns.reduce((a, b) => a + b, 0)
+  if (ns.some((n) => n < 0)) { return new Error(`cut: a piece's length is never negative, got ${ns.find((n) => n < 0)}`) }
+  if (total !== length) { return new Error(`cut: the lengths add up to ${total}, and there are ${length} items`) }
+  let at = 0
+  return ns.map((n) => [at, at += n])
+}
+const TensorCut = (a: Value, lengths: Value) => {
+  if (!isTensorish(a)) { return decline("numbers", a) }
+  const x = rowsOf(a), spans = piecesOf(x.shape[0]!, lengths)
+  return spans instanceof Error ? spans : spans.map((s) => x.slice(s))
+}
+const ListCut = (a: Value, lengths: Value) => {
+  if (!Array.isArray(a)) { return decline("a list", a) }
+  const spans = piecesOf(a.length, lengths)
+  return spans instanceof Error ? spans : spans.map(([from, to]) => a.slice(from, to))
+}
+const StringCut = (a: Value, lengths: Value) => {
+  if (!isText(a)) { return decline("a string", a) }
+  const cs = chars(a), spans = piecesOf(cs.length, lengths)
+  return spans instanceof Error ? spans : spans.map(([from, to]) => cs.slice(from, to).join(""))
+}
+
 // TensorReverse is the prelude's, along any axes
 const ListReverse = (a: Value) => Array.isArray(a) ? [...a].reverse() : decline("a list", a)
 const StringReverse = (a: Value) => isText(a) ? chars(a).reverse().join("") : decline("a string", a)
@@ -2062,7 +2087,7 @@ const DefaultEnvironment: Record<string, Value> = Object.assign(Object.create(nu
   TensorWhere, TensorSlice, TensorVariable, TensorRandomUniform, TensorMemoryOf,
   List, ListMap, StringLiteral, StringToCodes, CodesToString,
   TensorLength, ListLength, StringLength, TensorGet, ListGet, StringGet, TensorGather, ListGather, StringGather,
-  TensorTake, ListTake, StringTake, TensorDrop, ListDrop, StringDrop, ListReverse, StringReverse, StringFind, StringSplit, TensorConcat, ListConcat,
+  TensorTake, ListTake, StringTake, TensorDrop, ListDrop, StringDrop, TensorCut, ListCut, StringCut, ListReverse, StringReverse, StringFind, StringSplit, TensorConcat, ListConcat,
   StringConcat, TensorReduce, ListReduce, StringReduce, TensorFold, ListScan, StringScan, TensorOnly,
   Storage, Density,
 })

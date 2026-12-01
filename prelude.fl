@@ -263,6 +263,7 @@ TensorScan: doc(TensorOnly({ x, f, k |
 (⍀): (\\): scan: doc(cascade((TensorScan, ListScan, StringScan)), "x ⍀ f · x \\\\ f · x scan f", "The running fold, left to right: item i combines items 0 … i with f, so its last item is x ⌿ f. With + a cumulative sum, with ⌈ a running maximum.", "[1, 2, 3, 4] ⍀ + = [1, 3, 6, 10], (1, 2, 3) scan + = (1, 3, 6)"),
 fold: doc(cascade((TensorFold, ListReduce, StringReduce)), "fold(x, f, start)", "Walk x's items from start, carrying what f makes: f(f(start, x_0), x_1) … – a loop over the items whose result can be of any kind.", "fold((1, 2, 3), { s, v | s × 10 + v }, 0) = 123"),
 identity: doc(FunctionIdentity, "identity(f, v)", "f, knowing v as its identity element – what folding nothing with f gives, as + folds nothing to 0.", "() reduce identity({ a, b | a + b }, 0) = 0"),
+cut: doc(cascade((TensorCut, ListCut, StringCut)), "x cut lengths · cut(x, lengths)", "x cut into pieces of the lengths given, in order: a list of the pieces, each of x's kind – a tensor's rows, a list's elements, a string's characters. The lengths add up to x's length, and are read at once.", "[1, 2, 3, 4, 5] cut [2, 3] = ([1, 2], [3, 4, 5]), \"abcd\" cut [1, 3] = (\"a\", \"bcd\")"),
 ; Runs and pieces, made of the verbs on items above – a tensor's rows, a list's elements, a
 ; string's characters
 chunk: doc({ x, f |
@@ -277,8 +278,7 @@ chunk: doc({ x, f |
       { (1 ..< n) ' { i | joins(x_(i - 1), x_i) } }
     ),
     starts: mask(0 ..< n, [1] ++ (1 - same)),
-    ends: drop(starts ++ [n], 1),
-    unstack(0 ..< (#starts)) ' { g | take(drop(x, starts_g), ends_g - starts_g) }
+    x cut (drop(starts ++ [n], 1) - starts)
   })
 }, "x chunk f · chunk(x, f)", "The runs of x's items that belong together: an item joins the run of the one before it when f of the two is true. A list of the runs, each of x's kind.", "chunk(\"aabccc\", =) = (\"aa\", \"b\", \"ccc\")"),
 split: doc(cascade((StringSplit, { x, sep |
@@ -288,15 +288,16 @@ split: doc(cascade((StringSplit, { x, sep |
     guard(isTensor(x), { eq: x = sep, cond(guard((#shape(x)) < 2, { eq }), { min(eq ⍴ [n, -1], 1) }) }),
     { (0 ..< n) ' { i | x_i ≡ sep } }
   )),
-  starts: [0] ++ (at + 1),
-  ends: at ++ [n],
-  unstack(0 ..< (#starts)) ' { g | take(drop(x, starts_g), ends_g - starts_g) }
+  ; each piece with the separator after it, and the last piece; then the separators dropped
+  pieces: x cut ((at ++ [n - 1]) - ([-1] ++ at)),
+  (take(pieces, #at) ' { p | drop(p, -1) }) ++ take(pieces, -1)
 })), "x split sep · split(x, sep)", "x cut at every item equal to sep, the separators left out: a list of the pieces, each of x's kind. A string is cut at every separator text, as StringSplit cuts it.", "[1, 0, 2, 3, 0, 4] split 0 = ([1], [2, 3], [4]), \"a,b\" split \",\" = (\"a\", \"b\")"),
 TensorLength: doc(TensorLength, "TensorLength(x, axis?)", "How long x's leading axis is, or the axis given; a number is one item.", "TensorLength([[1, 2], [3, 4], [5, 6]]) = 3"),
 TensorGet: doc(TensorGet, "TensorGet(x, i)", "Row i of x; a negative i counts from the end.", "TensorGet([[1, 2], [3, 4]], -1) = [3, 4]"),
 TensorGather: doc(TensorGather, "TensorGather(x, indices)", "The rows of x at indices, any shape of them; a negative index counts from the end, and one out of range is an Error.", "TensorGather([10, 20, 30], [2, -3]) = [30, 10]"),
 TensorTake: doc(TensorTake, "TensorTake(x, n)", "The first n rows of x, or the last -n – a view: nothing is copied.", "TensorTake([[1, 2], [3, 4], [5, 6]], -1) = [[5, 6]]"),
 TensorDrop: doc(TensorDrop, "TensorDrop(x, n)", "x without its first n rows, or its last -n – a view.", "TensorDrop([1, 2, 3, 4], 1) = [2, 3, 4]"),
+TensorCut: doc(TensorCut, "TensorCut(x, lengths)", "x's rows in pieces of the lengths given – a view each.", "#(TensorCut([1, 2, 3], [1, 2])) = 2"),
 TensorConcat: doc(TensorConcat, "TensorConcat(a, b, …)  ·  TensorConcat(xs, axis?)", "Tensors joined end to end along the leading axis, or the axis given.", "TensorConcat(([1, 2], [3])) = [1, 2, 3]"),
 TensorReduce: doc(TensorReduce, "TensorReduce(x, f, axis?)", "Fold x's rows – or its slices along the axis given – left to right with f.", "TensorReduce([[1, 2], [3, 4]], +, 1) = [3, 7]"),
 TensorFold: doc(TensorFold, "TensorFold(x, f, start)", "Walk x's rows from start, carrying what f makes.", "TensorFold([1, 2, 3], { s, v | s × 10 + v }, 0) = 123"),
@@ -402,6 +403,7 @@ ListGet: doc(ListGet, "ListGet(list, i)", "The element at index i; a negative i 
 ListGather: doc(ListGather, "ListGather(list, indices)", "The elements at the given indices, in that order.", "ListGather((10, 20, 30), (2, 0)) = (30, 10)"),
 ListTake: doc(ListTake, "ListTake(list, n)", "The first n elements; with a negative n, the last n.", "ListTake((7, 8, 9), 2) = (7, 8)"),
 ListDrop: doc(ListDrop, "ListDrop(list, n)", "All but the first n elements; with a negative n, all but the last n.", "ListDrop((7, 8, 9), 1) = (8, 9)"),
+ListCut: doc(ListCut, "ListCut(list, lengths)", "The elements in pieces of the lengths given, a list each.", "ListCut((7, 8, 9), [2, 1]) = ((7, 8), (9,))"),
 ListReverse: doc(ListReverse, "ListReverse(list)", "The list back to front.", "ListReverse((1, 2, 3)) = (3, 2, 1)"),
 ListConcat: doc(ListConcat, "ListConcat(a, b, …)  ·  ListConcat(lists)", "Lists joined end to end; one list of lists joins the lists in it.", "ListConcat((1, 2), (3, 4)) = (1, 2, 3, 4)"),
 ListReduce: doc(ListReduce, "ListReduce(list, f, init?)", "Fold a list left to right: start at init – or at the first element – then f(acc, element) across the list.", "ListReduce((1, 2, 3), { a, b | a + b }, 0) = 6"),
@@ -1452,6 +1454,7 @@ StringGet: doc(StringGet, "StringGet(s, i)", "The character at index i; a negati
 StringGather: doc(StringGather, "StringGather(s, indices)", "The characters at the given indices, in that order, as a string.", "StringGather(\"abc\", [2, 0]) = \"ca\""),
 StringTake: doc(StringTake, "StringTake(s, n)", "The first n characters; with a negative n, the last n.", "StringTake(\"hello\", -2) = \"lo\""),
 StringDrop: doc(StringDrop, "StringDrop(s, n)", "All but the first n characters; with a negative n, all but the last n.", "StringDrop(\"hello\", 2) = \"llo\""),
+StringCut: doc(StringCut, "StringCut(s, lengths)", "The characters in pieces of the lengths given, a string each.", "StringCut(\"hello\", [2, 3]) = (\"he\", \"llo\")"),
 StringReverse: doc(StringReverse, "StringReverse(s)", "s back to front.", "StringReverse(\"abc\") = \"cba\""),
 StringFind: doc(StringFind, "StringFind(s, part)", "Where part first starts in s, counted in characters – the length of s, one past its end, when part isn't in it: StringTake(s, StringFind(s, part)) is what comes before it.", "StringFind(\"banana\", \"na\") = 2"),
 StringSplit: doc(StringSplit, "StringSplit(s, separator)", "s cut at every separator, the separators left out: a list of the pieces. An empty separator gives the characters.", "StringSplit(\"a,b,,c\", \",\") = (\"a\", \"b\", \"\", \"c\")"),

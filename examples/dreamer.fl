@@ -73,9 +73,9 @@ Grid(1)(
 
 ; **loss** – on windows it trains on, and on the tenth it never sees. When held out climbs as train falls, it is memorizing:
 B: 64,
-cut: { floor((#D) * 0.9) }, ; windows past the cut are held out
+border: { floor((#D) * 0.9) }, ; windows past the border are held out
 lossOn: { d | crossEntropy(slice(d, [0, 1], [-1, T]), model(slice(d, [0, 0], [-1, T]))) },
-loss: { lossOn(D_floor(rand([B]) * cut())) },
+loss: { lossOn(D_floor(rand([B]) * border())) },
 score: { from, n | lossOn(D_(from + floor(linspace([0, n - 1], 256)))) }, ; 256 windows spread evenly over n windows from from: steady, at a bounded cost
 opt: adamw(0.03, 0.001),
 step: $0,
@@ -87,7 +87,7 @@ stride: $20, ; steps between measurements
     step:= step + 1,
     s: step,
     when(s % stride = 0, {
-      measured: [s, score(0, cut()), score(cut(), (#D) - cut())],
+      measured: [s, score(0, border()), score(border(), (#D) - border())],
       history:= concat((history, measured ⍴ [1, 3])),
       ; the plot keeps the whole story, bounded: when it fills up,
       ; thin the history to every other row and measure half as often
