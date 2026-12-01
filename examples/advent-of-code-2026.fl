@@ -29,7 +29,7 @@ day1: "57
 ; The lines as numbers, sorted; equal IDs stand in runs – the runs by length, the three
 ; longest, an ID of each, multiplied
 day1
-    StringSplit "\n"
+    split "\n"
     each execute
     . stack
     . sort
@@ -40,4 +40,4 @@ day1
     reduce *,
 
 ; The same in one line, a glyph wherever a word has one
-day1 StringSplit "\n" ¨ ⍎ . stack . sort chunk = sort # take -3 ¨ (_ ⟜ 0) ⌿ *,
+day1 split "\n" ¨ ⍎ . stack . sort chunk = sort # take -3 ¨ (_ ⟜ 0) ⌿ *,

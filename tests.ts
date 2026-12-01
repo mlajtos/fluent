@@ -1414,7 +1414,7 @@ describe("text is a row of characters", () => {
 })
 
 // runs and order on items of every kind
-describe("chunk and sort by a key", () => {
+describe("chunk, split and sort by a key", () => {
   test("chunk cuts where neighbours part, in any kind", () => {
     expect(value(`chunk([1, 1, 2, 3, 3], =) ≡ ([1, 1], [2], [3, 3])`)).toBe(1)
     expect(value(`"mississippi" chunk =`)).toEqual(["m", "i", "ss", "i", "ss", "i", "pp", "i"])
@@ -1424,6 +1424,13 @@ describe("chunk and sort by a key", () => {
     expect(value(`chunk([1, 2, 4, 5], { a, b | b - a = 1 }) ≡ ([1, 2], [4, 5])`)).toBe(1)
     expect(value(`chunk([], =)`)).toEqual([])
     expect(value(`chunk([7], =) ≡ ([7],)`)).toBe(1)
+  })
+  test("split cuts at every item equal to the separator and leaves it out", () => {
+    expect(value(`[1, 0, 2, 3, 0, 4] split 0 ≡ ([1], [2, 3], [4])`)).toBe(1)
+    expect(value(`[0, 1, 0] split 0 ≡ ([], [1], [])`)).toBe(1)
+    expect(value(`(1, "x", 2) split "x" ≡ ((1,), (2,))`)).toBe(1)
+    expect(value(`[[1, 2], [0, 0], [3, 4]] split [0, 0] ≡ ([[1, 2]], [[3, 4]])`)).toBe(1)
+    expect(value(`"a,b,,c" split ","`)).toEqual(["a", "b", "", "c"])
   })
   test("sort with a key orders items by it and keeps equal keys in order", () => {
     expect(value(`("ccc", "a", "bb") sort #`).map(String)).toEqual(["a", "bb", "ccc"])
@@ -2880,9 +2887,9 @@ describe("every name in shipped Fluent source resolves", () => {
     // course takes the first n throws, 30 learned lines and 300 new examples; the book
     // takes the first k numbers, a word up to its i-th letter and the last two of a list –
     // in its chapters, and again on its one page; the gallery's list reads a title's "# ",
-    // Advent of Code's first day the three longest runs, and chunk a run
+    // Advent of Code's first day the three longest runs, and chunk a run and split a piece
     const book = ["2 ⌊ length(r)", "i", "k", "k", "k", "k"]
-    expect(counts.sort()).toEqual(["#b", "arrow", "dots", "Σ(k)", "argmax((more ++ [0]) = 0)", "argmax((more ++ [0]) = 0)", "n", "30", "300", "300", "300", "300", "2", "-3", "-3", "ends_g - starts_g", ...book, ...book].sort())
+    expect(counts.sort()).toEqual(["#b", "arrow", "dots", "Σ(k)", "argmax((more ++ [0]) = 0)", "argmax((more ++ [0]) = 0)", "n", "30", "300", "300", "300", "300", "2", "-3", "-3", "ends_g - starts_g", "ends_g - starts_g", ...book, ...book].sort())
   })
 
   test("the README's names at a glance are each one function", async () => {
