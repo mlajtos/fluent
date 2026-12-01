@@ -2677,8 +2677,13 @@ describe("every name in shipped Fluent source resolves", () => {
   // natives, widgets and sources are under that
   const prelude = Object.getPrototypeOf(createScope())
   const builtins = new Set([...Object.keys(prelude), ...Object.keys(DefaultEnvironment)])
+  // the Fluent that ships – the Prelude, the Tour, the gallery – each source parsed once for
+  // every test here
+  const SHIPPED = [PRELUDE, TOUR_SOURCE, ...Object.values(EXAMPLES)].map((s) => s.trim())
+  const trees = new Map<string, any>()
+  const parsed = (source: string): any => trees.get(source) ?? trees.set(source, CodeParse(source)).get(source)
   const names = (source: string) => {
-    const tree: any = CodeParse(source)
+    const tree = parsed(source)
     const bound = new Set<string>(), used = new Set<string>()
     const collect = (n: any) => {
       if (!n || typeof n !== "object") { return }
@@ -2738,7 +2743,7 @@ describe("every name in shipped Fluent source resolves", () => {
       if (text?.type === "String") { walk(CodeParse(text.content.value.replace(/\\(.)/g, "$1")), bound) }
       for (const k of Object.keys(n)) { if (k !== "origin") { walk(n[k], bound) } }
     }
-    for (const source of [PRELUDE, TOUR_SOURCE, ...Object.values(EXAMPLES)]) { walk(CodeParse(source), []) }
+    for (const source of SHIPPED) { walk(parsed(source), []) }
     expect(data).toEqual([])
     // what the dropped statements that aren't bindings apply: writes, ⟳, when, optimizers…
     expect([...heads.values()].reduce((a, b) => a + b, 0)).toBeGreaterThan(100)
@@ -2795,7 +2800,7 @@ describe("every name in shipped Fluent source resolves", () => {
       if (n.type === "Operation" && ["take", "TensorTake"].includes(symbolOf(n.content?.operator) ?? "")) { counts.push(n.content.args.content.value[1]?.origin?.source) }
       for (const k of Object.keys(n)) { if (k !== "origin") { walk(n[k]) } }
     }
-    for (const source of [PRELUDE, TOUR_SOURCE, ...Object.values(EXAMPLES)]) { walk(CodeParse(source)) }
+    for (const source of SHIPPED) { walk(parsed(source)) }
     // the dreamers keep a name's letters up to its end mark: a count, from argmax; the
     // course takes the first n throws, 30 learned lines and 300 new examples; the book
     // takes the first k numbers, a word up to its i-th letter and the last two of a list –
