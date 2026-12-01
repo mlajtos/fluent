@@ -57,6 +57,7 @@ More in the playground: press <kbd>Ctrl</kbd>+<kbd>O</kbd> for the full gallery.
 | `⟳` | `iter` | `FunctionIterate` |
 | `⍣` | `power` | `FunctionPower` |
 | `∘` | `then` | `FunctionThen` |
+| — | `fork` | `FunctionFork` – what `∘` makes of one function: `f (∘ +) g` is f plus g |
 | — | `compose` | `FunctionCompose` – the same, in mathematics' order |
 | `⍥` | `into` | `FunctionInto` |
 | — | `over` | `FunctionOver` – the same, in APL's order |

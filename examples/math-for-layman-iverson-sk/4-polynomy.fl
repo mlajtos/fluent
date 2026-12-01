@@ -34,8 +34,8 @@ Grid(2)(
   ukáž(`f2(y) * f3(y)`),
 ),
 
-; Súčin dvoch funkcií je tiež funkcia. Vidlička `Φ(f2, *, f3)` z 2E použije na argument f2 aj f3 a výsledky vynásobí:
-f5: Φ(f2, *, f3),
+; Súčin dvoch funkcií je tiež funkcia. Vidlička `f2 (∘ *) f3` z 2E použije na argument f2 aj f3 a výsledky vynásobí:
+f5: f2 (∘ *) f3,
 Grid(2)(ukáž(`f5(y)`)),
 
 ; J má Taylorov operátor: z polynómu urobí funkciu, ktorá pre celé číslo i dá koeficient s poradím i. Fluent taký operátor nemá, ale dá sa napísať z derivácie `∇`, o ktorej je kapitola 6. Koeficient s poradím i je i-ta derivácia polynómu v nule, vydelená súčinom 1 × 2 × … × i; `∇ ⍣ i` derivuje i-krát. Prečo to platí, ukáže kapitola 6. Zatiaľ si overme, že to funguje – koeficienty f3, a potom f5, ktoré sme nikde nezapísali:
@@ -58,9 +58,9 @@ Grid(2)(
 ),
 
 ; **Cvičenia.** Urč koeficienty ďalších polynómov, najprv rukou a potom funkciou `taylor`. Prvé tri:
-g1: Φ(f2, *, f2),
-g2: Φ(g1, *, f2),
-g3: Φ(f3, -, f2),
+g1: f2 (∘ *) f2,
+g2: g1 (∘ *) f2,
+g3: f3 (∘ -) f2,
 Grid(2)(
   ukáž(`taylor(g1, 0 ... 5)`),
   ukáž(`taylor(g2, 0 ... 6)`),
@@ -70,9 +70,9 @@ Grid(2)(
 ; Štvrtý je zloženie `f5 ∘ f3`, teda f3 použitá na výsledok f5. Je to polynóm 15. stupňa, a na ten je `taylor` priťažký: každá ďalšia derivácia znásobí prácu. Jeho koeficienty sa dajú nájsť priamo z koeficientov, nástrojmi z doplnku.
 
 ; Polynómy sú dôležité z viacerých dôvodov. Koeficienty sa dajú voliť tak voľne, že polynóm dokáže priblížiť väčšinu funkcií, na ktorých v praxi záleží. A ako ukázali súčty, súčiny a zloženia, polynómy sú uzavreté na mnohé dôležité operácie: výsledok je zase polynóm. Patria k nim:
-; - súčet, `Φ(f, +, g)`,
-; - rozdiel, `Φ(f, -, g)`,
-; - súčin, `Φ(f, *, g)`,
+; - súčet, `f (∘ +) g`,
+; - rozdiel, `f (∘ -) g`,
+; - súčin, `f (∘ *) g`,
 ; - zloženie, `f ∘ g`,
 ; - sklon, čiže priemerná rýchlosť rastu na nejakom úseku,
 ; - derivácia, čiže to, k čomu sa sklon blíži na veľmi krátkych úsekoch, `∇f`,

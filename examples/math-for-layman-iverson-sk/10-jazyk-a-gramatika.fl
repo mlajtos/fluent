@@ -104,12 +104,12 @@ Grid(2)(
 ; ### Úspornosť znakov
 ; Oughtred používal vyše 150 znakov. Programovacie jazyky si vystačia s abecedou a niekoľkými znakmi z klávesnice, lebo majú vyhradené slová ako sin, cos a log. Ďalšie úspory prinášajú myšlienky, ktoré matematika pozná, ale nevyužíva sústavne.
 
-; **Vlaky.** Niektorí autori píšu f + g pre funkciu, ktorá je súčtom funkcií f a g. Fluent to dovoľuje pre ľubovoľnú trojicu: `Φ(f, g, h)` je funkcia, ktorá na argument použije f aj h a výsledky spojí funkciou g. Priemer je súčet delený počtom:
-priemer: Φ(Σ, ÷, length),
+; **Vlaky.** Niektorí autori píšu f + g pre funkciu, ktorá je súčtom funkcií f a g. Fluent píše `f (∘ +) g`, a tak pre ľubovoľnú trojicu: `f (∘ g) h` je funkcia, ktorá na argument použije f aj h a výsledky spojí funkciou g. Priemer je súčet delený počtom:
+priemer: Σ (∘ ÷) length,
 Grid(2)(ukáž(`priemer([1, 2, 3, 4, 5])`)),
 
 ; Odchýlky od priemeru: argument mínus priemer.
-odchýlky: Φ({ x | x }, -, priemer),
+odchýlky: { x | x } (∘ -) priemer,
 Grid(2)(ukáž(`odchýlky([1, 2, 3, 4, 5])`)),
 
 ; **Príbuzné znaky.** George Boole v *Zákonoch myslenia* písal 1 a 0 pre pravdu a nepravdu, a znaky násobenia a sčítania pre logické „a“ a „alebo“. Medzi 0 a 1 to sedí: súčin je 1, len keď sú obe 1. Mimo logiky by to však miatlo, preto Fluent má pre „a“ a „alebo“ vlastné znaky `∧` a `∨`. Rovnako `=` je otázka „rovná sa?“ s odpoveďou 1 alebo 0, kým dvojbodka dáva meno, a `⌊` je menšie z dvoch:

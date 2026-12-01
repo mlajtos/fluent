@@ -20,8 +20,8 @@ Grid(2)(
   ukáž(`nepárne(5) * párne(5)`),
 ),
 
-; Aj súčin dvoch funkcií je funkcia. `Φ(f, g, h)` použije f a h na ten istý argument a ich výsledky spojí funkciou g:
-Grid(2)(ukáž(`Φ(nepárne, *, párne)(5)`)),
+; Aj súčin dvoch funkcií je funkcia. `f (∘ g) h` použije f a h na ten istý argument a ich výsledky spojí funkciou g:
+Grid(2)(ukáž(`(nepárne (∘ *) párne)(5)`)),
 
 ; ## 17B Návrh algoritmu
 ; Okrem najjednoduchších prípadov je najlepšie začať tým, že vypočítame príklad a posúdime, či dáva, čo chceme. Až potom napíšeme definíciu alebo definície. Ukážeme dva spôsoby tohto posledného kroku:
@@ -46,9 +46,9 @@ canvas(480, 300) . figure((
   mark(dots, orange, 6, x, d * s),
 ), ("x", [0, 5]), ("y", [-1, 1])),
 
-; Príklad dáva, čo sme chceli. Prvý spôsob definície: pomocná funkcia `útlm` a sínus sú zložky, `Φ` ich spojí násobením:
+; Príklad dáva, čo sme chceli. Prvý spôsob definície: pomocná funkcia `útlm` a sínus sú zložky, `(∘ *)` ich spojí násobením:
 útlm: { x | exp(-0.2 * x) },
-tlmená1: Φ(útlm, *, sin),
+tlmená1: útlm (∘ *) sin,
 Grid(2)(definícia("útlm", útlm), ukáž(`tlmená1(x) ≈ (d * s)`)),
 
 ; Druhý spôsob: telo funkcie je odpis príkladu. Mená s, n a d v tele sú miestne – patria len funkcii a mená s, n a d vonku nemenia:

@@ -64,8 +64,8 @@ head: { label | nav(label, Button("next ▸", { room:= (room + 1) ⌊ 15 })) },
 ; the cell's code run again, with one more line after it, before it, or both:
 ; they run in this lambda's scope, so each sees the others' names
 appended: { s, more | CodeEvaluate(s), CodeEvaluate(more) },
-prepended: { first, s | CodeEvaluate(first), CodeEvaluate(s) },
-between: { first, s, more | CodeEvaluate(first), CodeEvaluate(s), CodeEvaluate(more) },
+prepended: { setup, s | CodeEvaluate(setup), CodeEvaluate(s) },
+between: { setup, s, more | CodeEvaluate(setup), CodeEvaluate(s), CodeEvaluate(more) },
 
 ; character codes the checks look for:
 ; ( 40, . 46, _ 95, 🍌 127820

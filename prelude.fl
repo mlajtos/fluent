@@ -25,20 +25,20 @@ SymbolAssign(:, doc(SymbolAssign, "name: value", "Bind a name in the current sco
 }, "(f ⍣ n)(x)", "Power: f applied n times – f(f(…f(x))). A list of counts gives the value after each of them, one after another: (f ⍣ (0 ... 3))(x) is x, f(x), f(f(x)), f(f(f(x))) – the path of an iteration; a count below 0 in it steps backwards. A negative n runs f backwards, through its inverse – an array, which is its linear map, exactly: (A ⍣ -1)(b) solves A @ x = b. A predicate in place of n runs f until predicate(new, old) holds – (f ⍣ ≡) iterates to a fixed point. The predicate gives one number for the whole value: min(…) waits for all, max(…) stops at the first, and (f ⍣ p) ⍤ 0 lets each element stop on its own. Dyadic x (f ⍣ n) y iterates f(x, ·), as in APL. Synchronous; for a frame-paced loop use ⟳.", "({ x | x × 2 } ⍣ 5)(1) = 32, 2 (^ ⍣ -1) 8 = 3, (cos ⍣ ≡)(1) ≈ 0.739"),
 
 ; Combinators – glyph, array-language name, mainstream name
-(∘): then: doc(FunctionThen, "(f ∘ g)", "Then: apply f to the arguments, then g to the result – (f ∘ g)(x, y) = g(f(x, y)). Reading order is evaluation order. The Queer bird – APL's atop, swapped to read left-to-right.", "(+ ∘ √)(9, 16) = 5"),
+; a hook or a fork holds an operand that isn't a function as a constant: K, the Kestrel
+FunctionConstantly: { v | cond(guard(isFunction(v), { v }), { { v } }) },
+fork: FunctionFork: doc({ g | { f, h |
+  F: FunctionConstantly(f), H: FunctionConstantly(h),
+  cond(
+    guard(identical(h, ◌), { Error("`f (∘ g) h`: takes two tines, f and h") }),
+    { FunctionArity(({ x, y | g(F(x, y), H(x, y)) }, { x | g(F(x), H(x)) })) }
+  )
+} }, "f (∘ g) h · f (fork g) h", "Fork: apply f and h to the arguments and combine their results with g – x (f (∘ g) h) y = g(f(x, y), h(x, y)). A non-function tine is held constant. The Phoenix; dyadically the Pheasant.", "(Σ (∘ ÷) #)([1, 2, 3, 4]) = 2.5"),
+(∘): then: FunctionThen: doc(FunctionArity((FunctionThen, FunctionFork)), "(f ∘ g)  ·  f (∘ g) h", "Then: apply f to the arguments, then g to the result – (f ∘ g)(x, y) = g(f(x, y)). Reading order is evaluation order. The Queer bird – APL's atop, swapped to read left-to-right. Given one function, the fork: f (∘ +) g is f plus g, x ↦ f(x) + g(x), as a (⊗ +) b is the table of +.", "(+ ∘ √)(9, 16) = 5, (Σ (∘ ÷) #)([1, 2, 3, 4]) = 2.5"),
 (⍨): swap: commute: FunctionCommute: doc({ f | FunctionArity(({ a, b | f(b, a) }, { a | f(a, a) })) }, "(⍨ f)", "Commute: flip a binary function's arguments – x (⍨ f) y = f(y, x). With one argument, duplicate it: (⍨ f)(x) = f(x, x). The Cardinal and the Warbler.", "3 (⍨ -) 10 = 7"),
 compose: FunctionCompose: doc(⍨ then, "(f compose g)", "Composition in mathematics' order: (f compose g)(x) = f(g(x)) – then, the other way round. f compose g is g ∘ f.", "(√ compose +)(9, 16) = 5"),
 (⍥): into: FunctionInto: doc({ g, f | List ∘ { xs | apply(f, ListMap(xs, { x | g(x) })) } }, "(g ⍥ f)", "Into: preprocess each argument with g, then feed them into f – x (g ⍥ f) y = f(g(x), g(y)). The preprocessor is read first because it runs first. The Psi bird.", "-3 (abs ⍥ =) 3 = 1"),
 over: FunctionOver: doc(⍨ into, "(f over g)", "APL's Over, in APL's order: x (f over g) y = f(g(x), g(y)) – the same as g ⍥ f.", "-3 (= over abs) 3 = 1"),
-; a hook or a fork holds an operand that isn't a function as a constant: K, the Kestrel
-FunctionConstantly: { v | cond(guard(isFunction(v), { v }), { { v } }) },
-Φ: phi: fork: FunctionFork: doc({ f, g, h |
-  F: FunctionConstantly(f), H: FunctionConstantly(h),
-  cond(
-    guard(identical(h, ◌), { Error("`Φ(f, g, h)`: takes three tines") }),
-    { FunctionArity(({ x, y | g(F(x, y), H(x, y)) }, { x | g(F(x), H(x)) })) }
-  )
-}, "Φ(f, g, h)", "Fork: apply the outer tines f and h to the arguments, combine the results with the middle tine g – x Φ(f, g, h) y = g(f(x, y), h(x, y)). A non-function tine is held constant. The Phoenix; dyadically the Pheasant.", "Φ(Σ, ÷, #)([1, 2, 3, 4]) = 2.5"),
 (⊸): before: FunctionBefore: doc({ f, g | F: FunctionConstantly(f), FunctionArity(({ a, b | g(F(a), b) }, { a | g(F(a), a) })) }, "(f ⊸ g)", "Before: preprocess the left (or only) argument with f, then combine with g – (f ⊸ g)(x, y) = g(f(x), y); (f ⊸ g)(x) = g(f(x), x). A constant binds the left argument. The Violet Starling; dyadically the Zebra Dove.", "(1 ⊸ +)(41) = 42"),
 (⟜): hook: after: FunctionAfter: doc({ f, g | G: FunctionConstantly(g), FunctionArity(({ a, b | f(a, G(b)) }, { a | f(a, G(a)) })) }, "(f ⟜ g)", "After: preprocess the right (or only) argument with g, then combine with f – (f ⟜ g)(x, y) = f(x, g(y)); (f ⟜ g)(x) = f(x, g(x)) – the J hook. A constant binds the right argument. The Starling; dyadically the Dove.", "(÷ ⟜ √)(16) = 4"),
 𝕐: fix: FunctionFix: doc({ f | g: { x | f(x(x)) }, g(g) }, "𝕐(f)", "Fixpoint – anonymous recursion. 𝕐(f) is the x with x = f(x): hand f its own recursion handle so a nameless function can call itself. The Y combinator; equivalently (⍨ apply)((⍨ apply) ∘ f). Named recursion needs nothing – a binding is visible in its own body.", "𝕐({ rec | { n | cond(guard(n = 0, { 1 }), { n × rec(n-1) }) } })(5) = 120"),
@@ -270,6 +270,20 @@ ItemsScan: cascade((TensorScan, ListScan, StringScan)),
 }, "x ⍀ f · x \\ f · x scan f · ⍀(f)", "The running fold, left to right: item i combines items 0 … i with f, so its last item is x ⌿ f. With + a cumulative sum, with ⌈ a running maximum. Given only f, the function that scans with it.", "[1, 2, 3, 4] ⍀ + = [1, 3, 6, 10], (1, 2, 3) scan + = (1, 3, 6)"),
 fold: doc(cascade((TensorFold, ListReduce, StringReduce)), "fold(x, f, start)", "Walk x's items from start, carrying what f makes: f(f(start, x_0), x_1) … – a loop over the items whose result can be of any kind.", "fold((1, 2, 3), { s, v | s × 10 + v }, 0) = 123"),
 identity: doc(FunctionIdentity, "identity(f, v)", "f, knowing v as its identity element – what folding nothing with f gives, as + folds nothing to 0.", "() reduce identity({ a, b | a + b }, 0) = 0"),
+; Runs, made of the verbs on items above – a tensor's rows, a list's elements, a string's
+; characters
+groupBy: doc({ x, f |
+  ; an item joins the run of the one before it when f of the two is true – of all of it,
+  ; for rows
+  cond(guard((#x) = 0, { () }), {
+    n: #x,
+    same: (1 ..< n) ' { i | f(x_(i - 1), x_i) ⌿ ∧ },
+    starts: mask(0 ..< n, [1] ++ (1 - same)),
+    ends: drop(starts ++ [n], 1),
+    unstack(0 ..< (#starts)) ' { g | take(drop(x, starts_g), ends_g - starts_g) }
+  })
+}, "x groupBy f · groupBy(x, f)", "The runs of x's items that belong together: an item joins the run of the one before it when f of the two is true. A list of the runs, each of x's kind.", "groupBy(\"aabccc\", =) = (\"aa\", \"b\", \"ccc\")"),
+first: doc({ x | x_0 }, "first(x)", "x's first item – a tensor's first row, a list's first element, a string's first character.", "first((7, 8, 9)) = 7"),
 TensorLength: doc(TensorLength, "TensorLength(x, axis?)", "How long x's leading axis is, or the axis given; a number is one item.", "TensorLength([[1, 2], [3, 4], [5, 6]]) = 3"),
 TensorGet: doc(TensorGet, "TensorGet(x, i)", "Row i of x; a negative i counts from the end.", "TensorGet([[1, 2], [3, 4]], -1) = [3, 4]"),
 TensorGather: doc(TensorGather, "TensorGather(x, indices)", "The rows of x at indices, any shape of them; a negative index counts from the end, and one out of range is an Error.", "TensorGather([10, 20, 30], [2, -3]) = [30, 10]"),
@@ -529,7 +543,11 @@ normalize: TensorNormalize: doc({ x | x ÷ norm(x) }, "normalize(x)", "x scaled 
 (~): var: doc(TensorVariable, "~init", "Make a trainable variable: ∇ and the optimizers move it, unless they are given the cells to move. Write it with ←; optimise with adam / adamw / sgd / adagrad. For numbers the loss reads but nothing trains, use $.", "θ: ~[0, 0]"),
 
 ; Tensor ops
-sort: doc(cascade((TensorOnly(TensorSort), StringSort, TensorSort)), "sort(x)", "Sort into ascending order along the last axis – a matrix's every row on its own, a word's letters by their codes.", "sort([3, 1, 2]) = [1, 2, 3], sort(\"REVEL\") = \"EELRV\""),
+sort: doc(FunctionArity((
+  ; with a key: the items in ascending order of their keys, equal keys in their order
+  { x, k | x_(⍋((0 ..< (#x)) ' { i | k(x_i) })) },
+  cascade((TensorOnly(TensorSort), StringSort, TensorSort))
+)), "sort(x) · x sort key", "Sort into ascending order along the last axis – a matrix's every row on its own, a word's letters by their codes. With a key, x's items – a tensor's rows, a list's elements, a string's characters – in ascending order of key(item); items with equal keys keep their order.", "sort([3, 1, 2]) = [1, 2, 3], sort(\"REVEL\") = \"EELRV\", sort((\"ccc\", \"a\", \"bb\"), #) = (\"a\", \"bb\", \"ccc\")"),
 (⍋): argsort: doc(cascade((TensorOnly(TensorArgSort), StringArgSort, TensorArgSort)), "argsort(x)", "The indices that sort x into ascending order along the last axis – grade up, a word's letters too. For a vector, x_argsort(x) is x sorted.", "argsort([3, 1, 2]) = [1, 2, 0], argsort(\"bca\") = [2, 0, 1]"),
 roll: TensorRoll: doc({ x, s, k |
   one: { y, s, k |

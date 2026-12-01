@@ -98,7 +98,7 @@ Grid(2)(
 
 ; ## Doplnok
 ; ### K 7A
-; Vyskúšaj riadky nižšie a pohovor o výsledkoch. `Φ(exp, *, útlm)` je vidlička z 2E: exponenciála krát útlm.
+; Vyskúšaj riadky nižšie a pohovor o výsledkoch. `exp (∘ *) útlm` je vidlička z 2E: exponenciála krát útlm.
 x2: -2 ... 2,
 Grid(2)(
   ukáž(`x2`),
@@ -106,7 +106,7 @@ Grid(2)(
   ukáž(`exp(-x2)`),
   ukáž(`÷exp(x2)`),
   ukáž(`exp(x2) * exp(-x2)`),
-  ukáž(`Φ(exp, *, útlm)(x2)`),
+  ukáž(`(exp (∘ *) útlm)(x2)`),
 ),
 
 ; Ďalej: [8 Kmity](?example=laik-8) · [obsah](?example=laik)

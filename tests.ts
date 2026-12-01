@@ -127,12 +127,12 @@ describe("combinators", () => {
   test("⍥ into: preprocessor first, combiner second (Ψ) – and over, its APL order", () => {
     expect(value("-3 (abs ⍥ =) 3")).toBe(1)
   })
-  test("Φ fork: middle tine combines the outer tines (Φ, Φ₁)", () => {
-    expect(value("Φ(Σ, ÷, #)([1, 2, 3, 4])")).toBe(2.5)
-    expect(value("5 Φ(=, ∨, >) 3")).toBe(1)
-    expect(value("5 Φ(=, ∨, >) 9")).toBe(0)
+  test("∘ given one function is the fork: f (∘ g) h combines f and h with g", () => {
+    expect(value("(Σ (∘ ÷) #)([1, 2, 3, 4])")).toBe(2.5)
+    expect(value("5 (= (∘ ∨) >) 3")).toBe(1)
+    expect(value("5 (= (∘ ∨) >) 9")).toBe(0)
     // the fork inside a table – ≥ rebuilt from its parts
-    expect(value("(0 ..< 3) (⊗ Φ(=, ∨, >)) (0 ..< 3)")).toEqual([[1, 0, 0], [1, 1, 0], [1, 1, 1]])
+    expect(value("(0 ..< 3) (⊗ (= (∘ ∨) >)) (0 ..< 3)")).toEqual([[1, 0, 0], [1, 1, 0], [1, 1, 1]])
   })
   test("⊸ before and ⟜ after: hooks; a constant operand binds", () => {
     expect(value("(÷ ⟜ √)(16)")).toBe(4)      // S: x ÷ √x
@@ -149,7 +149,7 @@ describe("combinators", () => {
     expect(value("then(+, √)(9, 16)")).toBe(5)
     expect(value("compose(√, +)(9, 16)")).toBe(5)                    // mathematics' order
     expect(value("3 (swap(-)) 10")).toBe(7)
-    expect(value("fork(Σ, ÷, #)([1, 2, 3, 4])")).toBe(2.5)
+    expect(value("(Σ (fork ÷) #)([1, 2, 3, 4])")).toBe(2.5)
     expect(value("before(1, +)(41)")).toBe(42)
   })
   // the combinators are prelude Fluent; what they make prints as the call that made it,
@@ -160,7 +160,7 @@ describe("combinators", () => {
   })
   test("a combinator's function prints as the call that made it, and reads back", () => {
     const cases: [string, string, number][] = [
-      ["⍨ -", "3, 10", 7], ["abs ⍥ =", "-3, 3", 1], ["Φ(Σ, ÷, #)", "[1, 2, 3, 4]", 2.5],
+      ["⍨ -", "3, 10", 7], ["abs ⍥ =", "-3, 3", 1], ["Σ (∘ ÷) #", "[1, 2, 3, 4]", 2.5],
       ["1 ⊸ +", "41", 42], ["÷ ⟜ √", "16", 4], ["swap(-)", "3, 10", 7], ["compose(√, +)", "9, 16", 5],
     ]
     for (const [made, args, answer] of cases) {
@@ -172,8 +172,8 @@ describe("combinators", () => {
     expect(value("String(.)")).toBe("{ x, f | apply(f, x) }")
     expect(value("String(compose)")).toBe("⍨ then")
   })
-  test("a fork given two tines is an Error, not a constant ◌", () => {
-    expect((run("Φ(Σ, ÷)([1, 2, 3, 4])") as Error).message).toContain("takes three tines")
+  test("a fork given one tine is an Error, not a constant ◌", () => {
+    expect((run("(∘ ÷)(Σ)([1, 2, 3, 4])") as Error).message).toContain("takes two tines")
   })
   test("composed functions iterate under ⍣", () => {
     expect(value("((1 ⊸ +) ⍣ 5)(0)")).toBe(5)
@@ -259,7 +259,7 @@ describe("an array applied is its linear map", () => {
     expect(value("isFunction([1, 2])")).toBe(0)
     expect(value("W: [1, 2], (W ⊸ +)(10)")).toEqual([11, 12])
     expect(value("(÷ ⟜ [2, 4])(8)")).toEqual([4, 2])
-    expect(value("Φ([1, 2], +, √)(9)")).toEqual([4, 5])
+    expect(value("([1, 2] (∘ +) √)(9)")).toEqual([4, 5])
   })
   const at = "W: sin(0..<12) ⍴ [3, 4], X: cos(0..<20) ⍴ [5, 4], V: sin(0..<15 × 0.3) ⍴ [5, 3]"
   test("∇ through W(x) is matmul's gradient, exactly", () => {
@@ -1404,6 +1404,38 @@ describe("text is a row of characters", () => {
     expect((run(`(1, 2) = 1`) as Error).message).toBe("( … ) holds values side by side but does no math – write the numbers in [ … ]")
     expect((run(`"abc" = 97`) as Error).message).toBe("`StringToCodes(text)`: expected a string")
     expect((run(`97 = "abc"`) as Error).message).toContain("is not a number")
+  })
+})
+
+// runs and order on items of every kind
+describe("groupBy, sort by a key, and first", () => {
+  test("groupBy cuts where neighbours part, in any kind", () => {
+    expect(value(`groupBy([1, 1, 2, 3, 3], =) ≡ ([1, 1], [2], [3, 3])`)).toBe(1)
+    expect(value(`"mississippi" groupBy (=)`)).toEqual(["m", "i", "ss", "i", "ss", "i", "pp", "i"])
+    expect(value(`groupBy((1, 2, 2, "a"), ≡) ≡ ((1,), (2, 2), ("a",))`)).toBe(1)
+    // rows belong together when all of them is equal
+    expect(value(`groupBy([[1, 2], [1, 2], [3, 4]], =) ≡ ([[1, 2], [1, 2]], [[3, 4]])`)).toBe(1)
+    expect(value(`groupBy([1, 2, 4, 5], { a, b | b - a = 1 }) ≡ ([1, 2], [4, 5])`)).toBe(1)
+    expect(value(`groupBy([], =)`)).toEqual([])
+    expect(value(`groupBy([7], =) ≡ ([7],)`)).toBe(1)
+  })
+  test("sort with a key orders items by it and keeps equal keys in order; first is the first item", () => {
+    expect(value(`("ccc", "a", "bb") sort #`).map(String)).toEqual(["a", "bb", "ccc"])
+    expect(value(`sort([3, -1, 2, -3], abs)`)).toEqual([-1, 2, 3, -3])
+    expect(value(`[[3, 1], [2, 0]] sort { r | r_1 }`)).toEqual([[2, 0], [3, 1]])
+    expect([value(`first((7, 8))`), value(`first("ab")`), value(`first([[1, 2], [3, 4]])`)]).toEqual([7, "a", [1, 2]])
+  })
+  test("they read as a chain, one step a line", () => {
+    expect(value(`ids: [57, 57, 55, 57, 76, 78, 57, 45, 43, 78, 43, 76, 43, 78, 57, 45, 57, 76, 43, 43, 76],
+ids
+    . sort
+    groupBy =
+    sort #
+    take -3
+    each first
+    reduce *`)).toBe(186276)
+    // a verb given only its function is no function of the data
+    expect(run(`groupBy(=)`)).toBeInstanceOf(Error)
   })
 })
 
@@ -2840,9 +2872,9 @@ describe("every name in shipped Fluent source resolves", () => {
     // course takes the first n throws, 30 learned lines and 300 new examples; the book
     // takes the first k numbers, a word up to its i-th letter and the last two of a list –
     // in its chapters, and again on its one page; the gallery's list reads a title's "# ",
-    // and Advent of Code's first day the three IDs seen most often
+    // Advent of Code's first day the three IDs seen most often, and groupBy a run
     const book = ["2 ⌊ length(r)", "i", "k", "k", "k", "k"]
-    expect(counts.sort()).toEqual(["#b", "arrow", "dots", "Σ(k)", "argmax((more ++ [0]) = 0)", "argmax((more ++ [0]) = 0)", "n", "30", "300", "300", "300", "300", "2", "3", ...book, ...book].sort())
+    expect(counts.sort()).toEqual(["#b", "arrow", "dots", "Σ(k)", "argmax((more ++ [0]) = 0)", "argmax((more ++ [0]) = 0)", "n", "30", "300", "300", "300", "300", "2", "3", "ends_g - starts_g", ...book, ...book].sort())
   })
 
   test("the README's names at a glance are each one function", async () => {

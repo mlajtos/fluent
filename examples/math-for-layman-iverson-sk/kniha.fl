@@ -380,8 +380,8 @@ nsd: { a, b |
 nsn: { a, b | a * b ÷ nsd(a, b) },
 Grid(2)(definícia("nsn", nsn), Table(a (⊗ nsd) a, a, a), Table(a (⊗ nsn) a, a, a)),
 
-; Tabuľku má aj funkcia zložená z iných. `Φ(nsn, *, nsd)` je vidlička: na dvojicu čísel použije nsn aj nsd a výsledky vynásobí. Jej tabuľka je tabuľka násobenia:
-Grid(2)(Table(a (⊗ Φ(nsn, *, nsd)) a, a, a), Table(a (⊗ *) a, a, a)),
+; Tabuľku má aj funkcia zložená z iných. `nsn (∘ *) nsd` je vidlička: na dvojicu čísel použije nsn aj nsd a výsledky vynásobí – `(∘ *)` násobí funkcie, tak ako `(⊗ *)` robí tabuľku násobenia. Jej tabuľka je tabuľka násobenia:
+Grid(2)(Table(a (⊗ (nsn (∘ *) nsd)) a, a, a), Table(a (⊗ *) a, a, a)),
 
 ; **Cvičenia.**
 ; 1. Vyber si iné funkcie a urob ich tabuľky, napríklad `Table(a (⊗ <) a, a, a)`, alebo štyri naraz, ako sú nižšie.
@@ -815,8 +815,8 @@ Grid(2)(
   ukáž(`f2(y) * f3(y)`),
 ),
 
-; Súčin dvoch funkcií je tiež funkcia. Vidlička `Φ(f2, *, f3)` z 2E použije na argument f2 aj f3 a výsledky vynásobí:
-f5: Φ(f2, *, f3),
+; Súčin dvoch funkcií je tiež funkcia. Vidlička `f2 (∘ *) f3` z 2E použije na argument f2 aj f3 a výsledky vynásobí:
+f5: f2 (∘ *) f3,
 Grid(2)(ukáž(`f5(y)`)),
 
 ; J má Taylorov operátor: z polynómu urobí funkciu, ktorá pre celé číslo i dá koeficient s poradím i. Fluent taký operátor nemá, ale dá sa napísať z derivácie `∇`, o ktorej je kapitola 6. Koeficient s poradím i je i-ta derivácia polynómu v nule, vydelená súčinom 1 × 2 × … × i; `∇ ⍣ i` derivuje i-krát. Prečo to platí, ukáže kapitola 6. Zatiaľ si overme, že to funguje – koeficienty f3, a potom f5, ktoré sme nikde nezapísali:
@@ -839,9 +839,9 @@ Grid(2)(
 ),
 
 ; **Cvičenia.** Urč koeficienty ďalších polynómov, najprv rukou a potom funkciou `taylor`. Prvé tri:
-g1: Φ(f2, *, f2),
-g2: Φ(g1, *, f2),
-g3: Φ(f3, -, f2),
+g1: f2 (∘ *) f2,
+g2: g1 (∘ *) f2,
+g3: f3 (∘ -) f2,
 Grid(2)(
   ukáž(`taylor(g1, 0 ... 5)`),
   ukáž(`taylor(g2, 0 ... 6)`),
@@ -851,9 +851,9 @@ Grid(2)(
 ; Štvrtý je zloženie `f5 ∘ f3`, teda f3 použitá na výsledok f5. Je to polynóm 15. stupňa, a na ten je `taylor` priťažký: každá ďalšia derivácia znásobí prácu. Jeho koeficienty sa dajú nájsť priamo z koeficientov, nástrojmi z doplnku.
 
 ; Polynómy sú dôležité z viacerých dôvodov. Koeficienty sa dajú voliť tak voľne, že polynóm dokáže priblížiť väčšinu funkcií, na ktorých v praxi záleží. A ako ukázali súčty, súčiny a zloženia, polynómy sú uzavreté na mnohé dôležité operácie: výsledok je zase polynóm. Patria k nim:
-; - súčet, `Φ(f, +, g)`,
-; - rozdiel, `Φ(f, -, g)`,
-; - súčin, `Φ(f, *, g)`,
+; - súčet, `f (∘ +) g`,
+; - rozdiel, `f (∘ -) g`,
+; - súčin, `f (∘ *) g`,
 ; - zloženie, `f ∘ g`,
 ; - sklon, čiže priemerná rýchlosť rastu na nejakom úseku,
 ; - derivácia, čiže to, k čomu sa sklon blíži na veľmi krátkych úsekoch, `∇f`,
@@ -1339,7 +1339,7 @@ Grid(2)(
 
 ; ## Doplnok
 ; ### K 7A
-; Vyskúšaj riadky nižšie a pohovor o výsledkoch. `Φ(exp, *, útlm)` je vidlička z 2E: exponenciála krát útlm.
+; Vyskúšaj riadky nižšie a pohovor o výsledkoch. `exp (∘ *) útlm` je vidlička z 2E: exponenciála krát útlm.
 x2: -2 ... 2,
 Grid(2)(
   ukáž(`x2`),
@@ -1347,7 +1347,7 @@ Grid(2)(
   ukáž(`exp(-x2)`),
   ukáž(`÷exp(x2)`),
   ukáž(`exp(x2) * exp(-x2)`),
-  ukáž(`Φ(exp, *, útlm)(x2)`),
+  ukáž(`(exp (∘ *) útlm)(x2)`),
 ),
 
 
@@ -1816,12 +1816,12 @@ Grid(2)(
 ; ### Úspornosť znakov
 ; Oughtred používal vyše 150 znakov. Programovacie jazyky si vystačia s abecedou a niekoľkými znakmi z klávesnice, lebo majú vyhradené slová ako sin, cos a log. Ďalšie úspory prinášajú myšlienky, ktoré matematika pozná, ale nevyužíva sústavne.
 
-; **Vlaky.** Niektorí autori píšu f + g pre funkciu, ktorá je súčtom funkcií f a g. Fluent to dovoľuje pre ľubovoľnú trojicu: `Φ(f, g, h)` je funkcia, ktorá na argument použije f aj h a výsledky spojí funkciou g. Priemer je súčet delený počtom:
-priemer: Φ(Σ, ÷, length),
+; **Vlaky.** Niektorí autori píšu f + g pre funkciu, ktorá je súčtom funkcií f a g. Fluent píše `f (∘ +) g`, a tak pre ľubovoľnú trojicu: `f (∘ g) h` je funkcia, ktorá na argument použije f aj h a výsledky spojí funkciou g. Priemer je súčet delený počtom:
+priemer: Σ (∘ ÷) length,
 Grid(2)(ukáž(`priemer([1, 2, 3, 4, 5])`)),
 
 ; Odchýlky od priemeru: argument mínus priemer.
-odchýlky: Φ({ x | x }, -, priemer),
+odchýlky: { x | x } (∘ -) priemer,
 Grid(2)(ukáž(`odchýlky([1, 2, 3, 4, 5])`)),
 
 ; **Príbuzné znaky.** George Boole v *Zákonoch myslenia* písal 1 a 0 pre pravdu a nepravdu, a znaky násobenia a sčítania pre logické „a“ a „alebo“. Medzi 0 a 1 to sedí: súčin je 1, len keď sú obe 1. Mimo logiky by to však miatlo, preto Fluent má pre „a“ a „alebo“ vlastné znaky `∧` a `∨`. Rovnako `=` je otázka „rovná sa?“ s odpoveďou 1 alebo 0, kým dvojbodka dáva meno, a `⌊` je menšie z dvoch:
@@ -3219,8 +3219,8 @@ Grid(2)(
   ukáž(`nepárne(5) * párne(5)`),
 ),
 
-; Aj súčin dvoch funkcií je funkcia. `Φ(f, g, h)` použije f a h na ten istý argument a ich výsledky spojí funkciou g:
-Grid(2)(ukáž(`Φ(nepárne, *, párne)(5)`)),
+; Aj súčin dvoch funkcií je funkcia. `f (∘ g) h` použije f a h na ten istý argument a ich výsledky spojí funkciou g:
+Grid(2)(ukáž(`(nepárne (∘ *) párne)(5)`)),
 
 ; ## 17B Návrh algoritmu
 ; Okrem najjednoduchších prípadov je najlepšie začať tým, že vypočítame príklad a posúdime, či dáva, čo chceme. Až potom napíšeme definíciu alebo definície. Ukážeme dva spôsoby tohto posledného kroku:
@@ -3245,9 +3245,9 @@ canvas(480, 300) . figure((
   mark(dots, orange, 6, x, d * s),
 ), ("x", [0, 5]), ("y", [-1, 1])),
 
-; Príklad dáva, čo sme chceli. Prvý spôsob definície: pomocná funkcia `útlm` a sínus sú zložky, `Φ` ich spojí násobením:
+; Príklad dáva, čo sme chceli. Prvý spôsob definície: pomocná funkcia `útlm` a sínus sú zložky, `(∘ *)` ich spojí násobením:
 útlm: { x | exp(-0.2 * x) },
-tlmená1: Φ(útlm, *, sin),
+tlmená1: útlm (∘ *) sin,
 Grid(2)(definícia("útlm", útlm), ukáž(`tlmená1(x) ≈ (d * s)`)),
 
 ; Druhý spôsob: telo funkcie je odpis príkladu. Mená s, n a d v tele sú miestne – patria len funkcii a mená s, n a d vonku nemenia:

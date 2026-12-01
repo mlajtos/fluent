@@ -62,7 +62,7 @@ A native that offers an optional argument passes it only when the callee takes i
 | `f ∘ g` | `g(f(args))` | arity(f); g gets 1 |
 | `⍨ f` | `f(y, x)` / `f(x, x)` | 2 |
 | `g ⍥ f` | `f(g(x), g(y))` | arity(f); g gets 1 |
-| `Φ(f, g, h)` | `g(f(args), h(args))` | the smaller of arity(f) and arity(h); g gets 2 |
+| `f (∘ g) h` | `g(f(args), h(args))` | the smaller of arity(f) and arity(h); g gets 2 |
 | `f ⊸ g` | `g(f(x), y)` / `g(f(x), x)` | 2 |
 | `f ⟜ g` | `f(x, g(y))` / `f(x, g(x))` | 2 |
 

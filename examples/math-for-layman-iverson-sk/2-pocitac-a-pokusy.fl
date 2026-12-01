@@ -80,8 +80,8 @@ nsd: { a, b |
 nsn: { a, b | a * b ÷ nsd(a, b) },
 Grid(2)(definícia("nsn", nsn), Table(a (⊗ nsd) a, a, a), Table(a (⊗ nsn) a, a, a)),
 
-; Tabuľku má aj funkcia zložená z iných. `Φ(nsn, *, nsd)` je vidlička: na dvojicu čísel použije nsn aj nsd a výsledky vynásobí. Jej tabuľka je tabuľka násobenia:
-Grid(2)(Table(a (⊗ Φ(nsn, *, nsd)) a, a, a), Table(a (⊗ *) a, a, a)),
+; Tabuľku má aj funkcia zložená z iných. `nsn (∘ *) nsd` je vidlička: na dvojicu čísel použije nsn aj nsd a výsledky vynásobí – `(∘ *)` násobí funkcie, tak ako `(⊗ *)` robí tabuľku násobenia. Jej tabuľka je tabuľka násobenia:
+Grid(2)(Table(a (⊗ (nsn (∘ *) nsd)) a, a, a), Table(a (⊗ *) a, a, a)),
 
 ; **Cvičenia.**
 ; 1. Vyber si iné funkcie a urob ich tabuľky, napríklad `Table(a (⊗ <) a, a, a)`, alebo štyri naraz, ako sú nižšie.

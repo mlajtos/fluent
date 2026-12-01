@@ -6,8 +6,8 @@
 newline: CodesToString([10]),
 heading: { source |
   ; the first line stands under the newline a source opens with, past its "; "
-  first: StringDrop(StringSplit(source, newline)_1, 2),
-  text: cond(guard(take(first, 2) ≡ "# ", { drop(first, 2) }), { first }),
+  caption: StringDrop(StringSplit(source, newline)_1, 2),
+  text: cond(guard(take(caption, 2) ≡ "# ", { drop(caption, 2) }), { caption }),
   at: StringFind(text, " – "),
   (StringTake(text, at), StringDrop(text, at + 3))
 },
