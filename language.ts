@@ -334,13 +334,18 @@ const named = (value: Value, node: { origin: Origin }, before: number): Value =>
   return crossed ? located(value, node) : value
 }
 
+// A backslash in a string escapes the character after it: \n is a line break, \t a tab,
+// and any other character stands for itself – \" a quote, \\ a backslash
+const ESCAPES: Record<string, string> = { n: "\n", t: "\t" }
+const UNESCAPES: Record<string, string> = { "\\": "\\", "\"": "\"", "\n": "n", "\t": "t" }
+
 function evaluateSyntaxTreeNode(node: SyntaxTreeNode, env: CurrentScope): Value {
   switch (node.type) {
     case "Program": return statements(node.content, env, false)
     case "Symbol": return resolve(node.content.value, env)
     case "Number": return located(engine.tensor(node.content.value), node)
     // a backslash escapes the next character: a string can hold \" and \\
-    case "String": return located(new String(dedent(node.content.value).replace(/\\([\s\S])/g, "$1")), node)
+    case "String": return located(new String(dedent(node.content.value).replace(/\\([\s\S])/g, (_, c) => ESCAPES[c] ?? c)), node)
     case "Tensor": {
       // a binding inside [ … ] is local to it
       const local = Object.create(env) as CurrentScope
@@ -1733,7 +1738,7 @@ const nestedLiteral = (d: unknown): string => Array.isArray(d) ? `[${d.map(neste
 
 const StringLiteral = (v: Value): string => {
   if (v == null) { return "◌" }
-  if (isText(v)) { return `"${String(v).replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"` }
+  if (isText(v)) { return `"${String(v).replace(/[\\"\n\t]/g, (c) => `\\${UNESCAPES[c]}`)}"` }
   if (typeof v === "symbol") { return Symbol.keyFor(v) ?? String(v) }
   if (v instanceof FluentVariable) { return `~(${StringLiteral(v.value)})` }
   if (v instanceof Signal) { return `$(${StringLiteral(v.peek())})` }

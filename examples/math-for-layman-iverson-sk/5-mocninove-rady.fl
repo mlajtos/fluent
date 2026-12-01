@@ -4,7 +4,7 @@
 
 ; ## 5A Úvod
 ; Prvok zoznamu vyberieme jeho poradím, ktoré sa počíta od nuly. Tretie mocniny čísel od 1 po 6:
-blok: { text | nový: CodesToString([10]), Text("```fluent" ++ nový ++ text ++ nový ++ "```") },
+blok: { text | Text("```fluent\n" ++ text ++ "\n```") },
 kód: { q | blok(format(q) drop 1 drop -1) },
 ukáž: { ukážka | (kód(ukážka), execute(ukážka)) },
 definícia: { meno, f | (blok(meno ++ ": " ++ format(f)), Text("")) },

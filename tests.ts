@@ -1373,6 +1373,9 @@ describe("lists and strings", () => {
     expect(String(value('"\\\\"'))).toBe('\\')            // "\\" is a single backslash
     expect(value('StringToCodes("\\"")')).toEqual([34])   // \" is just the char '"' (code 34)
     expect(String(value('CodesToString(StringToCodes("say \\"hi\\""))'))).toBe('say "hi"')
+    // \n is a line break and \t a tab, and format writes them back so execute reads them again
+    expect(value('StringToCodes("a\\nb\\tc")')).toEqual([97, 10, 98, 9, 99])
+    expect([value('#"\\n"'), value('⍎(⍕("\\nx\\n")) ≡ "\\nx\\n"'), value('#"\\\\n"')]).toEqual([1, 1, 2])
   })
 })
 
@@ -1408,10 +1411,10 @@ describe("text is a row of characters", () => {
 })
 
 // runs and order on items of every kind
-describe("groupBy, sort by a key, and first", () => {
+describe("groupBy and sort by a key", () => {
   test("groupBy cuts where neighbours part, in any kind", () => {
     expect(value(`groupBy([1, 1, 2, 3, 3], =) ≡ ([1, 1], [2], [3, 3])`)).toBe(1)
-    expect(value(`"mississippi" groupBy (=)`)).toEqual(["m", "i", "ss", "i", "ss", "i", "pp", "i"])
+    expect(value(`"mississippi" groupBy =`)).toEqual(["m", "i", "ss", "i", "ss", "i", "pp", "i"])
     expect(value(`groupBy((1, 2, 2, "a"), ≡) ≡ ((1,), (2, 2), ("a",))`)).toBe(1)
     // rows belong together when all of them is equal
     expect(value(`groupBy([[1, 2], [1, 2], [3, 4]], =) ≡ ([[1, 2], [1, 2]], [[3, 4]])`)).toBe(1)
@@ -1419,11 +1422,10 @@ describe("groupBy, sort by a key, and first", () => {
     expect(value(`groupBy([], =)`)).toEqual([])
     expect(value(`groupBy([7], =) ≡ ([7],)`)).toBe(1)
   })
-  test("sort with a key orders items by it and keeps equal keys in order; first is the first item", () => {
+  test("sort with a key orders items by it and keeps equal keys in order", () => {
     expect(value(`("ccc", "a", "bb") sort #`).map(String)).toEqual(["a", "bb", "ccc"])
     expect(value(`sort([3, -1, 2, -3], abs)`)).toEqual([-1, 2, 3, -3])
     expect(value(`[[3, 1], [2, 0]] sort { r | r_1 }`)).toEqual([[2, 0], [3, 1]])
-    expect([value(`first((7, 8))`), value(`first("ab")`), value(`first([[1, 2], [3, 4]])`)]).toEqual([7, "a", [1, 2]])
   })
   test("they read as a chain, one step a line", () => {
     expect(value(`ids: [57, 57, 55, 57, 76, 78, 57, 45, 43, 78, 43, 76, 43, 78, 57, 45, 57, 76, 43, 43, 76],
@@ -1432,7 +1434,7 @@ ids
     groupBy =
     sort #
     take -3
-    each first
+    each (_ ⟜ 0)
     reduce *`)).toBe(186276)
     // a verb given only its function is no function of the data
     expect(run(`groupBy(=)`)).toBeInstanceOf(Error)
@@ -2288,7 +2290,7 @@ describe("one vocabulary for items: a tensor's rows, a list's elements, a string
       expect([call, v instanceof Error, v instanceof NoMatch]).toEqual([call, true, false])
     }
   })
-  test("¨ ⌿ ⍀ walk the items, data first; given only f, each is the function that does it", () => {
+  test("¨ ⌿ ⍀ walk the items, data first", () => {
     expect([value("[1, 2, 3] ¨ { v | v × 2 }"), value("[[1, 2], [3, 4]] ¨ { r | Σ(r) }"), value("5 ¨ { v | v × 2 }")]).toEqual([[2, 4, 6], [3, 7], 10])
     // f is given the item alone: one with a second argument of its own is not handed a place in the list for it
     expect([value("[[1, 2], [3, 4]] ¨ Σ"), value("stack((1.26, 5.678) ¨ round)")]).toEqual([[3, 7], [1, 6]])
@@ -2298,15 +2300,18 @@ describe("one vocabulary for items: a tensor's rows, a list's elements, a string
     expect(value('"abc" ¨ { c | StringConcat(c, c) } ≡ ("aa", "bb", "cc")')).toBe(1)
     expect([value("(1, 2, 3) ⌿ +"), value("[[1, 2], [3, 4]] ⌿ +"), value("() ⌿ +"), value("reduce((1, 2), { a, b | a + b }, 10)")]).toEqual([6, [4, 6], 0, 13])
     expect([value("[1, 2, 3, 4] ⍀ +"), value("(1, 2, 3) ⍀ + ≡ (1, 3, 6)")]).toEqual([[1, 3, 6, 10], 1])
-    expect([value("¨({ v | v + 1 })([1, 2])"), value("⌿(⌊)([3, 1, 2])"), value("⍀(+)([1, 1, 1])")]).toEqual([[2, 3], 1, [1, 2, 3]])
+    // given only f, none of them is a function – a function is written out
+    expect([run("¨({ v | v + 1 })([1, 2])"), run("⌿(⌊)([3, 1, 2])"), run("⍀(+)([1, 1, 1])"), run("/(+)([1, 2])")].every((v) => v instanceof Error)).toBe(true)
+    expect(value("{ x | x ⌿ ⌊ }([3, 1, 2])")).toBe(1)
     // Bird and Meertens' ↓/ ∘ (⊙/)* on pairs: the smallest number two neighbours' digits make
-    expect(value("(⊙): { a, b | 10^(#(⍕b))×a + b }, [12, 34, 5, 6, 7, 0]⍴[-1, 2] ¨ ⌿(⊙) ⌿ ⌊")).toBe(56)
+    expect(value("(⊙): { a, b | 10^(#(⍕b))×a + b }, [12, 34, 5, 6, 7, 0]⍴[-1, 2] ¨ { p | p ⌿ ⊙ } ⌿ ⌊")).toBe(56)
     // the same ⊙ by text: format both, join, read the number back
-    expect(["[12, 34, 5, 6, 7, 0]", "[100, 1, 3, 1000]", "[0, 0, 5, 5]"].map((x) => value(`${x}⍴[-1, 2] ¨ ⌿(⍕ ⍥ ++ ∘ ⍎) ⌿ ⌊`))).toEqual([56, 1001, 0])
-    // K's ASCII for each, reduce and scan; ++ joins; format and execute are ⍕ and ⍎
-    expect([value("(1, 2, 3) ' { v | v × 2 } ≡ (2, 4, 6)"), value("[1, 2, 3, 4] \\ +"), value("(1, 2) ++ (3,) ≡ (1, 2, 3)")]).toEqual([1, [1, 3, 6, 10], 1])
-    // / reduces when given a function and divides by anything else, as ÷ does
-    expect([value("[1, 2, 3, 4] / +"), value("/(⌊)([3, 1, 2])"), value("() / +"), value("[3, 4] / 2"), value("/(4)"), value("[6, 3] / [2, 3]")]).toEqual([10, 1, 0, [1.5, 2], 0.25, [3, 1]])
+    expect(["[12, 34, 5, 6, 7, 0]", "[100, 1, 3, 1000]", "[0, 0, 5, 5]"].map((x) => value(`${x}⍴[-1, 2] ¨ { p | p ⌿ (⍕ ⍥ ++ ∘ ⍎) } ⌿ ⌊`))).toEqual([56, 1001, 0])
+    // ASCII for each, reduce and scan; ++ joins; format and execute are ⍕ and ⍎
+    expect([value("(1, 2, 3) ' { v | v × 2 } ≡ (2, 4, 6)"), value("[1, 2, 3, 4] // +"), value("() // +"), value("[1, 2, 3, 4] \\\\ +"), value("(1, 2) ++ (3,) ≡ (1, 2, 3)")]).toEqual([1, 10, 0, [1, 3, 6, 10], 1])
+    // / divides, as ÷ does, and a function is no number to divide by
+    expect([value("[3, 4] / 2"), value("/(4)"), value("[6, 3] / [2, 3]")]).toEqual([[1.5, 2], 0.25, [3, 1]])
+    expect(run("[1, 2] / +")).toBeInstanceOf(Error)
     expect([value("∇({ x | sum(x / [1, 2]) })([3, 4])"), value("isError(÷(+))")]).toEqual([[1, 0.5], 1])
     expect([value('execute(format((1, "a", [2]))) ≡ (1, "a", [2])'), value('(1, 2) ¨ ⍕ ≡ ("1", "2")')]).toEqual([1, 1])
   })

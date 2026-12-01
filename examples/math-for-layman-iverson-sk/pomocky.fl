@@ -3,8 +3,7 @@
 ; V dodatku ku knihe Iverson zhrnul pomocné slová, ktoré si v J pomenoval, aby sa výrazy čítali ako veta. Tu sú v jeho poradí, podľa abecedy. Pri každom je jeho definícia v J, náprotivok vo Fluente, hodnota, ktorú ten riadok Fluentu práve vypočítal, a časť knihy, kde sa slovo objaví. Kde Fluent náprotivok nemá, stojí to v riadku.
 
 ; Riadok Fluentu stojí v spätných apostrofoch: je to program, ktorý `format` ukáže ako text a `execute` spustí. Riadok tak ukazuje presne ten kód, ktorý počíta jeho hodnotu.
-nový: CodesToString([10]),
-blok: { jazyk, kód | Text("```" ++ jazyk ++ nový ++ kód ++ nový ++ "```") },
+blok: { jazyk, kód | Text("```" ++ jazyk ++ "\n" ++ kód ++ "\n```") },
 zápis: { program | format(program) drop 1 drop -1 },
 je: { slovo, j, program, kde | (Text(slovo), blok("text", j), blok("fluent", zápis(program)), Grid(1)((execute(program),)), Text(kde)) },
 nie: { slovo, j, veta, kde | (Text(slovo), blok("text", j), Text(veta), Text(""), Text(kde)) },

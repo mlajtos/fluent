@@ -6,8 +6,7 @@
 ; Zápis vo Fluente stojí v spätných apostrofoch: to je program, ktorý ešte nebežal. `format` ho dá ako text, `execute` ho spustí. Riadok tak ukazuje presne ten kód, ktorý počíta jeho hodnotu.
 
 ; Polia, na ktorých sa skúša:
-nový: CodesToString([10]),
-blok: { jazyk, kód | Text(StringConcat("```", jazyk, nový, kód, nový, "```")) },
+blok: { jazyk, kód | Text("```" ++ jazyk ++ "\n" ++ kód ++ "\n```") },
 ako: { numpy, fluent |
   zdroj: format(fluent),
   zápis: StringTake(StringDrop(zdroj, 1), StringLength(zdroj) - 2),

@@ -8,7 +8,7 @@
 ; Podobne delenie ako inverz násobenia doviedlo k zlomkom, ktoré sú tiež spoľahlivé a užitočné.
 
 ; Druhá mocnina každého čísla, kladného aj záporného, je nezáporná. Keď teda odmocninu, inverz druhej mocniny, použijeme na záporné číslo, potrebujeme ďalšie rozšírenie. Nové čísla sa volali, a dodnes sa volajú, imaginárne, čiže pomyselné. Vo Fluente je odmocnina `√` a inverz druhej mocniny `⍣ -1`:
-blok: { text | nový: CodesToString([10]), Text("```fluent" ++ nový ++ text ++ nový ++ "```") },
+blok: { text | Text("```fluent\n" ++ text ++ "\n```") },
 kód: { q | blok(format(q) drop 1 drop -1) },
 ukáž: { ukážka | (kód(ukážka), execute(ukážka)) },
 definícia: { meno, f | (blok(meno ++ ": " ++ format(f)), Text("")) },

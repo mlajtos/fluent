@@ -6,7 +6,7 @@
 ; Je bežná skúsenosť, že čo rastie – mladé rastliny a zvieratá, mladé firmy, kolónia baktérií –, nemení sa stálou rýchlosťou, ale rýchlosťou zhruba úmernou tomu, aké je veľké.
 
 ; Najjednoduchší prípad je, keď sa rýchlosť rastu rovná veľkosti. Ten opisuje exponenciála, `exp`. Na grafe to približne vidno na sklonoch sečníc: čím vyššie je čiara, tým strmšie stúpa. Polovice od 0 po 5:
-blok: { text | nový: CodesToString([10]), Text("```fluent" ++ nový ++ text ++ nový ++ "```") },
+blok: { text | Text("```fluent\n" ++ text ++ "\n```") },
 kód: { q | blok(format(q) drop 1 drop -1) },
 ukáž: { ukážka | (kód(ukážka), execute(ukážka)) },
 definícia: { meno, f | (blok(meno ++ ": " ++ format(f)), Text("")) },

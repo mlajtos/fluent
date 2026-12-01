@@ -4,7 +4,7 @@
 
 ; ## 18A Úvod
 ; Deriváciu funkcie dáva `∇`. Antiderivácia funkcie f je opačný pojem: funkcia, ktorej derivácia je f. J má na ňu operátor, ktorý pracuje s polynómami a s niektorými ďalšími funkciami; Fluent taký operátor nemá. Pre polynóm ju však ľahko nájdeme z koeficientov. Člen c·xᵏ má deriváciu k·c·xᵏ⁻¹, a antiderivácia ide opačne: z c·xᵏ urobí c ÷ (k + 1)·xᵏ⁺¹. Funkcie `der` a `ant` to robia s celým zoznamom koeficientov naraz, `p` je polynóm z kapitoly 1:
-blok: { text | nový: CodesToString([10]), Text("```fluent" ++ nový ++ text ++ nový ++ "```") },
+blok: { text | Text("```fluent\n" ++ text ++ "\n```") },
 kód: { q | blok(format(q) drop 1 drop -1) },
 ukáž: { ukážka | (kód(ukážka), execute(ukážka)) },
 definícia: { meno, f | (blok(meno ++ ": " ++ format(f)), Text("")) },

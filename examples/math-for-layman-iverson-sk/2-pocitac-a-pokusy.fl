@@ -8,7 +8,7 @@
 ; Každá stránka knihy má dve strany. Vpravo je program, vľavo text a pri ňom hodnoty, ktoré program vypočítal. Ktorýkoľvek riadok programu sa dá prepísať – číslo v ňom aj celý výraz – a stránka sa prepočíta. Hodnoty vľavo potom ukazujú, čo urobil zmenený program.
 
 ; Tabuľka delenia pre čísla od 1 po 6: v riadku s nadpisom 2 a stĺpci s nadpisom 3 je 2 ÷ 3. Tabuľku ukáže `Table` z kapitoly 1. Zoznam pre riadky a zoznam pre stĺpce môžu byť aj rôzne, `Table(a (⊗ f) b, a, b)`:
-blok: { text | nový: CodesToString([10]), Text("```fluent" ++ nový ++ text ++ nový ++ "```") },
+blok: { text | Text("```fluent\n" ++ text ++ "\n```") },
 kód: { q | blok(format(q) drop 1 drop -1) },
 ukáž: { ukážka | (kód(ukážka), execute(ukážka)) },
 definícia: { meno, f | (blok(meno ++ ": " ++ format(f)), Text("")) },
@@ -159,9 +159,9 @@ Grid(2)(
   ukáž(`b ⌿ *`),
 ),
 
-; Iverson volá `/` v J príslovkou: zo slovesa urobí príbuzné sloveso. V matematike sa tomu hovorí operátor, nezáväzným slovom, ktoré pred vyše sto rokmi zaviedol Oliver Heaviside. Aj vo Fluente je `⌿(+)` nová funkcia, ktorá zoznam sčíta. Súčet je taký častý, že má vlastný znak, Σ, a súčin tiež, Π:
+; Iverson volá `/` v J príslovkou: zo slovesa urobí príbuzné sloveso. V matematike sa tomu hovorí operátor, nezáväzným slovom, ktoré pred vyše sto rokmi zaviedol Oliver Heaviside. Aj vo Fluente z `⌿` a `+` vznikne nová funkcia, `{ x | x ⌿ + }`, ktorá zoznam sčíta. Súčet je taký častý, že má vlastný znak, Σ, a súčin tiež, Π:
 Grid(2)(
-  ukáž(`⌿(+)(b)`),
+  ukáž(`{ x | x ⌿ + }(b)`),
   ukáž(`Σ(b)`),
   ukáž(`Π(b)`),
 ),
@@ -242,7 +242,7 @@ Grid(2)(ukáž(`*(-3 ... 3)`)),
 ; ### K 2F: postupné súčty
 ; `⌿` vloží funkciu medzi všetky prvky. `⍀` robí to isté s každým začiatkom zoznamu: s prvým prvkom, s prvými dvoma, s prvými troma a tak ďalej. Postupné súčty:
 e: [1, 2, 3, 4, 5],
-súčet: ⌿(+),
+súčet: { x | x ⌿ + },
 Grid(2)(
   ukáž(`e ⌿ +`),
   ukáž(`e ⍀ +`),

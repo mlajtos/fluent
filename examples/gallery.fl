@@ -3,20 +3,19 @@
 ; Every example in the playground. Open one, and come back with ?example=gallery.
 
 ; `Examples` holds every example as (name, source). An example's first line names it, `; # title – what it shows`, and that line is its row here:
-newline: CodesToString([10]),
 heading: { source |
   ; the first line stands under the newline a source opens with, past its "; "
-  caption: StringDrop(StringSplit(source, newline)_1, 2),
+  caption: StringDrop(StringSplit(source, "\n")_1, 2),
   text: cond(guard(take(caption, 2) ≡ "# ", { drop(caption, 2) }), { caption }),
   at: StringFind(text, " – "),
   (StringTake(text, at), StringDrop(text, at + 3))
 },
 row: { e |
   h: heading(e_1),
-  StringConcat("| [", h_0, "](?example=", e_0, ") | ", h_1, " |", newline)
+  StringConcat("| [", h_0, "](?example=", e_0, ") | ", h_1, " |\n")
 },
 Text(StringConcat(
-  "| Example | What it shows |", newline,
-  "|---|---|", newline,
+  "| Example | What it shows |\n",
+  "|---|---|\n",
   StringConcat(Examples ' row)
 ))

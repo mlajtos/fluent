@@ -2,11 +2,6 @@
 
 ; Each day keeps its puzzle's example input and a program that solves it. Paste your own input over the example and the page gives your answer. The puzzles are at [adventofcode.com/2026](https://adventofcode.com/2026).
 
-; ## Tools
-; A line of input is a number
-newline: CodesToString([10]),
-numbers: { text | stack(StringSplit(text, newline) ' ⍎) },
-
 ; ## Day 1: Dusty Shed
 ; [The puzzle](https://adventofcode.com/2026/day/1): which three IDs turn up most often? Their product is the answer.
 day1: "57
@@ -31,12 +26,15 @@ day1: "57
 43
 76",
 
-; Sorted, equal IDs stand in runs; the runs by length, the three longest, an ID of each, multiplied
+; The lines as numbers, sorted; equal IDs stand in runs – the runs by length, the three
+; longest, an ID of each, multiplied
 day1
-    . numbers
+    StringSplit "\n"
+    each execute
+    . stack
     . sort
     groupBy =
     sort #
     take -3
-    each first
+    each (_ ⟜ 0)
     reduce *,
