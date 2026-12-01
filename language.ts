@@ -818,8 +818,8 @@ const declining = (expected: string[], got: string): NoMatch => {
 // own result, so an Error among them (a guard whose condition broke) surfaces and a
 // NoMatch declines. A throw is a failure like any other; a native candidate declines by
 // RETURNING a NoMatch. When none answers, the choice declines with what the declines say.
-const chooseFirst = (candidates: Value[], args: Value[], scope: CurrentScope, declined: (declines: NoMatch[]) => NoMatch): Value => {
-  const declines: NoMatch[] = []
+const chooseFirst = (candidates: Value[], args: Value[], scope: CurrentScope, declined: (declines: NoMatch[], args: Value[]) => NoMatch): Value => {
+  let declines: NoMatch[] | undefined
   for (const candidate of candidates) {
     let result: Value
     try {
@@ -829,31 +829,32 @@ const chooseFirst = (candidates: Value[], args: Value[], scope: CurrentScope, de
       return asError(e)
     }
     if (!(result instanceof NoMatch)) { return result }
-    declines.push(result)
+    (declines ??= []).push(result)
   }
-  return declined(declines)
+  return declined(declines ?? [], args)
 }
 
 // Candidates that each decline a value of another kind say together what they take:
 // "expected numbers, a list or a string, got ◌". Otherwise the last decline is the
 // cause – it says why the closest candidate said no.
+const noneAnswered = (declines: NoMatch[], args: Value[]): NoMatch => {
+  const got = declines[0]?.got
+  if (got && declines.every((d) => d.expected && d.got === got)) { return declining(declines.flatMap((d) => d.expected!), got) }
+  return NoMatch.of(`no overload matched (${args.length === 0 ? "no arguments" : args.map(describeArg).join(", ")})`, { cause: declines.at(-1) })
+}
+// A cascade: the first answer of its candidates, or the decline noneAnswered makes
 const FunctionCascade = (candidates: Value) => {
   if (!Array.isArray(candidates)) {
     return new Error(`\`cascade\`: expected a list of candidates, got ${describeArg(candidates)} – write cascade((f, g, …))`)
   }
-  return made(function (this: CurrentScope, ...args: Value[]) {
-    return chooseFirst(candidates, args, this, (declines) => {
-      const got = declines[0]?.got
-      if (got && declines.every((d) => d.expected && d.got === got)) { return declining(declines.flatMap((d) => d.expected!), got) }
-      return NoMatch.of(`no overload matched (${args.length === 0 ? "no arguments" : args.map(describeArg).join(", ")})`, { cause: declines.at(-1) })
-    })
-  })
+  return made(function (this: CurrentScope, ...args: Value[]) { return chooseFirst(candidates, args, this, noneAnswered) })
 }
 
+const noBranch = (declines: NoMatch[]): NoMatch => NoMatch.of("cond: no branch matched", { cause: declines.at(-1) })
 // cond(a, b, …): cascade((a, b, …))() without the wrapper – its own entry point, so a
 // recursion through it pays no setup per call
 const FunctionCond = function (this: CurrentScope, ...candidates: Value[]): Value {
-  return chooseFirst(candidates, [], this, (declines) => NoMatch.of("cond: no branch matched", { cause: declines.at(-1) }))
+  return chooseFirst(candidates, [], this, noBranch)
 }
 
 // Overloaded by arity: two operands run the binary op, one runs the unary op – how + is
@@ -1962,7 +1963,7 @@ const StringScan = function (this: CurrentScope, a: Value, fn: Value, init?: Val
 
 // A member the prelude writes in Fluent, for numbers: f, declining any other value
 const TensorOnly = (f: Value) => isFn(f)
-  ? made(function (this: CurrentScope, a: Value, ...rest: Value[]) { return isTensorish(a) ? f.call(this, a, ...rest) : decline("numbers", a) })
+  ? made(function (this: CurrentScope, ...args: Value[]) { const a = args[0]!; return isTensorish(a) ? f.apply(this, args) : decline("numbers", a) })
   : new Error("`TensorOnly(f)`: f must be a function")
 
 
