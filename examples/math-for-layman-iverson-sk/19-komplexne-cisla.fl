@@ -132,7 +132,7 @@ Grid(2)(ukáž(`čísla(mocniny)`)),
 
 ; Každý člen c·xⁿ polynómu f sa preto pri argumente ix líši od člena pri argumente x o mocninu iⁿ, lebo (ix)ⁿ = iⁿ·xⁿ. Taylorove koeficienty funkcie x ↦ f(ix) sú teda koeficienty f, každý vynásobený mocninou i podľa svojho exponentu. J má operátor, ktorý Taylorove koeficienty vypočíta; vo Fluente ich pre polynóm s koeficientmi 1 až 7 vynásobíme sami:
 koef: [1, 2, 3, 4, 5, 6, 7],
-Grid(2)(ukáž(`čísla((0 ..< length(koef)) ' { n | koef_n * mocniny_n })`)),
+Grid(2)(ukáž(`čísla((0 ..< (#koef)) ' { n | koef_n * mocniny_n })`)),
 
 ; Exponenciála má Taylorove koeficienty 1, 1, 1/2, 1/6, 1/24, …, teda 1 ÷ n!. Koeficienty funkcie x ↦ exp(ix) sú iⁿ ÷ n!. Ich reálne časti sú 1, 0, −1/2, 0, 1/24, … – koeficienty kosínusu; imaginárne časti 0, 1, 0, −1/6, … – koeficienty sínusu. Prvých šesť koeficientov kosínusu a sínusu tu dá `∇`: `(∇ ⍣ (0 ..< 6))(f)` je zoznam funkcie f a jej prvých piatich derivácií, každú vezmeme v nule a vydelíme n!:
 faktoriál: { n | Π(1 ..< n+1) },

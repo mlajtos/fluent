@@ -2517,7 +2517,7 @@ Grid(2)(
 ; Funkcia nie, `¬`, výrok obráti: z 1 urobí 0 a z 0 urobí 1. Vo Fluente majú všetky tri aj slovné mená, `or`, `and` a `not`. Tabuľka šiestich výrokov, v každom riadku jedno číslo x:
 mriežka: { riadky, stĺpce, t |
   hore: (Text(""),) ++ (stĺpce ' Text),
-  telo: unstack(0 ..< length(riadky)) ' { i | (Text(riadky_i),) ++ unstack(t_i) },
+  telo: unstack(0 ..< (#riadky)) ' { i | (Text(riadky_i),) ++ unstack(t_i) },
   Grid(length(stĺpce) + 1)((hore,) ++ telo ⌿ ++)
 },
 pravdivosť: stack((f1(x), ¬f1(x), g(x), ¬g(x), h(x), ¬h(x)), 1),
@@ -3551,7 +3551,7 @@ Grid(2)(ukáž(`čísla(mocniny)`)),
 
 ; Každý člen c·xⁿ polynómu f sa preto pri argumente ix líši od člena pri argumente x o mocninu iⁿ, lebo (ix)ⁿ = iⁿ·xⁿ. Taylorove koeficienty funkcie x ↦ f(ix) sú teda koeficienty f, každý vynásobený mocninou i podľa svojho exponentu. J má operátor, ktorý Taylorove koeficienty vypočíta; vo Fluente ich pre polynóm s koeficientmi 1 až 7 vynásobíme sami:
 koef: [1, 2, 3, 4, 5, 6, 7],
-Grid(2)(ukáž(`čísla((0 ..< length(koef)) ' { n | koef_n * mocniny_n })`)),
+Grid(2)(ukáž(`čísla((0 ..< (#koef)) ' { n | koef_n * mocniny_n })`)),
 
 ; Exponenciála má Taylorove koeficienty 1, 1, 1/2, 1/6, 1/24, …, teda 1 ÷ n!. Koeficienty funkcie x ↦ exp(ix) sú iⁿ ÷ n!. Ich reálne časti sú 1, 0, −1/2, 0, 1/24, … – koeficienty kosínusu; imaginárne časti 0, 1, 0, −1/6, … – koeficienty sínusu. Prvých šesť koeficientov kosínusu a sínusu tu dá `∇`: `(∇ ⍣ (0 ..< 6))(f)` je zoznam funkcie f a jej prvých piatich derivácií, každú vezmeme v nule a vydelíme n!:
 taylor: { f, počet | stack((∇ ⍣ (0 ..< počet))(f) ' { g | g(0) }) ÷ ((0 ..< počet) ' faktoriál) },
