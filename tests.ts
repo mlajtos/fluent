@@ -4327,8 +4327,8 @@ describe("the engine", () => {
     const { gpu, log, buffer } = await fakeGpu(), x = ir.buffer("x", [8]), xb = buffer(32)
     for (let i = 0; i < 40; i++) gpu.release(buffer(2 ** 26))           // 40 × 64 MB: 2 GB are kept
     expect(log.destroyed).toBe(8)
-    // a length is in a kernel's text, so each length is a shader of its own
-    const run = (n: number) => gpu.computeSync([ir.mul(n === 8 ? x : ir.buffer("x", [n]), ir.konst(1.5))], () => xb)
+    // a stride is in a kernel's text, so each row length is a shader of its own
+    const run = (n: number) => gpu.computeSync([ir.reduceAxis(ir.buffer("x", [5, n]), 0, false)], () => xb)
     run(8)
     run(9)
     runFinished()                                                        // a run used 8 and 9

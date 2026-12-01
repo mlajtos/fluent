@@ -43,27 +43,26 @@ const fn1 = (f: string) => (r: (i: number) => string) => `${f}(${r(0)})`;
 const REDUCE: Record<string, { start: string; step: (a: string, b: string) => string }> = {
   ADD: { start: "0.0", step: (a, b) => `ordered(${a} + ${b})` }, MUL: { start: "1.0", step: (a, b) => `${a} * ${b}` }, MAX: { start: "-inff()", step: (a, b) => `maxf(${a}, ${b})` },
 };
-// A kernel's numbers are not its text: a value constant but 0 and 1, and the constant term
-// of an index – where a row read at its step starts – are read from the kernel's
-// parameters, a uniform bound after its output. Kernels that differ only in their numbers
-// – a loop's steps – share one shader. Strides and divisors stay in the text, where the
-// compiler divides by them cheaply. `params` gathers a kernel's words as it is printed,
-// each once.
-let params: { words: number[]; at: Map<number, number> } | null = null;
-const slotOf = (w: number): string => {
-  let j = params!.at.get(w);
-  if (j === undefined) { j = params!.words.push(w) - 1; params!.at.set(w, j); }
-  return `P[${j >> 2}][${j & 3}]`;
-};
+// A kernel's numbers are not its text: a value constant but 0 and 1, the constant term of
+// an index – where a row read at its step starts – and how many threads compute are read
+// from the kernel's parameters, a uniform bound after its output. Kernels that differ only
+// in their numbers – a loop's steps, a map's length – share one shader. Strides and
+// divisors stay in the text, where the compiler divides by them cheaply. `params` gathers
+// a kernel's words as it is printed, a word for each number it reads: two equal numbers
+// are two words, so the text never depends on which numbers happen to be equal.
+let params: number[] | null = null;
+const slotOf = (w: number): string => { const j = params!.push(w) - 1; return `P[${j >> 2}][${j & 3}]`; };
 const word = new Uint32Array(1), wordF32 = new Float32Array(word.buffer);
 const param = (v: number): string => {
   if (!params || Object.is(v, 0) || v === 1) return wgslF32(v);
   wordF32[0] = v;
   return `bitcast<f32>(${slotOf(word[0]!)})`;
 };
+// a u32 number: a word while a kernel is printed, else its text; 0 is always text
+const u32 = (w: number): string => (params && w !== 0 ? slotOf(w) : `${w}u`);
 // a negative offset wraps, as u32 arithmetic does
 const u32Of = (u: UOp): number => { const v = u.arg as number; return v < 0 ? 4294967296 + v : v; };
-const offset = (u: UOp, r: () => string): string => (u.op !== "ICONST" ? r() : params && u32Of(u) !== 0 ? slotOf(u32Of(u)) : `${u32Of(u)}u`);
+const offset = (u: UOp, r: () => string): string => (u.op !== "ICONST" ? r() : u32(u32Of(u)));
 const WGSL: Syntax = {
   op: {
     ...INDEX_SYNTAX,
@@ -115,7 +114,7 @@ export function printFused(u: UOp, nIn: number): Printed {
     wgsl: `${binds(nIn)}
 @compute @workgroup_size(${WG})
 fn main(@builtin(global_invocation_id) g: vec3<u32>) {
-  let i = ${ny > 1 ? `g.y * ${GX * WG}u + g.x` : "g.x"}; if (i >= ${n}u) { return; }
+  let i = ${ny > 1 ? `g.y * ${GX * WG}u + g.x` : "g.x"}; if (i >= ${u32(n)}) { return; }
 ${c.scopes[0]!.join("\n")}
   o[i] = ${body};
 }`, dispatch: ny > 1 ? [GX, ny] : [groups],
@@ -335,8 +334,8 @@ function lower(u: UOp, ins: UOp[]): UOp {
   // each schedule prints with its own parameters: one that declines keeps none
   let words: number[] = [];
   const printed = (print: () => Printed | null): Printed | null => {
-    params = { words: [], at: new Map() };
-    try { const k = print(); words = params.words; return k; } finally { params = null; }
+    params = [];
+    try { const k = print(); words = params; return k; } finally { params = null; }
   };
   const k = printed(() => tileNest(u, ins.length)) ?? printed(() => coopReduce(u, ins.length)) ?? printed(() => printFused(u, ins.length))!, work = numel(u.shape) * accCost(u.src[1]!);
   // a split: the partials' kernel, then the kernel combining them
