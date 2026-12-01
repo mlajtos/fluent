@@ -134,11 +134,14 @@ describe("combinators", () => {
     // the fork inside a table – ≥ rebuilt from its parts
     expect(value("(0 ..< 3) (⊗ (= (∘ ∨) >)) (0 ..< 3)")).toEqual([[1, 0, 0], [1, 1, 0], [1, 1, 1]])
   })
-  test("⊸ before and ⟜ after: hooks; a constant operand binds", () => {
-    expect(value("(÷ ⟜ √)(16)")).toBe(4)      // S: x ÷ √x
-    expect(value("16 (÷ ⟜ √) 4")).toBe(8)     // D: x ÷ √y
-    expect(value("(1 ⊸ +)(41)")).toBe(42)     // bind left
-    expect(value("(÷ ⟜ 2)(84)")).toBe(42)     // bind right
+  test("⊸ before and ⟜ after bind an argument, a function too; a hook is a fork", () => {
+    expect(value("(1 ⊸ +)(41)")).toBe(42)
+    expect(value("(÷ ⟜ 2)(84)")).toBe(42)
+    expect(value("(⌿ ⟜ +)([1, 2, 3])")).toBe(6)
+    // given two arguments, the bound value takes its side's place
+    expect([value("10 (- ⟜ 3) 99"), value("99 (3 ⊸ -) 10")]).toEqual([7, -7])
+    // the Starling, x ÷ √x, and the Dove, x ÷ √y
+    expect([value("(⊢ (∘ ÷) √)(16)"), value("16 (⊣ (∘ ÷) (⊢ ∘ √)) 4")]).toEqual([4, 8])
   })
   test("⊢ ⊣ tacks", () => {
     expect(value("3 ⊢ 5")).toBe(5)
@@ -161,7 +164,7 @@ describe("combinators", () => {
   test("a combinator's function prints as the call that made it, and reads back", () => {
     const cases: [string, string, number][] = [
       ["⍨ -", "3, 10", 7], ["abs ⍥ =", "-3, 3", 1], ["Σ (∘ ÷) #", "[1, 2, 3, 4]", 2.5],
-      ["1 ⊸ +", "41", 42], ["÷ ⟜ √", "16", 4], ["swap(-)", "3, 10", 7], ["compose(√, +)", "9, 16", 5],
+      ["1 ⊸ +", "41", 42], ["⌿ ⟜ +", "[1, 2, 3]", 6], ["swap(-)", "3, 10", 7], ["compose(√, +)", "9, 16", 5],
     ]
     for (const [made, args, answer] of cases) {
       expect(value(`String(${made})`)).toBe(made)
@@ -183,7 +186,7 @@ describe("combinators", () => {
     expect(value("(({ x | x + 1 }) ⍣ 50)([0, 10])")).toEqual([50, 60]) // vector chain
     expect(value("(√ ⍣ 3)(256)")).toBe(2)                    // 256 → 16 → 4 → 2
   })
-  test("prelude functions built on hook-binds keep working", () => {
+  test("prelude functions built on binds keep working", () => {
     // flat is (⍴ ⟜ [-1])
     expect(value("flat([[1, 2], [3, 4]])")).toEqual([1, 2, 3, 4])
     expect(value("ListGet(ListReverse((10, 20, 30)), 0)")).toBe(30)
@@ -255,7 +258,7 @@ describe("an array applied is its linear map", () => {
     expect(value(`${W}, (W1 ∘ W2)(x)`)).toEqual(value(`${W}, W2(W1(x))`))
     expect(value(`${W}, (W1 ∘ gelu ∘ W2)(x)`)).toEqual(value(`${W}, W2(gelu(W1(x)))`))
   })
-  test("a hook and a fork hold an array constant", () => {
+  test("a bind and a fork hold an array constant", () => {
     expect(value("isFunction([1, 2])")).toBe(0)
     expect(value("W: [1, 2], (W ⊸ +)(10)")).toEqual([11, 12])
     expect(value("(÷ ⟜ [2, 4])(8)")).toEqual([4, 2])
@@ -1411,16 +1414,16 @@ describe("text is a row of characters", () => {
 })
 
 // runs and order on items of every kind
-describe("groupBy and sort by a key", () => {
-  test("groupBy cuts where neighbours part, in any kind", () => {
-    expect(value(`groupBy([1, 1, 2, 3, 3], =) ≡ ([1, 1], [2], [3, 3])`)).toBe(1)
-    expect(value(`"mississippi" groupBy =`)).toEqual(["m", "i", "ss", "i", "ss", "i", "pp", "i"])
-    expect(value(`groupBy((1, 2, 2, "a"), ≡) ≡ ((1,), (2, 2), ("a",))`)).toBe(1)
+describe("chunk and sort by a key", () => {
+  test("chunk cuts where neighbours part, in any kind", () => {
+    expect(value(`chunk([1, 1, 2, 3, 3], =) ≡ ([1, 1], [2], [3, 3])`)).toBe(1)
+    expect(value(`"mississippi" chunk =`)).toEqual(["m", "i", "ss", "i", "ss", "i", "pp", "i"])
+    expect(value(`chunk((1, 2, 2, "a"), ≡) ≡ ((1,), (2, 2), ("a",))`)).toBe(1)
     // rows belong together when all of them is equal
-    expect(value(`groupBy([[1, 2], [1, 2], [3, 4]], =) ≡ ([[1, 2], [1, 2]], [[3, 4]])`)).toBe(1)
-    expect(value(`groupBy([1, 2, 4, 5], { a, b | b - a = 1 }) ≡ ([1, 2], [4, 5])`)).toBe(1)
-    expect(value(`groupBy([], =)`)).toEqual([])
-    expect(value(`groupBy([7], =) ≡ ([7],)`)).toBe(1)
+    expect(value(`chunk([[1, 2], [1, 2], [3, 4]], =) ≡ ([[1, 2], [1, 2]], [[3, 4]])`)).toBe(1)
+    expect(value(`chunk([1, 2, 4, 5], { a, b | b - a = 1 }) ≡ ([1, 2], [4, 5])`)).toBe(1)
+    expect(value(`chunk([], =)`)).toEqual([])
+    expect(value(`chunk([7], =) ≡ ([7],)`)).toBe(1)
   })
   test("sort with a key orders items by it and keeps equal keys in order", () => {
     expect(value(`("ccc", "a", "bb") sort #`).map(String)).toEqual(["a", "bb", "ccc"])
@@ -1431,13 +1434,13 @@ describe("groupBy and sort by a key", () => {
     expect(value(`ids: [57, 57, 55, 57, 76, 78, 57, 45, 43, 78, 43, 76, 43, 78, 57, 45, 57, 76, 43, 43, 76],
 ids
     . sort
-    groupBy =
+    chunk =
     sort #
     take -3
     each (_ ⟜ 0)
     reduce *`)).toBe(186276)
     // a verb given only its function is no function of the data
-    expect(run(`groupBy(=)`)).toBeInstanceOf(Error)
+    expect(run(`chunk(=)`)).toBeInstanceOf(Error)
   })
 })
 
@@ -2877,7 +2880,7 @@ describe("every name in shipped Fluent source resolves", () => {
     // course takes the first n throws, 30 learned lines and 300 new examples; the book
     // takes the first k numbers, a word up to its i-th letter and the last two of a list –
     // in its chapters, and again on its one page; the gallery's list reads a title's "# ",
-    // Advent of Code's first day the three longest runs, and groupBy a run
+    // Advent of Code's first day the three longest runs, and chunk a run
     const book = ["2 ⌊ length(r)", "i", "k", "k", "k", "k"]
     expect(counts.sort()).toEqual(["#b", "arrow", "dots", "Σ(k)", "argmax((more ++ [0]) = 0)", "argmax((more ++ [0]) = 0)", "n", "30", "300", "300", "300", "300", "2", "-3", "-3", "ends_g - starts_g", ...book, ...book].sort())
   })

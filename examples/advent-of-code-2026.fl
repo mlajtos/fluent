@@ -33,11 +33,11 @@ day1
     each execute
     . stack
     . sort
-    groupBy =
+    chunk =
     sort #
     take -3
     each (_ ⟜ 0)
     reduce *,
 
 ; The same in one line, a glyph wherever a word has one
-day1 StringSplit "\n" ¨ ⍎ . stack . sort groupBy = sort # take -3 ¨ (_ ⟜ 0) ⌿ *,
+day1 StringSplit "\n" ¨ ⍎ . stack . sort chunk = sort # take -3 ¨ (_ ⟜ 0) ⌿ *,
