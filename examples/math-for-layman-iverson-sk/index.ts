@@ -25,6 +25,7 @@ import laik18 from "./18-antiderivacia-a-integral.fl" with { type: "text" }
 import laik19 from "./19-komplexne-cisla.fl" with { type: "text" }
 import laik20 from "./20-dalsie-temy.fl" with { type: "text" }
 import pomocky from "./pomocky.fl" with { type: "text" }
+import kniha from "./kniha.fl" with { type: "text" }
 
 // a gallery example opens with a line break, as a template literal does
 const example = (source: string) => "\n" + source
@@ -53,4 +54,5 @@ export const LAIK = {
   "laik-19": example(laik19),
   "laik-20": example(laik20),
   "laik-pomocky": example(pomocky),
+  "laik-kniha": example(kniha),
 }
