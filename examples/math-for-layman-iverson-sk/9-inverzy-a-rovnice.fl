@@ -4,10 +4,10 @@
 
 ; ## 9A Inverz
 ; Funkcia `predošlé` z 1D je inverzná k funkcii `ďalšie`, lebo odčiní jej prácu:
-blok: { text | Text(StringConcat("```fluent", CodesToString([10]), text, CodesToString([10]), "```")) },
-kód: { q | z: format(q), blok(StringTake(StringDrop(z, 1), StringLength(z) - 2)) },
+blok: { text | nový: CodesToString([10]), Text("```fluent" ++ nový ++ text ++ nový ++ "```") },
+kód: { q | blok(format(q) drop 1 drop -1) },
 ukáž: { ukážka | (kód(ukážka), execute(ukážka)) },
-definícia: { meno, f | (blok(StringConcat(meno, ": ", format(f))), Text("")) },
+definícia: { meno, f | (blok(meno ++ ": " ++ format(f)), Text("")) },
 ďalšie: { n | n + 1 },
 predošlé: { n | n - 1 },
 Grid(2)(

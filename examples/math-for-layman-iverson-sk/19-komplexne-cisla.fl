@@ -8,10 +8,10 @@
 ; Podobne delenie ako inverz násobenia doviedlo k zlomkom, ktoré sú tiež spoľahlivé a užitočné.
 
 ; Druhá mocnina každého čísla, kladného aj záporného, je nezáporná. Keď teda odmocninu, inverz druhej mocniny, použijeme na záporné číslo, potrebujeme ďalšie rozšírenie. Nové čísla sa volali, a dodnes sa volajú, imaginárne, čiže pomyselné. Vo Fluente je odmocnina `√` a inverz druhej mocniny `⍣ -1`:
-blok: { text | Text(StringConcat("```fluent", CodesToString([10]), text, CodesToString([10]), "```")) },
-kód: { q | z: format(q), blok(StringTake(StringDrop(z, 1), StringLength(z) - 2)) },
+blok: { text | nový: CodesToString([10]), Text("```fluent" ++ nový ++ text ++ nový ++ "```") },
+kód: { q | blok(format(q) drop 1 drop -1) },
 ukáž: { ukážka | (kód(ukážka), execute(ukážka)) },
-definícia: { meno, f | (blok(StringConcat(meno, ": ", format(f))), Text("")) },
+definícia: { meno, f | (blok(meno ++ ": " ++ format(f)), Text("")) },
 druhá: ^ ⟜ 2,
 a: 0 ..< 10,
 Grid(2)(
@@ -30,9 +30,9 @@ zapíš: { z |
   imaginárna: round(z_1, 3),
   cond(
     guard(imaginárna = 0, { String(reálna) }),
-    guard(reálna = 0, { StringConcat(String(imaginárna), "i") }),
-    guard(imaginárna < 0, { StringConcat(String(reálna), " - ", String(abs(imaginárna)), "i") }),
-    { StringConcat(String(reálna), " + ", String(imaginárna), "i") }
+    guard(reálna = 0, { String(imaginárna) ++ "i" }),
+    guard(imaginárna < 0, { String(reálna) ++ " - " ++ String(abs(imaginárna)) ++ "i" }),
+    { String(reálna) ++ " + " ++ String(imaginárna) ++ "i" }
   )
 },
 i: [0, 1],
@@ -67,7 +67,7 @@ Grid(2)(
 ; Tabuľka súčtov: v riadku reálne číslo z a, v stĺpci imaginárne číslo z b:
 hore: (Text(""),) ++ (čísla(b) ' Text),
 riadky: unstack(a) ' { r | (Text(String(r)),) ++ (unstack(b) ' { z | Text(zapíš([r, 0] + z)) }) },
-Grid(11)(hore ++ ListConcat(riadky)),
+Grid(11)((hore,) ++ riadky ⌿ ++),
 
 ; Komplexné číslo je súčet reálneho a imaginárneho, a súčin komplexných čísel je preto súčin súčtov. Krok za krokom pre c = 2 + 3i a d = 4 + 5i – zložky ako dvojice:
 c: [2, 3],
@@ -132,23 +132,23 @@ Grid(2)(ukáž(`čísla(mocniny)`)),
 
 ; Každý člen c·xⁿ polynómu f sa preto pri argumente ix líši od člena pri argumente x o mocninu iⁿ, lebo (ix)ⁿ = iⁿ·xⁿ. Taylorove koeficienty funkcie x ↦ f(ix) sú teda koeficienty f, každý vynásobený mocninou i podľa svojho exponentu. J má operátor, ktorý Taylorove koeficienty vypočíta; vo Fluente ich pre polynóm s koeficientmi 1 až 7 vynásobíme sami:
 koef: [1, 2, 3, 4, 5, 6, 7],
-Grid(2)(ukáž(`čísla(stack(ListMap(unstack(koef), { k, n | k * mocniny_n })))`)),
+Grid(2)(ukáž(`čísla((0 ..< length(koef)) ' { n | koef_n * mocniny_n })`)),
 
 ; Exponenciála má Taylorove koeficienty 1, 1, 1/2, 1/6, 1/24, …, teda 1 ÷ n!. Koeficienty funkcie x ↦ exp(ix) sú iⁿ ÷ n!. Ich reálne časti sú 1, 0, −1/2, 0, 1/24, … – koeficienty kosínusu; imaginárne časti 0, 1, 0, −1/6, … – koeficienty sínusu. Prvých šesť koeficientov kosínusu a sínusu tu dá `∇`: `(∇ ⍣ (0 ..< 6))(f)` je zoznam funkcie f a jej prvých piatich derivácií, každú vezmeme v nule a vydelíme n!:
 faktoriál: { n | Π(1 ..< n+1) },
-taylor: { f, počet | ListMap((∇ ⍣ (0 ..< počet))(f), { g, k | g(0) ÷ faktoriál(k) }) },
-ei: ListMap(unstack(0 ..< 6), { k, m | mocniny_m ÷ faktoriál(m) }),
+taylor: { f, počet | stack((∇ ⍣ (0 ..< počet))(f) ' { g | g(0) }) ÷ ((0 ..< počet) ' faktoriál) },
+ei: (0 ..< 6) ' { m | mocniny_m ÷ faktoriál(m) },
 Grid(2)(
   definícia("faktoriál", faktoriál),
-  ukáž(`čísla(stack(ei))`),
-  ukáž(`round(stack(taylor(cos, 6)), 4)`),
-  ukáž(`round(stack(taylor(sin, 6)), 4)`),
+  ukáž(`čísla(ei)`),
+  ukáž(`round(taylor(cos, 6), 4)`),
+  ukáž(`round(taylor(sin, 6), 4)`),
 ),
 
 ; Postavme teraz funkciu exp(ix) z jej radu, len s dvojicami, `krát` a `+`: sčítame členy (ix)ⁿ ÷ n! pre n od 0 po 20. Jej reálna časť vyjde ako kosínus a imaginárna ako sínus – nikde sme ich do výpočtu nedali:
 expi: { x |
   člen: { stav, k | krát(stav, [0, x]) ÷ k },
-  členy: ListScan(unstack(1 ... 20), člen, [1, 0]),
+  členy: ([1, 0],) ++ unstack(1 ... 20) ⍀ člen,
   Σ(stack(členy), 0)
 },
 t: linspace([-3, 3], 7),

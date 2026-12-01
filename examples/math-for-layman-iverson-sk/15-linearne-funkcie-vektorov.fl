@@ -4,10 +4,10 @@
 
 ; ## 15A Vnútorný súčin a vektorové funkcie
 ; `Σ(w * x)` je súčet prvkov x, každý vážený príslušným prvkom w:
-blok: { text | Text(StringConcat("```fluent", CodesToString([10]), text, CodesToString([10]), "```")) },
-kód: { q | z: format(q), blok(StringTake(StringDrop(z, 1), StringLength(z) - 2)) },
+blok: { text | nový: CodesToString([10]), Text("```fluent" ++ nový ++ text ++ nový ++ "```") },
+kód: { q | blok(format(q) drop 1 drop -1) },
 ukáž: { ukážka | (kód(ukážka), execute(ukážka)) },
-definícia: { meno, f | (blok(StringConcat(meno, ": ", format(f))), Text("")) },
+definícia: { meno, f | (blok(meno ++ ": " ++ format(f)), Text("")) },
 x: [2, 3, 5, 7, 11],
 w: [0, 1, 2, 3, 4],
 Grid(2)(

@@ -17,10 +17,10 @@
 ; - **interpunkcia**: zátvorky ( ) [ ] { }, čiarka, dvojbodka, zvislá čiara vo funkcii, úvodzovky pre text, spätné úvodzovky pre program a bodkočiarka pre poznámku.
 
 ; Program v spätných úvodzovkách je hodnota: stránka ho nevyhodnotí, ale nakreslí ako strom zo slov, z ktorých sa skladá. Slová stoja v obdĺžnikoch:
-blok: { text | Text(StringConcat("```fluent", CodesToString([10]), text, CodesToString([10]), "```")) },
-kód: { q | z: format(q), blok(StringTake(StringDrop(z, 1), StringLength(z) - 2)) },
+blok: { text | nový: CodesToString([10]), Text("```fluent" ++ nový ++ text ++ nový ++ "```") },
+kód: { q | blok(format(q) drop 1 drop -1) },
 ukáž: { ukážka | (kód(ukážka), execute(ukážka)) },
-definícia: { meno, f | (blok(StringConcat(meno, ": ", format(f))), Text("")) },
+definícia: { meno, f | (blok(meno ++ ": " ++ format(f)), Text("")) },
 `12 + 27`,
 
 `12 + 0.27`,

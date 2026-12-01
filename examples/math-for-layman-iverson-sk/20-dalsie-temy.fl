@@ -25,10 +25,10 @@
 ; N = a0 + 1/(a1 + 1/(a2 + 1/(a3 + 1/(a4 + …))))
 ; ```
 ; Zlomok sa skladá z jedinej funkcie dvoch argumentov, a + 1/b, ktorá sa použije sprava doľava. `⌿` skladá zľava, a tak ho pustíme na obrátený zoznam s vymenenými argumentmi, `⍨ zlom`:
-blok: { text | Text(StringConcat("```fluent", CodesToString([10]), text, CodesToString([10]), "```")) },
-kód: { q | z: format(q), blok(StringTake(StringDrop(z, 1), StringLength(z) - 2)) },
+blok: { text | nový: CodesToString([10]), Text("```fluent" ++ nový ++ text ++ nový ++ "```") },
+kód: { q | blok(format(q) drop 1 drop -1) },
 ukáž: { ukážka | (kód(ukážka), execute(ukážka)) },
-definícia: { meno, f | (blok(StringConcat(meno, ": ", format(f))), Text("")) },
+definícia: { meno, f | (blok(meno ++ ": " ++ format(f)), Text("")) },
 zlom: { a, b | a + (1 ÷ b) },
 reťazový: { a | reverse(a) ⌿ (⍨ zlom) },
 gullberg: [5, 2, 1, 1, 3, 2],
@@ -143,12 +143,12 @@ Grid(2)(ukáž(`round(stack(unstack(x) ' { v | exp(ln(v)) * [cos(π), sin(π)] }
 
 ; **Vytvárajúce funkcie a Taylorove rady.** GKP píše vytvárajúcu funkciu postupnosti g0, g1, g2, … ako G(z) = g0 + g1·z + g2·z² + …; koeficient gn pri zⁿ sa niekedy píše [zⁿ] G(z). CMC to číta takto: G je limita polynómu s koeficientmi g(0), g(1), …, g(n − 1), keď n rastie. Inými slovami, g(k) je k-ty Taylorov koeficient funkcie G. J má na Taylorove koeficienty operátor. Vo Fluente ich dá `∇`: `(∇ ⍣ (0 ..< 6))(f)` je zoznam funkcie f a jej prvých piatich derivácií, každú vezmeme v nule a vydelíme k!. Prvých šesť koeficientov exponenciály, sínusu a súčinu sínusu s exponenciálou:
 faktoriál: { n | Π(1 ..< n+1) },
-taylor: { f, počet | ListMap((∇ ⍣ (0 ..< počet))(f), { g, k | g(0) ÷ faktoriál(k) }) },
+taylor: { f, počet | stack((∇ ⍣ (0 ..< počet))(f) ' { g | g(0) }) ÷ ((0 ..< počet) ' faktoriál) },
 Grid(2)(
   definícia("faktoriál", faktoriál),
-  Text("`taylor(exp, 6)`"), stack(taylor(exp, 6)),
-  Text("`taylor(sin, 6)`"), stack(taylor(sin, 6)),
-  Text("`taylor({ x | sin(x) * exp(x) }, 6)`"), stack(taylor({ x | sin(x) * exp(x) }, 6)),
+  Text("`taylor(exp, 6)`"), taylor(exp, 6),
+  Text("`taylor(sin, 6)`"), taylor(sin, 6),
+  Text("`taylor({ x | sin(x) * exp(x) }, 6)`"), taylor({ x | sin(x) * exp(x) }, 6),
 ),
 
 ; **Indexy a funkcie.** GKP pracuje so súčtami tvaru a1 + a2 + … + an, kde každé ak je nejako určené číslo. CMC navrhuje brať a ako funkciu a zoznam indexov ako ďalšiu funkciu, napríklad čísla od 0 po n:
@@ -169,7 +169,7 @@ uhlopriečky: { t |
   (0 ..< m+n-1) ' { k | Σ(t * (s = k)) }
 },
 súčin: { c1, c2 | uhlopriečky(c1 (⊗ *) c2) },
-klesajúca: { k | ListReduce(unstack(0 ..< k) ' { j | [-j, 1] }, súčin, [1]) },
+klesajúca: { k | ([1],) ++ (unstack(0 ..< k) ' { j | [-j, 1] }) ⌿ súčin },
 doplň: { c, n | c ++ fill([n - length(c)], 0) },
 s1: stack(unstack(0 ..< 8) ' { k | doplň(klesajúca(k), 8) }),
 Grid(1)(ukáž(`Table(s1)`)),

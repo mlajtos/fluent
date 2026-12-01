@@ -8,10 +8,10 @@
 ; Každá stránka knihy má dve strany. Vpravo je program, vľavo text a pri ňom hodnoty, ktoré program vypočítal. Ktorýkoľvek riadok programu sa dá prepísať – číslo v ňom aj celý výraz – a stránka sa prepočíta. Hodnoty vľavo potom ukazujú, čo urobil zmenený program.
 
 ; Tabuľka delenia pre čísla od 1 po 6: v riadku s nadpisom 2 a stĺpci s nadpisom 3 je 2 ÷ 3. Tabuľku ukáže `Table` z kapitoly 1. Zoznam pre riadky a zoznam pre stĺpce môžu byť aj rôzne, `Table(a (⊗ f) b, a, b)`:
-blok: { text | Text(StringConcat("```fluent", CodesToString([10]), text, CodesToString([10]), "```")) },
-kód: { q | z: format(q), blok(StringTake(StringDrop(z, 1), StringLength(z) - 2)) },
+blok: { text | nový: CodesToString([10]), Text("```fluent" ++ nový ++ text ++ nový ++ "```") },
+kód: { q | blok(format(q) drop 1 drop -1) },
 ukáž: { ukážka | (kód(ukážka), execute(ukážka)) },
-definícia: { meno, f | (blok(StringConcat(meno, ": ", format(f))), Text("")) },
+definícia: { meno, f | (blok(meno ++ ": " ++ format(f)), Text("")) },
 a: 1 ... 6,
 Grid(1)(ukáž(`Table(a (⊗ ÷) a, a, a)`)),
 
@@ -213,7 +213,7 @@ Grid(2)(
 
 ; Obdĺžnik urobí funkcia `katalóg`: každé slovo, ktoré vznikne, keď z každého reťazca v zozname vezmeme jedno písmeno, v poradí. Medzera na začiatku prvého reťazca je „nič“:
 katalóg: { zoznamy |
-  fold(zoznamy, { slová, s | ListConcat(slová ' { w | StringSplit(s, "") ' { p | w ++ p } }) }, ("",))
+  (("",),) ++ zoznamy ⌿ { slová, s | slová ' { w | s ' { p | w ++ p } } ⌿ ++ }
 },
 Grid(5)(katalóg((" KSTNHMYRW", "aeiou"))),
 

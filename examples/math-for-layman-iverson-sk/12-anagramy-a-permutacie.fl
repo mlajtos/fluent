@@ -6,10 +6,10 @@
 ; O vzťahoch a dôkazoch sme už hovorili, no argumentmi boli doteraz len čísla. Mohlo by sa zdať, že matematika je len o číslach. Nie je: vzťahy majú aj slová. Začneme tým, že písmená slova zoradíme.
 
 ; Písmeno je vo Fluente uložené ako číslo, jeho kód. `StringToCodes` dá kódy slova, `sort` zoradí čísla od najmenšieho a `CodesToString` urobí z kódov znova slovo. V jazyku J zoraďuje tá istá funkcia čísla aj písmená; `sort` vo Fluente zoraďuje len čísla, preto ide cez kódy:
-blok: { text | Text(StringConcat("```fluent", CodesToString([10]), text, CodesToString([10]), "```")) },
-kód: { q | z: format(q), blok(StringTake(StringDrop(z, 1), StringLength(z) - 2)) },
+blok: { text | nový: CodesToString([10]), Text("```fluent" ++ nový ++ text ++ nový ++ "```") },
+kód: { q | blok(format(q) drop 1 drop -1) },
 ukáž: { ukážka | (kód(ukážka), execute(ukážka)) },
-definícia: { meno, f | (blok(StringConcat(meno, ": ", format(f))), Text("")) },
+definícia: { meno, f | (blok(meno ++ ": " ++ format(f)), Text("")) },
 zoraď: { w | CodesToString(sort(StringToCodes(w))) },
 w0: "REVEL",
 Grid(2)(definícia("zoraď", zoraď), ukáž(`zoraď(w0)`)),
@@ -37,7 +37,7 @@ Grid(2)(
 bez: { w, i | take(w, i) ++ drop(w, i + 1) },
 anagramy: { w | cond(
   guard(length(w) < 2, { (w,) }),
-  { ListConcat(unstack(0 ..< length(w)) ' { i | anagramy(bez(w, i)) ' { r | w _ [i] ++ r } }) }
+  { unstack(0 ..< length(w)) ' { i | anagramy(bez(w, i)) ' { r | w _ [i] ++ r } } ⌿ ++ }
 ) },
 w2: "AH",
 Grid(2)(

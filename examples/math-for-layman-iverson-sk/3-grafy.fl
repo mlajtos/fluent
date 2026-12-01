@@ -4,10 +4,10 @@
 
 ; ## 3A Kreslenie
 ; Funkcia „dvadsaťpäť mínus štvorec“ pre celé čísla od −5 po 5. Hore sú argumenty, pod nimi hodnoty. `Table` z kapitoly 1 dostane oba riadky a ich nadpisy:
-blok: { text | Text(StringConcat("```fluent", CodesToString([10]), text, CodesToString([10]), "```")) },
-kód: { q | z: format(q), blok(StringTake(StringDrop(z, 1), StringLength(z) - 2)) },
+blok: { text | nový: CodesToString([10]), Text("```fluent" ++ nový ++ text ++ nový ++ "```") },
+kód: { q | blok(format(q) drop 1 drop -1) },
 ukáž: { ukážka | (kód(ukážka), execute(ukážka)) },
-definícia: { meno, f | (blok(StringConcat(meno, ": ", format(f))), Text("")) },
+definícia: { meno, f | (blok(meno ++ ": " ++ format(f)), Text("")) },
 f: { x | 25 - x^2 },
 x: -5 ... 5,
 Grid(1)(ukáž(`Table(stack((x, f(x))), ("x", "f(x)"))`)),

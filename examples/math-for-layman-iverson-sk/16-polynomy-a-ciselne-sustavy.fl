@@ -11,10 +11,10 @@
 ; Zostupné poradie je bežné na strednej škole. Vo vyššej matematike je vhodnejšie vzostupné, lebo pri mocninovom rade, ktorý sme niekde odsekli, nemusí byť jasné, ktorý exponent je „najväčší“.
 
 ; Na porovnanie si napíšeme dve funkcie: `pa` pre vzostupné poradie a `pd` pre zostupné. Prvá je funkcia `p` z predošlých kapitol. Druhá použije `p` na koeficienty v obrátenom poradí, `reverse`:
-blok: { text | Text(StringConcat("```fluent", CodesToString([10]), text, CodesToString([10]), "```")) },
-kód: { q | z: format(q), blok(StringTake(StringDrop(z, 1), StringLength(z) - 2)) },
+blok: { text | nový: CodesToString([10]), Text("```fluent" ++ nový ++ text ++ nový ++ "```") },
+kód: { q | blok(format(q) drop 1 drop -1) },
 ukáž: { ukážka | (kód(ukážka), execute(ukážka)) },
-definícia: { meno, f | (blok(StringConcat(meno, ": ", format(f))), Text("")) },
+definícia: { meno, f | (blok(meno ++ ": " ++ format(f)), Text("")) },
 p: { c, x | x ' { v | Σ(c * v^(0 ..< length(c))) } },
 pa: p,
 pd: { c, x | p(reverse(c), x) },
@@ -108,14 +108,14 @@ prenes: { základ | { c, k |
   c - (miesto * presun * základ) + (roll(miesto, -1) * presun)
 } },
 začiatok: [0] ++ c6,
-kroky: ListScan(unstack(11 ... 1), prenes(10), začiatok),
+kroky: (začiatok,) ++ unstack(11 ... 1) ⍀ prenes(10),
 Grid(1)(ukáž(`Table(stack(kroky))`)),
 
 ; Posledný riadok sú cifry súčinu. Napísané vedľa seba dávajú presne 108 214 735 818 – všetky cifry, aj tie, ktoré Fluent v jednom čísle neudrží:
 c17: kroky_(-1),
 Grid(2)(
   ukáž(`c17`),
-  ukáž(`StringConcat(unstack(c17) ' String)`),
+  ukáž(`unstack(c17) ' String ⌿ ++`),
 ),
 
 ; Celý prenos od c6 po c17 sa dá ľahko urobiť aj ručne, jedným ťahom sprava doľava. Násobenie desiatkových čísel so zoznamami cifier d1 a d2 sa teda dá urobiť ručne takto: napíšeme tabuľku násobenia cifier, sčítame jej uhlopriečky a výsledky „normalizujeme“ prenosom na jednotlivé cifry, ktoré napíšeme vedľa seba. Porovnajme to so spôsobom, ktorý sa učí v škole:
@@ -144,7 +144,7 @@ Grid(2)(
 ),
 
 ; Aj tu sa d3 dá normalizovať, tentoraz na cifry od 0 do 7. Delíme ôsmimi, celý podiel prenesieme a zvyšok ponecháme. Prvý riadok je d3, každý ďalší je stav po prenose z ďalšieho miesta sprava; kde je cifra menšia ako 8, nie je čo prenášať. Hodnota každého riadka v osmičkovej sústave je napravo:
-osmičkové: ListScan(unstack(5 ... 1), prenes(8), d3),
+osmičkové: (d3,) ++ unstack(5 ... 1) ⍀ prenes(8),
 Grid(2)(
   Text("**cifry**"), Text("`pd(r, 8)`"),
   Table(stack(osmičkové)), ({ r | pd(r, 8) } ⍤ 1)(stack(osmičkové)),
@@ -208,7 +208,7 @@ e1: [1, 2, 3, 4, 5, 6, 7, 8],
 e2: [8, 7, 6, 5, 4, 3, 2, 1],
 Grid(2)(
   ukáž(`12345678 * 87654321`),
-  ukáž(`StringConcat(unstack(normuj(10, súčin(e1, e2))) ' String)`),
+  ukáž(`unstack(normuj(10, súčin(e1, e2))) ' String ⌿ ++`),
 ),
 
 ; ### K 16D

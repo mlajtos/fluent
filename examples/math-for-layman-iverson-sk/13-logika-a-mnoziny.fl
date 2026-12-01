@@ -4,10 +4,10 @@
 
 ; ## 13A Úvod
 ; Booleova, čiže symbolická logika sa zaoberá výrokmi. Výrok je jednoducho funkcia, ktorá dáva jeden z dvoch výsledkov: pravda alebo nepravda. Podľa Georga Boola, otca symbolickej logiky, ich budeme písať ako čísla 1 a 0. `< ⟜ 0` je výrok „je menšie ako 0“, `> ⟜ 0` výrok „je väčšie ako 0“:
-blok: { text | Text(StringConcat("```fluent", CodesToString([10]), text, CodesToString([10]), "```")) },
-kód: { q | z: format(q), blok(StringTake(StringDrop(z, 1), StringLength(z) - 2)) },
+blok: { text | nový: CodesToString([10]), Text("```fluent" ++ nový ++ text ++ nový ++ "```") },
+kód: { q | blok(format(q) drop 1 drop -1) },
 ukáž: { ukážka | (kód(ukážka), execute(ukážka)) },
-definícia: { meno, f | (blok(StringConcat(meno, ": ", format(f))), Text("")) },
+definícia: { meno, f | (blok(meno ++ ": " ++ format(f)), Text("")) },
 f1: < ⟜ 0,
 f2: > ⟜ 0,
 x: -3 ... 3,
@@ -45,8 +45,8 @@ Grid(2)(
 ; Funkcia nie, `¬`, výrok obráti: z 1 urobí 0 a z 0 urobí 1. Vo Fluente majú všetky tri aj slovné mená, `or`, `and` a `not`. Tabuľka šiestich výrokov, v každom riadku jedno číslo x:
 mriežka: { riadky, stĺpce, t |
   hore: (Text(""),) ++ (stĺpce ' Text),
-  telo: ListMap(riadky ' Text, { r, i | (r,) ++ unstack(t_i) }),
-  Grid(length(stĺpce) + 1)(hore ++ ListConcat(telo))
+  telo: unstack(0 ..< length(riadky)) ' { i | (Text(riadky_i),) ++ unstack(t_i) },
+  Grid(length(stĺpce) + 1)((hore,) ++ telo ⌿ ++)
 },
 pravdivosť: stack((f1(x), ¬f1(x), g(x), ¬g(x), h(x), ¬h(x)), 1),
 Grid(2)(ukáž(`mriežka(unstack(x) ' String, ("f1", "¬f1", "g", "¬g", "h", "¬h"), pravdivosť)`)),

@@ -4,11 +4,8 @@
 
 ; Riadok Fluentu stojí v spätných apostrofoch: je to program, ktorý `format` ukáže ako text a `execute` spustí. Riadok tak ukazuje presne ten kód, ktorý počíta jeho hodnotu.
 nový: CodesToString([10]),
-blok: { jazyk, kód | Text(StringConcat("```", jazyk, nový, kód, nový, "```")) },
-zápis: { program |
-  zdroj: format(program),
-  StringTake(StringDrop(zdroj, 1), StringLength(zdroj) - 2)
-},
+blok: { jazyk, kód | Text("```" ++ jazyk ++ nový ++ kód ++ nový ++ "```") },
+zápis: { program | format(program) drop 1 drop -1 },
 je: { slovo, j, program, kde | (Text(slovo), blok("text", j), blok("fluent", zápis(program)), Grid(1)((execute(program),)), Text(kde)) },
 nie: { slovo, j, veta, kde | (Text(slovo), blok("text", j), Text(veta), Text(""), Text(kde)) },
 stĺpce: [2, 4, 6, 3, 1],
