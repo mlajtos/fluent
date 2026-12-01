@@ -77,7 +77,7 @@
 import { signal, computed, effect, batch } from "@preact/signals-core"
 import {
   tensorView, labelled, heatScale, numberText, documentHash, identifierRegexp, numberRegexp, numberRules, stringRegexp, operatorRegexp, delimiterRegexp,
-  connect, mirrors, payloads, root, update, write, call, told, cellsBefore,
+  connect, mirrors, payloads, arriving, root, update, write, call, told, cellsBefore,
   type Desc, type Doc, type SourceKind, type ToPage, type ToWorker, type Tree as SyntaxTree, type Where,
 } from "./protocol"
 import { EXAMPLES } from "./examples"
@@ -177,7 +177,7 @@ function receive({ data: m, target }: MessageEvent<ToPage>) {
     case "warnings": { showWarnings(m); return }
     case "lives": case "tensor": {
       // the program's value says which program it is of, as it is shown
-      batch(() => { if (m.t === "lives" && m.lives.some((l) => l.id === 0)) { valued.value = m.opened; valuesOf(m.sent) } update(m) })
+      batch(() => { if (m.t === "lives" && m.lives.some((l) => l.id === 0)) { valued.value = m.opened; valuesOf(m.sent); answered.value = m.sent } update(m) })
       return
     }
     case "told": { told(m); return }
@@ -1840,6 +1840,8 @@ const valued = signal(0)
 // page holds were computed for: until the values of an edit arrive, the page holds the ones
 // of the cells before it.
 let sends = 0
+// the last program sent and the last one whose value came back: the page computes between
+const sent = signal(0), answered = signal(0)
 const sentCells = new Map<number, string[]>()
 const computedFor = signal<string[]>([])
 const valuesOf = (sent: number) => {
@@ -1860,6 +1862,7 @@ const cellKeys = computed(() => {
 function sendProgram() {
   const sources = sourcesOf(blocks.value)
   sentCells.set(++sends, sources)
+  sent.value = sends
   toWorker({ t: "cells", sources, opened: opened.value, sent: sends })
 }
 effect(sendProgram)
@@ -1882,6 +1885,20 @@ const SHELVES = [["Gallery", LISTED.filter(({ name }) => !(name in COURSE))], ["
 // whether the examples' side was left open, kept by the browser where it keeps anything
 const LISTED_KEY = "fluent:examples"
 const wasListed = (): boolean => { try { return localStorage.getItem(LISTED_KEY) === "open" } catch { return false } }
+
+// A small ring turning beside the examples' button while the last program sent has no value
+// yet, or a value's numbers are on their way – from 300 ms on, so a quick run shows nothing
+function Computing(): JSX.Element | null {
+  useSignals()
+  const busy = answered.value < sent.value || arriving.value > 0
+  const [shown, setShown] = useState(false)
+  useEffect(() => {
+    if (!busy) { setShown(false); return }
+    const wait = setTimeout(() => setShown(true), 300)
+    return () => clearTimeout(wait)
+  }, [busy])
+  return shown ? <div className="fixed left-11 top-3.5 z-40 w-4 h-4 rounded-full border-2 border-neutral-700 border-t-neutral-300 animate-spin pointer-events-none" role="status" aria-label="computing" data-testid="computing" /> : null
+}
 
 // The examples' side: every example, the one open marked. It stands beside a wide page and
 // over a narrow one, where choosing an example closes it.
@@ -2187,6 +2204,7 @@ function Page(): JSX.Element {
     <div className="absolute inset-0 z-50 bg-neutral-900 text-white grid" style={{ gridTemplateColumns: `${listed && !narrow ? "15rem " : ""}minmax(0, 1fr)` }} data-split>
       {/* in the corner, whatever is scrolled: every example, by name – the editor's ⌘O for a pointer, and for a phone */}
       <button className="fixed left-2 top-2 z-40 w-7 h-7 rounded bg-neutral-900/80 text-neutral-400 hover:bg-neutral-800 hover:text-neutral-100 cursor-pointer" onClick={() => list(!listed)} aria-label="examples" aria-expanded={listed} data-testid="examples-toggle">☰</button>
+      <Computing />
       {listed && <Examples current={example} over={narrow} close={() => list(false)} />}
       <div ref={sheet} className="overflow-y-auto overscroll-none [overflow-anchor:none] min-h-0" onScroll={() => { stood.current = sheet.current!.scrollTop; note(); slide() }} data-testid="split-sheet">
       <div className="grid relative" style={{ gridTemplateColumns: narrow ? "minmax(0, 1fr)" : "minmax(0, 1fr) minmax(0, 1fr)" }}>

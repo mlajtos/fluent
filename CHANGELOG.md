@@ -19,6 +19,7 @@
 
 ### IDE
 
+- A small ring turns beside the examples' button while the page waits for a program's value or a value's numbers – from 300 ms on, so a quick run shows nothing.
 - The page's source draws only the lines near the screen: its editor is a window three screens tall that moves with the sheet, each line where it stands, so both sides still move together in every frame. In the 3 894 lines of the one-file book a change of a decoration took 149 ms, and 2.6 ms now; scrolling over the values no longer drops frames, and a key typed waits 72 ms for its frame in a development build, from 280, and 48 ms in a production one.
 - The tint over the row under the pointer, and the bar beside the cursor's row, are laid over the sheet; they are no decorations in the editor.
 - A matrix of up to 24 columns and 600 numbers shows each number in its cell; the numbers size to the cell, and the whole number shows on hover. It was 19 numbers.

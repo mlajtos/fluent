@@ -201,6 +201,13 @@ export const mirrors = new Map<number, Mirror>()
 export const root = mirror()
 // a tensor's values, or the message saying why they couldn't be computed
 export const payloads = new Map<number, Signal<Float32Array | string | undefined>>()
+// the tensors whose numbers are still on their way – a picture's come by the painter
+const awaited = new Set<number>()
+export const arriving = signal(0)
+const awaiting = (id: number, waits: boolean) => {
+  if (waits) { awaited.add(id) } else { awaited.delete(id) }
+  arriving.value = awaited.size
+}
 
 type Send = (message: ToWorker, transfer?: Transferable[]) => void
 let send: Send = () => { }
@@ -215,6 +222,8 @@ export const connect = (post: Send, drawn: (answer: () => void) => void) => {
   asks.clear()
   mirrors.clear()
   payloads.clear()
+  awaited.clear()
+  arriving.value = 0
   root.desc.value = undefined
   mirrors.set(0, root)
 }
@@ -230,7 +239,10 @@ const hold = (d: Desc): void => {
     held.received++
     if (d.k === "live" && d.now) { show(held, d.now) }
   }
-  if (d.k === "tensor") { payloads.set(d.id, signal(d.payload)) }
+  if (d.k === "tensor") {
+    payloads.set(d.id, signal(d.payload))
+    if (d.payload === undefined && !d.paint) { awaiting(d.id, true) }
+  }
   parts(d).forEach(hold)
 }
 // …and once less when it goes. What nothing mentions, the worker may let go of too.
@@ -245,6 +257,7 @@ const release = (d: Desc): void => {
   }
   if (d.k === "tensor") {
     payloads.delete(d.id)
+    awaiting(d.id, false)
     if (d.paint) { send({ t: "drop", id: d.id, count: 1 }) }
   }
   parts(d).forEach(release)
@@ -262,6 +275,7 @@ export const update = (m: Extract<ToPage, { t: "lives" | "tensor" }>) => {
   if (m.t === "tensor") {
     const payload = payloads.get(m.id)
     if (payload) { payload.value = m.error ?? m.payload }
+    awaiting(m.id, false)
     return
   }
   // once drawn, the worker that sent the batch may send the next
