@@ -3,10 +3,9 @@
 ; Each day keeps its puzzle's example input and a program that solves it. Paste your own input over the example and the page gives your answer. The puzzles are at [adventofcode.com/2026](https://adventofcode.com/2026).
 
 ; ## Tools
-; A line of input is a number; unique keeps each value once, sorted
+; A line of input is a number
 newline: CodesToString([10]),
 numbers: { text | stack(StringSplit(text, newline) ' ⍎) },
-unique: { x | s: sort(x), mask(s, [1] ++ (drop(s, 1) ≠ drop(s, -1))) },
 
 ; ## Day 1: Dusty Shed
 ; [The puzzle](https://adventofcode.com/2026/day/1): which three IDs turn up most often? Their product is the answer.
@@ -32,8 +31,12 @@ day1: "57
 43
 76",
 
-; Each kind of ID, how many times it is seen, and the three seen most
-ids: numbers(day1),
-kinds: unique(ids),
-times: Σ(kinds (⊗ =) ids, 1),
-Π(kinds_(take(⍋(-times), 3))),
+; Sorted, equal IDs stand in runs; the runs by length, the three longest, an ID of each, multiplied
+day1
+    . numbers
+    . sort
+    groupBy =
+    sort #
+    take -3
+    each first
+    reduce *,
