@@ -890,7 +890,7 @@ const FunctionNeutral = (f: Value, v: Value): Value => {
 }
 
 // identity(…): the arguments as they are – one is itself, more of them or none a list,
-// as a pipe spreads a list into arguments and hands anything else on as one
+// so x . identity is x, and apply(identity, (a, b)) is (a, b)
 const FunctionIdentity = (...args: Value[]): Value => args.length === 1 ? args[0]! : args
 
 // A tensor's data as nested JS arrays (a number for a scalar), for control flow and
@@ -1258,8 +1258,7 @@ const TensorMemoryOf = function (this: CurrentScope, v: Value, init: Value, make
   return fresh
 }
 
-// f @ x applies f to x; a list spreads as the arguments. x . f is the same, read the
-// other way round.
+// apply(f, x) applies f to x; a list spreads as the arguments – x . f hands x on whole
 const FunctionApply = function (this: CurrentScope, fn: Value, args: Value) {
   return safeApply(fn, Array.isArray(args) ? args : [args], this)
 }

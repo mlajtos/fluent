@@ -183,7 +183,7 @@ describe("combinators", () => {
     }
     // a prelude value prints as its definition, never as JavaScript
     expect(value("String(⊢)")).toBe("FunctionArity(({ a, b | b }, { a | a }))")
-    expect(value("String(.)")).toBe("{ x, f | apply(f, x) }")
+    expect(value("String(.)")).toBe("{ x, f | f(x) }")
     expect(value("String(compose)")).toBe("⍨ then")
   })
   test("a fork given one tine is an Error, not a constant ◌", () => {
@@ -1601,9 +1601,11 @@ describe("apply and evaluate", () => {
     expect(value("[1, 2, 3] @ [4, 5, 6]")).toBe(32)
     expect(value("2 @ 3")).toBeInstanceOf(Error)
   })
-  test(". pipes and spreads a list, mirrored", () => {
+  test(". hands its value on whole, a list too; apply spreads a list as arguments", () => {
     expect(value("5 . { x | x × 2 }")).toBe(10)
-    expect(value("(1, 2) . add")).toBe(3)
+    expect([value(`("ab", "cde", "f") . #`), value("(1, 2) . { p | #p }")]).toEqual([3, 2])
+    expect(value("apply(add, (1, 2))")).toBe(3)
+    expect(run("(1, 2) . add")).toBeInstanceOf(Error)
   })
 })
 
@@ -3973,7 +3975,7 @@ describe("numbers come out right", () => {
     expect(value("ab: [[2, 1], [3, 1], [1, 5]], (ab associativeScan { p, q | stack((p([1, 0]) × q([1, 0]), q([1, 0]) × p([0, 1]) + q([0, 1])), -1) })([0, 1])")).toEqual([1, 4, 9])
   })
   test("pipe, apply and zerosLike", () => {
-    expect(value("(1, 2) pipe add")).toBe(3)
+    expect(value("(1, 2) pipe #")).toBe(2)
     expect(value("add apply (1, 2)")).toBe(3)
     expect(value("zerosLike([1, 2])")).toEqual([0, 0])
   })

@@ -1,11 +1,11 @@
 ; Prelude – the standard library, written in Fluent
 
-SymbolAssign(:, doc(SymbolAssign, "name: value", "Bind a name in the current scope. Glued to its left operand, `:` takes everything to its right – `a: 1 + 2` binds 3.", "a: 1 + 2, a × 10 = 30")),
-(←): (:=): SignalWrite: TensorAssign: doc(SignalUpdate, "cell← value  |  θ:= value", "Write a value into a cell – $ or ~ – and everything that reads it follows; ← and := are the same write. A variable takes numbers. A list of cells takes a list of as many values, every one read before any is written: (a, b) ← (b, a) swaps. A live value that holds cells writes the cells it holds now. Chains like any spaced operator: parenthesize compound values, s ← (a + b).", "a: $1, b: $2, (a, b) ← (b, a), b:= b + 5, [a, b] = [2, 6]"),
+SymbolAssign(:, doc(SymbolAssign, "name: value", "Bind a name in the current scope. Glued to its left operand, `:` takes everything to its right – `a: 1 + 2` binds `3`.", "a: 1 + 2, a × 10 = 30")),
+(←): (:=): SignalWrite: TensorAssign: doc(SignalUpdate, "cell← value  |  θ:= value", "Write a value into a cell – `$` or `~` – and everything that reads it follows; `←` and `:=` are the same write. A variable takes numbers. A list of cells takes a list of as many values, every one read before any is written: `(a, b) ← (b, a)` swaps. A live value that holds cells writes the cells it holds now. Chains like any spaced operator: parenthesize compound values, `s ← (a + b)`.", "a: $1, b: $2, (a, b) ← (b, a), b:= b + 5, [a, b] = [2, 6]"),
 
 ; Functions
-(.): pipe: FunctionPipe: doc({ x, f | apply(f, x) }, "args . f", "Pipe: apply the function on the right to the value on the left; a list spreads as arguments.", "[3, 1, 2] . sort = [1, 2, 3]"),
-(⟳): iter: doc(FunctionIterate, "step ⟳ n", "Run a thunk n times, paced between display frames so the UI stays live – the loop for training and simulation. Async: a re-evaluation cancels it. Its value is a signal: ◌ while the steps succeed, the Error of the first step that fails, which stops the loop.", "opt: sgd(0.1), { opt(𝓛) } ⟳ 100"),
+(.): pipe: FunctionPipe: doc({ x, f | f(x) }, "x . f", "Pipe: apply the function on the right to the value on the left, whole – a list too, as one argument; `apply(f, (a, b))` spreads a list as arguments.", "[3, 1, 2] . sort = [1, 2, 3]"),
+(⟳): iter: doc(FunctionIterate, "step ⟳ n", "Run a thunk `n` times, paced between display frames so the UI stays live – the loop for training and simulation. Async: a re-evaluation cancels it. Its value is a signal: `◌` while the steps succeed, the Error of the first step that fails, which stops the loop.", "opt: sgd(0.1), { opt(𝓛) } ⟳ 100"),
 (⍣): power: FunctionPower: doc({ f, n |
   ; a list of counts asks for the value after each of them, the path of an iteration: every
   ; state from the lowest count to the highest is made once – a count below 0 runs f
@@ -22,7 +22,7 @@ SymbolAssign(:, doc(SymbolAssign, "name: value", "Bind a name in the current sco
   cond(guard(isFunction(n), once), {
     cond(guard((#shape(n)) ≠ 1, once), { FunctionArity(({ x, y | path({ v | f(x, v) }, y) }, { x | path(f, x) })) })
   })
-}, "(f ⍣ n)(x)", "Power: f applied n times – f(f(…f(x))). A list of counts gives the value after each of them, one after another: (f ⍣ (0 ... 3))(x) is x, f(x), f(f(x)), f(f(f(x))) – the path of an iteration; a count below 0 in it steps backwards. A negative n runs f backwards, through its inverse – an array, which is its linear map, exactly: (A ⍣ -1)(b) solves A @ x = b. A predicate in place of n runs f until predicate(new, old) holds – (f ⍣ ≡) iterates to a fixed point. The predicate gives one number for the whole value: min(…) waits for all, max(…) stops at the first, and (f ⍣ p) ⍤ 0 lets each element stop on its own. Dyadic x (f ⍣ n) y iterates f(x, ·), as in APL. Synchronous; for a frame-paced loop use ⟳.", "({ x | x × 2 } ⍣ 5)(1) = 32, 2 (^ ⍣ -1) 8 = 3, (cos ⍣ ≡)(1) ≈ 0.739"),
+}, "(f ⍣ n)(x)", "Power: `f` applied `n` times – `f(f(…f(x)))`. A list of counts gives the value after each of them, one after another: `(f ⍣ (0 ... 3))(x)` is `x`, `f(x)`, `f(f(x))`, `f(f(f(x)))` – the path of an iteration; a count below `0` in it steps backwards. A negative `n` runs `f` backwards, through its inverse – an array, which is its linear map, exactly: `(A ⍣ -1)(b)` solves `A @ x = b`. A predicate in place of `n` runs `f` until `predicate(new, old)` holds – `(f ⍣ ≡)` iterates to a fixed point. The predicate gives one number for the whole value: `min(…)` waits for all, `max(…)` stops at the first, and `(f ⍣ p) ⍤ 0` lets each element stop on its own. Dyadic `x (f ⍣ n) y` iterates `f(x, ·)`, as in APL. Synchronous; for a frame-paced loop use `⟳`.", "({ x | x × 2 } ⍣ 5)(1) = 32, 2 (^ ⍣ -1) 8 = 3, (cos ⍣ ≡)(1) ≈ 0.739"),
 
 ; Combinators – glyph, array-language name, mainstream name
 ; a hook or a fork holds an operand that isn't a function as a constant: K, the Kestrel
@@ -33,25 +33,25 @@ fork: FunctionFork: doc({ g | { f, h |
     guard(identical(h, ◌), { Error("`f (∘ g) h`: takes two tines, f and h") }),
     { FunctionArity(({ x, y | g(F(x, y), H(x, y)) }, { x | g(F(x), H(x)) })) }
   )
-} }, "f (∘ g) h  |  f (fork g) h", "Fork: apply f and h to the arguments and combine their results with g – x (f (∘ g) h) y = g(f(x, y), h(x, y)). A non-function tine is held constant. The Phoenix; dyadically the Pheasant.", "(Σ (∘ ÷) #)([1, 2, 3, 4]) = 2.5"),
-(∘): then: FunctionThen: doc(FunctionArity((FunctionThen, FunctionFork)), "(f ∘ g)  |  f (∘ g) h", "Then: apply f to the arguments, then g to the result – (f ∘ g)(x, y) = g(f(x, y)). Reading order is evaluation order. The Queer bird – APL's atop, swapped to read left-to-right. Given one function, the fork: f (∘ +) g is f plus g, x ↦ f(x) + g(x), as a (⊗ +) b is the table of +.", "(+ ∘ √)(9, 16) = 5, (Σ (∘ ÷) #)([1, 2, 3, 4]) = 2.5"),
-(⍨): swap: commute: FunctionCommute: doc({ f | FunctionArity(({ a, b | f(b, a) }, { a | f(a, a) })) }, "(⍨ f)", "Commute: flip a binary function's arguments – x (⍨ f) y = f(y, x). With one argument, duplicate it: (⍨ f)(x) = f(x, x). The Cardinal and the Warbler.", "3 (⍨ -) 10 = 7"),
-compose: FunctionCompose: doc(⍨ then, "(f compose g)", "Composition in mathematics' order: (f compose g)(x) = f(g(x)) – then, the other way round. f compose g is g ∘ f.", "(√ compose +)(9, 16) = 5"),
-(⍥): into: FunctionInto: doc({ g, f | List ∘ { xs | apply(f, ListMap(xs, { x | g(x) })) } }, "(g ⍥ f)", "Into: preprocess each argument with g, then feed them into f – x (g ⍥ f) y = f(g(x), g(y)). The preprocessor is read first because it runs first. The Psi bird.", "-3 (abs ⍥ =) 3 = 1"),
-over: FunctionOver: doc(⍨ into, "(f over g)", "APL's Over, in APL's order: x (f over g) y = f(g(x), g(y)) – the same as g ⍥ f.", "-3 (= over abs) 3 = 1"),
-(⊸): (_.): before: FunctionBefore: doc({ f, g | F: FunctionConstantly(f), FunctionArity(({ a, b | g(F(a), b) }, { a | g(F(a), a) })) }, "(f ⊸ g)  |  (f _. g)", "Before: preprocess the left (or only) argument with f, then combine with g – (f ⊸ g)(x, y) = g(f(x), y); (f ⊸ g)(x) = g(f(x), x). A constant binds the left argument, and a function bound is a constant function: { f } ⊸ g. The Violet Starling; dyadically the Zebra Dove.", "(√ ⊸ ÷)(16) = 0.25, (1 ⊸ +)(41) = 42"),
-(⟜): (._): hook: after: FunctionAfter: doc({ f, g | G: FunctionConstantly(g), FunctionArity(({ a, b | f(a, G(b)) }, { a | f(a, G(a)) })) }, "(f ⟜ g)  |  (f ._ g)", "After: preprocess the right (or only) argument with g, then combine with f – (f ⟜ g)(x, y) = f(x, g(y)); (f ⟜ g)(x) = f(x, g(x)) – the J hook. A constant binds the right argument, and a function bound is a constant function: ⌿ ⟜ { + } sums. The Starling; dyadically the Dove.", "(÷ ⟜ √)(16) = 4, (÷ ._ 2)(84) = 42, (⌿ ⟜ { + })([1, 2, 3]) = 6"),
-𝕐: fix: FunctionFix: doc({ f | g: { x | f(x(x)) }, g(g) }, "𝕐(f)", "Fixpoint – anonymous recursion. 𝕐(f) is the x with x = f(x): hand f its own recursion handle so a nameless function can call itself. The Y combinator; equivalently (⍨ apply)((⍨ apply) ∘ f). Named recursion needs nothing – a binding is visible in its own body.", "𝕐({ rec | { n | cond(guard(n = 0, { 1 }), { n × rec(n-1) }) } })(5) = 120"),
+} }, "f (∘ g) h  |  f (fork g) h", "Fork: apply `f` and `h` to the arguments and combine their results with `g` – `x (f (∘ g) h) y = g(f(x, y), h(x, y))`. A non-function tine is held constant. The Phoenix; dyadically the Pheasant.", "(Σ (∘ ÷) #)([1, 2, 3, 4]) = 2.5"),
+(∘): then: FunctionThen: doc(FunctionArity((FunctionThen, FunctionFork)), "(f ∘ g)  |  f (∘ g) h", "Then: apply `f` to the arguments, then `g` to the result – `(f ∘ g)(x, y) = g(f(x, y))`. Reading order is evaluation order. The Queer bird – APL's atop, swapped to read left-to-right. Given one function, the fork: `f (∘ +) g` is `f` plus `g`, `x ↦ f(x) + g(x)`, as `a (⊗ +) b` is the table of `+`.", "(+ ∘ √)(9, 16) = 5, (Σ (∘ ÷) #)([1, 2, 3, 4]) = 2.5"),
+(⍨): swap: commute: FunctionCommute: doc({ f | FunctionArity(({ a, b | f(b, a) }, { a | f(a, a) })) }, "(⍨ f)", "Commute: flip a binary function's arguments – `x (⍨ f) y = f(y, x)`. With one argument, duplicate it: `(⍨ f)(x) = f(x, x)`. The Cardinal and the Warbler.", "3 (⍨ -) 10 = 7"),
+compose: FunctionCompose: doc(⍨ then, "(f compose g)", "Composition in mathematics' order: `(f compose g)(x) = f(g(x))` – `then`, the other way round. `f compose g` is `g ∘ f`.", "(√ compose +)(9, 16) = 5"),
+(⍥): into: FunctionInto: doc({ g, f | List ∘ { xs | apply(f, ListMap(xs, { x | g(x) })) } }, "(g ⍥ f)", "Into: preprocess each argument with `g`, then feed them into `f` – `x (g ⍥ f) y = f(g(x), g(y))`. The preprocessor is read first because it runs first. The Psi bird.", "-3 (abs ⍥ =) 3 = 1"),
+over: FunctionOver: doc(⍨ into, "(f over g)", "APL's Over, in APL's order: `x (f over g) y = f(g(x), g(y))` – the same as `g ⍥ f`.", "-3 (= over abs) 3 = 1"),
+(⊸): (_.): before: FunctionBefore: doc({ f, g | F: FunctionConstantly(f), FunctionArity(({ a, b | g(F(a), b) }, { a | g(F(a), a) })) }, "(f ⊸ g)  |  (f _. g)", "Before: preprocess the left (or only) argument with `f`, then combine with `g` – `(f ⊸ g)(x, y) = g(f(x), y)`; `(f ⊸ g)(x) = g(f(x), x)`. A constant binds the left argument, and a function bound is a constant function: `{ f } ⊸ g`. The Violet Starling; dyadically the Zebra Dove.", "(√ ⊸ ÷)(16) = 0.25, (1 ⊸ +)(41) = 42"),
+(⟜): (._): hook: after: FunctionAfter: doc({ f, g | G: FunctionConstantly(g), FunctionArity(({ a, b | f(a, G(b)) }, { a | f(a, G(a)) })) }, "(f ⟜ g)  |  (f ._ g)", "After: preprocess the right (or only) argument with `g`, then combine with `f` – `(f ⟜ g)(x, y) = f(x, g(y))`; `(f ⟜ g)(x) = f(x, g(x))` – the J hook. A constant binds the right argument, and a function bound is a constant function: `⌿ ⟜ { + }` sums. The Starling; dyadically the Dove.", "(÷ ⟜ √)(16) = 4, (÷ ._ 2)(84) = 42, (⌿ ⟜ { + })([1, 2, 3]) = 6"),
+𝕐: fix: FunctionFix: doc({ f | g: { x | f(x(x)) }, g(g) }, "𝕐(f)", "Fixpoint – anonymous recursion. `𝕐(f)` is the `x` with `x = f(x)`: hand `f` its own recursion handle so a nameless function can call itself. The Y combinator; equivalently `(⍨ apply)((⍨ apply) ∘ f)`. Named recursion needs nothing – a binding is visible in its own body.", "𝕐({ rec | { n | cond(guard(n = 0, { 1 }), { n × rec(n-1) }) } })(5) = 120"),
 (⊢): right: FunctionRight: doc(FunctionArity(({ a, b | b }, { a | a })), "x ⊢ y", "Right: yield the right argument; with one argument, the identity.", "3 ⊢ 5 = 5"),
 (⊣): left: FunctionLeft: doc(FunctionArity(({ a, b | a }, { a | a })), "x ⊣ y", "Left: yield the left argument; with one argument, the identity.", "3 ⊣ 5 = 3"),
-identity: doc(FunctionIdentity, "identity(x, …)", "The arguments as they are: one argument is itself, more of them a list, none the empty list – as a pipe spreads a list into arguments, so x . identity is x.", "identity(3) = 3, identity(2, 3) = (2, 3)"),
-FunctionFoldsNatively: doc(FunctionFoldsNatively, "FunctionFoldsNatively(f)", "1 if reduce folds f natively – +, ×, ⌈ and ⌊, which are associative – else 0. scan reads it to pick its fast path.", "FunctionFoldsNatively(+) = 1, FunctionFoldsNatively(-) = 0"),
-isFunction: doc(FunctionIs, "isFunction(v)", "1 if v is a function, else 0 – the question a combinator asks before treating an operand as a constant. Composes like a comparison.", "isFunction(√) = 1, isFunction(5) = 0"),
-isTensor: doc(TensorIs, "isTensor(v)", "1 if v is a tensor (a number included) or a variable holding one, else 0.", "isTensor([1, 2]) = 1, isTensor((1, 2)) = 0"),
-isList: doc(ListIs, "isList(v)", "1 if v is a list, else 0.", "isList((1, 2)) = 1, isList([1, 2]) = 0"),
-isString: doc(StringIs, "isString(v)", "1 if v is a string, else 0.", "isString(\"ab\") = 1, isString(5) = 0"),
-isError: doc(ErrorIs, "isError(v)", "1 if v is an Error – a NoMatch included – else 0.", "isError(Error(\"no\")) = 1, isError(5) = 0"),
-identical: doc(Identical, "identical(a, b)", "1 if a and b are the same value – one variable, one signal, one function – else 0. Two equal tensors are not identical; compare values with = or ≡.", "f: { x | x }, identical(f, f) = 1"),
+identity: doc(FunctionIdentity, "identity(x, …)", "The arguments as they are: one argument is itself, more of them a list, none the empty list – as a pipe spreads a list into arguments, so `x . identity` is `x`.", "identity(3) = 3, identity(2, 3) = (2, 3)"),
+FunctionFoldsNatively: doc(FunctionFoldsNatively, "FunctionFoldsNatively(f)", "`1` if `reduce` folds `f` natively – `+`, `×`, `⌈` and `⌊`, which are associative – else `0`. `scan` reads it to pick its fast path.", "FunctionFoldsNatively(+) = 1, FunctionFoldsNatively(-) = 0"),
+isFunction: doc(FunctionIs, "isFunction(v)", "`1` if `v` is a function, else `0` – the question a combinator asks before treating an operand as a constant. Composes like a comparison.", "isFunction(√) = 1, isFunction(5) = 0"),
+isTensor: doc(TensorIs, "isTensor(v)", "`1` if `v` is a tensor (a number included) or a variable holding one, else `0`.", "isTensor([1, 2]) = 1, isTensor((1, 2)) = 0"),
+isList: doc(ListIs, "isList(v)", "`1` if `v` is a list, else `0`.", "isList((1, 2)) = 1, isList([1, 2]) = 0"),
+isString: doc(StringIs, "isString(v)", "`1` if `v` is a string, else `0`.", "isString(\"ab\") = 1, isString(5) = 0"),
+isError: doc(ErrorIs, "isError(v)", "`1` if `v` is an Error – a NoMatch included – else `0`.", "isError(Error(\"no\")) = 1, isError(5) = 0"),
+identical: doc(Identical, "identical(a, b)", "`1` if `a` and `b` are the same value – one variable, one signal, one function – else `0`. Two equal tensors are not identical; compare values with `=` or `≡`.", "f: { x | x }, identical(f, f) = 1"),
 
 ; Inverse and Around – ∇ gives every smooth function its slope, so Newton's
 ; method can run it backwards: no table of inverses, any smooth function.
@@ -101,7 +101,7 @@ FunctionNewton: newton: doc({ g, y, seed |
   k: (∇{ u | Σ(back(start, u) × where(s ≠ 0, 1 ÷ s, 0)) })(g(start)),
   carry: { x | n: x + move(x, y - g(x) ÷ k), found + (n - detach(n)) },
   carry(carry(start))
-}, "newton(g, y, seed)", "Newton's method from seed toward g(x) = y, with ∇ supplying the slope: where it stops, landed or not. solve checks that it landed. Its derivative is the root's – g's slope there, inverted – never the search's.", "newton({ x | x^3 + x }, 10, 1) ≈ 2"),
+}, "newton(g, y, seed)", "Newton's method from `seed` toward `g(x) = y`, with `∇` supplying the slope: where it stops, landed or not. `solve` checks that it landed. Its derivative is the root's – `g`'s slope there, inverted – never the search's.", "newton({ x | x^3 + x }, 10, 1) ≈ 2"),
 ; what a search that didn't land knows: it didn't land, not that nothing is there
 FunctionSolveMissed: "solve: Newton's method didn't reach g(x) = y from the seed – there may be no solution near it, or g mixes its inputs (a running sum, a matrix product), which its element-by-element step may not undo",
 FunctionSolve: solve: doc({ g, y, seed |
@@ -111,7 +111,7 @@ FunctionSolve: solve: doc({ g, y, seed |
     guard(max(abs(g(x) - y) ÷ (1 + abs(y))) ≤ 1e-4, { x }),
     { Error(FunctionSolveMissed, seed) }
   )
-}, "solve(g, y, seed)", "The x nearest seed where g(x) = y – Newton's method, with ∇ supplying the slope. When g works element by element, it runs g backwards (the seed picks the branch). When g picks out part of its input – a gather, a slice, the diagonal – it changes that part of seed and keeps the rest. Its element-by-element step may not undo a g that mixes its inputs – a running sum, a matrix product. A search that doesn't land is an Error, never a wrong number.", "solve(cos, 0, 1) ≈ 1.5708"),
+}, "solve(g, y, seed)", "The `x` nearest `seed` where `g(x) = y` – Newton's method, with `∇` supplying the slope. When `g` works element by element, it runs `g` backwards (the seed picks the branch). When `g` picks out part of its input – a gather, a slice, the diagonal – it changes that part of `seed` and keeps the rest. Its element-by-element step may not undo a `g` that mixes its inputs – a running sum, a matrix product. A search that doesn't land is an Error, never a wrong number.", "solve(cos, 0, 1) ≈ 1.5708"),
 ; A x = b for each row b of the right side, exactly: Gauss–Jordan elimination, at each
 ; column the row with the largest number in it brought to the diagonal
 TensorSolve: doc({ A, b |
@@ -126,7 +126,7 @@ TensorSolve: doc({ A, b |
     guard(¬(shape(A) ≡ [n, n]), { Error("`TensorSolve(A, b)`, `(A ⍣ -1)(b)`: only a square matrix runs backwards", shape(A)) }),
     { drop(transpose(fold(rows, step, concat((A, transpose(b ⍴ [-1, n])), 1))), n) ⍴ shape(b) }
   )
-}, "TensorSolve(A, b)  |  (A ⍣ -1)(b)", "The x that A takes to b – A @ x = b, solved exactly, by elimination; each row of b, when b is a table of them. A matrix that loses a direction has no way back: the answer is NaN, or infinite.", "TensorSolve([[2, 0], [0, 4]], [2, 4]) = [1, 1]"),
+}, "TensorSolve(A, b)  |  (A ⍣ -1)(b)", "The `x` that `A` takes to `b` – `A @ x = b`, solved exactly, by elimination; each row of `b`, when `b` is a table of them. A matrix that loses a direction has no way back: the answer is `NaN`, or infinite.", "TensorSolve([[2, 0], [0, 4]], [2, 4]) = [1, 1]"),
 FunctionInverse: inverse: doc({ g | cond(guard(isFunction(g), { FunctionArity((
   { x, y | FunctionInverse({ z | g(x, z) })(y) },
   { y |
@@ -153,7 +153,7 @@ FunctionInverse: inverse: doc({ g | cond(guard(isFunction(g), { FunctionArity((
     first: FunctionNewton(g, y, seedAt(0)),
     attempt(1, first, first=seedAt(0) ∧ (¬landed(first)))
   }
-)) }), { { y | TensorSolve(g, y) } }) }, "inverse(g)", "g run backwards – the same as g ⍣ -1. An array runs backwards exactly: it is its linear map, and its inverse solves A @ x = y (TensorSolve). For a function, each element starts from whichever of y, 0 and 1 lands closest; where Newton can't take a step from it (no slope there), from the next, then from -1. Dyadic x inverse(g) y solves g(x, ?) = y.", "inverse({ x | x^3 + x })(10) = 2"),
+)) }), { { y | TensorSolve(g, y) } }) }, "inverse(g)", "`g` run backwards – the same as `g ⍣ -1`. An array runs backwards exactly: it is its linear map, and its inverse solves `A @ x = y` (`TensorSolve`). For a function, each element starts from whichever of `y`, `0` and `1` lands closest; where Newton can't take a step from it (no slope there), from the next, then from `-1`. Dyadic `x inverse(g) y` solves `g(x, ?) = y`.", "inverse({ x | x^3 + x })(10) = 2"),
 (⍢): around: FunctionAround: doc({ g, f |
   ; the answer is the point nearest the argument – the right one, dyadically –
   ; where g lands on f's result; when f changed the shape (it reduced), the
@@ -163,8 +163,8 @@ FunctionInverse: inverse: doc({ g | cond(guard(isFunction(g), { FunctionArity((
     { a, b | t: f(g(a), g(b)), FunctionSolve(g, t, near(b, t)) },
     { x | t: f(g(x)), FunctionSolve(g, t, near(x, t)) }
   ))
-}, "x (g ⍢ f) y", "Around: g around f goes into g's world, does f there, and comes back. When g transforms values – log, square – it is g⁻¹(f(g(x), g(y))): Pythagoras is square around +, the geometric mean is log around μ. When g picks out a part – a gather, a row, the diagonal – f edits just that part: ({ v | v_0 } ⍢ (× ⟜ 0)) zeroes the first element. One rule for both: the nearest point to the argument where g lands on f's result. Reads left to right: g, then f, then g undone – (g ⍥ f) ∘ (g ⍣ -1).", "3 (square ⍢ +) 4 = 5, ({ v | v_0 } ⍢ (× ⟜ 0))([5, 6, 7]) = [0, 6, 7]"),
-under: FunctionUnder: doc(⍨ around, "x (f under g) y", "APL's Under, in APL's order: f under g is g around f – f done in g's world. Pythagoras is + under square.", "3 (+ under square) 4 = 5"),
+}, "x (g ⍢ f) y", "Around: `g around f` goes into `g`'s world, does `f` there, and comes back. When `g` transforms values – `log`, `square` – it is `g⁻¹(f(g(x), g(y)))`: Pythagoras is `square around +`, the geometric mean is `log around μ`. When `g` picks out a part – a gather, a row, the diagonal – `f` edits just that part: `({ v | v_0 } ⍢ (× ⟜ 0))` zeroes the first element. One rule for both: the nearest point to the argument where `g` lands on `f`'s result. Reads left to right: `g`, then `f`, then `g` undone – `(g ⍥ f) ∘ (g ⍣ -1)`.", "3 (square ⍢ +) 4 = 5, ({ v | v_0 } ⍢ (× ⟜ 0))([5, 6, 7]) = [0, 6, 7]"),
+under: FunctionUnder: doc(⍨ around, "x (f under g) y", "APL's Under, in APL's order: `f under g` is `g around f` – `f` done in `g`'s world. Pythagoras is `+ under square`.", "3 (+ under square) 4 = 5"),
 (≡): match: Match: doc({ a, b |
   cond(
     guard(isTensor(a) ∧ isTensor(b), {
@@ -177,7 +177,7 @@ under: FunctionUnder: doc(⍨ around, "x (f under g) y", "APL's Under, in APL's 
     guard(isString(a) ∧ isString(b), { cond(guard((#a) ≠ (#b), { 0 }), { Σ(a ≠ b) = 0 }) }),
     { identical(a, b) }
   )
-}, "x ≡ y", "Match: 1 if x and y are the same value whole – same shape and every element, numbers within a few units of float rounding – else 0. Where = compares element by element and exactly, ≡ answers once. (f ⍣ ≡) iterates f until nothing changes.", "[1, 2] ≡ [1, 2] = 1, [1, 2] ≡ [1, 3] = 0"),
+}, "x ≡ y", "Match: `1` if `x` and `y` are the same value whole – same shape and every element, numbers within a few units of float rounding – else `0`. Where `=` compares element by element and exactly, `≡` answers once. `(f ⍣ ≡)` iterates `f` until nothing changes.", "[1, 2] ≡ [1, 2] = 1, [1, 2] ≡ [1, 3] = 0"),
 (≈): near: Near: doc({ a, b |
   cond(
     guard(isTensor(a) ∧ isTensor(b), {
@@ -186,16 +186,16 @@ under: FunctionUnder: doc(⍨ around, "x (f under g) y", "APL's Under, in APL's 
     }),
     { match(a, b) }
   )
-}, "x ≈ y", "Near: 1 if x and y are the same numbers as far as a computation can tell – same shape, and no element further from its pair than a part in four thousand of the largest number among them – else 0. ≡ holds each element to its own size; ≈ holds all of them to the value's, as the error of a sum or of a solved system is. Half of the digits a number holds agree.", "[1, 2] ≈ [1.0001, 2] = 1, [1, 2] ≈ [1.01, 2] = 0"),
+}, "x ≈ y", "Near: `1` if `x` and `y` are the same numbers as far as a computation can tell – same shape, and no element further from its pair than a part in four thousand of the largest number among them – else `0`. `≡` holds each element to its own size; `≈` holds all of them to the value's, as the error of a sum or of a solved system is. Half of the digits a number holds agree.", "[1, 2] ≈ [1.0001, 2] = 1, [1, 2] ≈ [1.01, 2] = 0"),
 
 apply: doc(FunctionApply, "apply(f, x)", "Apply the function to the argument. A list spreads as multiple arguments.", "apply(∇{ x | x^2 }, 3) = 6"),
 ; Choosing – a candidate answers or declines (returns NoMatch). A choice takes
 ; the first answer; a failure (an Error) is an answer too, so it surfaces.
-cascade: doc(FunctionCascade, "cascade((f, g, …))", "Try candidates in order with the same arguments; the first that answers wins. A candidate declines by returning NoMatch – guard and try make such candidates. An Error is an answer, not a decline: it stops the cascade and surfaces. When every candidate declines, the cascade declines too, so overload sets nest.", "fact: { n | cascade((guard(n = 0, { 1 }), { n × fact(n-1) }))() }, fact(5) = 120"),
-cond: doc(FunctionCond, "cond(a, b, …)", "A multi-way conditional: run each candidate in order, the first that answers wins – cascade((…))() without the wrapper. A candidate that isn’t a thunk is its own answer, so cond(guard(c, { x }), 0) defaults to 0.", "fact: { n | cond(guard(n = 0, { 1 }), { n × fact(n-1) }) }, fact(5) = 120"),
-guard: doc(FunctionGuard, "guard(cond, { value })", "A candidate that answers with value while cond holds, and declines otherwise. cond is one number – min(…) holds when all do, max(…) when any does, and f ⍤ 0 runs f on each element. A broken condition – a typo, an Error – is a failure, never a quiet no.", "n: 0, cond(guard(n = 0, { 1 }), 2) = 1"),
-try: doc(FunctionTry, "try({ value })", "A candidate that declines when value fails: the Error becomes a NoMatch, so cascade and cond move on to the next candidate.", "cond(try({ CodeEvaluate(text) }), 0)"),
-when: doc(FunctionWhen, "when(cond, { … })", "A conditional effect: run the thunk while cond holds, yield ◌ otherwise. cond is one number – min(…) holds when all do, max(…) when any does. Not a candidate – whatever the thunk returns, an Error included, is the result.", "training: $1, when(training, { 42 }) = 42"),
+cascade: doc(FunctionCascade, "cascade((f, g, …))", "Try candidates in order with the same arguments; the first that answers wins. A candidate declines by returning `NoMatch` – `guard` and `try` make such candidates. An Error is an answer, not a decline: it stops the cascade and surfaces. When every candidate declines, the cascade declines too, so overload sets nest.", "fact: { n | cascade((guard(n = 0, { 1 }), { n × fact(n-1) }))() }, fact(5) = 120"),
+cond: doc(FunctionCond, "cond(a, b, …)", "A multi-way conditional: run each candidate in order, the first that answers wins – `cascade((…))()` without the wrapper. A candidate that isn’t a thunk is its own answer, so `cond(guard(c, { x }), 0)` defaults to `0`.", "fact: { n | cond(guard(n = 0, { 1 }), { n × fact(n-1) }) }, fact(5) = 120"),
+guard: doc(FunctionGuard, "guard(cond, { value })", "A candidate that answers with `value` while `cond` holds, and declines otherwise. `cond` is one number – `min(…)` holds when all do, `max(…)` when any does, and `f ⍤ 0` runs `f` on each element. A broken condition – a typo, an Error – is a failure, never a quiet no.", "n: 0, cond(guard(n = 0, { 1 }), 2) = 1"),
+try: doc(FunctionTry, "try({ value })", "A candidate that declines when `value` fails: the Error becomes a NoMatch, so `cascade` and `cond` move on to the next candidate.", "cond(try({ CodeEvaluate(text) }), 0)"),
+when: doc(FunctionWhen, "when(cond, { … })", "A conditional effect: run the thunk while `cond` holds, yield `◌` otherwise. `cond` is one number – `min(…)` holds when all do, `max(…)` when any does. Not a candidate – whatever the thunk returns, an Error included, is the result.", "training: $1, when(training, { 42 }) = 42"),
 Error: doc(ErrorCreate, "Error(message, cause?)", "A failure, as a value: no answer, and why. The cause can be any value – the Error this one grew from, or what was tried. An Error stops a cascade and surfaces.", "x: -4, isError(cond(guard(x ≥ 0, { √(x) }), { Error(\"no real root\", x) })) = 1"),
 ; NoMatch (bound natively) is the decline itself: what a candidate returns to
 ; say “not my case”. cascade and cond skip it; anywhere else it is an Error.
@@ -209,25 +209,25 @@ erf: TensorErrorFunction: doc({ x |
   t: 1 ÷ (1 + (0.3275911 × a)),
   p: 1.061405429 × t - 1.453152027 × t + 1.421413741 × t - 0.284496736 × t + 0.254829592 × t,
   s × (1 - (p × exp(-(a × a))))
-}, "erf(x)", "Gauss error function – the area under a normal curve out to x, saturating at ±1. Smooth and differentiable everywhere.", "erf(1) ≈ 0.8427"),
+}, "erf(x)", "Gauss error function – the area under a normal curve out to `x`, saturating at `±1`. Smooth and differentiable everywhere.", "erf(1) ≈ 0.8427"),
 
 ; Items – a container is a row of items: a tensor's rows, a list's elements, a string's
 ; characters. A verb on items is the cascade of its members, one for each kind and named
 ; for it – TensorTake, ListTake, StringTake – each declining a value of another kind.
 (#): length: Length: doc(cascade((TensorLength, ListLength, StringLength)), "length(x)", "How many items: a tensor's rows, a list's elements, or a string's characters.", "length(\"abc\") = 3"),
 (_): gather: Gather: doc(cascade((TensorGather, ListGather, StringGather)), "x_i", "Index into a string, list, or tensor. `x_i` picks one item; `x_[i, j]` gathers several, keeping the container's type. Negative indices count from the end.", "[10, 20, 30]_(-1) = 30"),
-(↑): take: doc(cascade((TensorTake, ListTake, StringTake)), "x ↑ n  |  take(x, n)", "The first n items of x; with a negative n, the last n. An n past the end takes them all.", "take(\"hello\", 3) = \"hel\", take([10, 20, 30], -2) = [20, 30]"),
-(↓): drop: doc(cascade((TensorDrop, ListDrop, StringDrop)), "x ↓ n  |  drop(x, n)", "x without its first n items; with a negative n, without its last n.", "drop((7, 8, 9), 1) = (8, 9)"),
+(↑): take: doc(cascade((TensorTake, ListTake, StringTake)), "x ↑ n  |  take(x, n)", "The first `n` items of `x`; with a negative `n`, the last `n`. An `n` past the end takes them all.", "take(\"hello\", 3) = \"hel\", take([10, 20, 30], -2) = [20, 30]"),
+(↓): drop: doc(cascade((TensorDrop, ListDrop, StringDrop)), "x ↓ n  |  drop(x, n)", "`x` without its first `n` items; with a negative `n`, without its last `n`.", "drop((7, 8, 9), 1) = (8, 9)"),
 TensorReverse: doc(TensorOnly({ x, k |
   one: { y, k | z: moveaxis(y, k, 0), n: #z, moveaxis(z_(n-1 - 0..<n), 0, k) },
   ; a number has no axis to reverse
   fold(cond(guard(identical(k, ◌), { 0 ..< (1 ⌊ (#shape(x))) }), { k ⍴ [-1] }), one, x)
-}), "TensorReverse(x, axes?)", "x's rows back to front – or x reversed along each of the axes given.", "TensorReverse([[1, 2], [3, 4]], 1) = [[2, 1], [4, 3]]"),
-reverse: doc(cascade((TensorReverse, ListReverse, StringReverse)), "reverse(x, axes?)", "x's items back to front; a tensor along the axes given, too.", "reverse(\"abc\") = \"cba\", reverse([[1, 2], [3, 4]]) = [[3, 4], [1, 2]]"),
-(++): concat: doc(cascade((TensorConcat, ListConcat, StringConcat)), "a ++ b  |  a concat b  |  concat(xs, axis?)", "a's items, then b's: tensors along the leading axis, lists, strings. concat(xs) joins the containers listed in xs – tensors along the axis given.", "(1, 2) ++ (3,) = (1, 2, 3), concat((\"ab\", \"cd\")) = \"abcd\", concat(([[1], [2]], [[3], [4]]), 1) = [[1, 3], [2, 4]]"),
+}), "TensorReverse(x, axes?)", "`x`'s rows back to front – or `x` reversed along each of the axes given.", "TensorReverse([[1, 2], [3, 4]], 1) = [[2, 1], [4, 3]]"),
+reverse: doc(cascade((TensorReverse, ListReverse, StringReverse)), "reverse(x, axes?)", "`x`'s items back to front; a tensor along the axes given, too.", "reverse(\"abc\") = \"cba\", reverse([[1, 2], [3, 4]]) = [[3, 4], [1, 2]]"),
+(++): concat: doc(cascade((TensorConcat, ListConcat, StringConcat)), "a ++ b  |  a concat b  |  concat(xs, axis?)", "`a`'s items, then `b`'s: tensors along the leading axis, lists, strings. `concat(xs)` joins the containers listed in `xs` – tensors along the axis given.", "(1, 2) ++ (3,) = (1, 2, 3), concat((\"ab\", \"cd\")) = \"abcd\", concat(([[1], [2]], [[3], [4]]), 1) = [[1, 3], [2, 4]]"),
 ; Each, reduce and scan walk the items, data first – x ¨ f, x ⌿ f, x ⍀ f. All three
 ; also type as ASCII: x ' f, x // f, x \\ f
-(⌿): (//): reduce: doc(cascade((TensorReduce, ListReduce, StringReduce)), "x ⌿ f  |  x // f  |  x reduce f", "Fold x's items left to right with f – a tensor's along the axis given, too. Known ops (+, ×, ⌈, ⌊) fold numbers natively, so on a vector x ⌿ ⌈ is max. Folding nothing gives f's neutral element: () ⌿ + is 0.", "(1, 2, 3) ⌿ + = 6, [[1, 2], [3, 4]] reduce + = [4, 6]"),
+(⌿): (//): reduce: doc(cascade((TensorReduce, ListReduce, StringReduce)), "x ⌿ f  |  x // f  |  x reduce f", "Fold `x`'s items left to right with `f` – a tensor's along the axis given, too. Known ops (`+`, `×`, `⌈`, `⌊`) fold numbers natively, so on a vector `x ⌿ ⌈` is `max`. Folding nothing gives `f`'s neutral element: `() ⌿ +` is `0`.", "(1, 2, 3) ⌿ + = 6, [[1, 2], [3, 4]] reduce + = [4, 6]"),
 TensorEach: TensorOnly({ x, f |
   cond(guard((#shape(x)) = 0, { f(x, 0) }), guard((#x) = 0, { x }), { stack(ListMap(unstack(x), f)) })
 }),
@@ -237,7 +237,7 @@ ItemsEach: cascade((TensorEach, StringEach, ListMap)),
   ; f is given the item and nothing more: a function with a second argument of its own –
   ; round's places, Σ's axis – is not handed a place in the list for it
   ItemsEach(x, { item | f(item) })
-}, "x ¨ f  |  x ' f  |  each(x, f)", "Each: f on every item – a list's elements, a tensor's rows, a string's characters. A list gives a list, a tensor the results stacked, a string the list of them. f is given the item alone: ListMap(list, { item, i | … }) also gives its place.", "[1, 2, 3] ¨ { v | v × 2 } = [2, 4, 6], (1.26, 5.678) ¨ round ≡ (1, 6)"),
+}, "x ¨ f  |  x ' f  |  each(x, f)", "Each: `f` on every item – a list's elements, a tensor's rows, a string's characters. A list gives a list, a tensor the results stacked, a string the list of them. `f` is given the item alone: `ListMap(list, { item, i | … })` also gives its place.", "[1, 2, 3] ¨ { v | v × 2 } = [2, 4, 6], (1.26, 5.678) ¨ round ≡ (1, 6)"),
 associativeScan: TensorAssociativeScan: doc(TensorOnly({ x, f, k |
   ax: cond(guard(identical(k, ◌), { 0 }), { k }),
   y: moveaxis(x, ax, 0), n: #y,
@@ -250,7 +250,7 @@ associativeScan: TensorAssociativeScan: doc(TensorOnly({ x, f, k |
     (where(i ≥ d, f(earlier, z), z), d × 2)
   },
   moveaxis((pass ⍣ cond(guard(n ≤ 1, { 0 }), { ceil(log2(n)) }))((y, 1))_0, 0, ax)
-}), "x associativeScan f", "scan in log₂ n steps, for an f you vouch is associative: (a ∘ b) ∘ c = a ∘ (b ∘ c). Pairs that combine as (a₁a₂, a₂b₁ + b₂) run a recurrence hₜ = aₜhₜ₋₁ + bₜ this way. Any other f gives wrong numbers, silently – scan is the one that is always right.", "[1, 2, 3, 4] associativeScan + = [1, 3, 6, 10]"),
+}), "x associativeScan f", "`scan` in `log₂ n` steps, for an `f` you vouch is associative: `(a ∘ b) ∘ c = a ∘ (b ∘ c)`. Pairs that combine as `(a₁a₂, a₂b₁ + b₂)` run a recurrence `hₜ = aₜhₜ₋₁ + bₜ` this way. Any other `f` gives wrong numbers, silently – `scan` is the one that is always right.", "[1, 2, 3, 4] associativeScan + = [1, 3, 6, 10]"),
 TensorScan: doc(TensorOnly({ x, f, k |
   ax: cond(guard(identical(k, ◌), { 0 }), { k }),
   ; what reduce folds natively is associative, so it scans in log₂ n steps; any other f
@@ -260,11 +260,11 @@ TensorScan: doc(TensorOnly({ x, f, k |
     rows: unstack(x, ax),
     cond(guard((#rows) = 0, { x }), { stack(ListScan(rows, f), ax) })
   })
-}), "TensorScan(x, f, axis?)", "The running fold of x's rows with f, left to right – or of its slices along the axis given; its last row is TensorReduce's. +, ×, ⌈ and ⌊ take log₂ n steps.", "TensorScan([[1, 2, 3], [4, 5, 6]], +, 1) = [[1, 3, 6], [4, 9, 15]], [1, 2, 3, 4] scan - = [1, -1, -4, -8]"),
-(⍀): (\\): scan: doc(cascade((TensorScan, ListScan, StringScan)), "x ⍀ f  |  x \\\\ f  |  x scan f", "The running fold, left to right: item i combines items 0 … i with f, so its last item is x ⌿ f. With + a cumulative sum, with ⌈ a running maximum.", "[1, 2, 3, 4] ⍀ + = [1, 3, 6, 10], (1, 2, 3) scan + = (1, 3, 6)"),
-fold: doc(cascade((TensorFold, ListReduce, StringReduce)), "fold(x, f, start)", "Walk x's items from start, carrying what f makes: f(f(start, x_0), x_1) … – a loop over the items whose result can be of any kind.", "fold((1, 2, 3), { s, v | s × 10 + v }, 0) = 123"),
-neutral: doc(FunctionNeutral, "neutral(f, v)", "f, knowing v as its neutral element – what folding nothing with f gives, as + folds nothing to 0.", "() reduce neutral({ a, b | a + b }, 0) = 0"),
-cut: doc(cascade((TensorCut, ListCut, StringCut)), "x cut lengths  |  cut(x, lengths)", "x cut into pieces of the lengths given, in order: a list of the pieces, each of x's kind – a tensor's rows, a list's elements, a string's characters. The lengths add up to x's length, and are read at once.", "[1, 2, 3, 4, 5] cut [2, 3] = ([1, 2], [3, 4, 5]), \"abcd\" cut [1, 3] = (\"a\", \"bcd\")"),
+}), "TensorScan(x, f, axis?)", "The running fold of `x`'s rows with `f`, left to right – or of its slices along the axis given; its last row is `TensorReduce`'s. `+`, `×`, `⌈` and `⌊` take `log₂ n` steps.", "TensorScan([[1, 2, 3], [4, 5, 6]], +, 1) = [[1, 3, 6], [4, 9, 15]], [1, 2, 3, 4] scan - = [1, -1, -4, -8]"),
+(⍀): (\\): scan: doc(cascade((TensorScan, ListScan, StringScan)), "x ⍀ f  |  x \\\\ f  |  x scan f", "The running fold, left to right: item `i` combines items `0 … i` with `f`, so its last item is `x ⌿ f`. With `+` a cumulative sum, with `⌈` a running maximum.", "[1, 2, 3, 4] ⍀ + = [1, 3, 6, 10], (1, 2, 3) scan + = (1, 3, 6)"),
+fold: doc(cascade((TensorFold, ListReduce, StringReduce)), "fold(x, f, start)", "Walk `x`'s items from `start`, carrying what `f` makes: `f(f(start, x_0), x_1) …` – a loop over the items whose result can be of any kind.", "fold((1, 2, 3), { s, v | s × 10 + v }, 0) = 123"),
+neutral: doc(FunctionNeutral, "neutral(f, v)", "`f`, knowing `v` as its neutral element – what folding nothing with `f` gives, as `+` folds nothing to `0`.", "() reduce neutral({ a, b | a + b }, 0) = 0"),
+cut: doc(cascade((TensorCut, ListCut, StringCut)), "x cut lengths  |  cut(x, lengths)", "`x` cut into pieces of the lengths given, in order: a list of the pieces, each of `x`'s kind – a tensor's rows, a list's elements, a string's characters. The lengths add up to `x`'s length, and are read at once.", "[1, 2, 3, 4, 5] cut [2, 3] = ([1, 2], [3, 4, 5]), \"abcd\" cut [1, 3] = (\"a\", \"bcd\")"),
 ; Runs and pieces, made of the verbs on items above – a tensor's rows, a list's elements, a
 ; string's characters
 chunk: doc({ x, f |
@@ -281,7 +281,7 @@ chunk: doc({ x, f |
     starts: mask(0 ..< n, [1] ++ (1 - same)),
     x cut (drop(starts ++ [n], 1) - starts)
   })
-}, "x chunk f  |  chunk(x, f)", "The runs of x's items that belong together: an item joins the run of the one before it when f of the two is true. A list of the runs, each of x's kind.", "chunk(\"aabccc\", =) = (\"aa\", \"b\", \"ccc\")"),
+}, "x chunk f  |  chunk(x, f)", "The runs of `x`'s items that belong together: an item joins the run of the one before it when `f` of the two is true. A list of the runs, each of `x`'s kind.", "chunk(\"aabccc\", =) = (\"aa\", \"b\", \"ccc\")"),
 split: doc(cascade((StringSplit, { x, sep |
   ; where the separators stand: an item equal to sep – all of it, for rows
   n: #x,
@@ -292,17 +292,17 @@ split: doc(cascade((StringSplit, { x, sep |
   ; each piece with the separator after it, and the last piece; then the separators dropped
   pieces: x cut ((at ++ [n - 1]) - ([-1] ++ at)),
   (take(pieces, #at) ' { p | drop(p, -1) }) ++ take(pieces, -1)
-})), "x split sep  |  split(x, sep)", "x cut at every item equal to sep, the separators left out: a list of the pieces, each of x's kind. A string is cut at every separator text, as StringSplit cuts it.", "[1, 0, 2, 3, 0, 4] split 0 = ([1], [2, 3], [4]), \"a,b\" split \",\" = (\"a\", \"b\")"),
-TensorLength: doc(TensorLength, "TensorLength(x, axis?)", "How long x's leading axis is, or the axis given; a number is one item.", "TensorLength([[1, 2], [3, 4], [5, 6]]) = 3"),
-TensorGet: doc(TensorGet, "TensorGet(x, i)", "Row i of x; a negative i counts from the end.", "TensorGet([[1, 2], [3, 4]], -1) = [3, 4]"),
-TensorGather: doc(TensorGather, "TensorGather(x, indices)", "The rows of x at indices, any shape of them; a negative index counts from the end, and one out of range is an Error.", "TensorGather([10, 20, 30], [2, -3]) = [30, 10]"),
-TensorTake: doc(TensorTake, "TensorTake(x, n)", "The first n rows of x, or the last -n – a view: nothing is copied.", "TensorTake([[1, 2], [3, 4], [5, 6]], -1) = [[5, 6]]"),
-TensorDrop: doc(TensorDrop, "TensorDrop(x, n)", "x without its first n rows, or its last -n – a view.", "TensorDrop([1, 2, 3, 4], 1) = [2, 3, 4]"),
-TensorCut: doc(TensorCut, "TensorCut(x, lengths)", "x's rows in pieces of the lengths given – a view each.", "#(TensorCut([1, 2, 3], [1, 2])) = 2"),
+})), "x split sep  |  split(x, sep)", "`x` cut at every item equal to `sep`, the separators left out: a list of the pieces, each of `x`'s kind. A string is cut at every separator text, as `StringSplit` cuts it.", "[1, 0, 2, 3, 0, 4] split 0 = ([1], [2, 3], [4]), \"a,b\" split \",\" = (\"a\", \"b\")"),
+TensorLength: doc(TensorLength, "TensorLength(x, axis?)", "How long `x`'s leading axis is, or the axis given; a number is one item.", "TensorLength([[1, 2], [3, 4], [5, 6]]) = 3"),
+TensorGet: doc(TensorGet, "TensorGet(x, i)", "Row `i` of `x`; a negative `i` counts from the end.", "TensorGet([[1, 2], [3, 4]], -1) = [3, 4]"),
+TensorGather: doc(TensorGather, "TensorGather(x, indices)", "The rows of `x` at `indices`, any shape of them; a negative index counts from the end, and one out of range is an Error.", "TensorGather([10, 20, 30], [2, -3]) = [30, 10]"),
+TensorTake: doc(TensorTake, "TensorTake(x, n)", "The first `n` rows of `x`, or the last `-n` – a view: nothing is copied.", "TensorTake([[1, 2], [3, 4], [5, 6]], -1) = [[5, 6]]"),
+TensorDrop: doc(TensorDrop, "TensorDrop(x, n)", "`x` without its first `n` rows, or its last `-n` – a view.", "TensorDrop([1, 2, 3, 4], 1) = [2, 3, 4]"),
+TensorCut: doc(TensorCut, "TensorCut(x, lengths)", "`x`'s rows in pieces of the lengths given – a view each.", "#(TensorCut([1, 2, 3], [1, 2])) = 2"),
 TensorConcat: doc(TensorConcat, "TensorConcat(a, b, …)  |  TensorConcat(xs, axis?)", "Tensors joined end to end along the leading axis, or the axis given.", "TensorConcat(([1, 2], [3])) = [1, 2, 3]"),
-TensorReduce: doc(TensorReduce, "TensorReduce(x, f, axis?)", "Fold x's rows – or its slices along the axis given – left to right with f.", "TensorReduce([[1, 2], [3, 4]], +, 1) = [3, 7]"),
-TensorFold: doc(TensorFold, "TensorFold(x, f, start)", "Walk x's rows from start, carrying what f makes.", "TensorFold([1, 2, 3], { s, v | s × 10 + v }, 0) = 123"),
-TensorOnly: doc(TensorOnly, "TensorOnly(f)", "f for numbers only: it declines any other value, as a member of a cascade of kinds.", "cascade((TensorOnly({ x | x × 2 }), { x | x }))(\"a\") = \"a\""),
+TensorReduce: doc(TensorReduce, "TensorReduce(x, f, axis?)", "Fold `x`'s rows – or its slices along the axis given – left to right with `f`.", "TensorReduce([[1, 2], [3, 4]], +, 1) = [3, 7]"),
+TensorFold: doc(TensorFold, "TensorFold(x, f, start)", "Walk `x`'s rows from `start`, carrying what `f` makes.", "TensorFold([1, 2, 3], { s, v | s × 10 + v }, 0) = 123"),
+TensorOnly: doc(TensorOnly, "TensorOnly(f)", "`f` for numbers only: it declines any other value, as a member of a cascade of kinds.", "cascade((TensorOnly({ x | x × 2 }), { x | x }))(\"a\") = \"a\""),
 
 ; Text is a row of characters, as in J: a string is the vector of its codes, and a ( … )
 ; list of strings of one length the table of them, each string a row. A verb on numbers is
@@ -312,45 +312,45 @@ TensorOnly: doc(TensorOnly, "TensorOnly(f)", "f for numbers only: it declines an
 StringToCodes: { codes | doc({ s | cond(guard(isList(s), {
   n: stack(s ' StringLength),
   cond(guard(n ⌿ ⌈ ≠ (n ⌿ ⌊), { Error("`StringToCodes(text)`: the strings of a table have one length") }), { stack(s ' codes) })
-}), { codes(s) }) }, "StringToCodes(text)", "Text to a tensor of character codes – the door from strings into tensors; a ( … ) list of strings of one length to the table of their codes.", "StringToCodes(\"abc\") = [97, 98, 99]") }(StringToCodes),
-CodesToString: { text | doc({ t | cond(guard((#shape(t)) > 1, { unstack(t) ' CodesToString }), { text(t) }) }, "CodesToString(codes)", "A tensor of character codes back to text – a table of them to a ( … ) list of strings. Rounds first, so model outputs decode directly.", "CodesToString([104, 105]) = \"hi\"") }(CodesToString),
-StringOnly: doc({ f | { x, y | cond(guard(isString(x), { f(x, y) }), guard(isList(x), { cond(guard((#x) > 0 ∧ (x ' isString ⌿ ∧), { f(x, y) })) })) } }, "StringOnly(f)", "f for text only – a string, or a ( … ) list of strings – declining any other value, as a member of a cascade of kinds.", "cascade((TensorOnly(TensorSort), StringOnly({ s | 0 }), TensorSort))(\"ba\") = 0"),
-StringSort: doc(StringOnly({ s | CodesToString(TensorSort(StringToCodes(s))) }), "StringSort(text)", "The letters of text in ascending order of their codes – a table's every row on its own.", "StringSort(\"REVEL\") = \"EELRV\""),
-StringArgSort: doc(StringOnly({ s | TensorArgSort(StringToCodes(s)) }), "StringArgSort(text)", "The places of text's letters in the order that sorts them.", "StringArgSort(\"bca\") = [2, 0, 1]"),
+}), { codes(s) }) }, "StringToCodes(text)", "Text to a tensor of character codes – the door from strings into tensors; a `( … )` list of strings of one length to the table of their codes.", "StringToCodes(\"abc\") = [97, 98, 99]") }(StringToCodes),
+CodesToString: { text | doc({ t | cond(guard((#shape(t)) > 1, { unstack(t) ' CodesToString }), { text(t) }) }, "CodesToString(codes)", "A tensor of character codes back to text – a table of them to a `( … )` list of strings. Rounds first, so model outputs decode directly.", "CodesToString([104, 105]) = \"hi\"") }(CodesToString),
+StringOnly: doc({ f | { x, y | cond(guard(isString(x), { f(x, y) }), guard(isList(x), { cond(guard((#x) > 0 ∧ (x ' isString ⌿ ∧), { f(x, y) })) })) } }, "StringOnly(f)", "`f` for text only – a string, or a `( … )` list of strings – declining any other value, as a member of a cascade of kinds.", "cascade((TensorOnly(TensorSort), StringOnly({ s | 0 }), TensorSort))(\"ba\") = 0"),
+StringSort: doc(StringOnly({ s | CodesToString(TensorSort(StringToCodes(s))) }), "StringSort(text)", "The letters of `text` in ascending order of their codes – a table's every row on its own.", "StringSort(\"REVEL\") = \"EELRV\""),
+StringArgSort: doc(StringOnly({ s | TensorArgSort(StringToCodes(s)) }), "StringArgSort(text)", "The places of `text`'s letters in the order that sorts them.", "StringArgSort(\"bca\") = [2, 0, 1]"),
 ; white space is every code up to 32: spaces, tabs and line breaks
 trim: StringTrim: doc({ s |
   ink: StringToCodes(s) > 32,
   cond(guard(Σ(ink) = 0, { "" }), { s ↓ argmax(ink) ↓ (0 - argmax(reverse(ink))) })
-}, "trim(text)", "text without the white space at either end: spaces, tabs and line breaks.", "trim(\"  57\\n\") = \"57\""),
-StringEqual: doc(StringOnly({ a, b | TensorEqual(StringToCodes(a), StringToCodes(b)) }), "StringEqual(a, b)", "1 where a's letter is b's, else 0, letter by letter.", "StringEqual(\"REVEL\", \"LEVER\") = [0, 1, 1, 1, 0]"),
-StringLess: doc(StringOnly({ a, b | TensorLess(StringToCodes(a), StringToCodes(b)) }), "StringLess(a, b)", "1 where a's letter comes before b's by its code, else 0, letter by letter.", "StringLess(\"abc\", \"b\") = [1, 0, 0]"),
+}, "trim(text)", "`text` without the white space at either end: spaces, tabs and line breaks.", "trim(\"  57\\n\") = \"57\""),
+StringEqual: doc(StringOnly({ a, b | TensorEqual(StringToCodes(a), StringToCodes(b)) }), "StringEqual(a, b)", "`1` where `a`'s letter is `b`'s, else `0`, letter by letter.", "StringEqual(\"REVEL\", \"LEVER\") = [0, 1, 1, 1, 0]"),
+StringLess: doc(StringOnly({ a, b | TensorLess(StringToCodes(a), StringToCodes(b)) }), "StringLess(a, b)", "`1` where `a`'s letter comes before `b`'s by its code, else `0`, letter by letter.", "StringLess(\"abc\", \"b\") = [1, 0, 0]"),
 StringShape: doc(StringOnly({ s | TensorShape(StringToCodes(s)) }), "StringShape(text)", "A word's length, or a table of words' rows and columns, as a vector.", "StringShape((\"ab\", \"cd\", \"ef\")) = [3, 2]"),
-StringReshape: doc(StringOnly({ s, n | cond(guard(identical(n, ◌), { StringShape(s) }), { CodesToString(TensorReshape(StringToCodes(s), n)) }) }), "StringReshape(text, shape)", "The letters of text laid into shape – two axes make a table of words; with no shape, text's shape.", "StringReshape(\"abcd\", [2, 2]) = (\"ab\", \"cd\")"),
-StringPermute: doc(StringOnly({ s, axes | CodesToString(TensorPermute(StringToCodes(s), axes)) }), "StringPermute(text, axes)", "A table of words with its axes reordered – [1, 0] turns it.", "StringPermute((\"ab\", \"cd\"), [1, 0]) = (\"ac\", \"bd\")"),
+StringReshape: doc(StringOnly({ s, n | cond(guard(identical(n, ◌), { StringShape(s) }), { CodesToString(TensorReshape(StringToCodes(s), n)) }) }), "StringReshape(text, shape)", "The letters of `text` laid into `shape` – two axes make a table of words; with no shape, `text`'s shape.", "StringReshape(\"abcd\", [2, 2]) = (\"ab\", \"cd\")"),
+StringPermute: doc(StringOnly({ s, axes | CodesToString(TensorPermute(StringToCodes(s), axes)) }), "StringPermute(text, axes)", "A table of words with its axes reordered – `[1, 0]` turns it.", "StringPermute((\"ab\", \"cd\"), [1, 0]) = (\"ac\", \"bd\")"),
 
 ; Tensor shape/indexing
-(⍴): reshape: doc(cascade((TensorOnly(TensorReshape), StringReshape, TensorReshape)), "x ⍴ shape", "Reshape a tensor to a new shape; one dimension may be -1 to infer it. Text lays its letters into a table of words.", "[1, 2, 3, 4] ⍴ [2, 2] = [[1, 2], [3, 4]], \"abcd\" ⍴ [2, 2] = (\"ab\", \"cd\")"),
-(..<): range: doc(TensorRange, "start ..< stop  |  ..<(stop)", "Integer range from start up to (but not including) stop – the `<` marks the open end. Of one number, from 0 up to it.", "0 ..< 5 = [0, 1, 2, 3, 4]"),
+(⍴): reshape: doc(cascade((TensorOnly(TensorReshape), StringReshape, TensorReshape)), "x ⍴ shape", "Reshape a tensor to a new shape; one dimension may be `-1` to infer it. Text lays its letters into a table of words.", "[1, 2, 3, 4] ⍴ [2, 2] = [[1, 2], [3, 4]], \"abcd\" ⍴ [2, 2] = (\"ab\", \"cd\")"),
+(..<): range: doc(TensorRange, "start ..< stop  |  ..<(stop)", "Integer range from `start` up to (but not including) `stop` – the `<` marks the open end. Of one number, from `0` up to it.", "0 ..< 5 = [0, 1, 2, 3, 4]"),
 (...): through: rangeInclusive: TensorRangeInclusive: doc({ a, b |
   ; one number is the stop, and the range starts at 0 – as ..< of one number does
   from: cond(guard(identical(b, ◌), { 0 }), { a }), to: cond(guard(identical(b, ◌), { a }), { b }),
   cond(guard(from ≤ to, { ceil(from) ..< (floor(to) + 1) }), { floor(from) ..< (ceil(to) - 1) })
-}, "start ... stop  |  start through stop  |  ...(stop)", "Integer range from start through stop, endpoint included: the whole numbers between them. Of one number, from 0 through it.", "1 ... 5 = [1, 2, 3, 4, 5]"),
-shape: doc(cascade((TensorOnly(TensorShape), StringShape, TensorShape)), "shape(x)", "The length of each of x's axes, as a vector – of a word its length, of a table of words its rows and columns.", "shape([[1, 2, 3], [4, 5, 6]]) = [2, 3], shape((\"ab\", \"cd\", \"ef\")) = [3, 2]"),
-slice: doc(TensorSlice, "slice(x, begins, sizes?)", "A block of x: from begins along the leading axes, sizes long – to the end where a size is -1 or missing. A view: nothing is copied.", "slice([10, 20, 30, 40], [1], [2]) = [20, 30]"),
-transpose: TensorTranspose: doc({ x | r: #shape(x), permute(x, r-1 - 0..<r) }, "transpose(x)", "x with its axes in reverse order – a matrix's rows become its columns, and the columns of a table of words its words.", "transpose([[1, 2], [3, 4]]) = [[1, 3], [2, 4]], transpose((\"ab\", \"cd\")) = (\"ac\", \"bd\")"),
-permute: doc(cascade((TensorOnly(TensorPermute), StringPermute, TensorPermute)), "permute(x, axes)", "Reorder x's axes: axis axes_i of x becomes axis i – a table of words' too. A view – nothing moves.", "shape(permute(fill([2, 3, 4], 0), [2, 0, 1])) = [4, 2, 3]"),
-broadcast: doc(TensorBroadcast, "broadcast(x, shape)", "Stretch x's size-1 axes, and add missing leading ones, to shape – without copying.", "broadcast([1, 2], [2, 2]) = [[1, 2], [1, 2]]"),
-padAxis: doc(TensorPadAxis, "padAxis(x, axis, before, after)", "Zeros around x along one axis.", "padAxis([1, 2], 0, 1, 2) = [0, 1, 2, 0, 0]"),
-window: doc(TensorWindow, "window(x, sizes)", "The sliding windows of x's trailing axes, one per position – a view, so a convolution never copies its neighbourhoods.", "window([1, 2, 3, 4], [2]) = [[1, 2], [2, 3], [3, 4]]"),
-scatterAdd: doc(TensorScatterAdd, "scatterAdd(indices, values, size)", "size zeros, each value added at its index – a gather's transpose: histograms, bincounts.", "scatterAdd([0, 2, 0], [1, 1, 1], 3) = [2, 0, 1]"),
-detach: doc(TensorDetach, "detach(x)", "x, with no derivative: ∇ treats it as a constant.", "(∇{ x | detach(x) × x })(3) = 3"),
+}, "start ... stop  |  start through stop  |  ...(stop)", "Integer range from `start` through `stop`, endpoint included: the whole numbers between them. Of one number, from `0` through it.", "1 ... 5 = [1, 2, 3, 4, 5]"),
+shape: doc(cascade((TensorOnly(TensorShape), StringShape, TensorShape)), "shape(x)", "The length of each of `x`'s axes, as a vector – of a word its length, of a table of words its rows and columns.", "shape([[1, 2, 3], [4, 5, 6]]) = [2, 3], shape((\"ab\", \"cd\", \"ef\")) = [3, 2]"),
+slice: doc(TensorSlice, "slice(x, begins, sizes?)", "A block of `x`: from `begins` along the leading axes, `sizes` long – to the end where a size is `-1` or missing. A view: nothing is copied.", "slice([10, 20, 30, 40], [1], [2]) = [20, 30]"),
+transpose: TensorTranspose: doc({ x | r: #shape(x), permute(x, r-1 - 0..<r) }, "transpose(x)", "`x` with its axes in reverse order – a matrix's rows become its columns, and the columns of a table of words its words.", "transpose([[1, 2], [3, 4]]) = [[1, 3], [2, 4]], transpose((\"ab\", \"cd\")) = (\"ac\", \"bd\")"),
+permute: doc(cascade((TensorOnly(TensorPermute), StringPermute, TensorPermute)), "permute(x, axes)", "Reorder `x`'s axes: axis `axes_i` of `x` becomes axis `i` – a table of words' too. A view – nothing moves.", "shape(permute(fill([2, 3, 4], 0), [2, 0, 1])) = [4, 2, 3]"),
+broadcast: doc(TensorBroadcast, "broadcast(x, shape)", "Stretch `x`'s size-1 axes, and add missing leading ones, to `shape` – without copying.", "broadcast([1, 2], [2, 2]) = [[1, 2], [1, 2]]"),
+padAxis: doc(TensorPadAxis, "padAxis(x, axis, before, after)", "Zeros around `x` along one axis.", "padAxis([1, 2], 0, 1, 2) = [0, 1, 2, 0, 0]"),
+window: doc(TensorWindow, "window(x, sizes)", "The sliding windows of `x`'s trailing axes, one per position – a view, so a convolution never copies its neighbourhoods.", "window([1, 2, 3, 4], [2]) = [[1, 2], [2, 3], [3, 4]]"),
+scatterAdd: doc(TensorScatterAdd, "scatterAdd(indices, values, size)", "`size` zeros, each value added at its index – a gather's transpose: histograms, bincounts.", "scatterAdd([0, 2, 0], [1, 1, 1], 3) = [2, 0, 1]"),
+detach: doc(TensorDetach, "detach(x)", "`x`, with no derivative: `∇` treats it as a constant.", "(∇{ x | detach(x) × x })(3) = 3"),
 moveaxis: TensorMoveAxis: doc({ x, from, to |
   ; output axis i reads axis f where i = t, else the i-th of the others
   r: #shape(x), f: from % r, t: to % r,
   i: 0..<r, j: i - (i > t),
   permute(x, where(i = t, f, j + (1 - (j < f))))
-}, "moveaxis(x, from, to)", "x with axis from moved to position to, the others keeping their order. A view.", "shape(moveaxis(fill([2, 3, 4], 0), 0, -1)) = [3, 4, 2]"),
+}, "moveaxis(x, from, to)", "`x` with axis `from` moved to position `to`, the others keeping their order. A view.", "shape(moveaxis(fill([2, 3, 4], 0), 0, -1)) = [3, 4, 2]"),
 (⊗): outer: table: TensorOuter: doc({ f, rank |
   r: cond(guard(identical(rank, ◌), { [0, 0] }), { broadcast(rank ⍴ [-1], [2]) }),
   rA: r_0, rB: r_1,
@@ -359,8 +359,8 @@ moveaxis: TensorMoveAxis: doc({ x, from, to |
     extra: (#shape(b)) - rB ⌈ 0 + (rB - (#cellA) ⌈ 0),
     f(a ⍴ concat((slice(sa, [0], [split]), fill([extra], 1), cellA)), b)
   }
-}, "a (⊗ f) b  |  a table(f) b", "Table: apply f between every cell of a and every cell of b.", "0..<3 (⊗ ×) 0..<3 = [[0, 0, 0], [0, 1, 2], [0, 2, 4]]"),
-(⍤): rank: doc(TensorRank, "(f ⍤ k)", "Rank: apply f to each rank-k cell, mapping over the leading frame – one function, every rank. Negative k fixes the frame rank instead. k may be two ranks, the left argument's and the right's: a (@ ⍤ [2, 1]) vs is the matrix a times each vector of vs; one argument takes the right rank. Two frames agree as they do under +. f runs once, and the frame comes free; an f that branches on its cell's numbers runs cell by cell. Iverson's rank conjunction.", "(Σ ⍤ 1)([[1, 2, 3], [4, 5, 6]]) = [6, 15]"),
+}, "a (⊗ f) b  |  a table(f) b", "Table: apply `f` between every cell of `a` and every cell of `b`.", "0..<3 (⊗ ×) 0..<3 = [[0, 0, 0], [0, 1, 2], [0, 2, 4]]"),
+(⍤): rank: doc(TensorRank, "(f ⍤ k)", "Rank: apply `f` to each rank-`k` cell, mapping over the leading frame – one function, every rank. Negative `k` fixes the frame rank instead. `k` may be two ranks, the left argument's and the right's: `a (@ ⍤ [2, 1]) vs` is the matrix `a` times each vector of `vs`; one argument takes the right rank. Two frames agree as they do under `+`. `f` runs once, and the frame comes free; an `f` that branches on its cell's numbers runs cell by cell. Iverson's rank conjunction.", "(Σ ⍤ 1)([[1, 2, 3], [4, 5, 6]]) = [6, 15]"),
 (∙): inner: TensorInner: doc({ g, f | { a, b |
   sa: shape(a), sb: shape(b), ra: #sa, rb: #sb,
   cond(
@@ -370,7 +370,7 @@ moveaxis: TensorMoveAxis: doc({ x, from, to |
       reduce(t, f, ra-1)
     }
   )
-} }, "a (g ∙ f) b", "Inner product: contract a's last axis with b's first – combine with g, then reduce with f, in the order it reads, like a × b reduce +. `× ∙ +` is matrix multiply; swap the ring for others: `+ ∙ ⌊` is shortest paths.", "[[1, 2], [3, 4]] (× ∙ +) [[5, 6], [7, 8]] = [[19, 22], [43, 50]]"),
+} }, "a (g ∙ f) b", "Inner product: contract `a`'s last axis with `b`'s first – combine with `g`, then reduce with `f`, in the order it reads, like `a × b reduce +`. `× ∙ +` is matrix multiply; swap the ring for others: `+ ∙ ⌊` is shortest paths.", "[[1, 2], [3, 4]] (× ∙ +) [[5, 6], [7, 8]] = [[19, 22], [43, 50]]"),
 alongAxis: TensorAlongAxis: doc({ f, k |
   ; f runs on each trailing fibre, with axis k rotated to the end
   lift: f ⍤ 1,
@@ -380,40 +380,40 @@ alongAxis: TensorAlongAxis: doc({ f, k |
     ; a shape-preserving f gets its axis rotated home; a reducer has dropped it
     cond(guard((#shape(lifted)) = n, { moveaxis(lifted, n-1, k) }), { lifted })
   }
-}, "(f alongAxis k)", "Apply f along axis k: f runs on each fibre parallel to axis k, mapping over the rest. Any function, any axis; a reducer drops the axis, a shape-preserving f keeps it.", "(Σ alongAxis 0)([[1, 2, 3], [4, 5, 6]]) = [5, 7, 9]"),
+}, "(f alongAxis k)", "Apply `f` along axis `k`: `f` runs on each fibre parallel to axis `k`, mapping over the rest. Any function, any axis; a reducer drops the axis, a shape-preserving `f` keeps it.", "(Σ alongAxis 0)([[1, 2, 3], [4, 5, 6]]) = [5, 7, 9]"),
 
 ; Shape manipulation
-flat: TensorFlatten: doc(⍴ ⟜ [-1], "flat(x)", "x as one long vector, in reading order.", "flat([[1, 2], [3, 4]]) = [1, 2, 3, 4]"),
-squeeze: TensorSqueeze: doc({ x | s: shape(x), x ⍴ mask(s, s ≠ 1) }, "squeeze(x)", "x without its length-1 axes.", "shape(squeeze(fill([1, 3, 1], 0))) = [3]"),
+flat: TensorFlatten: doc(⍴ ⟜ [-1], "flat(x)", "`x` as one long vector, in reading order.", "flat([[1, 2], [3, 4]]) = [1, 2, 3, 4]"),
+squeeze: TensorSqueeze: doc({ x | s: shape(x), x ⍴ mask(s, s ≠ 1) }, "squeeze(x)", "`x` without its length-1 axes.", "shape(squeeze(fill([1, 3, 1], 0))) = [3]"),
 unsqueeze: TensorUnsqueeze: doc({ x, axis |
   ; a negative axis counts from the end of the new shape: -1 is a new last axis
   s: shape(x), k: where(axis < 0, axis + (#s) + 1, axis),
   x ⍴ concat((slice(s, 0, k), [1], slice(s, k)))
-}, "unsqueeze(x, axis)", "x with a new length-1 axis at axis; a negative axis counts from the end.", "shape(unsqueeze([1, 2, 3], -1)) = [3, 1]"),
+}, "unsqueeze(x, axis)", "`x` with a new length-1 axis at `axis`; a negative `axis` counts from the end.", "shape(unsqueeze([1, 2, 3], -1)) = [3, 1]"),
 
 stencil: TensorStencil: doc({ w, f, arr |
   ; the leading axis's windows, as a view: one per position, each along the last axis
   ws: moveaxis(window(moveaxis(arr, 0, -1), [w]), -2, 0),
   (f alongAxis 1)(moveaxis(ws, -1, 1))
-}, "stencil(w, f, arr)", "Slide a width-w window along arr's leading axis, reducing each with f – a windowed map. stencil(w, Σ, …) is a moving sum.", "stencil(3, Σ, [1, 2, 3, 4, 5]) = [6, 9, 12]"),
-(⌺): moving: doc({ f, w | { x | stencil(w, f, x) } }, "(f ⌺ w)", "Stencil: f on every width-w window along the leading axis – (Σ ⌺ 3) is a moving sum, (μ ⌺ 5) a moving average. APL's stencil.", "(Σ ⌺ 3)([1, 2, 3, 4, 5]) = [6, 9, 12]"),
+}, "stencil(w, f, arr)", "Slide a width-`w` window along `arr`'s leading axis, reducing each with `f` – a windowed map. `stencil(w, Σ, …)` is a moving sum.", "stencil(3, Σ, [1, 2, 3, 4, 5]) = [6, 9, 12]"),
+(⌺): moving: doc({ f, w | { x | stencil(w, f, x) } }, "(f ⌺ w)", "Stencil: `f` on every width-`w` window along the leading axis – `(Σ ⌺ 3)` is a moving sum, `(μ ⌺ 5)` a moving average. APL's stencil.", "(Σ ⌺ 3)([1, 2, 3, 4, 5]) = [6, 9, 12]"),
 (⊛): conv: doc(TensorConvolution, "arr ⊛ kernel  |  arr conv kernel", "Convolve an array with a kernel; the kernel's rank sets the conv's – a 1-D kernel runs along a vector, a 2-D kernel over an image. A kernel of lower rank runs over the last axes, each row on its own. Zero-padded, so the output keeps the input's shape.", "[1, 2, 3, 4] ⊛ [1, 1, 1] = [3, 6, 9, 7]"),
 
 ; List operations – a list is a heterogeneous (a, b, …); ListMap is the list side of ⍤
-List: doc(List, "List(a, b, …)", "Build a list from its arguments – the same list a bare (a, b, …) makes.", "(#List(1, 2, 3)) = 3"),
-ListMap: doc(ListMap, "ListMap(list, f)", "Apply f to every element, giving a new list – the list-land counterpart of ⍤.", "ListMap((1, 2, 3), { x | x × 10 })_1 = 20"),
-ListZip: doc({ a, b | ListMap(take(a, #b), { v, i | (v, b_i) }) }, "ListZip(a, b)", "Pair up elements of a and b, stopping at the shorter length.", "ListZip((1, 2), (3, 4)) = ((1, 3), (2, 4))"),
-ListEnumerate: doc({ list | ListMap(list, { v, i | (i, v) }) }, "ListEnumerate(list)", "Pair each element with its index, as (index, element).", "ListEnumerate((7, 8)) = ((0, 7), (1, 8))"),
+List: doc(List, "List(a, b, …)", "Build a list from its arguments – the same list a bare `(a, b, …)` makes.", "(#List(1, 2, 3)) = 3"),
+ListMap: doc(ListMap, "ListMap(list, f)", "Apply `f` to every element, giving a new list – the list-land counterpart of `⍤`.", "ListMap((1, 2, 3), { x | x × 10 })_1 = 20"),
+ListZip: doc({ a, b | ListMap(take(a, #b), { v, i | (v, b_i) }) }, "ListZip(a, b)", "Pair up elements of `a` and `b`, stopping at the shorter length.", "ListZip((1, 2), (3, 4)) = ((1, 3), (2, 4))"),
+ListEnumerate: doc({ list | ListMap(list, { v, i | (i, v) }) }, "ListEnumerate(list)", "Pair each element with its index, as `(index, element)`.", "ListEnumerate((7, 8)) = ((0, 7), (1, 8))"),
 ListLength: doc(ListLength, "ListLength(list)", "How many elements a list has.", "ListLength((1, 2, 3)) = 3"),
-ListGet: doc(ListGet, "ListGet(list, i)", "The element at index i; a negative i counts from the end.", "ListGet((10, 20, 30), -1) = 30"),
+ListGet: doc(ListGet, "ListGet(list, i)", "The element at index `i`; a negative `i` counts from the end.", "ListGet((10, 20, 30), -1) = 30"),
 ListGather: doc(ListGather, "ListGather(list, indices)", "The elements at the given indices, in that order.", "ListGather((10, 20, 30), (2, 0)) = (30, 10)"),
-ListTake: doc(ListTake, "ListTake(list, n)", "The first n elements; with a negative n, the last n.", "ListTake((7, 8, 9), 2) = (7, 8)"),
-ListDrop: doc(ListDrop, "ListDrop(list, n)", "All but the first n elements; with a negative n, all but the last n.", "ListDrop((7, 8, 9), 1) = (8, 9)"),
+ListTake: doc(ListTake, "ListTake(list, n)", "The first `n` elements; with a negative `n`, the last `n`.", "ListTake((7, 8, 9), 2) = (7, 8)"),
+ListDrop: doc(ListDrop, "ListDrop(list, n)", "All but the first `n` elements; with a negative `n`, all but the last `n`.", "ListDrop((7, 8, 9), 1) = (8, 9)"),
 ListCut: doc(ListCut, "ListCut(list, lengths)", "The elements in pieces of the lengths given, a list each.", "ListCut((7, 8, 9), [2, 1]) = ((7, 8), (9,))"),
 ListReverse: doc(ListReverse, "ListReverse(list)", "The list back to front.", "ListReverse((1, 2, 3)) = (3, 2, 1)"),
 ListConcat: doc(ListConcat, "ListConcat(a, b, …)  |  ListConcat(lists)", "Lists joined end to end; one list of lists joins the lists in it.", "ListConcat((1, 2), (3, 4)) = (1, 2, 3, 4)"),
-ListReduce: doc(ListReduce, "ListReduce(list, f, init?)", "Fold a list left to right: start at init – or at the first element – then f(acc, element) across the list.", "ListReduce((1, 2, 3), { a, b | a + b }, 0) = 6"),
-ListScan: doc(ListScan, "ListScan(list, f, init?)", "Like ListReduce, but keep every step – the running fold, starting from init, or from the first element.", "ListScan((1, 2, 3), +, 0) = (0, 1, 3, 6)"),
+ListReduce: doc(ListReduce, "ListReduce(list, f, init?)", "Fold a list left to right: start at `init` – or at the first element – then `f(acc, element)` across the list.", "ListReduce((1, 2, 3), { a, b | a + b }, 0) = 6"),
+ListScan: doc(ListScan, "ListScan(list, f, init?)", "Like `ListReduce`, but keep every step – the running fold, starting from `init`, or from the first element.", "ListScan((1, 2, 3), +, 0) = (0, 1, 3, 6)"),
 
 ; Arithmetic – + and × are the engine's; the rest are made from them
 add: neutral(doc(TensorAdd, "x + y", "Element-wise addition; shapes broadcast.", "[1, 2] + 10 = [11, 12]"), 0),
@@ -421,28 +421,28 @@ mul: neutral(doc(TensorMultiply, "x × y", "Element-wise multiplication; shapes 
 neg: TensorNegate: doc({ x | x × -1 }, "neg(x)", "Negate each element.", "neg([1, -2]) = [-1, 2]"),
 sub: TensorSubtract: neutral(doc({ x, y | x + (y × -1) }, "x - y", "Element-wise subtraction; shapes broadcast.", "[3, 4] - 1 = [2, 3]"), 0),
 div: neutral(doc(TensorDivide, "x ÷ y", "Element-wise division; shapes broadcast.", "[3, 4] ÷ 2 = [1.5, 2]"), 1),
-(÷): (/): doc(FunctionArity((div, TensorReciprocal)), "x ÷ y  |  x / y  |  ÷x", "Element-wise division; shapes broadcast. With one argument, the reciprocal: ÷x is 1 ÷ x.", "[3, 4] ÷ 2 = [1.5, 2], [3, 4] / 2 = [1.5, 2], ÷(4) = 0.25"),
-(%): mod: TensorRemainder: doc({ a, b | m: a - (floor(a ÷ b) × b), where(abs(m) = abs(b), 0, m) }, "x % y", "The remainder of x ÷ y with the sign of y – a floored modulo, so it wraps around like a clock.", "[7, -7] % 3 = [1, 2]"),
-pow: doc(TensorPower, "x ^ y", "x to the power y, element by element.", "2 ^ [1, 2, 3] = [2, 4, 8]"),
-(^): doc(FunctionArity((pow, TensorExponential)), "x ^ y  |  ^x", "x to the power y, element by element. With one argument, e to the power x: ^x is exp(x), and ^(1) is e.", "2 ^ [1, 2, 3] = [2, 4, 8], ^(0) = 1"),
+(÷): (/): doc(FunctionArity((div, TensorReciprocal)), "x ÷ y  |  x / y  |  ÷x", "Element-wise division; shapes broadcast. With one argument, the reciprocal: `÷x` is `1 ÷ x`.", "[3, 4] ÷ 2 = [1.5, 2], [3, 4] / 2 = [1.5, 2], ÷(4) = 0.25"),
+(%): mod: TensorRemainder: doc({ a, b | m: a - (floor(a ÷ b) × b), where(abs(m) = abs(b), 0, m) }, "x % y", "The remainder of `x ÷ y` with the sign of `y` – a floored modulo, so it wraps around like a clock.", "[7, -7] % 3 = [1, 2]"),
+pow: doc(TensorPower, "x ^ y", "`x` to the power `y`, element by element.", "2 ^ [1, 2, 3] = [2, 4, 8]"),
+(^): doc(FunctionArity((pow, TensorExponential)), "x ^ y  |  ^x", "`x` to the power `y`, element by element. With one argument, `e` to the power `x`: `^x` is `exp(x)`, and `^(1)` is `e`.", "2 ^ [1, 2, 3] = [2, 4, 8], ^(0) = 1"),
 ; an odd root of a negative number is negative; an even one has no real value
-TensorRoot: doc({ x, n | r: abs(x) ^ (1 ÷ n), where(x < 0, where(n % 2 = 1, -r, 0 ÷ 0), r) }, "TensorRoot(x, n)", "The n-th root of x – negative for an odd root of a negative number.", "TensorRoot(27, 3) = 3"),
-(√): root: doc(FunctionArity((TensorRoot, TensorSquareRoot)), "x √ n", "The square root of x; with n, the n-th root of x – an odd root of a negative number is negative.", "27 √ 3 = 3, -8 √ 3 = -2"),
-(+): doc(FunctionArity((TensorAdd, TensorAbsolute)), "x + y  |  +x", "x plus y, element by element; shapes broadcast – add(x, y). With one argument, x without its sign: +x is abs(x).", "[1, 2] + 10 = [11, 12], +(-3) = 3"),
-(-): doc(FunctionArity((sub, neg)), "x - y  |  -(x)", "x minus y, element by element; shapes broadcast – sub(x, y). With one argument, its negative: -(x) is neg(x).", "[3, 4] - 1 = [2, 3], -([1, -2]) = [-1, 2]"),
-(*): (×): doc(FunctionArity((TensorMultiply, TensorSign)), "x × y  |  ×x", "x times y, element by element; shapes broadcast – mul(x, y). With one argument, the sign of x: ×x is sign(x), -1, 0 or 1.", "[1, 2] × 3 = [3, 6], ×(-5) = -1"),
+TensorRoot: doc({ x, n | r: abs(x) ^ (1 ÷ n), where(x < 0, where(n % 2 = 1, -r, 0 ÷ 0), r) }, "TensorRoot(x, n)", "The `n`-th root of `x` – negative for an odd root of a negative number.", "TensorRoot(27, 3) = 3"),
+(√): root: doc(FunctionArity((TensorRoot, TensorSquareRoot)), "x √ n", "The square root of `x`; with `n`, the `n`-th root of `x` – an odd root of a negative number is negative.", "27 √ 3 = 3, -8 √ 3 = -2"),
+(+): doc(FunctionArity((TensorAdd, TensorAbsolute)), "x + y  |  +x", "`x` plus `y`, element by element; shapes broadcast – `add(x, y)`. With one argument, `x` without its sign: `+x` is `abs(x)`.", "[1, 2] + 10 = [11, 12], +(-3) = 3"),
+(-): doc(FunctionArity((sub, neg)), "x - y  |  -(x)", "`x` minus `y`, element by element; shapes broadcast – `sub(x, y)`. With one argument, its negative: `-(x)` is `neg(x)`.", "[3, 4] - 1 = [2, 3], -([1, -2]) = [-1, 2]"),
+(*): (×): doc(FunctionArity((TensorMultiply, TensorSign)), "x × y  |  ×x", "`x` times `y`, element by element; shapes broadcast – `mul(x, y)`. With one argument, the sign of `x`: `×x` is `sign(x)`, `-1`, `0` or `1`.", "[1, 2] × 3 = [3, 6], ×(-5) = -1"),
 
 ; Math
 π: pi: 3.141592653589793,
 abs: doc(TensorAbsolute, "abs(x)", "Absolute value of each element.", "abs([-2, 3]) = [2, 3]"),
-sign: doc(TensorSign, "sign(x)", "The sign of each element: -1, 0, or 1.", "sign([-5, 0, 3]) = [-1, 0, 1]"),
+sign: doc(TensorSign, "sign(x)", "The sign of each element: `-1`, `0`, or `1`.", "sign([-5, 0, 3]) = [-1, 0, 1]"),
 round: doc({ x, places |
   cond(guard(identical(places, ◌), { TensorRound(x) }), { p: 10 ^ places, TensorRound(x × p) ÷ p })
 }, "round(x, places?)", "Each element to the nearest integer – or to that many decimal places; a half goes to the even one.", "round([1.5, 2.5, -1.4]) = [2, 2, -1]"),
 trunc: TensorTruncate: doc({ x | where(x < 0, ceil(x), floor(x)) }, "trunc(x)", "Round each element toward zero.", "trunc([-2.7, 2.7]) = [-2, 2]"),
 floor: doc(TensorFloor, "⌊(x)  |  floor(x)", "Round each element down to the nearest integer.", "⌊(2.7) = 2"),
 ceil: TensorCeil: doc({ x | -floor(-x) }, "⌈(x)  |  ceil(x)", "Round each element up to the nearest integer.", "⌈(2.3) = 3"),
-reciprocal: doc(TensorReciprocal, "reciprocal(x)", "1 ÷ x, element by element.", "reciprocal([2, 4]) = [0.5, 0.25]"),
+reciprocal: doc(TensorReciprocal, "reciprocal(x)", "`1 ÷ x`, element by element.", "reciprocal([2, 4]) = [0.5, 0.25]"),
 sqrt: doc(TensorSquareRoot, "sqrt(x)", "The square root of each element.", "sqrt([4, 9]) = [2, 3]"),
 square: TensorSquare: doc({ x | x × x }, "square(x)", "Each element times itself.", "square([2, -3]) = [4, 9]"),
 cbrt: doc(TensorCubeRoot, "cbrt(x)", "The cube root of each element – negative for a negative one.", "cbrt([8, -27]) = [2, -3]"),
@@ -450,30 +450,30 @@ hypot: TensorHypotenuse: doc({ x, y |
   ; scaled by the larger side, so squaring never overflows
   m: abs(x) ⌈ abs(y), s: where(m = 0, 1, m),
   m × √(x ÷ s × (x ÷ s) + (y ÷ s × (y ÷ s)))
-}, "hypot(x, y)", "The length of the hypotenuse: √(x² + y²), element by element, without overflowing for large sides.", "hypot(3, 4) = 5"),
-TensorLogarithm: doc({ x, b | TensorNaturalLogarithm(x) ÷ TensorNaturalLogarithm(b) }, "TensorLogarithm(x, base)", "The logarithm of x in the given base.", "TensorLogarithm(8, 2) = 3"),
-log: doc(FunctionArity((TensorLogarithm, TensorNaturalLogarithm)), "log(x, base?)", "The natural logarithm of x; with a base, the logarithm of x in that base.", "8 log 2 = 3"),
-log2: TensorLog2: doc({ x | log(x) ÷ log(2) }, "log2(x)", "The base-2 logarithm: how many times 2 multiplies into x.", "log2(8) = 3"),
+}, "hypot(x, y)", "The length of the hypotenuse: `√(x² + y²)`, element by element, without overflowing for large sides.", "hypot(3, 4) = 5"),
+TensorLogarithm: doc({ x, b | TensorNaturalLogarithm(x) ÷ TensorNaturalLogarithm(b) }, "TensorLogarithm(x, base)", "The logarithm of `x` in the given base.", "TensorLogarithm(8, 2) = 3"),
+log: doc(FunctionArity((TensorLogarithm, TensorNaturalLogarithm)), "log(x, base?)", "The natural logarithm of `x`; with a base, the logarithm of `x` in that base.", "8 log 2 = 3"),
+log2: TensorLog2: doc({ x | log(x) ÷ log(2) }, "log2(x)", "The base-2 logarithm: how many times `2` multiplies into `x`.", "log2(8) = 3"),
 log10: TensorLog10: doc({ x | log(x) ÷ log(10) }, "log10(x)", "The base-10 logarithm: how many digits, roughly.", "log10(1000) = 3"),
-log1p: doc(TensorLog1Plus, "log1p(x)", "log(1 + x), accurate even for tiny x.", "log1p(0) = 0"),
-exp: doc(TensorExponential, "exp(x)", "e to the power of each element.", "exp(0) = 1"),
-expm1: doc(TensorExpMinus1, "expm1(x)", "exp(x) - 1, accurate even for tiny x.", "expm1(0) = 0"),
-clamp: TensorClamp: doc({ x, lo, hi | x ⌈ lo ⌊ hi }, "clamp(x, lo, hi)", "Each element held between lo and hi.", "clamp([-1, 0.5, 2], 0, 1) = [0, 0.5, 1]"),
+log1p: doc(TensorLog1Plus, "log1p(x)", "`log(1 + x)`, accurate even for tiny `x`.", "log1p(0) = 0"),
+exp: doc(TensorExponential, "exp(x)", "`e` to the power of each element.", "exp(0) = 1"),
+expm1: doc(TensorExpMinus1, "expm1(x)", "`exp(x) - 1`, accurate even for tiny `x`.", "expm1(0) = 0"),
+clamp: TensorClamp: doc({ x, lo, hi | x ⌈ lo ⌊ hi }, "clamp(x, lo, hi)", "Each element held between `lo` and `hi`.", "clamp([-1, 0.5, 2], 0, 1) = [0, 0.5, 1]"),
 ; through tanh: the reverse rule of 1 ÷ (1 + exp(-x)) is Inf ÷ Inf² once exp(-x)
 ; overflows (x < -89), so a saturated unit would give NaN instead of 0
-sigmoid: TensorSigmoid: doc({ x | 0.5 × (1 + tanh(x ÷ 2)) }, "sigmoid(x)", "The logistic curve 1 ÷ (1 + e⁻ˣ): near 0 far left, near 1 far right, ½ at 0.", "sigmoid(0) = 0.5"),
-relu: TensorRelu: doc({ x | x ⌈ 0 }, "relu(x)", "x where it's positive, 0 elsewhere.", "relu([-1, 2]) = [0, 2]"),
-silu: TensorSilu: doc({ x | x × sigmoid(x) }, "silu(x)", "x · sigmoid(x) – a smooth ReLU that dips just below 0.", "silu(0) = 0"),
-rsqrt: TensorReciprocalSquareRoot: doc({ x | 1 ÷ sqrt(x) }, "rsqrt(x)", "1 ÷ √x, element by element.", "rsqrt(4) = 0.5"),
+sigmoid: TensorSigmoid: doc({ x | 0.5 × (1 + tanh(x ÷ 2)) }, "sigmoid(x)", "The logistic curve `1 ÷ (1 + e⁻ˣ)`: near `0` far left, near `1` far right, `½` at `0`.", "sigmoid(0) = 0.5"),
+relu: TensorRelu: doc({ x | x ⌈ 0 }, "relu(x)", "`x` where it's positive, `0` elsewhere.", "relu([-1, 2]) = [0, 2]"),
+silu: TensorSilu: doc({ x | x × sigmoid(x) }, "silu(x)", "`x · sigmoid(x)` – a smooth ReLU that dips just below `0`.", "silu(0) = 0"),
+rsqrt: TensorReciprocalSquareRoot: doc({ x | 1 ÷ sqrt(x) }, "rsqrt(x)", "`1 ÷ √x`, element by element.", "rsqrt(4) = 0.5"),
 softmax: TensorSoftmax: doc({ x, k |
   ax: cond(guard(identical(k, ◌), { -1 }), { k }),
   cond(guard((#shape(x)) = 0, { 1 + (x × 0) }), { e: exp(x - max(x, ax, 1)), e ÷ Σ(e, ax, 1) })
-}, "softmax(x, axis?)", "Scores into probabilities: exponentiated and scaled so the values along the last axis (or the one given) are positive and add up to 1.", "softmax([0, 0]) = [0.5, 0.5]"),
+}, "softmax(x, axis?)", "Scores into probabilities: exponentiated and scaled so the values along the last axis (or the one given) are positive and add up to `1`.", "softmax([0, 0]) = [0.5, 0.5]"),
 logSoftmax: TensorLogSoftmax: doc({ x, k |
   ax: cond(guard(identical(k, ◌), { -1 }), { k }),
   cond(guard((#shape(x)) = 0, { x × 0 }), { s: x - max(x, ax, 1), s - log(Σ(exp(s), ax, 1)) })
-}, "logSoftmax(x, axis?)", "log(softmax(x)), computed without overflow – for losses.", "logSoftmax([0, 0]) ≈ [-0.6931, -0.6931]"),
-oneHot: doc(TensorOneHot, "oneHot(indices, n)", "Each index as a length-n vector: 1 at the index, 0 elsewhere.", "oneHot([0, 2], 3) = [[1, 0, 0], [0, 0, 1]]"),
+}, "logSoftmax(x, axis?)", "`log(softmax(x))`, computed without overflow – for losses.", "logSoftmax([0, 0]) ≈ [-0.6931, -0.6931]"),
+oneHot: doc(TensorOneHot, "oneHot(indices, n)", "Each index as a length-`n` vector: `1` at the index, `0` elsewhere.", "oneHot([0, 2], 3) = [[1, 0, 0], [0, 0, 1]]"),
 crossEntropy: TensorCrossEntropy: doc({ labels, logits |
   ; labels one rank short of the logits are class indices
   p: cond(guard((#shape(labels)) < (#shape(logits)), { oneHot(labels, shape(logits)_(-1)) }), { labels }),
@@ -483,45 +483,45 @@ crossEntropy: TensorCrossEntropy: doc({ labels, logits |
 ; Trigonometry
 sin: doc(TensorSine, "sin(x)", "The sine of each element, in radians.", "sin(0) = 0"),
 cos: doc(TensorCosine, "cos(x)", "The cosine of each element, in radians.", "cos(0) = 1"),
-tan: TensorTangent: doc({ x | sin(x) ÷ cos(x) }, "tan(x)", "The tangent of each element, sin ÷ cos, in radians.", "tan(0) = 0"),
-asin: doc(TensorSineInverse, "asin(x)", "The angle whose sine is x, in radians.", "asin(1) ≈ 1.5708"),
-acos: doc(TensorCosineInverse, "acos(x)", "The angle whose cosine is x, in radians.", "acos(1) = 0"),
-atan: doc(TensorTangentInverse, "atan(x)", "The angle whose tangent is x, in radians.", "atan(1) ≈ 0.7854"),
-atan2: doc(TensorArcTangent2, "atan2(y, x)", "The angle of the point (x, y) from the positive x axis, in radians – in all four quadrants.", "atan2(1, 1) ≈ 0.7854"),
+tan: TensorTangent: doc({ x | sin(x) ÷ cos(x) }, "tan(x)", "The tangent of each element, `sin ÷ cos`, in radians.", "tan(0) = 0"),
+asin: doc(TensorSineInverse, "asin(x)", "The angle whose sine is `x`, in radians.", "asin(1) ≈ 1.5708"),
+acos: doc(TensorCosineInverse, "acos(x)", "The angle whose cosine is `x`, in radians.", "acos(1) = 0"),
+atan: doc(TensorTangentInverse, "atan(x)", "The angle whose tangent is `x`, in radians.", "atan(1) ≈ 0.7854"),
+atan2: doc(TensorArcTangent2, "atan2(y, x)", "The angle of the point `(x, y)` from the positive `x` axis, in radians – in all four quadrants.", "atan2(1, 1) ≈ 0.7854"),
 ; through expm1: exp(x) - exp(-x) cancels to noise near 0
-sinh: TensorSineHyperbolic: doc({ x | expm1(x) - expm1(-x) ÷ 2 }, "sinh(x)", "The hyperbolic sine, (eˣ - e⁻ˣ) ÷ 2.", "sinh(0) = 0"),
-cosh: TensorCosineHyperbolic: doc({ x | exp(x) + exp(-x) ÷ 2 }, "cosh(x)", "The hyperbolic cosine, (eˣ + e⁻ˣ) ÷ 2 – the shape of a hanging chain.", "cosh(0) = 1"),
-tanh: doc(TensorTangentHyperbolic, "tanh(x)", "The hyperbolic tangent – an S-curve from -1 to 1.", "tanh(0) = 0"),
+sinh: TensorSineHyperbolic: doc({ x | expm1(x) - expm1(-x) ÷ 2 }, "sinh(x)", "The hyperbolic sine, `(eˣ - e⁻ˣ) ÷ 2`.", "sinh(0) = 0"),
+cosh: TensorCosineHyperbolic: doc({ x | exp(x) + exp(-x) ÷ 2 }, "cosh(x)", "The hyperbolic cosine, `(eˣ + e⁻ˣ) ÷ 2` – the shape of a hanging chain.", "cosh(0) = 1"),
+tanh: doc(TensorTangentHyperbolic, "tanh(x)", "The hyperbolic tangent – an S-curve from `-1` to `1`.", "tanh(0) = 0"),
 asinh: doc(TensorSineHyperbolicInverse, "asinh(x)", "The inverse hyperbolic sine.", "asinh(0) = 0"),
-acosh: doc(TensorCosineHyperbolicInverse, "acosh(x)", "The inverse hyperbolic cosine, for x ≥ 1.", "acosh(1) = 0"),
-atanh: doc(TensorTangentHyperbolicInverse, "atanh(x)", "The inverse hyperbolic tangent, for -1 < x < 1.", "atanh(0) = 0"),
+acosh: doc(TensorCosineHyperbolicInverse, "acosh(x)", "The inverse hyperbolic cosine, for `x ≥ 1`.", "acosh(1) = 0"),
+atanh: doc(TensorTangentHyperbolicInverse, "atanh(x)", "The inverse hyperbolic tangent, for `-1 < x < 1`.", "atanh(0) = 0"),
 deg2rad: TensorDegreesToRadians: doc({ x | x × (π ÷ 180) }, "deg2rad(x)", "Degrees to radians.", "deg2rad(180) ≈ 3.1416"),
 rad2deg: TensorRadiansToDegrees: doc({ x | x × (180 ÷ π) }, "rad2deg(x)", "Radians to degrees.", "rad2deg(π) ≈ 180"),
 
 ; Activations – sigmoid, relu and silu are under Math
-softplus: TensorSoftplus: doc({ x | log1p(exp(-abs(x))) + (x ⌈ 0) }, "softplus(x)", "A smooth, always-positive ReLU: log(1 + exp x). Differentiable everywhere.", "softplus([-2, 0, 2]) ≈ [0.1269, 0.6931, 2.1269]"),
-gelu: TensorGelu: doc({ x | 0.5 × x × (1 + tanh(0.7978845608 × (x + (0.044715 × x^3)))) }, "gelu(x)", "Gaussian Error Linear Unit – a smooth ReLU that gates x by a Gaussian. The transformer default.", "gelu([-1, 0, 1]) ≈ [-0.1588, 0, 0.8412]"),
-mish: TensorMish: doc({ x | x × tanh(softplus(x)) }, "mish(x)", "A self-gated activation, x · tanh(softplus x) – smooth and non-monotonic.", "mish([-1, 0, 1]) ≈ [-0.3034, 0, 0.8651]"),
+softplus: TensorSoftplus: doc({ x | log1p(exp(-abs(x))) + (x ⌈ 0) }, "softplus(x)", "A smooth, always-positive ReLU: `log(1 + exp x)`. Differentiable everywhere.", "softplus([-2, 0, 2]) ≈ [0.1269, 0.6931, 2.1269]"),
+gelu: TensorGelu: doc({ x | 0.5 × x × (1 + tanh(0.7978845608 × (x + (0.044715 × x^3)))) }, "gelu(x)", "Gaussian Error Linear Unit – a smooth ReLU that gates `x` by a Gaussian. The transformer default.", "gelu([-1, 0, 1]) ≈ [-0.1588, 0, 0.8412]"),
+mish: TensorMish: doc({ x | x × tanh(softplus(x)) }, "mish(x)", "A self-gated activation, `x · tanh(softplus x)` – smooth and non-monotonic.", "mish([-1, 0, 1]) ≈ [-0.3034, 0, 0.8651]"),
 
 ; Comparison
 ; given one argument, < and > grade it, up and down, as in K: equal items keep their order
-(<): less: doc(FunctionArity((cascade((TensorOnly(TensorLess), StringLess, TensorLess)), cascade((TensorOnly(TensorArgSort), StringArgSort, TensorArgSort)))), "x < y  |  <x", "Element-wise less-than: 1 where x is below y, else 0; shapes broadcast. Text compares letter by letter, by their codes. Given one argument, grade up, as ⍋: the indices that sort x up.", "([1, 2, 3] < 2) = [1, 0, 0], (\"abc\" < \"b\") = [1, 0, 0], <[3, 1, 2] = [1, 2, 0]"),
-(>): greater: TensorGreater: doc(FunctionArity(({ x, y | y < x }, cascade((TensorOnly({ x | TensorArgSort(0 - x) }), StringOnly({ s | TensorArgSort(0 - StringToCodes(s)) }), { x | TensorArgSort(0 - x) })))), "x > y  |  >x", "Element-wise greater-than: 1 where x is above y, else 0; shapes broadcast. Given one argument, grade down: the indices that sort x down, equal items in their order.", "([1, 2, 3] > 2) = [0, 0, 1], >[3, 1, 2] = [0, 2, 1]"),
-(≤): (<=): lessEqual: TensorLessEqual: doc({ x, y | x<y ⌈ x=y }, "x ≤ y", "Element-wise less-than-or-equal: 1 where x is at most y, else 0; shapes broadcast.", "([1, 2, 3] ≤ 2) = [1, 1, 0]"),
-(≥): (>=): greaterEqual: TensorGreaterEqual: doc({ x, y | y<x ⌈ x=y }, "x ≥ y", "Element-wise greater-than-or-equal: 1 where x is at least y, else 0; shapes broadcast.", "([1, 2, 3] ≥ 2) = [0, 1, 1]"),
-(=): equal: doc(cascade((TensorOnly(TensorEqual), StringEqual, TensorEqual)), "x = y", "Element-wise equality: 1 where the operands are equal, else 0; shapes broadcast. Text compares letter by letter – ≡ compares it whole.", "([1, 2, 3] = 2) = [0, 1, 0], (\"REVEL\" = \"LEVER\") = [0, 1, 1, 1, 0]"),
-(≠): (!=): notEqual: TensorNotEqual: doc({ x, y | 1 - (x = y) }, "x ≠ y", "Element-wise inequality: 1 where the operands differ, else 0; shapes broadcast.", "([1, 2, 3] ≠ 2) = [1, 0, 1]"),
+(<): less: doc(FunctionArity((cascade((TensorOnly(TensorLess), StringLess, TensorLess)), cascade((TensorOnly(TensorArgSort), StringArgSort, TensorArgSort)))), "x < y  |  <x", "Element-wise less-than: `1` where `x` is below `y`, else `0`; shapes broadcast. Text compares letter by letter, by their codes. Given one argument, grade up, as `⍋`: the indices that sort `x` up.", "([1, 2, 3] < 2) = [1, 0, 0], (\"abc\" < \"b\") = [1, 0, 0], <[3, 1, 2] = [1, 2, 0]"),
+(>): greater: TensorGreater: doc(FunctionArity(({ x, y | y < x }, cascade((TensorOnly({ x | TensorArgSort(0 - x) }), StringOnly({ s | TensorArgSort(0 - StringToCodes(s)) }), { x | TensorArgSort(0 - x) })))), "x > y  |  >x", "Element-wise greater-than: `1` where `x` is above `y`, else `0`; shapes broadcast. Given one argument, grade down: the indices that sort `x` down, equal items in their order.", "([1, 2, 3] > 2) = [0, 0, 1], >[3, 1, 2] = [0, 2, 1]"),
+(≤): (<=): lessEqual: TensorLessEqual: doc({ x, y | x<y ⌈ x=y }, "x ≤ y", "Element-wise less-than-or-equal: `1` where `x` is at most `y`, else `0`; shapes broadcast.", "([1, 2, 3] ≤ 2) = [1, 1, 0]"),
+(≥): (>=): greaterEqual: TensorGreaterEqual: doc({ x, y | y<x ⌈ x=y }, "x ≥ y", "Element-wise greater-than-or-equal: `1` where `x` is at least `y`, else `0`; shapes broadcast.", "([1, 2, 3] ≥ 2) = [0, 1, 1]"),
+(=): equal: doc(cascade((TensorOnly(TensorEqual), StringEqual, TensorEqual)), "x = y", "Element-wise equality: `1` where the operands are equal, else `0`; shapes broadcast. Text compares letter by letter – `≡` compares it whole.", "([1, 2, 3] = 2) = [0, 1, 0], (\"REVEL\" = \"LEVER\") = [0, 1, 1, 1, 0]"),
+(≠): (!=): notEqual: TensorNotEqual: doc({ x, y | 1 - (x = y) }, "x ≠ y", "Element-wise inequality: `1` where the operands differ, else `0`; shapes broadcast.", "([1, 2, 3] ≠ 2) = [1, 0, 1]"),
 
 ; Logical
-(∨): or: TensorOr: neutral(doc({ x, y | x<0 ⌈ 0<x ⌈ (y<0 ⌈ 0<y) }, "x ∨ y", "Element-wise logical or: 1 where either operand is nonzero, else 0.", "[0, 1, 0] ∨ [0, 1, 1] = [0, 1, 1]"), 0),
-(∧): and: TensorAnd: neutral(doc({ x, y | x<0 ⌈ 0<x × (y<0 ⌈ 0<y) }, "x ∧ y", "Element-wise logical and: 1 where both operands are nonzero, else 0.", "[0, 1, 1] ∧ [1, 1, 0] = [0, 1, 0]"), 1),
-(¬): not: TensorNot: doc({ x | 1 - (x<0 ⌈ 0<x) }, "¬x", "Logical not: 1 where x is zero, else 0.", "(¬[0, 2]) = [1, 0]"),
-(⊻): xor: TensorXor: doc({ x, y | abs(x<0 ⌈ 0<x - (y<0 ⌈ 0<y)) }, "x ⊻ y", "Element-wise exclusive or: 1 where exactly one operand is nonzero.", "[0, 1, 1] ⊻ [1, 1, 0] = [1, 0, 1]"),
-(⍲): nand: TensorNand: doc({ a, b | ¬(a ∧ b) }, "x ⍲ y", "Element-wise nand: 0 where both operands are nonzero, else 1. Functionally complete – every gate builds from it.", "[0, 1, 1] ⍲ [1, 1, 0] = [1, 0, 1]"),
-(⍱): nor: TensorNor: doc({ a, b | ¬(a ∨ b) }, "x ⍱ y", "Element-wise nor: 1 where both operands are zero, else 0. Functionally complete, like ⍲.", "[0, 1, 0] ⍱ [0, 1, 1] = [1, 0, 0]"),
+(∨): or: TensorOr: neutral(doc({ x, y | x<0 ⌈ 0<x ⌈ (y<0 ⌈ 0<y) }, "x ∨ y", "Element-wise logical or: `1` where either operand is nonzero, else `0`.", "[0, 1, 0] ∨ [0, 1, 1] = [0, 1, 1]"), 0),
+(∧): and: TensorAnd: neutral(doc({ x, y | x<0 ⌈ 0<x × (y<0 ⌈ 0<y) }, "x ∧ y", "Element-wise logical and: `1` where both operands are nonzero, else `0`.", "[0, 1, 1] ∧ [1, 1, 0] = [0, 1, 0]"), 1),
+(¬): not: TensorNot: doc({ x | 1 - (x<0 ⌈ 0<x) }, "¬x", "Logical not: `1` where `x` is zero, else `0`.", "(¬[0, 2]) = [1, 0]"),
+(⊻): xor: TensorXor: doc({ x, y | abs(x<0 ⌈ 0<x - (y<0 ⌈ 0<y)) }, "x ⊻ y", "Element-wise exclusive or: `1` where exactly one operand is nonzero.", "[0, 1, 1] ⊻ [1, 1, 0] = [1, 0, 1]"),
+(⍲): nand: TensorNand: doc({ a, b | ¬(a ∧ b) }, "x ⍲ y", "Element-wise nand: `0` where both operands are nonzero, else `1`. Functionally complete – every gate builds from it.", "[0, 1, 1] ⍲ [1, 1, 0] = [1, 0, 1]"),
+(⍱): nor: TensorNor: doc({ a, b | ¬(a ∨ b) }, "x ⍱ y", "Element-wise nor: `1` where both operands are zero, else `0`. Functionally complete, like `⍲`.", "[0, 1, 0] ⍱ [0, 1, 1] = [1, 0, 0]"),
 
 ; Reductions
-(∇): grad: doc(TensorGradient, "∇f", "Gradient of a function: ∇(f)(x) is df/dx at x. Works on any function of smooth numeric ops — reshape and indexing pass through; argmax/round/comparisons read as constant (zero gradient). Nests: ∇(∇(f)) is the second derivative. At a list of arrays, f takes the list and the gradients come back as a list of the same shape: ∇({ p | Σ(p_0 × p_1) })((w, b)). With no argument, ∇(loss)() differentiates with respect to the ~ variables loss reads and gives (value, variables, gradients) – what an optimizer steps.", "(∇{ x | x^2 })(3) = 6"),
+(∇): grad: doc(TensorGradient, "∇f", "Gradient of a function: `∇(f)(x)` is `df/dx` at `x`. Works on any function of smooth numeric ops — reshape and indexing pass through; `argmax`/`round`/comparisons read as constant (zero gradient). Nests: `∇(∇(f))` is the second derivative. At a list of arrays, `f` takes the list and the gradients come back as a list of the same shape: `∇({ p | Σ(p_0 × p_1) })((w, b))`. With no argument, `∇(loss)()` differentiates with respect to the `~` variables `loss` reads and gives `(value, variables, gradients)` – what an optimizer steps.", "(∇{ x | x^2 })(3) = 6"),
 Σ: sum: doc(TensorSum, "Σ(x, axis?)", "Sum of the elements, over one axis or the whole tensor.", "Σ([1, 2, 3]) = 6"),
 Π: prod: doc(TensorProduct, "Π(x, axis?)", "The product of the elements, over one axis or the whole tensor.", "Π([1, 2, 3, 4]) = 24"),
 μ: mean: TensorMean: doc({ x, k, keep | s: Σ(x, k, keep), s × (Π(shape(s)) ÷ Π(shape(x))) }, "μ(x, axis?)", "The mean of the elements, over one axis or the whole tensor.", "μ([1, 2, 3, 6]) = 3"),
@@ -529,12 +529,12 @@ mish: TensorMish: doc({ x | x × tanh(softplus(x)) }, "mish(x)", "A self-gated a
 ; max and min reduce, like sum; the glyphs are APL's ⌈ and ⌊ – ceiling and floor of
 ; one tensor, the pairwise max and min of two. One function can't be both: max(x, axis)
 ; and max(a, b) look alike, and the axis would be taken for an operand
-max: doc(TensorMax, "max(x, axis?)", "The largest element, over one axis or the whole tensor. The larger of two numbers is a ⌈ b.", "max([3, 1, 2]) = 3"),
-min: doc(TensorMin, "min(x, axis?)", "The smallest element, over one axis or the whole tensor. The smaller of two numbers is a ⌊ b.", "min([3, 1, 2]) = 1"),
+max: doc(TensorMax, "max(x, axis?)", "The largest element, over one axis or the whole tensor. The larger of two numbers is `a ⌈ b`.", "max([3, 1, 2]) = 3"),
+min: doc(TensorMin, "min(x, axis?)", "The smallest element, over one axis or the whole tensor. The smaller of two numbers is `a ⌊ b`.", "min([3, 1, 2]) = 1"),
 maximum: neutral(doc(TensorMaximum, "x ⌈ y", "Element-wise maximum of two tensors.", "[1, 5] ⌈ [4, 2] = [4, 5]"), -1÷0),
-(⌈): doc(FunctionArity((maximum, TensorCeil)), "x ⌈ y  |  ⌈x", "The larger of x and y, element by element – maximum(x, y). With one argument, x rounded up: ⌈x is ceil(x).", "[1, 5] ⌈ [4, 2] = [4, 5], ⌈(1.2) = 2"),
+(⌈): doc(FunctionArity((maximum, TensorCeil)), "x ⌈ y  |  ⌈x", "The larger of `x` and `y`, element by element – `maximum(x, y)`. With one argument, `x` rounded up: `⌈x` is `ceil(x)`.", "[1, 5] ⌈ [4, 2] = [4, 5], ⌈(1.2) = 2"),
 minimum: neutral(doc(TensorMinimum, "x ⌊ y", "Element-wise minimum of two tensors.", "[1, 5] ⌊ [4, 2] = [1, 2]"), 1÷0),
-(⌊): doc(FunctionArity((minimum, TensorFloor)), "x ⌊ y  |  ⌊x", "The smaller of x and y, element by element – minimum(x, y). With one argument, x rounded down: ⌊x is floor(x).", "[1, 5] ⌊ [4, 2] = [1, 2], ⌊(1.8) = 1"),
+(⌊): doc(FunctionArity((minimum, TensorFloor)), "x ⌊ y  |  ⌊x", "The smaller of `x` and `y`, element by element – `minimum(x, y)`. With one argument, `x` rounded down: `⌊x` is `floor(x)`.", "[1, 5] ⌊ [4, 2] = [1, 2], ⌊(1.8) = 1"),
 argmax: TensorArgMax: doc({ x, k |
   y: cond(guard(identical(k, ◌), { flat(x) }), guard(k % (#shape(x)) = (#shape(x))-1, { x }), { moveaxis(x, k, -1) }),
   n: #(y, -1),
@@ -542,25 +542,25 @@ argmax: TensorArgMax: doc({ x, k |
   nan: isNaN(y),
   hit: where(max(nan, -1, 1), nan, y = max(y, -1, 1)),
   cond(guard(n = 0, { Error("`argmax`, `argmin`: an empty tensor has no index to give") }), { min(where(hit, 0..<n, n), -1) })
-}, "argmax(x, axis?)", "The index of the largest element – the first, on a tie; the first NaN, if there is one.", "argmax([3, 9, 2]) = 1"),
-argmin: TensorArgMin: doc({ x, k | argmax(-x, k) }, "argmin(x, axis?)", "The index of the smallest element – the first, on a tie; the first NaN, if there is one.", "argmin([3, 9, 2]) = 2"),
+}, "argmax(x, axis?)", "The index of the largest element – the first, on a tie; the first `NaN`, if there is one.", "argmax([3, 9, 2]) = 1"),
+argmin: TensorArgMin: doc({ x, k | argmax(-x, k) }, "argmin(x, axis?)", "The index of the smallest element – the first, on a tie; the first `NaN`, if there is one.", "argmin([3, 9, 2]) = 2"),
 
 ; Statistics
-𝕍: variance: TensorVariance: doc({ x, k, keep | d: x - μ(x, k, 1), μ(d × d, k, keep) }, "𝕍(x, axis?)", "Mean squared deviation from the mean, μ((x - μx)²), over one axis or the whole tensor.", "variance([1, 2, 3]) ≈ 0.6667"),
-σ: std: TensorStandardDeviation: doc({ x, k, keep | √variance(x, k, keep) }, "σ(x, axis?)", "Standard deviation, √variance – how far x spreads around its mean, over one axis or the whole tensor.", "σ([2, 4, 4, 4, 5, 5, 7, 9]) = 2"),
-norm: TensorL2Norm: doc({ x, k, keep | √Σ(x × x, k, keep) }, "norm(x, axis?)", "Euclidean (L2) norm, √(Σ x²) – the length of x as a vector, or of each vector along an axis.", "norm([3, 4]) = 5"),
-normalize: TensorNormalize: doc({ x | x ÷ norm(x) }, "normalize(x)", "x scaled to unit length, x ÷ norm(x) – same direction, length 1.", "normalize([3, 4]) = [0.6, 0.8]"),
+𝕍: variance: TensorVariance: doc({ x, k, keep | d: x - μ(x, k, 1), μ(d × d, k, keep) }, "𝕍(x, axis?)", "Mean squared deviation from the mean, `μ((x - μx)²)`, over one axis or the whole tensor.", "variance([1, 2, 3]) ≈ 0.6667"),
+σ: std: TensorStandardDeviation: doc({ x, k, keep | √variance(x, k, keep) }, "σ(x, axis?)", "Standard deviation, `√variance` – how far `x` spreads around its mean, over one axis or the whole tensor.", "σ([2, 4, 4, 4, 5, 5, 7, 9]) = 2"),
+norm: TensorL2Norm: doc({ x, k, keep | √Σ(x × x, k, keep) }, "norm(x, axis?)", "Euclidean (L2) norm, `√(Σ x²)` – the length of `x` as a vector, or of each vector along an axis.", "norm([3, 4]) = 5"),
+normalize: TensorNormalize: doc({ x | x ÷ norm(x) }, "normalize(x)", "`x` scaled to unit length, `x ÷ norm(x)` – same direction, length `1`.", "normalize([3, 4]) = [0.6, 0.8]"),
 
 ; Variables
-(~): var: doc(TensorVariable, "~init", "Make a trainable variable: ∇ and the optimizers move it, unless they are given the cells to move. Write it with ←; optimise with adam / adamw / sgd / adagrad. For numbers the loss reads but nothing trains, use $.", "θ: ~[0, 0]"),
+(~): var: doc(TensorVariable, "~init", "Make a trainable variable: `∇` and the optimizers move it, unless they are given the cells to move. Write it with `←`; optimise with `adam` / `adamw` / `sgd` / `adagrad`. For numbers the loss reads but nothing trains, use `$`.", "θ: ~[0, 0]"),
 
 ; Tensor ops
 sort: doc(FunctionArity((
   ; with a key: the items in ascending order of their keys, equal keys in their order
   { x, k | x_(⍋((0 ..< (#x)) ' { i | k(x_i) })) },
   cascade((TensorOnly(TensorSort), StringSort, TensorSort))
-)), "sort(x)  |  x sort key", "Sort into ascending order along the last axis – a matrix's every row on its own, a word's letters by their codes. With a key, x's items – a tensor's rows, a list's elements, a string's characters – in ascending order of key(item); items with equal keys keep their order.", "sort([3, 1, 2]) = [1, 2, 3], sort(\"REVEL\") = \"EELRV\", sort((\"ccc\", \"a\", \"bb\"), #) = (\"a\", \"bb\", \"ccc\")"),
-(⍋): grade: argsort: doc(cascade((TensorOnly(TensorArgSort), StringArgSort, TensorArgSort)), "grade(x)  |  argsort(x)", "The indices that sort x into ascending order along the last axis – grade up, a word's letters too. For a vector, x_grade(x) is x sorted.", "argsort([3, 1, 2]) = [1, 2, 0], argsort(\"bca\") = [2, 0, 1]"),
+)), "sort(x)  |  x sort key", "Sort into ascending order along the last axis – a matrix's every row on its own, a word's letters by their codes. With a key, `x`'s items – a tensor's rows, a list's elements, a string's characters – in ascending order of `key(item)`; items with equal keys keep their order.", "sort([3, 1, 2]) = [1, 2, 3], sort(\"REVEL\") = \"EELRV\", sort((\"ccc\", \"a\", \"bb\"), #) = (\"a\", \"bb\", \"ccc\")"),
+(⍋): grade: argsort: doc(cascade((TensorOnly(TensorArgSort), StringArgSort, TensorArgSort)), "grade(x)  |  argsort(x)", "The indices that sort `x` into ascending order along the last axis – grade up, a word's letters too. For a vector, `x_grade(x)` is `x` sorted.", "argsort([3, 1, 2]) = [1, 2, 0], argsort(\"bca\") = [2, 0, 1]"),
 roll: TensorRoll: doc({ x, s, k |
   one: { y, s, k |
     z: moveaxis(y, k, 0), n: #z, t: s % n,
@@ -582,13 +582,13 @@ mask: TensorMask: doc({ x, keep |
       x_take(⍋where(k, 0..<n, n + 0..<n), Σ(k))
     }
   )
-}, "mask(x, keep)", "Keep the elements of x where the boolean mask is true, dropping the rest.", "mask([5, 0, 6], [5, 0, 6] > 1) = [5, 6]"),
-where: doc(TensorWhere, "where(cond, a, b)", "Element-wise choice: take a where cond is true, otherwise b.", "where([1, 0, 1], [1, 2, 3], 0) = [1, 0, 3]"),
-isNaN: doc(TensorIsNaN, "isNaN(x)", "Where an element is not a number (like 0 ÷ 0): 1 there, else 0.", "isNaN([1, 0 ÷ 0]) = [0, 1]"),
-𝕀: eye: TensorIdentity: doc({ n | 0..<n (⊗ =) 0..<n }, "𝕀(n)", "The n×n identity matrix – 1 on the diagonal, 0 elsewhere.", "eye(2) = [[1, 0], [0, 1]]"),
-dot: doc(TensorDotProduct, "dot(a, b)", "The dot product of two vectors, Σ(a × b).", "dot([1, 2], [3, 4]) = 11"),
-(·): (@): matmul: doc(TensorMatrixMultiply, "a · b", "Matrix multiplication: each row of a with each column of b; leading axes batch – a @ b, matmul(a, b). Also a (× ∙ +) b.", "[[1, 2]] · [[3], [4]] = [[11]]"),
-TensorApply: doc(TensorApply, "A(x)  |  x A y", "A list or a grid of numbers is a function: A(x) multiplies each row of A with x and adds up. A list of numbers measures, a grid turns and stretches. Given many lists, one a row, it maps each – W(x) is matmul(x, transpose(W)). x A y is Σ(x × A(y)), and A() is A. ∘, ⍣, ⍤ and ∇ take it as a function; a hook holds it constant. A number is not a function: to multiply, write ×.", "[[0, -1], [1, 0]]([3, 4]) = [-4, 3], [1, 2, 3]([4, 5, 6]) = 32, [1, 0] [[1, 2], [3, 4]] [0, 1] = 2"),
+}, "mask(x, keep)", "Keep the elements of `x` where the boolean mask is true, dropping the rest.", "mask([5, 0, 6], [5, 0, 6] > 1) = [5, 6]"),
+where: doc(TensorWhere, "where(cond, a, b)", "Element-wise choice: take `a` where `cond` is true, otherwise `b`.", "where([1, 0, 1], [1, 2, 3], 0) = [1, 0, 3]"),
+isNaN: doc(TensorIsNaN, "isNaN(x)", "Where an element is not a number (like `0 ÷ 0`): `1` there, else `0`.", "isNaN([1, 0 ÷ 0]) = [0, 1]"),
+𝕀: eye: TensorIdentity: doc({ n | 0..<n (⊗ =) 0..<n }, "𝕀(n)", "The `n×n` identity matrix – `1` on the diagonal, `0` elsewhere.", "eye(2) = [[1, 0], [0, 1]]"),
+dot: doc(TensorDotProduct, "dot(a, b)", "The dot product of two vectors, `Σ(a × b)`.", "dot([1, 2], [3, 4]) = 11"),
+(·): (@): matmul: doc(TensorMatrixMultiply, "a · b", "Matrix multiplication: each row of `a` with each column of `b`; leading axes batch – `a @ b`, `matmul(a, b)`. Also `a (× ∙ +) b`.", "[[1, 2]] · [[3], [4]] = [[11]]"),
+TensorApply: doc(TensorApply, "A(x)  |  x A y", "A list or a grid of numbers is a function: `A(x)` multiplies each row of `A` with `x` and adds up. A list of numbers measures, a grid turns and stretches. Given many lists, one a row, it maps each – `W(x)` is `matmul(x, transpose(W))`. `x A y` is `Σ(x × A(y))`, and `A()` is `A`. `∘`, `⍣`, `⍤` and `∇` take it as a function; a hook holds it constant. A number is not a function: to multiply, write `×`.", "[[0, -1], [1, 0]]([3, 4]) = [-4, 3], [1, 2, 3]([4, 5, 6]) = 32, [1, 0] [[1, 2], [3, 4]] [0, 1] = 2"),
 fft: TensorFFT: doc({ x |
   n: #(x, -1), m: floor(n ÷ 2) + 1,
   ; any length: the DFT as one matrix, n × m
@@ -619,7 +619,7 @@ fft: TensorFFT: doc({ x |
     stack((half(out_0), half(out_1)))
   },
   cond(guard(n≥64 ∧ 2^round(log2(n))=n, radix2), dft)
-}, "fft(x)", "The spectrum of x along its last axis: the m = n ÷ 2 + 1 frequencies of a real signal, stacked as (real, imaginary). A power-of-two length takes the fast path.", "fft([1, 0, 0, 0]) = [[1, 1, 1], [0, 0, 0]]"),
+}, "fft(x)", "The spectrum of `x` along its last axis: the `m = n ÷ 2 + 1` frequencies of a real signal, stacked as `(real, imaginary)`. A power-of-two length takes the fast path.", "fft([1, 0, 0, 0]) = [[1, 1, 1], [0, 0, 0]]"),
 ; a real signal's spectrum at all n frequencies, the pair (real, imaginary): past the m
 ; that fft gives, each is the mirror image of one of them, conjugated
 TensorSpectrumWhole: { f, n |
@@ -636,15 +636,15 @@ TensorSpectrumTurn: { z | (moveaxis(z_0, -1, -2), moveaxis(z_1, -1, -2)) },
 ifft: TensorInverseFFT: doc({ z, n |
   N: cond(guard(identical(n, ◌), { #(z_0, -1) - 1 × 2 }), { n }),
   TensorComplexInverseFFT(TensorSpectrumWhole(z, N))_0
-}, "ifft(z, n?)", "The signal whose spectrum is z – fft undone. z holds m frequencies as (real, imaginary); the signal has 2 × (m - 1) values, or n if given – an odd n has the same m as n - 1.", "ifft(fft([1, 2, 3, 4])) ≈ [1, 2, 3, 4], ifft(fft([1, 2, 3]), 3) ≈ [1, 2, 3]"),
-fft2: TensorFFT2: doc({ x | stack(TensorSpectrumTurn(TensorComplexFFT(TensorSpectrumTurn(fft(x))))) }, "fft2(x)", "The spectrum of a picture x, [h, w]: fft along each row, then down each column. (real, imaginary), each [h, w ÷ 2 + 1] – the frequencies of the other half mirror these.", "fft2([[1, 0], [0, 0]]) = [[[1, 1], [1, 1]], [[0, 0], [0, 0]]]"),
-ifft2: TensorInverseFFT2: doc({ z, n | ifft(TensorSpectrumTurn(TensorComplexInverseFFT(TensorSpectrumTurn(z))), n) }, "ifft2(z, n?)", "The picture whose spectrum is z – fft2 undone: back down each column, then along each row, to n values a row as ifft gives them.", "ifft2(fft2([[1, 2], [3, 4]])) ≈ [[1, 2], [3, 4]]"),
+}, "ifft(z, n?)", "The signal whose spectrum is `z` – `fft` undone. `z` holds `m` frequencies as `(real, imaginary)`; the signal has `2 × (m - 1)` values, or `n` if given – an odd `n` has the same `m` as `n - 1`.", "ifft(fft([1, 2, 3, 4])) ≈ [1, 2, 3, 4], ifft(fft([1, 2, 3]), 3) ≈ [1, 2, 3]"),
+fft2: TensorFFT2: doc({ x | stack(TensorSpectrumTurn(TensorComplexFFT(TensorSpectrumTurn(fft(x))))) }, "fft2(x)", "The spectrum of a picture `x`, `[h, w]`: `fft` along each row, then down each column. `(real, imaginary)`, each `[h, w ÷ 2 + 1]` – the frequencies of the other half mirror these.", "fft2([[1, 0], [0, 0]]) = [[[1, 1], [1, 1]], [[0, 0], [0, 0]]]"),
+ifft2: TensorInverseFFT2: doc({ z, n | ifft(TensorSpectrumTurn(TensorComplexInverseFFT(TensorSpectrumTurn(z))), n) }, "ifft2(z, n?)", "The picture whose spectrum is `z` – `fft2` undone: back down each column, then along each row, to `n` values a row as `ifft` gives them.", "ifft2(fft2([[1, 2], [3, 4]])) ≈ [[1, 2], [3, 4]]"),
 meshgrid: doc(TensorMeshgrid, "meshgrid(xs, ys, …)", "Coordinate grids: each argument spread over the whole grid – the first varies along the columns, the second down the rows.", "meshgrid([1, 2], [3, 4])_0 = [[1, 2], [1, 2]]"),
-pad: TensorPad: doc({ x, w | fold(0..<(#shape(x)), { y, k | padAxis(y, k, w, w) }, x) }, "pad(x, w)", "w zeros around x, on both sides of every axis.", "pad([1, 2], 1) = [0, 1, 2, 0]"),
-repeat: TensorRepeat: doc({ x, n | f: flat(x), broadcast(f ⍴ [-1, 1], [#f, n]) ⍴ [-1] }, "repeat(x, n)", "Each element of x, n times in a row.", "repeat([1, 2], 2) = [1, 1, 2, 2]"),
-sinc: TensorSinc: doc({ x | px: π × x, where(x = 0, 1, sin(px) ÷ px) }, "sinc(x)", "sin(πx) ÷ πx, and 1 at 0 – the normalized sinc.", "sinc(0) = 1"),
-topk: doc(TensorTopK, "topk(x, k)", "The k largest elements, largest first, and where they were: (values, indices).", "topk([3, 9, 2], 2)_0 = [9, 3]"),
-memo: doc(FunctionMemo, "memo(f)", "f, keeping its answers: called again with the same arguments, it gives back the answer it worked out the first time. Arguments are the same when their values are – the same text, the same numbers, lists of them. For an f whose answer depends on its arguments alone.", "twice: memo({ x | x × 2 }), twice(21) = 42"),
+pad: TensorPad: doc({ x, w | fold(0..<(#shape(x)), { y, k | padAxis(y, k, w, w) }, x) }, "pad(x, w)", "`w` zeros around `x`, on both sides of every axis.", "pad([1, 2], 1) = [0, 1, 2, 0]"),
+repeat: TensorRepeat: doc({ x, n | f: flat(x), broadcast(f ⍴ [-1, 1], [#f, n]) ⍴ [-1] }, "repeat(x, n)", "Each element of `x`, `n` times in a row.", "repeat([1, 2], 2) = [1, 1, 2, 2]"),
+sinc: TensorSinc: doc({ x | px: π × x, where(x = 0, 1, sin(px) ÷ px) }, "sinc(x)", "`sin(πx) ÷ πx`, and `1` at `0` – the normalized sinc.", "sinc(0) = 1"),
+topk: doc(TensorTopK, "topk(x, k)", "The `k` largest elements, largest first, and where they were: `(values, indices)`.", "topk([3, 9, 2], 2)_0 = [9, 3]"),
+memo: doc(FunctionMemo, "memo(f)", "`f`, keeping its answers: called again with the same arguments, it gives back the answer it worked out the first time. Arguments are the same when their values are – the same text, the same numbers, lists of them. For an `f` whose answer depends on its arguments alone.", "twice: memo({ x | x × 2 }), twice(21) = 42"),
 ; Einstein summation, in Fluent: read the spec, line each operand up label by label (a
 ; label written twice in one operand reads its diagonal), multiply, sum what the output
 ; lacks. How the operands line up depends on the spec and their shapes alone, so `plan`
@@ -711,25 +711,25 @@ einsum: TensorEinsum: doc({
     contract: plan(spec, ListMap(xs, shape)),
     contract(xs)
   }
-}(), "einsum(spec, a, b?)", "Einstein summation: name the axes, and the names that appear in more than one input but not the output are summed – \"ij,jk->ik\" is matrix multiplication. One or two operands.", "einsum(\"ij,jk->ik\", [[1, 2]], [[3], [4]]) = [[11]]"),
+}(), "einsum(spec, a, b?)", "Einstein summation: name the axes, and the names that appear in more than one input but not the output are summed – `\"ij,jk->ik\"` is matrix multiplication. One or two operands.", "einsum(\"ij,jk->ik\", [[1, 2]], [[3], [4]]) = [[11]]"),
 
 ; Creation
 ; every draw mixes this cell into its key: seed← 7 gives the whole program other numbers
 seed: SignalCreate(0),
-(⚄): rand: doc(TensorRandomUniform, "⚄(shape)  |  rand(shape)", "A tensor of the given shape, each element drawn uniformly from [0, 1). A fresh draw every call. Each run of the same program draws the same numbers: a draw is known by the names it is written under, so a line added elsewhere moves none – and by the cell seed: seed← 7 gives the whole program other numbers.", "⚄([2, 2])"),
-randn: TensorRandomNormal: doc({ shape | √(-2 × log(1 - ⚄(shape))) × cos(2×π × ⚄(shape)) }, "randn(shape)", "A tensor of the given shape, each element drawn from the standard normal distribution – mean 0, spread 1. A fresh draw every call.", "randn([2, 2])"),
+(⚄): rand: doc(TensorRandomUniform, "⚄(shape)  |  rand(shape)", "A tensor of the given shape, each element drawn uniformly from `[0, 1)`. A fresh draw every call. Each run of the same program draws the same numbers: a draw is known by the names it is written under, so a line added elsewhere moves none – and by the cell `seed`: `seed← 7` gives the whole program other numbers.", "⚄([2, 2])"),
+randn: TensorRandomNormal: doc({ shape | √(-2 × log(1 - ⚄(shape))) × cos(2×π × ⚄(shape)) }, "randn(shape)", "A tensor of the given shape, each element drawn from the standard normal distribution – mean `0`, spread `1`. A fresh draw every call.", "randn([2, 2])"),
 linspace: TensorLinearSpace: doc({ r, n |
   k: round(n) ⌈ 0, a: r_0, b: r_1, i: 0..<k,
   cond(guard(k = 1, { [a] }), { where(i = k-1, b, a + (b - a × (i ÷ k-1))) })
-}, "linspace([a, b], n)", "n evenly spaced numbers from a to b, both ends included.", "linspace([0, 1], 5) = [0, 0.25, 0.5, 0.75, 1]"),
-fill: TensorFill: doc({ shape, v | broadcast(v, shape) }, "fill(shape, v)", "A tensor of the given shape with every element v.", "fill([2, 2], 7) = [[7, 7], [7, 7]]"),
+}, "linspace([a, b], n)", "`n` evenly spaced numbers from `a` to `b`, both ends included.", "linspace([0, 1], 5) = [0, 0.25, 0.5, 0.75, 1]"),
+fill: TensorFill: doc({ shape, v | broadcast(v, shape) }, "fill(shape, v)", "A tensor of the given shape with every element `v`.", "fill([2, 2], 7) = [[7, 7], [7, 7]]"),
 stack: doc(TensorStack, "stack((a, b, …), axis?)", "Tensors of one shape as one tensor, along a new axis.", "stack(([1, 2], [3, 4])) = [[1, 2], [3, 4]]"),
-unstack: doc(TensorUnstack, "unstack(x, axis?)", "A tensor taken apart along an axis, as a list – stack undone.", "(#unstack([[1, 2], [3, 4]])) = 2"),
+unstack: doc(TensorUnstack, "unstack(x, axis?)", "A tensor taken apart along an axis, as a list – `stack` undone.", "(#unstack([[1, 2], [3, 4]])) = 2"),
 (⧉): tile: TensorTile: doc({ x, reps |
   r: reps ⍴ [-1], d: shape(x), n: (#r) ⌈ (#d),
   sh: concat((fill([n - (#d)], 1), d)), rr: concat((fill([n - (#r)], 1), r)),
   broadcast(x ⍴ (stack((sh × 0 + 1, sh), -1) ⍴ [-1]), stack((rr, sh), -1) ⍴ [-1]) ⍴ (sh × rr)
-}, "x ⧉ reps  |  x tile reps", "Tile a tensor: repeat it along each axis, reps giving the count per axis (a scalar reps repeats a vector).", "[1, 2] ⧉ 3 = [1, 2, 1, 2, 1, 2]"),
+}, "x ⧉ reps  |  x tile reps", "Tile a tensor: repeat it along each axis, `reps` giving the count per axis (a scalar `reps` repeats a vector).", "[1, 2] ⧉ 3 = [1, 2, 1, 2, 1, 2]"),
 
 ; Drawing – a picture is a tensor of colors, [height, width, 3]; a shape is the
 ; distance from a point to it, a function; an ink turns a distance into light.
@@ -743,8 +743,8 @@ unstack: doc(TensorUnstack, "unstack(x, axis?)", "A tensor taken apart along an 
 ;
 ; light and screen go between the two by the sRGB curve: a power, with a straight line
 ; near black, so its slope is never infinite. 1 + 0.055 is written out so that light(1) is 1
-light: DrawLight: doc({ c | where(c ≤ 0.04045, c ÷ 12.92, (c ⌈ 0.04045 + 0.055 ÷ (1 + 0.055))^2.4) }, "light(c)", "A color as the screen shows it, 0–1, as light: how much light the screen gives off for it. Half the screen's brightness is a fifth of its light, light(0.5) ≈ 0.21. screen undoes it.", "light(0.5) ≈ 0.214"),
-screen: DrawScreen: doc({ x | where(x ≤ 0.0031308, 12.92×x, (1 + 0.055) × (x ⌈ 0.0031308)^(1÷2.4) - 0.055) }, "screen(x)", "Light as the screen shows it, 0–1: half the light shows as 0.74. A loss over pictures weighs light; to fit what the eye sees, compare screen(a) with screen(b). light undoes it.", "screen(0.214) ≈ 0.5"),
+light: DrawLight: doc({ c | where(c ≤ 0.04045, c ÷ 12.92, (c ⌈ 0.04045 + 0.055 ÷ (1 + 0.055))^2.4) }, "light(c)", "A color as the screen shows it, `0–1`, as light: how much light the screen gives off for it. Half the screen's brightness is a fifth of its light, `light(0.5) ≈ 0.21`. `screen` undoes it.", "light(0.5) ≈ 0.214"),
+screen: DrawScreen: doc({ x | where(x ≤ 0.0031308, 12.92×x, (1 + 0.055) × (x ⌈ 0.0031308)^(1÷2.4) - 0.055) }, "screen(x)", "Light as the screen shows it, `0–1`: half the light shows as `0.74`. A loss over pictures weighs light; to fit what the eye sees, compare `screen(a)` with `screen(b)`. `light` undoes it.", "screen(0.214) ≈ 0.5"),
 ; a picture as the IDE shows it: its colors through screen, its alpha – how much it
 ; covers – as it is
 DrawShown: { x | where(0..<(shape(x)_(-1)) < 3, screen(x), x) },
@@ -757,7 +757,7 @@ DrawExtent: { x | f: (1 - isNaN(x)) × (abs(x) < 1÷0), [min(where(f, x, 1÷0)),
 ; viridis's 256 colors as d3 writes them, two hex digits a channel, taken into linear light,
 ; and after them NaN: no color
 DrawViridisTable: { h | d: StringToCodes(h), d: where(d ≥ 97, d - 87, d - 48), concat((light(sum(d ⍴ [256, 3, 2] × [16, 1], -1) ÷ 255), fill([1, 3], 0 ÷ 0))) }("44015444025645045745055946075a46085c460a5d460b5e470d60470e6147106347116447136548146748166848176948186a481a6c481b6d481c6e481d6f481f70482071482173482374482475482576482677482878482979472a7a472c7a472d7b472e7c472f7d46307e46327e46337f463480453581453781453882443983443a83443b84433d84433e85423f854240864241864142874144874045884046883f47883f48893e49893e4a893e4c8a3d4d8a3d4e8a3c4f8a3c508b3b518b3b528b3a538b3a548c39558c39568c38588c38598c375a8c375b8d365c8d365d8d355e8d355f8d34608d34618d33628d33638d32648e32658e31668e31678e31688e30698e306a8e2f6b8e2f6c8e2e6d8e2e6e8e2e6f8e2d708e2d718e2c718e2c728e2c738e2b748e2b758e2a768e2a778e2a788e29798e297a8e297b8e287c8e287d8e277e8e277f8e27808e26818e26828e26828e25838e25848e25858e24868e24878e23888e23898e238a8d228b8d228c8d228d8d218e8d218f8d21908d21918c20928c20928c20938c1f948c1f958b1f968b1f978b1f988b1f998a1f9a8a1e9b8a1e9c891e9d891f9e891f9f881fa0881fa1881fa1871fa28720a38620a48621a58521a68522a78522a88423a98324aa8325ab8225ac8226ad8127ad8128ae8029af7f2ab07f2cb17e2db27d2eb37c2fb47c31b57b32b67a34b67935b77937b87838b9773aba763bbb753dbc743fbc7340bd7242be7144bf7046c06f48c16e4ac16d4cc26c4ec36b50c46a52c56954c56856c66758c7655ac8645cc8635ec96260ca6063cb5f65cb5e67cc5c69cd5b6ccd5a6ece5870cf5773d05675d05477d1537ad1517cd2507fd34e81d34d84d44b86d54989d5488bd6468ed64590d74393d74195d84098d83e9bd93c9dd93ba0da39a2da37a5db36a8db34aadc32addc30b0dd2fb2dd2db5de2bb8de29bade28bddf26c0df25c2df23c5e021c8e020cae11fcde11dd0e11cd2e21bd5e21ad8e219dae319dde318dfe318e2e418e5e419e7e419eae51aece51befe51cf1e51df4e61ef6e620f8e621fbe723fde725"),
-viridis: DrawViridis: doc({ t | DrawViridisTable_where(isNaN(t), 256, clamp(round(t × 255), 0, 255)) }, "viridis(t)", "The color at t on the viridis scale, [r, g, b] in 0–1 of light: dark purple at 0, through blue and green, to yellow at 1. Below 0 or above 1 it is the end's color; NaN has no color, [NaN, NaN, NaN].", "viridis(0) = light([68, 1, 84] ÷ 255)"),
+viridis: DrawViridis: doc({ t | DrawViridisTable_where(isNaN(t), 256, clamp(round(t × 255), 0, 255)) }, "viridis(t)", "The color at `t` on the viridis scale, `[r, g, b]` in `0–1` of light: dark purple at `0`, through blue and green, to yellow at `1`. Below `0` or above `1` it is the end's color; `NaN` has no color, `[NaN, NaN, NaN]`.", "viridis(0) = light([68, 1, 84] ÷ 255)"),
 ; a tensor of rank 3 or more as one map: its last two axes are a map, and each axis before
 ; them lays its maps out – across, then down, by turns – one NaN row or column apart
 DrawTiles: { x |
@@ -785,7 +785,7 @@ heat: DrawHeat: doc({ x, span |
   m: DrawTiles(x),
   r: cond(guard(identical(span, ◌), { DrawExtent(m) }), { span }),
   viridis(m - r_0 ÷ (r_1 - r_0 ⌈ 1e-30))
-}, "heat(x, span?)", "A tensor as a picture of its values, each colored by viridis at its place in span, [lo, hi] – unless given, from the smallest to the largest finite value. A matrix [h, w] is one map, [h, w, 3]; a tensor of rank 3 or more shows its last two axes as maps side by side, all on one scale – stack maps to compare them. Maps given one span share one scale too.", "heat([[0, 1]]) = [[viridis(0), viridis(1)]]"),
+}, "heat(x, span?)", "A tensor as a picture of its values, each colored by `viridis` at its place in `span`, `[lo, hi]` – unless given, from the smallest to the largest finite value. A matrix `[h, w]` is one map, `[h, w, 3]`; a tensor of rank 3 or more shows its last two axes as maps side by side, all on one scale – stack maps to compare them. Maps given one span share one scale too.", "heat([[0, 1]]) = [[viridis(0), viridis(1)]]"),
 ; the heatmap of x on the span r, k pixels a cell, with a ring on each ∞ or -∞ cell – dark
 ; on the top's yellow, light on the bottom's purple
 DrawHeatOf: { x, r, k |
@@ -824,13 +824,13 @@ DrawBarsOf: { v, n, r, width, height, W, H, D |
 bars: DrawBars: doc({ v, width, height |
   D: Density(), w: round(width×D), h: round(height×D),
   DrawBarsOf(v, #v, DrawExtent(v), w, h, w, h, D)
-}, "bars(v, width, height)", "A [n] tensor as bars from zero, on a picture width × height units, with the zero line in gray. A bar is colored by viridis at its value's place between the smallest and the largest finite value; a column narrower than its values shows their extremes.", "shape(bars([3, -1, 2], 30, 20)) = [20, 30, 3]"),
-Density: doc(Density, "Density()", "How many of the display's pixels make a unit, a CSS pixel – 2 on most laptop screens, and 1 with no display. A live value: on another screen, or zoomed, a picture drawn in units draws again at the new density.", "Density()()"),
+}, "bars(v, width, height)", "A `[n]` tensor as bars from zero, on a picture `width × height` units, with the zero line in gray. A bar is colored by `viridis` at its value's place between the smallest and the largest finite value; a column narrower than its values shows their extremes.", "shape(bars([3, -1, 2], 30, 20)) = [20, 30, 3]"),
+Density: doc(Density, "Density()", "How many of the display's pixels make a unit, a CSS pixel – `2` on most laptop screens, and `1` with no display. A live value: on another screen, or zoomed, a picture drawn in units draws again at the new density.", "Density()()"),
 canvas: DrawCanvas: doc({ width, height, color |
   D: Density(),
   fill([round(height×D), round(width×D), 3], 1) × light(cond(guard(identical(color, ◌), { 0.09 }), { color }))
-}, "canvas(width, height, color?)", "A picture width × height units, all one color – the playground's background unless given. The color is as the screen shows it, and the picture holds it as light, light(color). It has the display's pixels, Density() of them a unit: round(width × Density()) across.", "canvas(2, 1, [1, 0, 0]) = [[[1, 0, 0], [1, 0, 0]]]"),
-pixels: DrawPixels: doc({ picture | h: shape(picture)_0, w: shape(picture)_1, stack(meshgrid(0..<w + 0.5, 0..<h + 0.5), -1) ÷ Density() }, "pixels(picture)", "Where each pixel's center is, as [x, y] in units from the top left – a picture's shape with 2 in place of its colors.", "pixels(canvas(2, 1)) = [[[0.5, 0.5], [1.5, 0.5]]]"),
+}, "canvas(width, height, color?)", "A picture `width × height` units, all one color – the playground's background unless given. The color is as the screen shows it, and the picture holds it as light, `light(color)`. It has the display's pixels, `Density()` of them a unit: `round(width × Density())` across.", "canvas(2, 1, [1, 0, 0]) = [[[1, 0, 0], [1, 0, 0]]]"),
+pixels: DrawPixels: doc({ picture | h: shape(picture)_0, w: shape(picture)_1, stack(meshgrid(0..<w + 0.5, 0..<h + 0.5), -1) ÷ Density() }, "pixels(picture)", "Where each pixel's center is, as `[x, y]` in units from the top left – a picture's shape with `2` in place of its colors.", "pixels(canvas(2, 1)) = [[[0.5, 0.5], [1.5, 0.5]]]"),
 ; An ink turns a distance d, in units, into light. At each place it gives (light, cover,
 ; reach): the light it adds, in linear intensity; how much of what lies under it it hides,
 ; 0 to 1; and how far from the shape it shows at all, in units. Its light is premultiplied
@@ -841,25 +841,25 @@ stroke: DrawStroke: doc({ color, width | { d |
   D: Density(), e: d × D, r: width × D ÷ 2,
   cover: e+0.5 ⌊ r - (e-0.5 ⌈ (-r)) ⌈ 0 ⌊ 1,
   (light(color) × cover, cover, width÷2 + 1÷D)
-} }, "stroke(color, width)", "The ink of a line width units wide along the shape, in color, its edges antialiased over one pixel of the display. It reaches half its width and a pixel from the shape.", "stroke([1, 0, 0], 2)(0) = ([1, 0, 0], 1, 2)"),
+} }, "stroke(color, width)", "The ink of a line `width` units wide along the shape, in `color`, its edges antialiased over one pixel of the display. It reaches half its width and a pixel from the shape.", "stroke([1, 0, 0], 2)(0) = ([1, 0, 0], 1, 2)"),
 solid: DrawSolid: doc({ color | { d |
   ; a pixel is covered as much as it lies inside the edge, where the distance is 0
   D: Density(), cover: 0.5 - d×D ⌈ 0 ⌊ 1,
   (light(color) × cover, cover, 1÷D)
-} }, "solid(color)", "The ink that fills a shape with color wherever its distance is below 0 – inside a shape that measures inside as negative, like { p | norm(p - c, -1) - r } – its edge antialiased over one pixel of the display.", "solid([1, 0, 0])(-3) = ([1, 0, 0], 1, 1)"),
+} }, "solid(color)", "The ink that fills a shape with `color` wherever its distance is below `0` – inside a shape that measures inside as negative, like `{ p | norm(p - c, -1) - r }` – its edge antialiased over one pixel of the display.", "solid([1, 0, 0])(-3) = ([1, 0, 0], 1, 1)"),
 halo: DrawHalo: doc({ color, radius | { d |
   (light(color) × exp(-(d^2 ÷ radius^2)), 0, 3×radius)
-} }, "halo(color, radius)", "The ink of a glow around the shape: light in color that fades over radius units, a bell curve, and adds to what lies under it without hiding it. It reaches 3 × radius from the shape.", "halo(1, 2)(0) = (1, 0, 6)"),
+} }, "halo(color, radius)", "The ink of a glow around the shape: light in `color` that fades over `radius` units, a bell curve, and adds to what lies under it without hiding it. It reaches `3 × radius` from the shape.", "halo(1, 2)(0) = (1, 0, 6)"),
 ramp: DrawRamp: doc({ colors | { t |
   ; each color weighs by how near t lies to its stop, the stops evenly spaced from 0 to 1
   m: #colors, s: clamp(t, 0, 1) × (m - 1),
   w: 1 - abs(s - (0..<m)) ⌈ 0,
   (light(Σ(unsqueeze(w, -1) × colors, -2)), 1, 1÷0)
-} }, "ramp(colors)", "The ink of a color scale: a number from 0 to 1 at each place picks its color along colors, [n, 3], blended between neighbors, and hides everything under it. Paint a field with it – noise, or any number at each place – to see the field.", "ramp([[0, 0, 0], [1, 1, 1]])(0.5)_0 = light([0.5, 0.5, 0.5])"),
+} }, "ramp(colors)", "The ink of a color scale: a number from `0` to `1` at each place picks its color along `colors`, `[n, 3]`, blended between neighbors, and hides everything under it. Paint a field with it – noise, or any number at each place – to see the field.", "ramp([[0, 0, 0], [1, 1, 1]])(0.5)_0 = light([0.5, 0.5, 0.5])"),
 above: DrawAbove: doc({ a, b | { d |
   x: a(d), y: b(d),
   (y_0 × (1 - x_1) + x_0, y_1 × (1 - x_1) + x_1, x_2 ⌈ y_2)
-} }, "a above b", "One ink above another: b shows only as much as a leaves uncovered – Porter and Duff's over. stroke(blue, 2) above halo(blue, 8) is a line that glows.", "(solid(1) above halo(1, 2))(-1) = (1, 1, 6)"),
+} }, "a above b", "One ink above another: `b` shows only as much as `a` leaves uncovered – Porter and Duff's over. `stroke(blue, 2) above halo(blue, 8)` is a line that glows.", "(solid(1) above halo(1, 2))(-1) = (1, 1, 6)"),
 paint: DrawPaint: doc({ shape, ink | { picture |
   d: shape(pixels(picture)),
   ; one distance for the whole picture is a shape that measured all its pixels together
@@ -868,9 +868,9 @@ paint: DrawPaint: doc({ shape, ink | { picture |
     c: ink(unsqueeze(d, -1)),
     picture × (1 - c_1) + c_0
   })
-} }, "paint(shape, ink)", "A step from picture to picture: the shape in ink. The shape is given every pixel at once, p as [height, width, 2], and gives each its distance – or any number, for an ink like ramp – so it measures along the last axis: norm(p - c, -1). It mixes light: the picture shows through as much as the ink leaves uncovered.", "canvas(2, 1, 0) . paint(dots([[0.5, 0.5]]), stroke(1, 1)) = [[[1, 1, 1], [0, 0, 0]]]"),
-draw: DrawShape: doc({ shape, color, width | paint(shape, stroke(color, width)) }, "draw(shape, color, width)", "A step from picture to picture: the shape stroked width units wide in color, its edges antialiased over one pixel of the display – paint(shape, stroke(color, width)). The shape is given every pixel at once, p as [height, width, 2], and gives each its distance, so it measures along the last axis: norm(p - c, -1).", "canvas(2, 1, 0) . draw(dots([[0.5, 0.5]]), 1, 1) = [[[1, 1, 1], [0, 0, 0]]]"),
-dots: DrawDots: doc({ points | { p | min(norm(p - points, -1)) } ⍤ 1 }, "dots(points)", "The shape of n points, [n, 2]: from p, the distance to the nearest one. Drawn wide, a dot is a disk.", "dots([[0, 0], [9, 9]])([3, 4]) = 5"),
+} }, "paint(shape, ink)", "A step from picture to picture: the shape in `ink`. The shape is given every pixel at once, `p` as `[height, width, 2]`, and gives each its distance – or any number, for an ink like `ramp` – so it measures along the last axis: `norm(p - c, -1)`. It mixes light: the picture shows through as much as the ink leaves uncovered.", "canvas(2, 1, 0) . paint(dots([[0.5, 0.5]]), stroke(1, 1)) = [[[1, 1, 1], [0, 0, 0]]]"),
+draw: DrawShape: doc({ shape, color, width | paint(shape, stroke(color, width)) }, "draw(shape, color, width)", "A step from picture to picture: the shape stroked `width` units wide in `color`, its edges antialiased over one pixel of the display – `paint(shape, stroke(color, width))`. The shape is given every pixel at once, `p` as `[height, width, 2]`, and gives each its distance, so it measures along the last axis: `norm(p - c, -1)`.", "canvas(2, 1, 0) . draw(dots([[0.5, 0.5]]), 1, 1) = [[[1, 1, 1], [0, 0, 0]]]"),
+dots: DrawDots: doc({ points | { p | min(norm(p - points, -1)) } ⍤ 1 }, "dots(points)", "The shape of `n` points, `[n, 2]`: from `p`, the distance to the nearest one. Drawn wide, a dot is a disk.", "dots([[0, 0], [9, 9]])([3, 4]) = 5"),
 ; the edges from each point of a to the same point of b, [n, 6]: where each starts, its
 ; step to its end, 1 over the step's length squared, and the height it ends at
 DrawEdges: { a, b | s: b - a, concat((a, s, 1 ÷ (Σ(s^2, -1, 1) ⌈ 1e-12), slice(b, [0, 1])), -1) },
@@ -887,14 +887,14 @@ DrawSides: { px, py, e |
   crosses: (py ≥ e_1) = (py < e_5) × (y×sx - x×sy × sy > 0),
   (d, d × (1 - 2×(Σ(crosses, -1) % 2)))
 },
-segments: DrawSegments: doc({ a, b | e: transpose(DrawEdges(a, b)), { p | DrawSides(p_0, p_1, e)_0 } ⍤ 1 }, "segments(a, b)", "The shape of n separate segments, each from a row of a to the same row of b, both [n, 2]: from p, the distance to the nearest segment.", "segments([[0, 0], [0, 9]], [[10, 0], [10, 9]])([5, 3]) = 3"),
-line: DrawLine: doc({ points | n: length(points) - 1, segments(points_(0..<n), points_(1 ..< n+1)) }, "line(points)", "The shape of the line through n points, [n, 2], one segment after another: from p, the distance to the nearest segment.", "line([[0, 0], [10, 0]])([5, 3]) = 3"),
+segments: DrawSegments: doc({ a, b | e: transpose(DrawEdges(a, b)), { p | DrawSides(p_0, p_1, e)_0 } ⍤ 1 }, "segments(a, b)", "The shape of `n` separate segments, each from a row of `a` to the same row of `b`, both `[n, 2]`: from `p`, the distance to the nearest segment.", "segments([[0, 0], [0, 9]], [[10, 0], [10, 9]])([5, 3]) = 3"),
+line: DrawLine: doc({ points | n: length(points) - 1, segments(points_(0..<n), points_(1 ..< n+1)) }, "line(points)", "The shape of the line through `n` points, `[n, 2]`, one segment after another: from `p`, the distance to the nearest segment.", "line([[0, 0], [10, 0]])([5, 3]) = 3"),
 polygon: DrawPolygon: doc({ points |
   ; each outline's edges, from each point to the next and from the last to the first
   rings: cond(guard(isList(points), { points }), { (points,) }),
   e: transpose(concat(ListMap(rings, { r | DrawEdges(r, roll(r, -1, 0)) }))),
   { p | DrawSides(p_0, p_1, e)_1 } ⍤ 1
-}, "polygon(points)", "The shape inside the outline through n points, [n, 2], the last joined to the first: from p, the distance to the outline, negative inside it – so solid(color) fills it, a stroke draws its outline, and a halo makes it glow. points may be a list of outlines: a place is inside when it lies inside an odd number of them, so an outline within another cuts a hole.", "polygon([[0, 0], [10, 0], [10, 10], [0, 10]])([[5, 4], [5, -3]]) = [-4, 3]"),
+}, "polygon(points)", "The shape inside the outline through `n` points, `[n, 2]`, the last joined to the first: from `p`, the distance to the outline, negative inside it – so `solid(color)` fills it, a stroke draws its outline, and a halo makes it glow. `points` may be a list of outlines: a place is inside when it lies inside an odd number of them, so an outline within another cuts a hole.", "polygon([[0, 0], [10, 0], [10, 10], [0, 10]])([[5, 4], [5, -3]]) = [-4, 3]"),
 ; Curves – a curve is the points of the lines it is cut into, so line draws it, polygon
 ; fills it, and ∇ reaches the points that shape it. How many lines is the caller's, never
 ; read from the points: a step that moves them never waits on their numbers
@@ -904,12 +904,12 @@ bezier: DrawBezier: doc({ points, n |
   d: length(points) - 1, t: 0 ..< n+1 ÷ n ⍴ [-1, 1],
   ; de Casteljau's: d times, each point moves toward the next by t
   ({ q | drop(q, -1) × 1-t + (drop(q, 1) × t) } ⍣ d)(points ⍴ [-1, 1, 2])_0
-}, "bezier(points, n)", "The points of a Bézier curve, cut into n lines: it starts at the first of points, [m, 2], ends at the last, and bends toward the ones between – 3 make a quadratic curve, 4 a cubic one. The more lines, the closer they follow it: a cubic's lines stray from it at most 1.5 × h ÷ n^2, h the farthest one of its points lies from halfway between its two neighbors. line(bezier(…)) draws it, and polygon fills a shape whose outline it is.", "bezier([[0, 0], [5, 10], [10, 0]], 2) = [[0, 0], [5, 5], [10, 0]]"),
+}, "bezier(points, n)", "The points of a Bézier curve, cut into `n` lines: it starts at the first of `points`, `[m, 2]`, ends at the last, and bends toward the ones between – 3 make a quadratic curve, 4 a cubic one. The more lines, the closer they follow it: a cubic's lines stray from it at most `1.5 × h ÷ n^2`, `h` the farthest one of its points lies from halfway between its two neighbors. `line(bezier(…))` draws it, and `polygon` fills a shape whose outline it is.", "bezier([[0, 0], [5, 10], [10, 0]], 2) = [[0, 0], [5, 5], [10, 0]]"),
 arc: DrawArc: doc({ center, radius, angles, n |
   a: linspace(angles, n+1),
   center + (radius × stack((cos(a), sin(a)), -1))
-}, "arc(center, radius, angles, n)", "The points of an arc of the circle radius units around center, cut into n lines: from the angle angles_0 to angles_1, in radians, turning from the right toward the bottom, as y grows down. [0, 2×π] is the whole circle, which polygon fills. The more lines, the closer they follow it: each strays radius × (1 - cos(a ÷ 2)) from it, a the angle the line spans.", "arc([0, 0], 2, [0, π], 2) ≈ [[2, 0], [0, 2], [-2, 0]]"),
-level: DrawLevel: doc({ f | { p | abs(f(p)) ÷ (norm(∇(f)(p), -1) ⌈ 1e-9) } }, "level(f)", "The shape where f is 0: from p, about how far – |f(p)| over how steeply f climbs there, which ∇ gives. Any function becomes a shape, a curve with no points to join. It is a first guess, right near the curve while f's slope stays steady, and off at a sharp corner, where curves cross, and where the slope falls to 0.", "level({ p | Σ(p, -1) - 1 })([[3, 0]]) ≈ [√2]"),
+}, "arc(center, radius, angles, n)", "The points of an arc of the circle `radius` units around `center`, cut into `n` lines: from the angle `angles_0` to `angles_1`, in radians, turning from the right toward the bottom, as `y` grows down. `[0, 2×π]` is the whole circle, which `polygon` fills. The more lines, the closer they follow it: each strays `radius × (1 - cos(a ÷ 2))` from it, `a` the angle the line spans.", "arc([0, 0], 2, [0, π], 2) ≈ [[2, 0], [0, 2], [-2, 0]]"),
+level: DrawLevel: doc({ f | { p | abs(f(p)) ÷ (norm(∇(f)(p), -1) ⌈ 1e-9) } }, "level(f)", "The shape where `f` is `0`: from `p`, about how far – `|f(p)|` over how steeply `f` climbs there, which `∇` gives. Any function becomes a shape, a curve with no points to join. It is a first guess, right near the curve while `f`'s slope stays steady, and off at a sharp corner, where curves cross, and where the slope falls to `0`.", "level({ p | Σ(p, -1) - 1 })([[3, 0]]) ≈ [√2]"),
 
 ; Noise – a number that wanders smoothly with place: Perlin's gradient noise. Each
 ; whole-numbered corner of the grid around p gets a slope, from a permutation polynomial
@@ -928,15 +928,15 @@ noise: Noise: doc({ p |
   u: f^3 × (6×f - 15 × f + 10),
   w: Π(where(c, u, 1 - u), -1),
   Σ(w × Σ(g × (f - c), -1))
-} ⍤ 1, "noise(p)", "A number between about -1 and 1 that wanders smoothly as p moves – the same p, the same number. p is a point, [x, y] or [x, y, z] or more; many points give a number each. It is 0 at every whole-numbered point, and changes about once a unit.", "noise([3, 4]) = 0"),
+} ⍤ 1, "noise(p)", "A number between about `-1` and `1` that wanders smoothly as `p` moves – the same `p`, the same number. `p` is a point, `[x, y]` or `[x, y, z]` or more; many points give a number each. It is `0` at every whole-numbered point, and changes about once a unit.", "noise([3, 4]) = 0"),
 ; octaves: noise again and again, each twice as fine and half as strong, shifted apart
 NoiseOctaves: { p, octaves |
   k: 0 ..< (octaves ⌈ 1),
   noise(unsqueeze(p, -2) × unsqueeze(2^k, -1) + unsqueeze(k × 7.31, -1)) ÷ 2^k
 },
-fbm: NoiseFractal: doc({ p, octaves | Σ(NoiseOctaves(p, octaves), -1) }, "fbm(p, octaves)", "Fractal noise: octaves of noise added up, each twice as fine and half as strong as the one before – the look of clouds and coastlines.", "fbm([0.5, 0.5], 1) = noise([0.5, 0.5])"),
-turbulence: NoiseTurbulence: doc({ p, octaves | Σ(abs(NoiseOctaves(p, octaves)), -1) }, "turbulence(p, octaves)", "Octaves of noise like fbm, each folded up at 0 by abs before they add: creases where it turns, the look of fire, marble and smoke.", "turbulence([0.5, 0.5], 1) = abs(noise([0.5, 0.5]))"),
-smoothstep: TensorSmoothStep: doc({ x, a, b | t: clamp(x - a ÷ (b - a), 0, 1), t^2 × (3 - 2×t) }, "smoothstep(x, a, b)", "A smooth step from 0, where x is a, to 1, where x is b – flat at both ends, so it starts and stops gently. Past either end it holds, as clamp holds x.", "smoothstep([0, 0.5, 2], 0, 1) = [0, 0.5, 1]"),
+fbm: NoiseFractal: doc({ p, octaves | Σ(NoiseOctaves(p, octaves), -1) }, "fbm(p, octaves)", "Fractal noise: `octaves` of noise added up, each twice as fine and half as strong as the one before – the look of clouds and coastlines.", "fbm([0.5, 0.5], 1) = noise([0.5, 0.5])"),
+turbulence: NoiseTurbulence: doc({ p, octaves | Σ(abs(NoiseOctaves(p, octaves)), -1) }, "turbulence(p, octaves)", "Octaves of noise like `fbm`, each folded up at `0` by `abs` before they add: creases where it turns, the look of fire, marble and smoke.", "turbulence([0.5, 0.5], 1) = abs(noise([0.5, 0.5]))"),
+smoothstep: TensorSmoothStep: doc({ x, a, b | t: clamp(x - a ÷ (b - a), 0, 1), t^2 × (3 - 2×t) }, "smoothstep(x, a, b)", "A smooth step from `0`, where `x` is `a`, to `1`, where `x` is `b` – flat at both ends, so it starts and stops gently. Past either end it holds, as `clamp` holds `x`.", "smoothstep([0, 0.5, 2], 0, 1) = [0, 0.5, 1]"),
 
 ; Dragging – a state moved by hand. drag(model, spots, move, view) shows view(model); press
 ; near one of spots(model) and drag, and it shows the state move gives, which a release
@@ -970,7 +970,7 @@ drag: Drag: doc({ model, spots, move, view, radius |
   w: shape(picture)_1 ÷ Density(),
   h: shape(picture)_0 ÷ Density(),
   Layers(picture, Pointer(pointer, [[0, w], [0, h]], press, release))
-}, "drag(model, spots, move, view, radius?)", "A picture you can move things in: view(model), where a press within radius units of one of spots(model), [n, 2] – 16 unless given – takes that spot in hand. As the pointer moves the picture shows move's state for the spot – vary, closest(reach) or blend(reach), with snap and constrain after them – and letting go keeps it in model.", "drag($[50, 50], { s | s ⍴ [1, 2] }, vary, { s | canvas(100, 100) . draw(dots(s ⍴ [1, 2]), 1, 8) })"),
+}, "drag(model, spots, move, view, radius?)", "A picture you can move things in: `view(model)`, where a press within `radius` units of one of `spots(model)`, `[n, 2]` – `16` unless given – takes that spot in hand. As the pointer moves the picture shows `move`'s state for the spot – `vary`, `closest(reach)` or `blend(reach)`, with `snap` and `constrain` after them – and letting go keeps it in `model`.", "drag($[50, 50], { s | s ⍴ [1, 2] }, vary, { s | canvas(100, 100) . draw(dots(s ⍴ [1, 2]), 1, 8) })"),
 vary: DragVary: doc({ s, i, t, spots |
   ; a Levenberg–Marquardt step: the least change of the state that moves spot i to t, as
   ; far as ∇ of its two coordinates sees; one step lands when the spot moves in step
@@ -990,13 +990,13 @@ vary: DragVary: doc({ s, i, t, spots |
     x - u×g0 - v×g1
   },
   (step ⍣ 6)(s)
-}, "vary", "The move that changes the numbers of the state as little as it can to bring the spot in hand to the pointer, with ∇ saying how each spot moves with them: drag a point and it follows, drag a curve and its handles bend it, drag a knob and its angle turns. A spot that can't reach the pointer goes as near as it can.", "vary([0, 0], 0, [3, 4], { s | s ⍴ [1, 2] }) ≈ [3, 4]"),
+}, "vary", "The move that changes the numbers of the state as little as it can to bring the spot in hand to the pointer, with `∇` saying how each spot moves with them: drag a point and it follows, drag a curve and its handles bend it, drag a knob and its angle turns. A spot that can't reach the pointer goes as near as it can.", "vary([0, 0], 0, [3, 4], { s | s ⍴ [1, 2] }) ≈ [3, 4]"),
 closest: DragClosest: doc({ reach | { s, i, t, spots |
   states: reach(s, i),
   ; where the spot in hand would be in each state, read off spots
   landing: stack(ListMap(unstack(states), { c | spots(c)_i })),
   states_(argmin(norm(landing - t, -1)))
-} }, "closest(reach)", "The move to one of the states reach(s, i) gives – a row each – for spot i: the state that puts the spot in hand nearest the pointer. Reorder a list, put a bead in another place on a ring.", "closest({ s, i | [[0], [10]] })([0], 0, [9, 0], { s | stack((s, s × 0), -1) }) = [10]"),
+} }, "closest(reach)", "The move to one of the states `reach(s, i)` gives – a row each – for spot `i`: the state that puts the spot in hand nearest the pointer. Reorder a list, put a bead in another place on a ring.", "closest({ s, i | [[0], [10]] })([0], 0, [9, 0], { s | stack((s, s × 0), -1) }) = [10]"),
 blend: DragBlend: doc({ reach | { s, i, t, spots |
   states: reach(s, i),
   landing: stack(ListMap(unstack(states), { c | spots(c)_i })),
@@ -1004,12 +1004,12 @@ blend: DragBlend: doc({ reach | { s, i, t, spots |
   ; state's spot it is that state
   near: 1 ÷ (Σ((landing - t)^2, -1) + 1e-6),
   Σ(moveaxis(states, 0, -1) × (near ÷ Σ(near)), -1)
-} }, "blend(reach)", "The move that blends the states reach(s, i) gives, by where they put the spot in hand: at one of those places it is that state, and between them a mix, more of the nearer ones.", "blend({ s, i | [[0], [10]] })([0], 0, [10, 0], { s | stack((s, s × 0), -1) }) ≈ [10]"),
+} }, "blend(reach)", "The move that blends the states `reach(s, i)` gives, by where they put the spot in hand: at one of those places it is that state, and between them a mix, more of the nearer ones.", "blend({ s, i | [[0], [10]] })([0], 0, [10, 0], { s | stack((s, s × 0), -1) }) ≈ [10]"),
 snap: DragSnap: doc({ points, r | { move | { s, i, t, spots |
   d: norm(points - t, -1),
   move(s, i, where(min(d) < r, points_(argmin(d)), t), spots)
-} } }, "move . snap(points, r)", "move, with the spot in hand pulled onto the nearest of points, [n, 2], whenever it comes within r units of one – a shelf's slots, a grid.", "(vary . snap([[10, 10]], 5))([0, 0], 0, [8, 9], { s | s ⍴ [1, 2] }) ≈ [10, 10]"),
-constrain: DragConstrain: doc({ f | { move | { s, i, t, spots | f(move(s, i, t, spots)) } } }, "move . constrain(f)", "move, with f applied to every state it gives: keep a knob's angle in its range, a range's ends in order.", "(vary . constrain({ s | clamp(s, 0, 5) }))([0, 0], 0, [8, 9], { s | s ⍴ [1, 2] }) = [5, 5]"),
+} } }, "move . snap(points, r)", "`move`, with the spot in hand pulled onto the nearest of `points`, `[n, 2]`, whenever it comes within `r` units of one – a shelf's slots, a grid.", "(vary . snap([[10, 10]], 5))([0, 0], 0, [8, 9], { s | s ⍴ [1, 2] }) ≈ [10, 10]"),
+constrain: DragConstrain: doc({ f | { move | { s, i, t, spots | f(move(s, i, t, spots)) } } }, "move . constrain(f)", "`move`, with `f` applied to every state it gives: keep a knob's angle in its range, a range's ends in order.", "(vary . constrain({ s | clamp(s, 0, 5) }))([0, 0], 0, [8, 9], { s | s ⍴ [1, 2] }) = [5, 5]"),
 
 ; Plotting – lines on one pair of axes, drawn with the words above, and text drawn as a
 ; shape: letters, in a font. A font is the codes of its characters, in order; each one's
@@ -1071,7 +1071,7 @@ letters: DrawLetters: doc({ s, at, size, font |
   },
   ; the density is a live value; measure works with it as it is now
   { p | measure(p, Density()) }
-}, "letters(text, at, size, font?)", "The shape of a line of text at a font size of size units, from its top-left corner at, in font: BQN386, the IDE's font, unless another is given. The line is 1.2 × size tall, and a character in BQN386 0.6 × size wide. From p, the distance to the outline of the nearest glyph, negative inside it – so solid(color) fills the text, a stroke draws its outline, and a halo makes it glow. It is worked out exactly at the display's pixels around the text, and read between them. A character the font lacks is left blank. text may be character codes, or a list of texts with a row of at for each.", "canvas(100, 16) . paint(letters(\"letters 2.5\", [4, 1], 12), solid([1, 1, 1]))"),
+}, "letters(text, at, size, font?)", "The shape of a line of `text` at a font size of `size` units, from its top-left corner `at`, in `font`: BQN386, the IDE's font, unless another is given. The line is `1.2 × size` tall, and a character in BQN386 `0.6 × size` wide. From `p`, the distance to the outline of the nearest glyph, negative inside it – so `solid(color)` fills the text, a stroke draws its outline, and a halo makes it glow. It is worked out exactly at the display's pixels around the text, and read between them. A character the font lacks is left blank. `text` may be character codes, or a list of texts with a row of `at` for each.", "canvas(100, 16) . paint(letters(\"letters 2.5\", [4, 1], 12), solid([1, 1, 1]))"),
 ; x as the codes of 3 significant digits – "2.31", "−0.0520", "1200" – with an exponent
 ; from 10 million up and below 0.001 – "1.50e9", "4.20e−5" – and NaN, ∞ and −∞ as such,
 ; spaces filling 9 cells, a row of them for each number in x. Arithmetic only, so it
@@ -1183,7 +1183,7 @@ axes: DrawAxes: doc({ box, body, names, scales | { picture |
   body(cond(guard(named, {
     frame . paint(letters(names, [[L + R ÷ 2 - (StringLength(names_0) * 3.6), B + 9], [L - 6, T - 22]], 12), solid(ink))
   }), { frame }), at)
-} }, "axes(box, body, names?, scales?)", "A step from picture to picture: a pair of axes over the data box [[x0, x1], [y0, y1]], each labeled at its ends, and what body draws between them. body(paper, at) is given the picture with its axes and at(x, y), which takes data to places on it – points [n, 2] in units, for dots, line and segments – and gives the finished picture. names is the axes' names, (x, y). scales is a function for each axis, (x, y), that its data goes through first: log10 for an axis that spans powers of ten, its ends still labeled with the box's own numbers.", "canvas(300, 200) . axes([[0, 4], [0, 16]], { paper, at | paper . draw(dots(at([1, 2, 3], [1, 4, 9])), blue, 6) })"),
+} }, "axes(box, body, names?, scales?)", "A step from picture to picture: a pair of axes over the data box `[[x0, x1], [y0, y1]]`, each labeled at its ends, and what `body` draws between them. `body(paper, at)` is given the picture with its axes and `at(x, y)`, which takes data to places on it – points `[n, 2]` in units, for `dots`, `line` and `segments` – and gives the finished picture. `names` is the axes' names, `(x, y)`. `scales` is a function for each axis, `(x, y)`, that its data goes through first: `log10` for an axis that spans powers of ten, its ends still labeled with the box's own numbers.", "canvas(300, 200) . axes([[0, 4], [0, 16]], { paper, at | paper . draw(dots(at([1, 2, 3], [1, 4, 9])), blue, 6) })"),
 plot: DrawPlot: doc({ x, ys, names, axisNames, scales |
   rows: cond(guard(isList(ys), { stack(ys) }), guard((#shape(ys)) = 1, { ys ⍴ [1, -1] }), { ys }),
   k: #rows, n: shape(rows)_1,
@@ -1216,7 +1216,7 @@ plot: DrawPlot: doc({ x, ys, names, axisNames, scales |
         . paint(letters(words, stack((fill([k], R + 8), clamp(spot - 6.9, 0, H - 14)), -1), 12), solid(ink))
     }, axisNames, scales)
   })
-}, "plot(x, ys, names?, axes?, scales?)", "Lines on one pair of axes, a picture 520 × 160 units: ys is a list of vectors, or a matrix of rows, each over the points x, in ascending order. Each axis spans the data and is labeled at its ends; each line is labeled at its end with its name and last value. axes names the two axes, (x, y), and scales gives each a function its data goes through first, as in axes: (log10, log10) for both logarithmic. However many points a line has, it costs what the picture's width does: in each column half a unit wide, it keeps its first, top, bottom and last points.", "plot(0..<10, (0..<10, 9 - 0..<10), (\"up\", \"down\"))"),
+}, "plot(x, ys, names?, axes?, scales?)", "Lines on one pair of axes, a picture `520 × 160` units: `ys` is a list of vectors, or a matrix of rows, each over the points `x`, in ascending order. Each axis spans the data and is labeled at its ends; each line is labeled at its end with its name and last value. `axes` names the two axes, `(x, y)`, and `scales` gives each a function its data goes through first, as in `axes`: `(log10, log10)` for both logarithmic. However many points a line has, it costs what the picture's width does: in each column half a unit wide, it keeps its first, top, bottom and last points.", "plot(0..<10, (0..<10, 9 - 0..<10), (\"up\", \"down\"))"),
 ; An axis as its caller describes it – its name, its ends, its scale, any of them in any
 ; order, or the name alone – as (name, ends, scale), ◌ where it says nothing
 DrawAxis: { a |
@@ -1248,7 +1248,7 @@ mark: DrawMark: doc({ shape, color, width, x, y, x2, y2 |
       inked(picture)
     },
   )
-}, "mark(shape, color, width, x, y, x2?, y2?)", "A mark of a figure: a shape of points – dots, line – at the data x, y, stroked width units wide in color; with x2, y2 a shape between two sets of points, segments. The data is in the axes' units, not the picture's. For dots, color may be a color for each point, [n, 3] – a palette indexed by a class, palette_class. A mark is a list a figure reads: its x, its y, and a step { picture, at | … } that draws it, so a mark of your own is such a list.", "canvas(300, 200) . figure((mark(dots, blue, 6, [1, 2, 3], [1, 4, 9]),))"),
+}, "mark(shape, color, width, x, y, x2?, y2?)", "A mark of a figure: a shape of points – `dots`, `line` – at the data `x`, `y`, stroked `width` units wide in `color`; with `x2`, `y2` a shape between two sets of points, `segments`. The data is in the axes' units, not the picture's. For `dots`, `color` may be a color for each point, `[n, 3]` – a palette indexed by a class, `palette_class`. A mark is a list a figure reads: its `x`, its `y`, and a step `{ picture, at | … }` that draws it, so a mark of your own is such a list.", "canvas(300, 200) . figure((mark(dots, blue, 6, [1, 2, 3], [1, 4, 9]),))"),
 contour: DrawContour: doc({ f, values, color, width |
   ([], [], { picture, at, back, between, plain |
     cond(guard(plain, {
@@ -1258,7 +1258,7 @@ contour: DrawContour: doc({ f, values, color, width |
       }, picture)
     }), { Error("contour: an axis with a scale has no contours yet – leave the scale out") })
   })
-}, "contour(f, values, color, width)", "A mark of a figure: the curves where f is each of values, between the axes. f is given data, points [.., 2] in the axes' units, and gives each a number: a loss over two parameters, or a classifier's score, whose contour at 0 is its boundary. It has no data of its own, so the axes take their ends from the other marks, or are told them.", "canvas(300, 200) . figure((contour({ z | norm(z, -1) }, [1, 2], faint, 1),), [-3, 3], [-2, 2])"),
+}, "contour(f, values, color, width)", "A mark of a figure: the curves where `f` is each of `values`, between the axes. `f` is given data, points `[.., 2]` in the axes' units, and gives each a number: a loss over two parameters, or a classifier's score, whose contour at `0` is its boundary. It has no data of its own, so the axes take their ends from the other marks, or are told them.", "canvas(300, 200) . figure((contour({ z | norm(z, -1) }, [1, 2], faint, 1),), [-3, 3], [-2, 2])"),
 figure: DrawFigure: doc({ marks, x, y | { picture |
   X: DrawAxis(x), Y: DrawAxis(y),
   ; an axis that names no ends spans its marks' data
@@ -1279,7 +1279,7 @@ figure: DrawFigure: doc({ marks, x, y | { picture |
     fold(marks, { p, m | inked: m_2, inked(p, at, back, between, plain) }, paper)
   }, cond(guard(named, { (word(X_0), word(Y_0)) }), { ◌ }),
      cond(guard(plain, { ◌ }), { (cond(guard(isFunction(X_2), { X_2 }), { same }), cond(guard(isFunction(Y_2), { Y_2 }), { same })) }))
-} }, "figure(marks, x?, y?)", "A step from picture to picture: a pair of axes and the marks between them, each mark given in the axes' units – mark for dots, lines and segments, contour for the curves of a function. An axis is described by its name, its ends [lo, hi], its scale – log10 – or a list of any of them: \"price\", (\"price\", [0, 350]), (\"loss\", log10). What it leaves out comes from the data: an axis that names no ends spans its marks. The picture gives the size: canvas(480, 300) . figure(…).", "canvas(300, 200) . figure((mark(line, blue, 2, [0, 4], [0, 16]), mark(dots, ink, 6, [1, 2, 3], [1, 4, 9])), \"x\", (\"x²\", [0, 16]))"),
+} }, "figure(marks, x?, y?)", "A step from picture to picture: a pair of axes and the marks between them, each mark given in the axes' units – `mark` for dots, lines and segments, `contour` for the curves of a function. An axis is described by its name, its ends `[lo, hi]`, its scale – `log10` – or a list of any of them: `\"price\"`, `(\"price\", [0, 350])`, `(\"loss\", log10)`. What it leaves out comes from the data: an axis that names no ends spans its marks. The picture gives the size: `canvas(480, 300) . figure(…)`.", "canvas(300, 200) . figure((mark(line, blue, 2, [0, 4], [0, 16]), mark(dots, ink, 6, [1, 2, 3], [1, 4, 9])), \"x\", (\"x²\", [0, 16]))"),
 
 ; Optimization
 ; Optimizers. A step differentiates the loss with respect to the variables it reads –
@@ -1338,18 +1338,18 @@ optimizer: Optimizer: doc({ init, rule, lr, only |
   },
   ; with no loss, what it remembers: every cell's memory, one list of $ cells
   { loss | cond(guard(identical(loss, ◌), { cond(guard(isList(held), { concat(held_1) }), { List() }) }), { step(loss) }) }
-}, "optimizer(init, rule, lr, vars?)", "Make an optimizer from its rule. init(v) gives a variable's slots (a list of tensors); rule(g, v, slots, t, lr, norm) gives (v′, slots′) – the variable's next value and its slots'. t counts steps from 1, norm is the gradient's norm over every variable, and lr is a number or a schedule – a function of t. opt(loss) takes a step; opt() is what it remembers – each variable's step count and slots, as one list of $ cells to save with the weights and restore with ←. Given its variables, it has that memory from the start.", "opt: optimizer({ v | List() }, { g, v, s, t, lr | (v - lr×g, List()) }, 0.1)"),
-zerosLike: TensorZerosLike: doc({ v | fill(shape(v), 0) }, "zerosLike(x)", "Zeros in x's shape.", "zerosLike([1, 2, 3]) = [0, 0, 0]"),
+}, "optimizer(init, rule, lr, vars?)", "Make an optimizer from its rule. `init(v)` gives a variable's slots (a list of tensors); `rule(g, v, slots, t, lr, norm)` gives `(v′, slots′)` – the variable's next value and its slots'. `t` counts steps from `1`, `norm` is the gradient's norm over every variable, and `lr` is a number or a schedule – a function of `t`. `opt(loss)` takes a step; `opt()` is what it remembers – each variable's step count and slots, as one list of `$` cells to save with the weights and restore with `←`. Given its variables, it has that memory from the start.", "opt: optimizer({ v | List() }, { g, v, s, t, lr | (v - lr×g, List()) }, 0.1)"),
+zerosLike: TensorZerosLike: doc({ v | fill(shape(v), 0) }, "zerosLike(x)", "Zeros in `x`'s shape.", "zerosLike([1, 2, 3]) = [0, 0, 0]"),
 ; the hyperparameters a constructor takes: a number in place of the default, and a
 ; trailing list picks the variables to train
 TensorOptimizerArg: { a, default | cond(guard(isTensor(a), { a }), { default }) },
 TensorOptimizerVars: { a, b, c | cond(guard(isList(a), { a }), guard(isList(b), { b }), { c }) },
 ; scale a gradient down so the norm over every variable is at most c, then run the rule
 clipNorm: OptimizerClipNorm: doc({ rule, c | { g, v, s, t, lr, norm | rule(g × (c ÷ (norm ⌈ c) ⌊ 1), v, s, t, lr, norm) } },
-  "clipNorm(rule, c)", "A rule with its gradient clipped: scaled so its norm over every variable is at most c.", "opt: optimizer(adamInit, clipNorm(adamRule(0), 1), 0.01)"),
+  "clipNorm(rule, c)", "A rule with its gradient clipped: scaled so its norm over every variable is at most `c`.", "opt: optimizer(adamInit, clipNorm(adamRule(0), 1), 0.01)"),
 ; schedules – functions of the step t, for lr
-warmup: ScheduleWarmup: doc({ peak, steps | { t | peak × (t ÷ steps ⌊ 1) } }, "warmup(peak, steps)", "A learning rate rising linearly to peak over the first steps, then staying.", "opt: adam(warmup(0.01, 100))"),
-cosine: ScheduleCosine: doc({ peak, steps | { t | peak × 0.5 × (1 + cos(π × (t ⌊ steps ÷ steps))) } }, "cosine(peak, steps)", "A learning rate falling from peak to 0 along half a cosine over steps, then staying at 0.", "opt: adam(cosine(0.01, 1000))"),
+warmup: ScheduleWarmup: doc({ peak, steps | { t | peak × (t ÷ steps ⌊ 1) } }, "warmup(peak, steps)", "A learning rate rising linearly to `peak` over the first `steps`, then staying.", "opt: adam(warmup(0.01, 100))"),
+cosine: ScheduleCosine: doc({ peak, steps | { t | peak × 0.5 × (1 + cos(π × (t ⌊ steps ÷ steps))) } }, "cosine(peak, steps)", "A learning rate falling from `peak` to `0` along half a cosine over `steps`, then staying at `0`.", "opt: adam(cosine(0.01, 1000))"),
 
 sgd: OptimizerSGD: doc({ lr, a, b |
   momentum: TensorOptimizerArg(a, 0),
@@ -1362,7 +1362,7 @@ sgd: OptimizerSGD: doc({ lr, a, b |
 }, "sgd(lr, momentum?, vars?)", "Stochastic gradient descent, with optional momentum. A trailing list picks the variables to train.", "opt: sgd(0.01, 0.9)"),
 ; Adam's moments – running averages of the gradient and its square – and the same two
 ; bias-corrected for their start at 0, shared by its family
-adamInit: OptimizerAdamInit: doc({ v | (zerosLike(v), zerosLike(v)) }, "adamInit", "Adam's slots for a variable – its two moments, zero to start – for optimizer(adamInit, …).", "opt: optimizer(adamInit, adamRule(0), 0.01)"),
+adamInit: OptimizerAdamInit: doc({ v | (zerosLike(v), zerosLike(v)) }, "adamInit", "Adam's slots for a variable – its two moments, zero to start – for `optimizer(adamInit, …)`.", "opt: optimizer(adamInit, adamRule(0), 0.01)"),
 TensorAdamMoments: { g, s, t, b1, b2 |
   m: g × (1 - b1) + (s_0 × b1),
   n: g × g × (1 - b2) + (s_1 × b2),
@@ -1372,7 +1372,7 @@ adamRule: OptimizerAdamRule: doc({ wd | { g, v, s, t, lr |
   q: TensorAdamMoments(g, s, t, 0.9, 0.999),
   u: q_2 ÷ ((√q_3) + 1e-8) × (-lr),
   (v + cond(guard(wd = 0, { u }), { u + (v × -(lr × wd)) }), (q_0, q_1))
-} }, "adamRule(weightDecay)", "Adam's update rule, for optimizer(adamInit, …): the moments of the gradient and its square, bias-corrected, and decoupled weight decay.", "opt: optimizer(adamInit, adamRule(0), 0.01)"),
+} }, "adamRule(weightDecay)", "Adam's update rule, for `optimizer(adamInit, …)`: the moments of the gradient and its square, bias-corrected, and decoupled weight decay.", "opt: optimizer(adamInit, adamRule(0), 0.01)"),
 adam: OptimizerAdam: doc({ lr, a | optimizer(adamInit, adamRule(0), lr, a) }, "adam(lr, vars?)", "Adam: per-variable step sizes from running averages of the gradient and its square. A trailing list picks the variables to train.", "opt: adam(0.01)"),
 adamw: OptimizerAdamW: doc({ lr, a, b | optimizer(adamInit, adamRule(TensorOptimizerArg(a, 1e-4)), lr, TensorOptimizerVars(a, b)) },
   "adamw(lr, weightDecay?, vars?)", "Adam with decoupled weight decay. A trailing list picks the variables to train.", "opt: adamw(0.01, 0.001)"),
@@ -1386,7 +1386,7 @@ adadelta: OptimizerAdaDelta: doc({ lr, a | optimizer(adamInit, { g, v, s, t, lr 
   e: s_0 × 0.9 + (g × g × 0.1),
   Δ: g × (√(s_1 + 1e-6) ÷ √(e + 1e-6)),
   (v - lr×Δ, (e, s_1 × 0.9 + (Δ × Δ × 0.1)))
-}, lr, a) }, "adadelta(lr, vars?)", "Adadelta: steps in the units of the variable, from running averages of past gradients and past steps; lr 1 is the classic method.", "opt: adadelta(1)"),
+}, lr, a) }, "adadelta(lr, vars?)", "Adadelta: steps in the units of the variable, from running averages of past gradients and past steps; `lr 1` is the classic method.", "opt: adadelta(1)"),
 adamax: OptimizerAdaMax: doc({ lr, a | optimizer(adamInit, { g, v, s, t, lr |
   m: g × 0.1 + (s_0 × 0.9), u: s_1 × 0.999 ⌈ abs(g),
   (v - lr×(m ÷ (1 - 0.9^t) ÷ (u + 1e-8)), (m, u))
@@ -1425,7 +1425,7 @@ yogi: OptimizerYogi: doc({ lr, a | optimizer({ v | (zerosLike(v), fill(shape(v),
 lion: OptimizerLion: doc({ lr, a, b | wd: TensorOptimizerArg(a, 1e-3), optimizer({ v | (zerosLike(v),) }, { g, v, s, t, lr |
   c: s_0 × 0.9 + (g × 0.1),
   (v - lr×(sign(c) + (v × wd)), (s_0 × 0.99 + (g × 0.01),))
-}, lr, TensorOptimizerVars(a, b)) }, "lion(lr, weightDecay?, vars?)", "Lion: the sign of an interpolated momentum – every step has the same size, lr; found by program search.", "opt: lion(0.001)"),
+}, lr, TensorOptimizerVars(a, b)) }, "lion(lr, weightDecay?, vars?)", "Lion: the sign of an interpolated momentum – every step has the same size, `lr`; found by program search.", "opt: lion(0.001)"),
 lamb: OptimizerLAMB: doc({ lr, a, b | wd: TensorOptimizerArg(a, 0), optimizer(adamInit, { g, v, s, t, lr |
   q: TensorAdamMoments(g, s, t, 0.9, 0.999),
   u: q_2 ÷ ((√q_3) + 1e-6) + (v × wd),
@@ -1456,15 +1456,15 @@ muon: OptimizerMuon: doc({ lr, a, b | momentum: TensorOptimizerArg(a, 0.95), opt
 }, lr, TensorOptimizerVars(a, b)) }, "muon(lr, momentum?, vars?)", "Muon: momentum whose update, for a matrix, is orthogonalized by Newton–Schulz steps – every direction of the matrix moves at the same rate. Other variables step as momentum SGD.", "opt: muon(0.02)"),
 
 ; Strings
-StringLength: doc(StringLength, "StringLength(s)", "How many characters s has.", "StringLength(\"abc\") = 3"),
-StringGet: doc(StringGet, "StringGet(s, i)", "The character at index i; a negative i counts from the end.", "StringGet(\"abc\", -1) = \"c\""),
+StringLength: doc(StringLength, "StringLength(s)", "How many characters `s` has.", "StringLength(\"abc\") = 3"),
+StringGet: doc(StringGet, "StringGet(s, i)", "The character at index `i`; a negative `i` counts from the end.", "StringGet(\"abc\", -1) = \"c\""),
 StringGather: doc(StringGather, "StringGather(s, indices)", "The characters at the given indices, in that order, as a string.", "StringGather(\"abc\", [2, 0]) = \"ca\""),
-StringTake: doc(StringTake, "StringTake(s, n)", "The first n characters; with a negative n, the last n.", "StringTake(\"hello\", -2) = \"lo\""),
-StringDrop: doc(StringDrop, "StringDrop(s, n)", "All but the first n characters; with a negative n, all but the last n.", "StringDrop(\"hello\", 2) = \"llo\""),
+StringTake: doc(StringTake, "StringTake(s, n)", "The first `n` characters; with a negative `n`, the last `n`.", "StringTake(\"hello\", -2) = \"lo\""),
+StringDrop: doc(StringDrop, "StringDrop(s, n)", "All but the first `n` characters; with a negative `n`, all but the last `n`.", "StringDrop(\"hello\", 2) = \"llo\""),
 StringCut: doc(StringCut, "StringCut(s, lengths)", "The characters in pieces of the lengths given, a string each.", "StringCut(\"hello\", [2, 3]) = (\"he\", \"llo\")"),
-StringReverse: doc(StringReverse, "StringReverse(s)", "s back to front.", "StringReverse(\"abc\") = \"cba\""),
-StringFind: doc(StringFind, "StringFind(s, part)", "Where part first starts in s, counted in characters – the length of s, one past its end, when part isn't in it: StringTake(s, StringFind(s, part)) is what comes before it.", "StringFind(\"banana\", \"na\") = 2"),
-StringSplit: doc(StringSplit, "StringSplit(s, separator)", "s cut at every separator, the separators left out: a list of the pieces. An empty separator gives the characters.", "StringSplit(\"a,b,,c\", \",\") = (\"a\", \"b\", \"\", \"c\")"),
+StringReverse: doc(StringReverse, "StringReverse(s)", "`s` back to front.", "StringReverse(\"abc\") = \"cba\""),
+StringFind: doc(StringFind, "StringFind(s, part)", "Where `part` first starts in `s`, counted in characters – the length of `s`, one past its end, when `part` isn't in it: `StringTake(s, StringFind(s, part))` is what comes before it.", "StringFind(\"banana\", \"na\") = 2"),
+StringSplit: doc(StringSplit, "StringSplit(s, separator)", "`s` cut at every `separator`, the separators left out: a list of the pieces. An empty separator gives the characters.", "StringSplit(\"a,b,,c\", \",\") = (\"a\", \"b\", \"\", \"c\")"),
 StringReplace: doc({ s, part, by |
   cond(
     guard(¬(isString(s) ∧ isString(part) ∧ isString(by)), { Error("`StringReplace(s, part, by)`: s, part and by are strings") }),
@@ -1473,22 +1473,22 @@ StringReplace: doc({ s, part, by |
       { pieces: StringSplit(s, part), StringConcat((pieces_0,) ++ (ListDrop(pieces, 1) ' { p | StringConcat(by, p) })) }
     ) }
   )
-}, "StringReplace(s, part, by)", "s with every part in it written as by, left to right.", "StringReplace(\"banana\", \"na\", \"NA\") = \"baNANA\""),
+}, "StringReplace(s, part, by)", "`s` with every `part` in it written as `by`, left to right.", "StringReplace(\"banana\", \"na\", \"NA\") = \"baNANA\""),
 StringConcat: neutral(doc(StringConcat, "StringConcat(a, b, …)  |  StringConcat(strings)", "Strings joined end to end – after the first, a value that isn't a string as the source that writes it. One list of strings joins the strings in it.", "StringConcat(\"ab\", \"cd\") = \"abcd\""), ""),
-StringReduce: doc(StringReduce, "StringReduce(s, f, init?)", "Fold the characters left to right with f, from init or from the first character.", "StringReduce(\"abc\", { a, c | StringConcat(c, a) }) = \"cba\""),
-StringScan: doc(StringScan, "StringScan(s, f, init?)", "The running fold of the characters, as a list: its last item is StringReduce(s, f).", "StringScan(\"abc\", StringConcat) = (\"a\", \"ab\", \"abc\")"),
-(⍕): format: String: doc(StringLiteral, "⍕x  |  format(x)  |  String(x)", "Format: the Fluent source that reproduces a value – ⍎(⍕x) is x again. A string comes back quoted, a list keeps its parens, a tensor keeps its rank. Exact for data; a signal or ~ round-trips to a new one, and a lambda needs its free names in scope.", "String([1, 2]) = \"[1, 2]\""),
+StringReduce: doc(StringReduce, "StringReduce(s, f, init?)", "Fold the characters left to right with `f`, from `init` or from the first character.", "StringReduce(\"abc\", { a, c | StringConcat(c, a) }) = \"cba\""),
+StringScan: doc(StringScan, "StringScan(s, f, init?)", "The running fold of the characters, as a list: its last item is `StringReduce(s, f)`.", "StringScan(\"abc\", StringConcat) = (\"a\", \"ab\", \"abc\")"),
+(⍕): format: String: doc(StringLiteral, "⍕x  |  format(x)  |  String(x)", "Format: the Fluent source that reproduces a value – `⍎(⍕x)` is `x` again. A string comes back quoted, a list keeps its parens, a tensor keeps its rank. Exact for data; a signal or `~` round-trips to a new one, and a lambda needs its free names in scope.", "String([1, 2]) = \"[1, 2]\""),
 
 ; Cards for built-ins bound natively
-ln: doc(TensorNaturalLogarithm, "ln(x)", "The natural logarithm – log to base e, the same as log(x).", "ln(1) = 0"),
+ln: doc(TensorNaturalLogarithm, "ln(x)", "The natural logarithm – log to base `e`, the same as `log(x)`.", "ln(1) = 0"),
 CodeParse: doc(CodeParse, "CodeParse(text)", "Fluent source text as a syntax tree – a program as a value.", "CodeParse(\"1 + 2\")"),
-(⍎): execute: CodeEvaluate: doc(CodeEvaluate, "⍎code  |  execute(code)  |  CodeEvaluate(code)", "Execute: run Fluent source text – or a quoted program – and give its value. It undoes ⍕: ⍎(⍕x) is x.", "⍎\"1 + 2\" = 3"),
-FunctionArity: doc(FunctionArity, "FunctionArity((two, one))", "One function from two, chosen by how many arguments it gets: the first takes two, the second one – how + is add and abs.", "FunctionArity(({ x, y | x + y }, { x | -x }))(5) = -5"),
-doc: FunctionDoc: doc(doc, "doc(f, signature, description, example)", "Attach a doc card to f – what hover shows – and give f back.", "double: doc({ x | x × 2 }, \"double(x)\", \"x twice\", \"double(2) = 4\")"),
-SignalCreate: doc(SignalCreate, "SignalCreate(value)", "A cell holding value: its name is its value now, and s← v writes it. $value is the short form.", "s: SignalCreate(1), s + 1 = 2"),
-SignalComputed: doc(SignalComputed, "SignalComputed(thunk)", "A live value: the thunk's value, computed again whenever a cell the thunk reads changes. ${ … } is the short form.", "a: $1, b: SignalComputed({ a × 10 }), b = 10"),
+(⍎): execute: CodeEvaluate: doc(CodeEvaluate, "⍎code  |  execute(code)  |  CodeEvaluate(code)", "Execute: run Fluent source text – or a quoted program – and give its value. It undoes `⍕`: `⍎(⍕x)` is `x`.", "⍎\"1 + 2\" = 3"),
+FunctionArity: doc(FunctionArity, "FunctionArity((two, one))", "One function from two, chosen by how many arguments it gets: the first takes two, the second one – how `+` is `add` and `abs`.", "FunctionArity(({ x, y | x + y }, { x | -x }))(5) = -5"),
+doc: FunctionDoc: doc(doc, "doc(f, signature, description, example)", "Attach a doc card to `f` – what hover shows – and give `f` back.", "double: doc({ x | x × 2 }, \"double(x)\", \"x twice\", \"double(2) = 4\")"),
+SignalCreate: doc(SignalCreate, "SignalCreate(value)", "A cell holding `value`: its name is its value now, and `s← v` writes it. `$value` is the short form.", "s: SignalCreate(1), s + 1 = 2"),
+SignalComputed: doc(SignalComputed, "SignalComputed(thunk)", "A live value: the thunk's value, computed again whenever a cell the thunk reads changes. `${ … }` is the short form.", "a: $1, b: SignalComputed({ a × 10 }), b = 10"),
 SignalRead: doc(SignalRead, "SignalRead(s)", "A cell's value now.", "s: $3, SignalRead(s) = 3"),
-Storage: doc(Storage, "Storage(key)", "A signal kept in this browser under key: it survives a reload. It is ◌ until a saved value arrives; writing it saves the value – a variable's value at that moment, tensors, strings and lists of them – and writing ◌ forgets it. A checkpoint is one: save the weights and the optimizer's memory, and := puts them back.", "s: Storage(\"notes\"), s← \"hello\", s = \"hello\""),
+Storage: doc(Storage, "Storage(key)", "A signal kept in this browser under `key`: it survives a reload. It is `◌` until a saved value arrives; writing it saves the value – a variable's value at that moment, tensors, strings and lists of them – and writing `◌` forgets it. A checkpoint is one: save the weights and the optimizer's memory, and `:=` puts them back.", "s: Storage(\"notes\"), s← \"hello\", s = \"hello\""),
 
 ; Misc
-($): signal: doc(Reactive, "$value", "Make a cell holding a value – the value now, kept: $s is what s holds now – or, given a thunk, a live value computed from the cells it reads. Its name is its value; write it with ←.", "x: $0.5, x^2 = 0.25"),
+($): signal: doc(Reactive, "$value", "Make a cell holding a value – the value now, kept: `$s` is what `s` holds now – or, given a thunk, a live value computed from the cells it reads. Its name is its value; write it with `←`.", "x: $0.5, x^2 = 0.25"),

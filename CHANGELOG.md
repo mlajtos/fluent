@@ -10,6 +10,7 @@
 - `/` only divides, as `÷` does. Reduce and scan type in ASCII as `//` and `\\`: `[1, 2, 3, 4] // +` is 10, `[1, 2, 3, 4] \\ +` is [1, 3, 6, 10].
 - `⟜` and `⊸` type in ASCII as `._` and `_.`, each drawn as its glyph is. A function they bind is a constant function: `⌿ ⟜ { + }` sums, while `(÷ ⟜ √)(16)` is 16 ÷ √16.
 - `identity(…)` gives its arguments as they are – one is itself, more of them a list: `identity(2, 3)` is (2, 3), and `x . identity` is x. What folding nothing with f gives is `neutral(f, v)`, as `add` is `neutral(TensorAdd, 0)`.
+- `x . f` hands x on whole, a list too: `("ab", "cde", "f") . #` is 3, where it was the length of "ab". A list spreads as arguments only when written out, `apply(f, (a, b))`; the larger of two is `(a, b) ⌿ ⌈` or `a ⌈ b`.
 - Given one argument, `<` and `>` grade it, up and down, as in K: `<[3, 1, 2]` is [1, 2, 0], `>[3, 1, 2]` is [0, 2, 1], and `x_(<x)` sorts x. `trim(text)` cuts the white space off both ends: `trim("  57\n")` is "57".
 - `grade` is `⍋`, and `argsort` stays its other name. `↑` and `↓` are `take` and `drop`: `"hello" ↑ 3` is "hel".
 - `Φ` is gone: a fork is `f (∘ g) h`. `∘` given one function lifts it from numbers to functions, as `⊗` lifts one to tables – `f (∘ +) g` is f plus g, `Σ (∘ ÷) #` the mean – and given two it composes them, as before. `fork` is the name of the lift: `f (fork +) g`.
