@@ -2,13 +2,12 @@
 
 ; The rule of [Conway's Game of Life](?example=game-of-life) with no name for the board it works on, and on the same board: one that wraps around at its edges.
 
-; `three` adds to every cell of a row the two beside it: the row rolled one step each way – a roll goes around the row's ends – and the row itself. `nine` does that along both axes, so every cell is counted together with its 8 neighbours. `alive` asks that count two questions and joins the answers with `∨`: is it 3, or is it 3 more than the cell itself? The first is a cell with 2 live neighbours that is alive, or a dead one with 3; the second a live cell with 3. `next` hands `alive` the count and the board.
+; `three` adds to every cell of a row the two beside it: the row rolled one step each way – a roll goes around the row's ends – and the row itself. `nine` does that along both axes, so every cell is counted together with its 8 neighbours. `next` asks that count two questions and joins the answers with `∨`: is it 3, or is it 3 more than the cell itself? The first is a cell with 2 live neighbours that is alive, or a dead one with 3; the second a live cell with 3.
 
 ; A board of 256 × 256 cells, started as a random soup:
-three: (roll ⟜ 1) (∘ +) (roll ⟜ -1) (∘ +) ⊢,
+three: (roll ⟜ 1) (∘ +) (roll ⟜ -1) ⊸ +,
 nine: (three alongAxis 0) ∘ (three alongAxis 1),
-alive: (= ⟜ 3) (∘ ∨) (⊣ (∘ =) (⊢ ∘ (3 ⊸ +))),
-next: nine (∘ alive) ⊢,
+next: nine ⊸ ((= ⟜ 3) (∘ ∨) (= ⟜ (3 ⊸ +))),
 board: $(⚄([256, 256]) < 0.3),
 { board:= next(board) } ⟳ 100000,
 board

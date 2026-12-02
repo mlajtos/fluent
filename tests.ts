@@ -134,14 +134,22 @@ describe("combinators", () => {
     // the fork inside a table – ≥ rebuilt from its parts
     expect(value("(0 ..< 3) (⊗ (= (∘ ∨) >)) (0 ..< 3)")).toEqual([[1, 0, 0], [1, 1, 0], [1, 1, 1]])
   })
-  test("⊸ before and ⟜ after bind an argument, a function too; a hook is a fork", () => {
-    expect(value("(1 ⊸ +)(41)")).toBe(42)
-    expect(value("(÷ ⟜ 2)(84)")).toBe(42)
-    expect(value("(⌿ ⟜ +)([1, 2, 3])")).toBe(6)
-    // given two arguments, the bound value takes its side's place
-    expect([value("10 (- ⟜ 3) 99"), value("99 (3 ⊸ -) 10")]).toEqual([7, -7])
+  test("⊸ before and ⟜ after: hooks; a constant operand binds", () => {
     // the Starling, x ÷ √x, and the Dove, x ÷ √y
-    expect([value("(⊢ (∘ ÷) √)(16)"), value("16 (⊣ (∘ ÷) (⊢ ∘ √)) 4")]).toEqual([4, 8])
+    expect([value("(÷ ⟜ √)(16)"), value("16 (÷ ⟜ √) 4")]).toEqual([4, 8])
+    // the Violet Starling, √x ÷ x, and the Zebra Dove, √x ÷ y
+    expect([value("(√ ⊸ ÷)(16)"), value("9 (√ ⊸ ÷) 3")]).toEqual([0.25, 1])
+    // a constant binds
+    expect([value("(1 ⊸ +)(41)"), value("(÷ ⟜ 2)(84)")]).toEqual([42, 42])
+  })
+  test("._ with and _. to bind an argument, a function too", () => {
+    expect([value("(⌿ ._ +)([1, 2, 3])"), value("(⌿ with +)([1, 2, 3])")]).toEqual([6, 6])
+    expect([value("(1 _. +)(41)"), value("(10 to -)(3)")]).toEqual([42, 7])
+    expect(String(value(`(_ ._ 0)("abc")`))).toBe("a")
+    // given two arguments, the bound value takes its side's place
+    expect([value("10 (- ._ 3) 99"), value("99 (3 _. -) 10")]).toEqual([7, -7])
+    // a constant they bind as the hooks do
+    expect([value("(÷ ._ 2)(84)"), value("(÷ ⟜ 2)(84)")]).toEqual([42, 42])
   })
   test("⊢ ⊣ tacks", () => {
     expect(value("3 ⊢ 5")).toBe(5)
@@ -164,7 +172,7 @@ describe("combinators", () => {
   test("a combinator's function prints as the call that made it, and reads back", () => {
     const cases: [string, string, number][] = [
       ["⍨ -", "3, 10", 7], ["abs ⍥ =", "-3, 3", 1], ["Σ (∘ ÷) #", "[1, 2, 3, 4]", 2.5],
-      ["1 ⊸ +", "41", 42], ["⌿ ⟜ +", "[1, 2, 3]", 6], ["swap(-)", "3, 10", 7], ["compose(√, +)", "9, 16", 5],
+      ["1 ⊸ +", "41", 42], ["÷ ⟜ √", "16", 4], ["⌿ ._ +", "[1, 2, 3]", 6], ["1 _. +", "41", 42], ["swap(-)", "3, 10", 7], ["compose(√, +)", "9, 16", 5],
     ]
     for (const [made, args, answer] of cases) {
       expect(value(`String(${made})`)).toBe(made)
@@ -186,7 +194,7 @@ describe("combinators", () => {
     expect(value("(({ x | x + 1 }) ⍣ 50)([0, 10])")).toEqual([50, 60]) // vector chain
     expect(value("(√ ⍣ 3)(256)")).toBe(2)                    // 256 → 16 → 4 → 2
   })
-  test("prelude functions built on binds keep working", () => {
+  test("prelude functions built on hook-binds keep working", () => {
     // flat is (⍴ ⟜ [-1])
     expect(value("flat([[1, 2], [3, 4]])")).toEqual([1, 2, 3, 4])
     expect(value("ListGet(ListReverse((10, 20, 30)), 0)")).toBe(30)
@@ -258,7 +266,7 @@ describe("an array applied is its linear map", () => {
     expect(value(`${W}, (W1 ∘ W2)(x)`)).toEqual(value(`${W}, W2(W1(x))`))
     expect(value(`${W}, (W1 ∘ gelu ∘ W2)(x)`)).toEqual(value(`${W}, W2(gelu(W1(x)))`))
   })
-  test("a bind and a fork hold an array constant", () => {
+  test("a hook and a fork hold an array constant", () => {
     expect(value("isFunction([1, 2])")).toBe(0)
     expect(value("W: [1, 2], (W ⊸ +)(10)")).toEqual([11, 12])
     expect(value("(÷ ⟜ [2, 4])(8)")).toEqual([4, 2])

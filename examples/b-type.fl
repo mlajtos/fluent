@@ -27,11 +27,11 @@ basis(a, b),
 ; The network's answer to the four cases – it is to become 0, 1, 1, 0:
 t1: ~(randn([12]) * 0.3),
 t2: ~(randn([12]) * 0.3),
-to: ~(randn([12]) * 0.3),
+tout: ~(randn([12]) * 0.3),
 fwd: {
   h1: softmax(t1) @ basis(a, b),
   h2: softmax(t2) @ basis(a, b),
-  softmax(to) @ basis(h1, h2)
+  softmax(tout) @ basis(h1, h2)
 },
 output: ${ fwd() },
 
@@ -46,4 +46,4 @@ losses: $[],
 losses,
 
 ; The three switches, a row each – the two hidden gates, then the output gate – and a column for each function. They settle on a ∧ ¬b, ¬a ∧ b and OR: one or the other, but not both.
-gates: ${ stack((softmax(t1), softmax(t2), softmax(to))) }
+gates: ${ stack((softmax(t1), softmax(t2), softmax(tout))) }
