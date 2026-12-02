@@ -57,8 +57,9 @@ export type TensorView = "number" | "bars" | "heat" | "image"
 export const tensorView = (shape: readonly number[]): TensorView =>
   shape.length === 0 ? "number" : shape.length === 1 ? "bars"
     : shape.length === 3 && (shape[2] === 3 || shape[2] === 4) ? "image" : "heat"
-// Bars this few are labelled with their values, which cross as numbers
-const FEW = 20
+// A vector is labelled while its bars keep room for a number, as a map's columns do – up
+// to 24 – and its numbers cross too
+const COLUMNS = 24
 // Which of the cells a program had is each cell it has now, by index: none, -1, for a cell
 // with none. The cells that stand as they were keep their place, from the top; under the
 // first that does not, the cells are counted from the end – a cell's value is its last
@@ -73,7 +74,7 @@ export const cellsBefore = (had: readonly string[], now: readonly string[]): num
 // and its numbers cross too
 export const labelled = (shape: readonly number[]): boolean => {
   const size = shape.reduce((a, b) => a * b, 1)
-  return shape.length < 2 ? size < FEW : shape.length === 2 && shape[1]! <= 24 && size <= 600
+  return shape.length < 2 ? size <= COLUMNS : shape.length === 2 && shape[1]! <= COLUMNS && size <= 600
 }
 // A picture shows at its size in units, a CSS pixel each. A heatmap's cells are magnified
 // by a whole number of units, to about 256 a side; an image under 128 units – a raster of

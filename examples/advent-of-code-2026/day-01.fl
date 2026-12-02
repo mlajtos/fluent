@@ -4,7 +4,7 @@
 
 ; > Analyze your list of IDs. What do you get if you multiply together the three IDs which appear most often?
 
-; The program reads the IDs, gathers equal ones into runs, keeps the three longest runs and multiplies an ID of each. The puzzle's example list stands below; paste your own over it, and the page gives your answer.
+; The puzzle's example list stands below; paste your own over it, and the page gives your answer.
 input: "57
 57
 55
@@ -41,7 +41,7 @@ longest: runs sort # ↑ -3,
 
 ; ## The answer
 ; An ID of each run – its first – and the three multiplied; for the example, the puzzle's 186276. Fluent's numbers are 32-bit: whole numbers are exact up to 16 777 216, so a larger product may be off in its last digits, and the three IDs above let you check it by hand.
-longest ¨ (_ ⟜ 0) ⌿ *,
+longest ' (_ ⟜ 0) ⌿ *,
 
 ; ## In one chain
 ; The same steps from the IDs, a step a line:
@@ -54,6 +54,6 @@ ids
     reduce *,
 
 ; and in one line, a glyph wherever a word has one:
-ids . sort chunk = sort # ↑ -3 ¨ (_ ⟜ 0) ⌿ *,
+ids . sort chunk = sort # ↑ -3 ' (_ ⟜ 0) ⌿ *,
 
 ; Back to [all the days](?example=advent-of-code-2026).

@@ -4,14 +4,7 @@
 
 ; > Starting at a red waypoint, what distance would the program cause the robot to travel?
 
-; The program turns the colours into numbers, then finds the distance in five ways, each from its own idea:
-; 1. move by move – the length of each move, added up;
-; 2. along an endless row – where the robot stands after each move;
-; 3. by laps – how many times the robot goes round the cycle;
-; 4. by a table – the length of every possible move, looked up;
-; 5. without names – the first way as one function.
-;
-; A last table shows that all five give the puzzle's answers. The puzzle's example program stands below; paste your own over it, and the page gives your answer.
+; The page finds the distance in five ways, and a last table shows that all five give the puzzle's answers. The puzzle's example program stands below; paste your own over it, and the page gives your answer.
 input: "obbvb",
 
 ; ## Colours as numbers
