@@ -1,7 +1,7 @@
 ; Prelude – the standard library, written in Fluent
 
 SymbolAssign(:, doc(SymbolAssign, "name: value", "Bind a name in the current scope. Glued to its left operand, `:` takes everything to its right – `a: 1 + 2` binds 3.", "a: 1 + 2, a × 10 = 30")),
-(←): (:=): SignalWrite: TensorAssign: doc(SignalUpdate, "cell← value  ·  θ:= value", "Write a value into a cell – $ or ~ – and everything that reads it follows; ← and := are the same write. A variable takes numbers. A list of cells takes a list of as many values, every one read before any is written: (a, b) ← (b, a) swaps. A live value that holds cells writes the cells it holds now. Chains like any spaced operator: parenthesize compound values, s ← (a + b).", "a: $1, b: $2, (a, b) ← (b, a), b:= b + 5, [a, b] = [2, 6]"),
+(←): (:=): SignalWrite: TensorAssign: doc(SignalUpdate, "cell← value  |  θ:= value", "Write a value into a cell – $ or ~ – and everything that reads it follows; ← and := are the same write. A variable takes numbers. A list of cells takes a list of as many values, every one read before any is written: (a, b) ← (b, a) swaps. A live value that holds cells writes the cells it holds now. Chains like any spaced operator: parenthesize compound values, s ← (a + b).", "a: $1, b: $2, (a, b) ← (b, a), b:= b + 5, [a, b] = [2, 6]"),
 
 ; Functions
 (.): pipe: FunctionPipe: doc({ x, f | apply(f, x) }, "args . f", "Pipe: apply the function on the right to the value on the left; a list spreads as arguments.", "[3, 1, 2] . sort = [1, 2, 3]"),
@@ -33,14 +33,14 @@ fork: FunctionFork: doc({ g | { f, h |
     guard(identical(h, ◌), { Error("`f (∘ g) h`: takes two tines, f and h") }),
     { FunctionArity(({ x, y | g(F(x, y), H(x, y)) }, { x | g(F(x), H(x)) })) }
   )
-} }, "f (∘ g) h · f (fork g) h", "Fork: apply f and h to the arguments and combine their results with g – x (f (∘ g) h) y = g(f(x, y), h(x, y)). A non-function tine is held constant. The Phoenix; dyadically the Pheasant.", "(Σ (∘ ÷) #)([1, 2, 3, 4]) = 2.5"),
-(∘): then: FunctionThen: doc(FunctionArity((FunctionThen, FunctionFork)), "(f ∘ g)  ·  f (∘ g) h", "Then: apply f to the arguments, then g to the result – (f ∘ g)(x, y) = g(f(x, y)). Reading order is evaluation order. The Queer bird – APL's atop, swapped to read left-to-right. Given one function, the fork: f (∘ +) g is f plus g, x ↦ f(x) + g(x), as a (⊗ +) b is the table of +.", "(+ ∘ √)(9, 16) = 5, (Σ (∘ ÷) #)([1, 2, 3, 4]) = 2.5"),
+} }, "f (∘ g) h  |  f (fork g) h", "Fork: apply f and h to the arguments and combine their results with g – x (f (∘ g) h) y = g(f(x, y), h(x, y)). A non-function tine is held constant. The Phoenix; dyadically the Pheasant.", "(Σ (∘ ÷) #)([1, 2, 3, 4]) = 2.5"),
+(∘): then: FunctionThen: doc(FunctionArity((FunctionThen, FunctionFork)), "(f ∘ g)  |  f (∘ g) h", "Then: apply f to the arguments, then g to the result – (f ∘ g)(x, y) = g(f(x, y)). Reading order is evaluation order. The Queer bird – APL's atop, swapped to read left-to-right. Given one function, the fork: f (∘ +) g is f plus g, x ↦ f(x) + g(x), as a (⊗ +) b is the table of +.", "(+ ∘ √)(9, 16) = 5, (Σ (∘ ÷) #)([1, 2, 3, 4]) = 2.5"),
 (⍨): swap: commute: FunctionCommute: doc({ f | FunctionArity(({ a, b | f(b, a) }, { a | f(a, a) })) }, "(⍨ f)", "Commute: flip a binary function's arguments – x (⍨ f) y = f(y, x). With one argument, duplicate it: (⍨ f)(x) = f(x, x). The Cardinal and the Warbler.", "3 (⍨ -) 10 = 7"),
 compose: FunctionCompose: doc(⍨ then, "(f compose g)", "Composition in mathematics' order: (f compose g)(x) = f(g(x)) – then, the other way round. f compose g is g ∘ f.", "(√ compose +)(9, 16) = 5"),
 (⍥): into: FunctionInto: doc({ g, f | List ∘ { xs | apply(f, ListMap(xs, { x | g(x) })) } }, "(g ⍥ f)", "Into: preprocess each argument with g, then feed them into f – x (g ⍥ f) y = f(g(x), g(y)). The preprocessor is read first because it runs first. The Psi bird.", "-3 (abs ⍥ =) 3 = 1"),
 over: FunctionOver: doc(⍨ into, "(f over g)", "APL's Over, in APL's order: x (f over g) y = f(g(x), g(y)) – the same as g ⍥ f.", "-3 (= over abs) 3 = 1"),
-(⊸): (_.): before: FunctionBefore: doc({ f, g | F: FunctionConstantly(f), FunctionArity(({ a, b | g(F(a), b) }, { a | g(F(a), a) })) }, "(f ⊸ g)  ·  (f _. g)", "Before: preprocess the left (or only) argument with f, then combine with g – (f ⊸ g)(x, y) = g(f(x), y); (f ⊸ g)(x) = g(f(x), x). A constant binds the left argument, and a function bound is a constant function: { f } ⊸ g. The Violet Starling; dyadically the Zebra Dove.", "(√ ⊸ ÷)(16) = 0.25, (1 ⊸ +)(41) = 42"),
-(⟜): (._): hook: after: FunctionAfter: doc({ f, g | G: FunctionConstantly(g), FunctionArity(({ a, b | f(a, G(b)) }, { a | f(a, G(a)) })) }, "(f ⟜ g)  ·  (f ._ g)", "After: preprocess the right (or only) argument with g, then combine with f – (f ⟜ g)(x, y) = f(x, g(y)); (f ⟜ g)(x) = f(x, g(x)) – the J hook. A constant binds the right argument, and a function bound is a constant function: ⌿ ⟜ { + } sums. The Starling; dyadically the Dove.", "(÷ ⟜ √)(16) = 4, (÷ ._ 2)(84) = 42, (⌿ ⟜ { + })([1, 2, 3]) = 6"),
+(⊸): (_.): before: FunctionBefore: doc({ f, g | F: FunctionConstantly(f), FunctionArity(({ a, b | g(F(a), b) }, { a | g(F(a), a) })) }, "(f ⊸ g)  |  (f _. g)", "Before: preprocess the left (or only) argument with f, then combine with g – (f ⊸ g)(x, y) = g(f(x), y); (f ⊸ g)(x) = g(f(x), x). A constant binds the left argument, and a function bound is a constant function: { f } ⊸ g. The Violet Starling; dyadically the Zebra Dove.", "(√ ⊸ ÷)(16) = 0.25, (1 ⊸ +)(41) = 42"),
+(⟜): (._): hook: after: FunctionAfter: doc({ f, g | G: FunctionConstantly(g), FunctionArity(({ a, b | f(a, G(b)) }, { a | f(a, G(a)) })) }, "(f ⟜ g)  |  (f ._ g)", "After: preprocess the right (or only) argument with g, then combine with f – (f ⟜ g)(x, y) = f(x, g(y)); (f ⟜ g)(x) = f(x, g(x)) – the J hook. A constant binds the right argument, and a function bound is a constant function: ⌿ ⟜ { + } sums. The Starling; dyadically the Dove.", "(÷ ⟜ √)(16) = 4, (÷ ._ 2)(84) = 42, (⌿ ⟜ { + })([1, 2, 3]) = 6"),
 𝕐: fix: FunctionFix: doc({ f | g: { x | f(x(x)) }, g(g) }, "𝕐(f)", "Fixpoint – anonymous recursion. 𝕐(f) is the x with x = f(x): hand f its own recursion handle so a nameless function can call itself. The Y combinator; equivalently (⍨ apply)((⍨ apply) ∘ f). Named recursion needs nothing – a binding is visible in its own body.", "𝕐({ rec | { n | cond(guard(n = 0, { 1 }), { n × rec(n-1) }) } })(5) = 120"),
 (⊢): right: FunctionRight: doc(FunctionArity(({ a, b | b }, { a | a })), "x ⊢ y", "Right: yield the right argument; with one argument, the identity.", "3 ⊢ 5 = 5"),
 (⊣): left: FunctionLeft: doc(FunctionArity(({ a, b | a }, { a | a })), "x ⊣ y", "Left: yield the left argument; with one argument, the identity.", "3 ⊣ 5 = 3"),
@@ -126,7 +126,7 @@ TensorSolve: doc({ A, b |
     guard(¬(shape(A) ≡ [n, n]), { Error("`TensorSolve(A, b)`, `(A ⍣ -1)(b)`: only a square matrix runs backwards", shape(A)) }),
     { drop(transpose(fold(rows, step, concat((A, transpose(b ⍴ [-1, n])), 1))), n) ⍴ shape(b) }
   )
-}, "TensorSolve(A, b)  ·  (A ⍣ -1)(b)", "The x that A takes to b – A @ x = b, solved exactly, by elimination; each row of b, when b is a table of them. A matrix that loses a direction has no way back: the answer is NaN, or infinite.", "TensorSolve([[2, 0], [0, 4]], [2, 4]) = [1, 1]"),
+}, "TensorSolve(A, b)  |  (A ⍣ -1)(b)", "The x that A takes to b – A @ x = b, solved exactly, by elimination; each row of b, when b is a table of them. A matrix that loses a direction has no way back: the answer is NaN, or infinite.", "TensorSolve([[2, 0], [0, 4]], [2, 4]) = [1, 1]"),
 FunctionInverse: inverse: doc({ g | cond(guard(isFunction(g), { FunctionArity((
   { x, y | FunctionInverse({ z | g(x, z) })(y) },
   { y |
@@ -216,18 +216,18 @@ erf: TensorErrorFunction: doc({ x |
 ; for it – TensorTake, ListTake, StringTake – each declining a value of another kind.
 (#): length: Length: doc(cascade((TensorLength, ListLength, StringLength)), "length(x)", "How many items: a tensor's rows, a list's elements, or a string's characters.", "length(\"abc\") = 3"),
 (_): gather: Gather: doc(cascade((TensorGather, ListGather, StringGather)), "x_i", "Index into a string, list, or tensor. `x_i` picks one item; `x_[i, j]` gathers several, keeping the container's type. Negative indices count from the end.", "[10, 20, 30]_(-1) = 30"),
-(↑): take: doc(cascade((TensorTake, ListTake, StringTake)), "x ↑ n  ·  take(x, n)", "The first n items of x; with a negative n, the last n. An n past the end takes them all.", "take(\"hello\", 3) = \"hel\", take([10, 20, 30], -2) = [20, 30]"),
-(↓): drop: doc(cascade((TensorDrop, ListDrop, StringDrop)), "x ↓ n  ·  drop(x, n)", "x without its first n items; with a negative n, without its last n.", "drop((7, 8, 9), 1) = (8, 9)"),
+(↑): take: doc(cascade((TensorTake, ListTake, StringTake)), "x ↑ n  |  take(x, n)", "The first n items of x; with a negative n, the last n. An n past the end takes them all.", "take(\"hello\", 3) = \"hel\", take([10, 20, 30], -2) = [20, 30]"),
+(↓): drop: doc(cascade((TensorDrop, ListDrop, StringDrop)), "x ↓ n  |  drop(x, n)", "x without its first n items; with a negative n, without its last n.", "drop((7, 8, 9), 1) = (8, 9)"),
 TensorReverse: doc(TensorOnly({ x, k |
   one: { y, k | z: moveaxis(y, k, 0), n: #z, moveaxis(z_(n-1 - 0..<n), 0, k) },
   ; a number has no axis to reverse
   fold(cond(guard(identical(k, ◌), { 0 ..< (1 ⌊ (#shape(x))) }), { k ⍴ [-1] }), one, x)
 }), "TensorReverse(x, axes?)", "x's rows back to front – or x reversed along each of the axes given.", "TensorReverse([[1, 2], [3, 4]], 1) = [[2, 1], [4, 3]]"),
 reverse: doc(cascade((TensorReverse, ListReverse, StringReverse)), "reverse(x, axes?)", "x's items back to front; a tensor along the axes given, too.", "reverse(\"abc\") = \"cba\", reverse([[1, 2], [3, 4]]) = [[3, 4], [1, 2]]"),
-(++): concat: doc(cascade((TensorConcat, ListConcat, StringConcat)), "a ++ b  ·  a concat b  ·  concat(xs, axis?)", "a's items, then b's: tensors along the leading axis, lists, strings. concat(xs) joins the containers listed in xs – tensors along the axis given.", "(1, 2) ++ (3,) = (1, 2, 3), concat((\"ab\", \"cd\")) = \"abcd\", concat(([[1], [2]], [[3], [4]]), 1) = [[1, 3], [2, 4]]"),
+(++): concat: doc(cascade((TensorConcat, ListConcat, StringConcat)), "a ++ b  |  a concat b  |  concat(xs, axis?)", "a's items, then b's: tensors along the leading axis, lists, strings. concat(xs) joins the containers listed in xs – tensors along the axis given.", "(1, 2) ++ (3,) = (1, 2, 3), concat((\"ab\", \"cd\")) = \"abcd\", concat(([[1], [2]], [[3], [4]]), 1) = [[1, 3], [2, 4]]"),
 ; Each, reduce and scan walk the items, data first – x ¨ f, x ⌿ f, x ⍀ f. All three
 ; also type as ASCII: x ' f, x // f, x \\ f
-(⌿): (//): reduce: doc(cascade((TensorReduce, ListReduce, StringReduce)), "x ⌿ f · x // f · x reduce f", "Fold x's items left to right with f – a tensor's along the axis given, too. Known ops (+, ×, ⌈, ⌊) fold numbers natively, so on a vector x ⌿ ⌈ is max. Folding nothing gives f's neutral element: () ⌿ + is 0.", "(1, 2, 3) ⌿ + = 6, [[1, 2], [3, 4]] reduce + = [4, 6]"),
+(⌿): (//): reduce: doc(cascade((TensorReduce, ListReduce, StringReduce)), "x ⌿ f  |  x // f  |  x reduce f", "Fold x's items left to right with f – a tensor's along the axis given, too. Known ops (+, ×, ⌈, ⌊) fold numbers natively, so on a vector x ⌿ ⌈ is max. Folding nothing gives f's neutral element: () ⌿ + is 0.", "(1, 2, 3) ⌿ + = 6, [[1, 2], [3, 4]] reduce + = [4, 6]"),
 TensorEach: TensorOnly({ x, f |
   cond(guard((#shape(x)) = 0, { f(x, 0) }), guard((#x) = 0, { x }), { stack(ListMap(unstack(x), f)) })
 }),
@@ -237,7 +237,7 @@ ItemsEach: cascade((TensorEach, StringEach, ListMap)),
   ; f is given the item and nothing more: a function with a second argument of its own –
   ; round's places, Σ's axis – is not handed a place in the list for it
   ItemsEach(x, { item | f(item) })
-}, "x ¨ f · x ' f · each(x, f)", "Each: f on every item – a list's elements, a tensor's rows, a string's characters. A list gives a list, a tensor the results stacked, a string the list of them. f is given the item alone: ListMap(list, { item, i | … }) also gives its place.", "[1, 2, 3] ¨ { v | v × 2 } = [2, 4, 6], (1.26, 5.678) ¨ round ≡ (1, 6)"),
+}, "x ¨ f  |  x ' f  |  each(x, f)", "Each: f on every item – a list's elements, a tensor's rows, a string's characters. A list gives a list, a tensor the results stacked, a string the list of them. f is given the item alone: ListMap(list, { item, i | … }) also gives its place.", "[1, 2, 3] ¨ { v | v × 2 } = [2, 4, 6], (1.26, 5.678) ¨ round ≡ (1, 6)"),
 associativeScan: TensorAssociativeScan: doc(TensorOnly({ x, f, k |
   ax: cond(guard(identical(k, ◌), { 0 }), { k }),
   y: moveaxis(x, ax, 0), n: #y,
@@ -261,10 +261,10 @@ TensorScan: doc(TensorOnly({ x, f, k |
     cond(guard((#rows) = 0, { x }), { stack(ListScan(rows, f), ax) })
   })
 }), "TensorScan(x, f, axis?)", "The running fold of x's rows with f, left to right – or of its slices along the axis given; its last row is TensorReduce's. +, ×, ⌈ and ⌊ take log₂ n steps.", "TensorScan([[1, 2, 3], [4, 5, 6]], +, 1) = [[1, 3, 6], [4, 9, 15]], [1, 2, 3, 4] scan - = [1, -1, -4, -8]"),
-(⍀): (\\): scan: doc(cascade((TensorScan, ListScan, StringScan)), "x ⍀ f · x \\\\ f · x scan f", "The running fold, left to right: item i combines items 0 … i with f, so its last item is x ⌿ f. With + a cumulative sum, with ⌈ a running maximum.", "[1, 2, 3, 4] ⍀ + = [1, 3, 6, 10], (1, 2, 3) scan + = (1, 3, 6)"),
+(⍀): (\\): scan: doc(cascade((TensorScan, ListScan, StringScan)), "x ⍀ f  |  x \\\\ f  |  x scan f", "The running fold, left to right: item i combines items 0 … i with f, so its last item is x ⌿ f. With + a cumulative sum, with ⌈ a running maximum.", "[1, 2, 3, 4] ⍀ + = [1, 3, 6, 10], (1, 2, 3) scan + = (1, 3, 6)"),
 fold: doc(cascade((TensorFold, ListReduce, StringReduce)), "fold(x, f, start)", "Walk x's items from start, carrying what f makes: f(f(start, x_0), x_1) … – a loop over the items whose result can be of any kind.", "fold((1, 2, 3), { s, v | s × 10 + v }, 0) = 123"),
 neutral: doc(FunctionNeutral, "neutral(f, v)", "f, knowing v as its neutral element – what folding nothing with f gives, as + folds nothing to 0.", "() reduce neutral({ a, b | a + b }, 0) = 0"),
-cut: doc(cascade((TensorCut, ListCut, StringCut)), "x cut lengths · cut(x, lengths)", "x cut into pieces of the lengths given, in order: a list of the pieces, each of x's kind – a tensor's rows, a list's elements, a string's characters. The lengths add up to x's length, and are read at once.", "[1, 2, 3, 4, 5] cut [2, 3] = ([1, 2], [3, 4, 5]), \"abcd\" cut [1, 3] = (\"a\", \"bcd\")"),
+cut: doc(cascade((TensorCut, ListCut, StringCut)), "x cut lengths  |  cut(x, lengths)", "x cut into pieces of the lengths given, in order: a list of the pieces, each of x's kind – a tensor's rows, a list's elements, a string's characters. The lengths add up to x's length, and are read at once.", "[1, 2, 3, 4, 5] cut [2, 3] = ([1, 2], [3, 4, 5]), \"abcd\" cut [1, 3] = (\"a\", \"bcd\")"),
 ; Runs and pieces, made of the verbs on items above – a tensor's rows, a list's elements, a
 ; string's characters
 chunk: doc({ x, f |
@@ -281,7 +281,7 @@ chunk: doc({ x, f |
     starts: mask(0 ..< n, [1] ++ (1 - same)),
     x cut (drop(starts ++ [n], 1) - starts)
   })
-}, "x chunk f · chunk(x, f)", "The runs of x's items that belong together: an item joins the run of the one before it when f of the two is true. A list of the runs, each of x's kind.", "chunk(\"aabccc\", =) = (\"aa\", \"b\", \"ccc\")"),
+}, "x chunk f  |  chunk(x, f)", "The runs of x's items that belong together: an item joins the run of the one before it when f of the two is true. A list of the runs, each of x's kind.", "chunk(\"aabccc\", =) = (\"aa\", \"b\", \"ccc\")"),
 split: doc(cascade((StringSplit, { x, sep |
   ; where the separators stand: an item equal to sep – all of it, for rows
   n: #x,
@@ -292,14 +292,14 @@ split: doc(cascade((StringSplit, { x, sep |
   ; each piece with the separator after it, and the last piece; then the separators dropped
   pieces: x cut ((at ++ [n - 1]) - ([-1] ++ at)),
   (take(pieces, #at) ' { p | drop(p, -1) }) ++ take(pieces, -1)
-})), "x split sep · split(x, sep)", "x cut at every item equal to sep, the separators left out: a list of the pieces, each of x's kind. A string is cut at every separator text, as StringSplit cuts it.", "[1, 0, 2, 3, 0, 4] split 0 = ([1], [2, 3], [4]), \"a,b\" split \",\" = (\"a\", \"b\")"),
+})), "x split sep  |  split(x, sep)", "x cut at every item equal to sep, the separators left out: a list of the pieces, each of x's kind. A string is cut at every separator text, as StringSplit cuts it.", "[1, 0, 2, 3, 0, 4] split 0 = ([1], [2, 3], [4]), \"a,b\" split \",\" = (\"a\", \"b\")"),
 TensorLength: doc(TensorLength, "TensorLength(x, axis?)", "How long x's leading axis is, or the axis given; a number is one item.", "TensorLength([[1, 2], [3, 4], [5, 6]]) = 3"),
 TensorGet: doc(TensorGet, "TensorGet(x, i)", "Row i of x; a negative i counts from the end.", "TensorGet([[1, 2], [3, 4]], -1) = [3, 4]"),
 TensorGather: doc(TensorGather, "TensorGather(x, indices)", "The rows of x at indices, any shape of them; a negative index counts from the end, and one out of range is an Error.", "TensorGather([10, 20, 30], [2, -3]) = [30, 10]"),
 TensorTake: doc(TensorTake, "TensorTake(x, n)", "The first n rows of x, or the last -n – a view: nothing is copied.", "TensorTake([[1, 2], [3, 4], [5, 6]], -1) = [[5, 6]]"),
 TensorDrop: doc(TensorDrop, "TensorDrop(x, n)", "x without its first n rows, or its last -n – a view.", "TensorDrop([1, 2, 3, 4], 1) = [2, 3, 4]"),
 TensorCut: doc(TensorCut, "TensorCut(x, lengths)", "x's rows in pieces of the lengths given – a view each.", "#(TensorCut([1, 2, 3], [1, 2])) = 2"),
-TensorConcat: doc(TensorConcat, "TensorConcat(a, b, …)  ·  TensorConcat(xs, axis?)", "Tensors joined end to end along the leading axis, or the axis given.", "TensorConcat(([1, 2], [3])) = [1, 2, 3]"),
+TensorConcat: doc(TensorConcat, "TensorConcat(a, b, …)  |  TensorConcat(xs, axis?)", "Tensors joined end to end along the leading axis, or the axis given.", "TensorConcat(([1, 2], [3])) = [1, 2, 3]"),
 TensorReduce: doc(TensorReduce, "TensorReduce(x, f, axis?)", "Fold x's rows – or its slices along the axis given – left to right with f.", "TensorReduce([[1, 2], [3, 4]], +, 1) = [3, 7]"),
 TensorFold: doc(TensorFold, "TensorFold(x, f, start)", "Walk x's rows from start, carrying what f makes.", "TensorFold([1, 2, 3], { s, v | s × 10 + v }, 0) = 123"),
 TensorOnly: doc(TensorOnly, "TensorOnly(f)", "f for numbers only: it declines any other value, as a member of a cascade of kinds.", "cascade((TensorOnly({ x | x × 2 }), { x | x }))(\"a\") = \"a\""),
@@ -330,12 +330,12 @@ StringPermute: doc(StringOnly({ s, axes | CodesToString(TensorPermute(StringToCo
 
 ; Tensor shape/indexing
 (⍴): reshape: doc(cascade((TensorOnly(TensorReshape), StringReshape, TensorReshape)), "x ⍴ shape", "Reshape a tensor to a new shape; one dimension may be -1 to infer it. Text lays its letters into a table of words.", "[1, 2, 3, 4] ⍴ [2, 2] = [[1, 2], [3, 4]], \"abcd\" ⍴ [2, 2] = (\"ab\", \"cd\")"),
-(..<): range: doc(TensorRange, "start ..< stop  ·  ..<(stop)", "Integer range from start up to (but not including) stop – the `<` marks the open end. Of one number, from 0 up to it.", "0 ..< 5 = [0, 1, 2, 3, 4]"),
+(..<): range: doc(TensorRange, "start ..< stop  |  ..<(stop)", "Integer range from start up to (but not including) stop – the `<` marks the open end. Of one number, from 0 up to it.", "0 ..< 5 = [0, 1, 2, 3, 4]"),
 (...): through: rangeInclusive: TensorRangeInclusive: doc({ a, b |
   ; one number is the stop, and the range starts at 0 – as ..< of one number does
   from: cond(guard(identical(b, ◌), { 0 }), { a }), to: cond(guard(identical(b, ◌), { a }), { b }),
   cond(guard(from ≤ to, { ceil(from) ..< (floor(to) + 1) }), { floor(from) ..< (ceil(to) - 1) })
-}, "start ... stop  ·  start through stop  ·  ...(stop)", "Integer range from start through stop, endpoint included: the whole numbers between them. Of one number, from 0 through it.", "1 ... 5 = [1, 2, 3, 4, 5]"),
+}, "start ... stop  |  start through stop  |  ...(stop)", "Integer range from start through stop, endpoint included: the whole numbers between them. Of one number, from 0 through it.", "1 ... 5 = [1, 2, 3, 4, 5]"),
 shape: doc(cascade((TensorOnly(TensorShape), StringShape, TensorShape)), "shape(x)", "The length of each of x's axes, as a vector – of a word its length, of a table of words its rows and columns.", "shape([[1, 2, 3], [4, 5, 6]]) = [2, 3], shape((\"ab\", \"cd\", \"ef\")) = [3, 2]"),
 slice: doc(TensorSlice, "slice(x, begins, sizes?)", "A block of x: from begins along the leading axes, sizes long – to the end where a size is -1 or missing. A view: nothing is copied.", "slice([10, 20, 30, 40], [1], [2]) = [20, 30]"),
 transpose: TensorTranspose: doc({ x | r: #shape(x), permute(x, r-1 - 0..<r) }, "transpose(x)", "x with its axes in reverse order – a matrix's rows become its columns, and the columns of a table of words its words.", "transpose([[1, 2], [3, 4]]) = [[1, 3], [2, 4]], transpose((\"ab\", \"cd\")) = (\"ac\", \"bd\")"),
@@ -359,7 +359,7 @@ moveaxis: TensorMoveAxis: doc({ x, from, to |
     extra: (#shape(b)) - rB ⌈ 0 + (rB - (#cellA) ⌈ 0),
     f(a ⍴ concat((slice(sa, [0], [split]), fill([extra], 1), cellA)), b)
   }
-}, "a (⊗ f) b  ·  a table(f) b", "Table: apply f between every cell of a and every cell of b.", "0..<3 (⊗ ×) 0..<3 = [[0, 0, 0], [0, 1, 2], [0, 2, 4]]"),
+}, "a (⊗ f) b  |  a table(f) b", "Table: apply f between every cell of a and every cell of b.", "0..<3 (⊗ ×) 0..<3 = [[0, 0, 0], [0, 1, 2], [0, 2, 4]]"),
 (⍤): rank: doc(TensorRank, "(f ⍤ k)", "Rank: apply f to each rank-k cell, mapping over the leading frame – one function, every rank. Negative k fixes the frame rank instead. k may be two ranks, the left argument's and the right's: a (@ ⍤ [2, 1]) vs is the matrix a times each vector of vs; one argument takes the right rank. Two frames agree as they do under +. f runs once, and the frame comes free; an f that branches on its cell's numbers runs cell by cell. Iverson's rank conjunction.", "(Σ ⍤ 1)([[1, 2, 3], [4, 5, 6]]) = [6, 15]"),
 (∙): inner: TensorInner: doc({ g, f | { a, b |
   sa: shape(a), sb: shape(b), ra: #sa, rb: #sb,
@@ -397,7 +397,7 @@ stencil: TensorStencil: doc({ w, f, arr |
   (f alongAxis 1)(moveaxis(ws, -1, 1))
 }, "stencil(w, f, arr)", "Slide a width-w window along arr's leading axis, reducing each with f – a windowed map. stencil(w, Σ, …) is a moving sum.", "stencil(3, Σ, [1, 2, 3, 4, 5]) = [6, 9, 12]"),
 (⌺): moving: doc({ f, w | { x | stencil(w, f, x) } }, "(f ⌺ w)", "Stencil: f on every width-w window along the leading axis – (Σ ⌺ 3) is a moving sum, (μ ⌺ 5) a moving average. APL's stencil.", "(Σ ⌺ 3)([1, 2, 3, 4, 5]) = [6, 9, 12]"),
-(⊛): conv: doc(TensorConvolution, "arr ⊛ kernel  ·  arr conv kernel", "Convolve an array with a kernel; the kernel's rank sets the conv's – a 1-D kernel runs along a vector, a 2-D kernel over an image. A kernel of lower rank runs over the last axes, each row on its own. Zero-padded, so the output keeps the input's shape.", "[1, 2, 3, 4] ⊛ [1, 1, 1] = [3, 6, 9, 7]"),
+(⊛): conv: doc(TensorConvolution, "arr ⊛ kernel  |  arr conv kernel", "Convolve an array with a kernel; the kernel's rank sets the conv's – a 1-D kernel runs along a vector, a 2-D kernel over an image. A kernel of lower rank runs over the last axes, each row on its own. Zero-padded, so the output keeps the input's shape.", "[1, 2, 3, 4] ⊛ [1, 1, 1] = [3, 6, 9, 7]"),
 
 ; List operations – a list is a heterogeneous (a, b, …); ListMap is the list side of ⍤
 List: doc(List, "List(a, b, …)", "Build a list from its arguments – the same list a bare (a, b, …) makes.", "(#List(1, 2, 3)) = 3"),
@@ -411,7 +411,7 @@ ListTake: doc(ListTake, "ListTake(list, n)", "The first n elements; with a negat
 ListDrop: doc(ListDrop, "ListDrop(list, n)", "All but the first n elements; with a negative n, all but the last n.", "ListDrop((7, 8, 9), 1) = (8, 9)"),
 ListCut: doc(ListCut, "ListCut(list, lengths)", "The elements in pieces of the lengths given, a list each.", "ListCut((7, 8, 9), [2, 1]) = ((7, 8), (9,))"),
 ListReverse: doc(ListReverse, "ListReverse(list)", "The list back to front.", "ListReverse((1, 2, 3)) = (3, 2, 1)"),
-ListConcat: doc(ListConcat, "ListConcat(a, b, …)  ·  ListConcat(lists)", "Lists joined end to end; one list of lists joins the lists in it.", "ListConcat((1, 2), (3, 4)) = (1, 2, 3, 4)"),
+ListConcat: doc(ListConcat, "ListConcat(a, b, …)  |  ListConcat(lists)", "Lists joined end to end; one list of lists joins the lists in it.", "ListConcat((1, 2), (3, 4)) = (1, 2, 3, 4)"),
 ListReduce: doc(ListReduce, "ListReduce(list, f, init?)", "Fold a list left to right: start at init – or at the first element – then f(acc, element) across the list.", "ListReduce((1, 2, 3), { a, b | a + b }, 0) = 6"),
 ListScan: doc(ListScan, "ListScan(list, f, init?)", "Like ListReduce, but keep every step – the running fold, starting from init, or from the first element.", "ListScan((1, 2, 3), +, 0) = (0, 1, 3, 6)"),
 
@@ -421,16 +421,16 @@ mul: neutral(doc(TensorMultiply, "x × y", "Element-wise multiplication; shapes 
 neg: TensorNegate: doc({ x | x × -1 }, "neg(x)", "Negate each element.", "neg([1, -2]) = [-1, 2]"),
 sub: TensorSubtract: neutral(doc({ x, y | x + (y × -1) }, "x - y", "Element-wise subtraction; shapes broadcast.", "[3, 4] - 1 = [2, 3]"), 0),
 div: neutral(doc(TensorDivide, "x ÷ y", "Element-wise division; shapes broadcast.", "[3, 4] ÷ 2 = [1.5, 2]"), 1),
-(÷): (/): doc(FunctionArity((div, TensorReciprocal)), "x ÷ y  ·  x / y  ·  ÷x", "Element-wise division; shapes broadcast. With one argument, the reciprocal: ÷x is 1 ÷ x.", "[3, 4] ÷ 2 = [1.5, 2], [3, 4] / 2 = [1.5, 2], ÷(4) = 0.25"),
+(÷): (/): doc(FunctionArity((div, TensorReciprocal)), "x ÷ y  |  x / y  |  ÷x", "Element-wise division; shapes broadcast. With one argument, the reciprocal: ÷x is 1 ÷ x.", "[3, 4] ÷ 2 = [1.5, 2], [3, 4] / 2 = [1.5, 2], ÷(4) = 0.25"),
 (%): mod: TensorRemainder: doc({ a, b | m: a - (floor(a ÷ b) × b), where(abs(m) = abs(b), 0, m) }, "x % y", "The remainder of x ÷ y with the sign of y – a floored modulo, so it wraps around like a clock.", "[7, -7] % 3 = [1, 2]"),
 pow: doc(TensorPower, "x ^ y", "x to the power y, element by element.", "2 ^ [1, 2, 3] = [2, 4, 8]"),
-(^): doc(FunctionArity((pow, TensorExponential)), "x ^ y  ·  ^x", "x to the power y, element by element. With one argument, e to the power x: ^x is exp(x), and ^(1) is e.", "2 ^ [1, 2, 3] = [2, 4, 8], ^(0) = 1"),
+(^): doc(FunctionArity((pow, TensorExponential)), "x ^ y  |  ^x", "x to the power y, element by element. With one argument, e to the power x: ^x is exp(x), and ^(1) is e.", "2 ^ [1, 2, 3] = [2, 4, 8], ^(0) = 1"),
 ; an odd root of a negative number is negative; an even one has no real value
 TensorRoot: doc({ x, n | r: abs(x) ^ (1 ÷ n), where(x < 0, where(n % 2 = 1, -r, 0 ÷ 0), r) }, "TensorRoot(x, n)", "The n-th root of x – negative for an odd root of a negative number.", "TensorRoot(27, 3) = 3"),
 (√): root: doc(FunctionArity((TensorRoot, TensorSquareRoot)), "x √ n", "The square root of x; with n, the n-th root of x – an odd root of a negative number is negative.", "27 √ 3 = 3, -8 √ 3 = -2"),
-(+): doc(FunctionArity((TensorAdd, TensorAbsolute)), "x + y  ·  +x", "x plus y, element by element; shapes broadcast – add(x, y). With one argument, x without its sign: +x is abs(x).", "[1, 2] + 10 = [11, 12], +(-3) = 3"),
-(-): doc(FunctionArity((sub, neg)), "x - y  ·  -(x)", "x minus y, element by element; shapes broadcast – sub(x, y). With one argument, its negative: -(x) is neg(x).", "[3, 4] - 1 = [2, 3], -([1, -2]) = [-1, 2]"),
-(*): (×): doc(FunctionArity((TensorMultiply, TensorSign)), "x × y  ·  ×x", "x times y, element by element; shapes broadcast – mul(x, y). With one argument, the sign of x: ×x is sign(x), -1, 0 or 1.", "[1, 2] × 3 = [3, 6], ×(-5) = -1"),
+(+): doc(FunctionArity((TensorAdd, TensorAbsolute)), "x + y  |  +x", "x plus y, element by element; shapes broadcast – add(x, y). With one argument, x without its sign: +x is abs(x).", "[1, 2] + 10 = [11, 12], +(-3) = 3"),
+(-): doc(FunctionArity((sub, neg)), "x - y  |  -(x)", "x minus y, element by element; shapes broadcast – sub(x, y). With one argument, its negative: -(x) is neg(x).", "[3, 4] - 1 = [2, 3], -([1, -2]) = [-1, 2]"),
+(*): (×): doc(FunctionArity((TensorMultiply, TensorSign)), "x × y  |  ×x", "x times y, element by element; shapes broadcast – mul(x, y). With one argument, the sign of x: ×x is sign(x), -1, 0 or 1.", "[1, 2] × 3 = [3, 6], ×(-5) = -1"),
 
 ; Math
 π: pi: 3.141592653589793,
@@ -440,8 +440,8 @@ round: doc({ x, places |
   cond(guard(identical(places, ◌), { TensorRound(x) }), { p: 10 ^ places, TensorRound(x × p) ÷ p })
 }, "round(x, places?)", "Each element to the nearest integer – or to that many decimal places; a half goes to the even one.", "round([1.5, 2.5, -1.4]) = [2, 2, -1]"),
 trunc: TensorTruncate: doc({ x | where(x < 0, ceil(x), floor(x)) }, "trunc(x)", "Round each element toward zero.", "trunc([-2.7, 2.7]) = [-2, 2]"),
-floor: doc(TensorFloor, "⌊(x)  ·  floor(x)", "Round each element down to the nearest integer.", "⌊(2.7) = 2"),
-ceil: TensorCeil: doc({ x | -floor(-x) }, "⌈(x)  ·  ceil(x)", "Round each element up to the nearest integer.", "⌈(2.3) = 3"),
+floor: doc(TensorFloor, "⌊(x)  |  floor(x)", "Round each element down to the nearest integer.", "⌊(2.7) = 2"),
+ceil: TensorCeil: doc({ x | -floor(-x) }, "⌈(x)  |  ceil(x)", "Round each element up to the nearest integer.", "⌈(2.3) = 3"),
 reciprocal: doc(TensorReciprocal, "reciprocal(x)", "1 ÷ x, element by element.", "reciprocal([2, 4]) = [0.5, 0.25]"),
 sqrt: doc(TensorSquareRoot, "sqrt(x)", "The square root of each element.", "sqrt([4, 9]) = [2, 3]"),
 square: TensorSquare: doc({ x | x × x }, "square(x)", "Each element times itself.", "square([2, -3]) = [4, 9]"),
@@ -505,8 +505,8 @@ mish: TensorMish: doc({ x | x × tanh(softplus(x)) }, "mish(x)", "A self-gated a
 
 ; Comparison
 ; given one argument, < and > grade it, up and down, as in K: equal items keep their order
-(<): less: doc(FunctionArity((cascade((TensorOnly(TensorLess), StringLess, TensorLess)), cascade((TensorOnly(TensorArgSort), StringArgSort, TensorArgSort)))), "x < y  ·  <x", "Element-wise less-than: 1 where x is below y, else 0; shapes broadcast. Text compares letter by letter, by their codes. Given one argument, grade up, as ⍋: the indices that sort x up.", "([1, 2, 3] < 2) = [1, 0, 0], (\"abc\" < \"b\") = [1, 0, 0], <[3, 1, 2] = [1, 2, 0]"),
-(>): greater: TensorGreater: doc(FunctionArity(({ x, y | y < x }, cascade((TensorOnly({ x | TensorArgSort(0 - x) }), StringOnly({ s | TensorArgSort(0 - StringToCodes(s)) }), { x | TensorArgSort(0 - x) })))), "x > y  ·  >x", "Element-wise greater-than: 1 where x is above y, else 0; shapes broadcast. Given one argument, grade down: the indices that sort x down, equal items in their order.", "([1, 2, 3] > 2) = [0, 0, 1], >[3, 1, 2] = [0, 2, 1]"),
+(<): less: doc(FunctionArity((cascade((TensorOnly(TensorLess), StringLess, TensorLess)), cascade((TensorOnly(TensorArgSort), StringArgSort, TensorArgSort)))), "x < y  |  <x", "Element-wise less-than: 1 where x is below y, else 0; shapes broadcast. Text compares letter by letter, by their codes. Given one argument, grade up, as ⍋: the indices that sort x up.", "([1, 2, 3] < 2) = [1, 0, 0], (\"abc\" < \"b\") = [1, 0, 0], <[3, 1, 2] = [1, 2, 0]"),
+(>): greater: TensorGreater: doc(FunctionArity(({ x, y | y < x }, cascade((TensorOnly({ x | TensorArgSort(0 - x) }), StringOnly({ s | TensorArgSort(0 - StringToCodes(s)) }), { x | TensorArgSort(0 - x) })))), "x > y  |  >x", "Element-wise greater-than: 1 where x is above y, else 0; shapes broadcast. Given one argument, grade down: the indices that sort x down, equal items in their order.", "([1, 2, 3] > 2) = [0, 0, 1], >[3, 1, 2] = [0, 2, 1]"),
 (≤): (<=): lessEqual: TensorLessEqual: doc({ x, y | x<y ⌈ x=y }, "x ≤ y", "Element-wise less-than-or-equal: 1 where x is at most y, else 0; shapes broadcast.", "([1, 2, 3] ≤ 2) = [1, 1, 0]"),
 (≥): (>=): greaterEqual: TensorGreaterEqual: doc({ x, y | y<x ⌈ x=y }, "x ≥ y", "Element-wise greater-than-or-equal: 1 where x is at least y, else 0; shapes broadcast.", "([1, 2, 3] ≥ 2) = [0, 1, 1]"),
 (=): equal: doc(cascade((TensorOnly(TensorEqual), StringEqual, TensorEqual)), "x = y", "Element-wise equality: 1 where the operands are equal, else 0; shapes broadcast. Text compares letter by letter – ≡ compares it whole.", "([1, 2, 3] = 2) = [0, 1, 0], (\"REVEL\" = \"LEVER\") = [0, 1, 1, 1, 0]"),
@@ -532,9 +532,9 @@ mish: TensorMish: doc({ x | x × tanh(softplus(x)) }, "mish(x)", "A self-gated a
 max: doc(TensorMax, "max(x, axis?)", "The largest element, over one axis or the whole tensor. The larger of two numbers is a ⌈ b.", "max([3, 1, 2]) = 3"),
 min: doc(TensorMin, "min(x, axis?)", "The smallest element, over one axis or the whole tensor. The smaller of two numbers is a ⌊ b.", "min([3, 1, 2]) = 1"),
 maximum: neutral(doc(TensorMaximum, "x ⌈ y", "Element-wise maximum of two tensors.", "[1, 5] ⌈ [4, 2] = [4, 5]"), -1÷0),
-(⌈): doc(FunctionArity((maximum, TensorCeil)), "x ⌈ y  ·  ⌈x", "The larger of x and y, element by element – maximum(x, y). With one argument, x rounded up: ⌈x is ceil(x).", "[1, 5] ⌈ [4, 2] = [4, 5], ⌈(1.2) = 2"),
+(⌈): doc(FunctionArity((maximum, TensorCeil)), "x ⌈ y  |  ⌈x", "The larger of x and y, element by element – maximum(x, y). With one argument, x rounded up: ⌈x is ceil(x).", "[1, 5] ⌈ [4, 2] = [4, 5], ⌈(1.2) = 2"),
 minimum: neutral(doc(TensorMinimum, "x ⌊ y", "Element-wise minimum of two tensors.", "[1, 5] ⌊ [4, 2] = [1, 2]"), 1÷0),
-(⌊): doc(FunctionArity((minimum, TensorFloor)), "x ⌊ y  ·  ⌊x", "The smaller of x and y, element by element – minimum(x, y). With one argument, x rounded down: ⌊x is floor(x).", "[1, 5] ⌊ [4, 2] = [1, 2], ⌊(1.8) = 1"),
+(⌊): doc(FunctionArity((minimum, TensorFloor)), "x ⌊ y  |  ⌊x", "The smaller of x and y, element by element – minimum(x, y). With one argument, x rounded down: ⌊x is floor(x).", "[1, 5] ⌊ [4, 2] = [1, 2], ⌊(1.8) = 1"),
 argmax: TensorArgMax: doc({ x, k |
   y: cond(guard(identical(k, ◌), { flat(x) }), guard(k % (#shape(x)) = (#shape(x))-1, { x }), { moveaxis(x, k, -1) }),
   n: #(y, -1),
@@ -559,8 +559,8 @@ sort: doc(FunctionArity((
   ; with a key: the items in ascending order of their keys, equal keys in their order
   { x, k | x_(⍋((0 ..< (#x)) ' { i | k(x_i) })) },
   cascade((TensorOnly(TensorSort), StringSort, TensorSort))
-)), "sort(x) · x sort key", "Sort into ascending order along the last axis – a matrix's every row on its own, a word's letters by their codes. With a key, x's items – a tensor's rows, a list's elements, a string's characters – in ascending order of key(item); items with equal keys keep their order.", "sort([3, 1, 2]) = [1, 2, 3], sort(\"REVEL\") = \"EELRV\", sort((\"ccc\", \"a\", \"bb\"), #) = (\"a\", \"bb\", \"ccc\")"),
-(⍋): grade: argsort: doc(cascade((TensorOnly(TensorArgSort), StringArgSort, TensorArgSort)), "grade(x)  ·  argsort(x)", "The indices that sort x into ascending order along the last axis – grade up, a word's letters too. For a vector, x_grade(x) is x sorted.", "argsort([3, 1, 2]) = [1, 2, 0], argsort(\"bca\") = [2, 0, 1]"),
+)), "sort(x)  |  x sort key", "Sort into ascending order along the last axis – a matrix's every row on its own, a word's letters by their codes. With a key, x's items – a tensor's rows, a list's elements, a string's characters – in ascending order of key(item); items with equal keys keep their order.", "sort([3, 1, 2]) = [1, 2, 3], sort(\"REVEL\") = \"EELRV\", sort((\"ccc\", \"a\", \"bb\"), #) = (\"a\", \"bb\", \"ccc\")"),
+(⍋): grade: argsort: doc(cascade((TensorOnly(TensorArgSort), StringArgSort, TensorArgSort)), "grade(x)  |  argsort(x)", "The indices that sort x into ascending order along the last axis – grade up, a word's letters too. For a vector, x_grade(x) is x sorted.", "argsort([3, 1, 2]) = [1, 2, 0], argsort(\"bca\") = [2, 0, 1]"),
 roll: TensorRoll: doc({ x, s, k |
   one: { y, s, k |
     z: moveaxis(y, k, 0), n: #z, t: s % n,
@@ -588,7 +588,7 @@ isNaN: doc(TensorIsNaN, "isNaN(x)", "Where an element is not a number (like 0 ÷
 𝕀: eye: TensorIdentity: doc({ n | 0..<n (⊗ =) 0..<n }, "𝕀(n)", "The n×n identity matrix – 1 on the diagonal, 0 elsewhere.", "eye(2) = [[1, 0], [0, 1]]"),
 dot: doc(TensorDotProduct, "dot(a, b)", "The dot product of two vectors, Σ(a × b).", "dot([1, 2], [3, 4]) = 11"),
 (·): (@): matmul: doc(TensorMatrixMultiply, "a · b", "Matrix multiplication: each row of a with each column of b; leading axes batch – a @ b, matmul(a, b). Also a (× ∙ +) b.", "[[1, 2]] · [[3], [4]] = [[11]]"),
-TensorApply: doc(TensorApply, "A(x)  ·  x A y", "A list or a grid of numbers is a function: A(x) multiplies each row of A with x and adds up. A list of numbers measures, a grid turns and stretches. Given many lists, one a row, it maps each – W(x) is matmul(x, transpose(W)). x A y is Σ(x × A(y)), and A() is A. ∘, ⍣, ⍤ and ∇ take it as a function; a hook holds it constant. A number is not a function: to multiply, write ×.", "[[0, -1], [1, 0]]([3, 4]) = [-4, 3], [1, 2, 3]([4, 5, 6]) = 32, [1, 0] [[1, 2], [3, 4]] [0, 1] = 2"),
+TensorApply: doc(TensorApply, "A(x)  |  x A y", "A list or a grid of numbers is a function: A(x) multiplies each row of A with x and adds up. A list of numbers measures, a grid turns and stretches. Given many lists, one a row, it maps each – W(x) is matmul(x, transpose(W)). x A y is Σ(x × A(y)), and A() is A. ∘, ⍣, ⍤ and ∇ take it as a function; a hook holds it constant. A number is not a function: to multiply, write ×.", "[[0, -1], [1, 0]]([3, 4]) = [-4, 3], [1, 2, 3]([4, 5, 6]) = 32, [1, 0] [[1, 2], [3, 4]] [0, 1] = 2"),
 fft: TensorFFT: doc({ x |
   n: #(x, -1), m: floor(n ÷ 2) + 1,
   ; any length: the DFT as one matrix, n × m
@@ -716,7 +716,7 @@ einsum: TensorEinsum: doc({
 ; Creation
 ; every draw mixes this cell into its key: seed← 7 gives the whole program other numbers
 seed: SignalCreate(0),
-(⚄): rand: doc(TensorRandomUniform, "⚄(shape)  ·  rand(shape)", "A tensor of the given shape, each element drawn uniformly from [0, 1). A fresh draw every call. Each run of the same program draws the same numbers: a draw is known by the names it is written under, so a line added elsewhere moves none – and by the cell seed: seed← 7 gives the whole program other numbers.", "⚄([2, 2])"),
+(⚄): rand: doc(TensorRandomUniform, "⚄(shape)  |  rand(shape)", "A tensor of the given shape, each element drawn uniformly from [0, 1). A fresh draw every call. Each run of the same program draws the same numbers: a draw is known by the names it is written under, so a line added elsewhere moves none – and by the cell seed: seed← 7 gives the whole program other numbers.", "⚄([2, 2])"),
 randn: TensorRandomNormal: doc({ shape | √(-2 × log(1 - ⚄(shape))) × cos(2×π × ⚄(shape)) }, "randn(shape)", "A tensor of the given shape, each element drawn from the standard normal distribution – mean 0, spread 1. A fresh draw every call.", "randn([2, 2])"),
 linspace: TensorLinearSpace: doc({ r, n |
   k: round(n) ⌈ 0, a: r_0, b: r_1, i: 0..<k,
@@ -729,7 +729,7 @@ unstack: doc(TensorUnstack, "unstack(x, axis?)", "A tensor taken apart along an 
   r: reps ⍴ [-1], d: shape(x), n: (#r) ⌈ (#d),
   sh: concat((fill([n - (#d)], 1), d)), rr: concat((fill([n - (#r)], 1), r)),
   broadcast(x ⍴ (stack((sh × 0 + 1, sh), -1) ⍴ [-1]), stack((rr, sh), -1) ⍴ [-1]) ⍴ (sh × rr)
-}, "x ⧉ reps  ·  x tile reps", "Tile a tensor: repeat it along each axis, reps giving the count per axis (a scalar reps repeats a vector).", "[1, 2] ⧉ 3 = [1, 2, 1, 2, 1, 2]"),
+}, "x ⧉ reps  |  x tile reps", "Tile a tensor: repeat it along each axis, reps giving the count per axis (a scalar reps repeats a vector).", "[1, 2] ⧉ 3 = [1, 2, 1, 2, 1, 2]"),
 
 ; Drawing – a picture is a tensor of colors, [height, width, 3]; a shape is the
 ; distance from a point to it, a function; an ink turns a distance into light.
@@ -1474,15 +1474,15 @@ StringReplace: doc({ s, part, by |
     ) }
   )
 }, "StringReplace(s, part, by)", "s with every part in it written as by, left to right.", "StringReplace(\"banana\", \"na\", \"NA\") = \"baNANA\""),
-StringConcat: neutral(doc(StringConcat, "StringConcat(a, b, …)  ·  StringConcat(strings)", "Strings joined end to end – after the first, a value that isn't a string as the source that writes it. One list of strings joins the strings in it.", "StringConcat(\"ab\", \"cd\") = \"abcd\""), ""),
+StringConcat: neutral(doc(StringConcat, "StringConcat(a, b, …)  |  StringConcat(strings)", "Strings joined end to end – after the first, a value that isn't a string as the source that writes it. One list of strings joins the strings in it.", "StringConcat(\"ab\", \"cd\") = \"abcd\""), ""),
 StringReduce: doc(StringReduce, "StringReduce(s, f, init?)", "Fold the characters left to right with f, from init or from the first character.", "StringReduce(\"abc\", { a, c | StringConcat(c, a) }) = \"cba\""),
 StringScan: doc(StringScan, "StringScan(s, f, init?)", "The running fold of the characters, as a list: its last item is StringReduce(s, f).", "StringScan(\"abc\", StringConcat) = (\"a\", \"ab\", \"abc\")"),
-(⍕): format: String: doc(StringLiteral, "⍕x · format(x) · String(x)", "Format: the Fluent source that reproduces a value – ⍎(⍕x) is x again. A string comes back quoted, a list keeps its parens, a tensor keeps its rank. Exact for data; a signal or ~ round-trips to a new one, and a lambda needs its free names in scope.", "String([1, 2]) = \"[1, 2]\""),
+(⍕): format: String: doc(StringLiteral, "⍕x  |  format(x)  |  String(x)", "Format: the Fluent source that reproduces a value – ⍎(⍕x) is x again. A string comes back quoted, a list keeps its parens, a tensor keeps its rank. Exact for data; a signal or ~ round-trips to a new one, and a lambda needs its free names in scope.", "String([1, 2]) = \"[1, 2]\""),
 
 ; Cards for built-ins bound natively
 ln: doc(TensorNaturalLogarithm, "ln(x)", "The natural logarithm – log to base e, the same as log(x).", "ln(1) = 0"),
 CodeParse: doc(CodeParse, "CodeParse(text)", "Fluent source text as a syntax tree – a program as a value.", "CodeParse(\"1 + 2\")"),
-(⍎): execute: CodeEvaluate: doc(CodeEvaluate, "⍎code · execute(code) · CodeEvaluate(code)", "Execute: run Fluent source text – or a quoted program – and give its value. It undoes ⍕: ⍎(⍕x) is x.", "⍎\"1 + 2\" = 3"),
+(⍎): execute: CodeEvaluate: doc(CodeEvaluate, "⍎code  |  execute(code)  |  CodeEvaluate(code)", "Execute: run Fluent source text – or a quoted program – and give its value. It undoes ⍕: ⍎(⍕x) is x.", "⍎\"1 + 2\" = 3"),
 FunctionArity: doc(FunctionArity, "FunctionArity((two, one))", "One function from two, chosen by how many arguments it gets: the first takes two, the second one – how + is add and abs.", "FunctionArity(({ x, y | x + y }, { x | -x }))(5) = -5"),
 doc: FunctionDoc: doc(doc, "doc(f, signature, description, example)", "Attach a doc card to f – what hover shows – and give f back.", "double: doc({ x | x × 2 }, \"double(x)\", \"x twice\", \"double(2) = 4\")"),
 SignalCreate: doc(SignalCreate, "SignalCreate(value)", "A cell holding value: its name is its value now, and s← v writes it. $value is the short form.", "s: SignalCreate(1), s + 1 = 2"),
