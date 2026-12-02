@@ -85,7 +85,24 @@ describe("whitespace is precedence", () => {
     expect(value("a: 5, b: 3, a-b")).toBe(2)
     expect(value("nx: 6, nx-1")).toBe(5)
     expect(value("a: 5, b: 3, a-b^2")).toBe(4) // (a-b)^2 – tight tier is left-to-right
-    expect(value("[0, -4.2]")).toEqual([0, -4.199999809265137]) // negative literals still parse
+    expect(value("[0, -4.2]")).toEqual([0, -4.199999809265137]) // the prefix - of 4.2
+  })
+  test("a symbol glued to its right only is a prefix, and takes its neighbour alone", () => {
+    expect(value("x: 3, -x^2")).toBe(9)            // (-x)^2, as -x ^ 2 is
+    expect(value("-2^2")).toBe(4)                  // a number as a name
+    expect(value("-1-1")).toBe(-2)                 // (-1) - 1
+    expect(value("-1..<2")).toEqual([-1, 0, 1])
+    expect(value("xs: [4, 9], #xs_0")).toBe(2)     // (#xs)_0, the count picked
+    expect(value("xs: [4, 9], #(xs_0)")).toBe(1)
+    expect(value("x: 3, -x + 4")).toBe(1)
+    expect(value("k: [1, 2, 3], 1 + #k")).toBe(4)  // a prefix stands wherever a value does
+    expect(value("x: 4, 1 + √x")).toBe(3)
+  })
+  test("an operator spaced on its left and glued on its right is the prefix of what follows", () => {
+    expect(value("f: { v | v * 10 }, y: 2, f -y")).toBe(-20)   // f(-y)
+    expect(value("f: { v | v * 10 }, f -1")).toBe(-10)
+    expect(value("x: 5, y: 2, x - y")).toBe(3)
+    expect(value("x: 5, y: 2, x-y")).toBe(3)
   })
   test("scientific notation", () => {
     expect(value("1e-3 × 1000")).toBe(1)

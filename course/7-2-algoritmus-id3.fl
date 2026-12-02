@@ -21,7 +21,7 @@ rozlož: { strom, mená, odX, poX, y, rodič, vetva | ; riadky (test, list, vetv
     guard(isTensor(strom), { (("", mená_2_strom, vetva, tu, rodič),) }),
     {
       a: strom_0,
-      šírka: poX - odX ÷ (#strom_1),
+      šírka: poX - odX ÷ #(strom_1),
       deti: ListMap(strom_1, { dieťa, v | rozlož(dieťa, mená, v*šírka + odX, v + 1 * šírka + odX, y + 80, tu, mená_1_a_v) }),
       ListConcat(((StringConcat(mená_0_a, "?"), "", vetva, tu, rodič),), ListConcat(deti))
     }

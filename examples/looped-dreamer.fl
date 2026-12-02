@@ -22,7 +22,7 @@ val: { window(streams_1, [T + 1]) },
 about: ${ cond(
   guard(isError(text), { text }),
   guard(isList(streams), {
-    StringConcat(String(#streams_0), " characters to train on, ", String(#streams_1), " held out")
+    StringConcat(String(#(streams_0)), " characters to train on, ", String(#(streams_1)), " held out")
   }),
   { "fetching names.txt…" }
 ) },

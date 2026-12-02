@@ -12,13 +12,13 @@ targets: bezier(stack(([30, 130], bend, twist, [230, 30])), 6), ; the rings' mid
 middle: ~[[110, 140], [150, 20]], ; the two control points that learn
 c: concat((targets_[0], middle, targets_[-1])),
 curve: canvas(260, 160)
-  .draw(line(c), gray, 1)
-  .paint(
+  . draw(line(c), gray, 1)
+  . paint(
     line(bezier(c, 32)),
     stroke(blue, 2.5) above halo(blue * 0.4, 8)
   )
-  .draw(dots(c), magenta, 7)
-  .draw({ p | abs(dots(targets)(p) - 6) }, gold, 1.5),
+  . draw(dots(c), magenta, 7)
+  . draw({ p | abs(dots(targets)(p) - 6) }, gold, 1.5),
 view: [[0, 260], [0, 160]],
 Layers(curve, Point2D(bend, view, "orange"), Point2D(twist, view, "orange")),
 

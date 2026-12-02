@@ -31,13 +31,22 @@ Fluent {
   //  · glued-LEFT "a op· b" is the loosest. It splits: the whole chain on its left, the
   //    whole rest on its right, right-associatively – "a: 1 + 2"; "1 + 2* 3 + 4" is
   //    "(1 + 2) * (3 + 4)". The operator is any Atom: "1add 2 * 3" is add(1, 2*3).
-  //  · spaced "a op b" (and an inert glued-RIGHT "a ·op b") chains left to right.
-  //  · a leading operator with no left operand is prefix "-a".
+  //  · spaced "a op b" chains left to right.
+  //  · two operands spaced apart at the start call the first with the second: "f x" is
+  //    f(x), and "f -y" is f(-y), as an operator glued to its right is that side's prefix.
   Expr
-    = (Expr | TightOperation) #(~space) Atom #(space) Expr --gluedSplit
-    | (Expr | TightOperation) TightOperation TightOperation --infix
-    | TightOperation TightOperation --prefix
-    | TightOperation
+    = (Expr | Operand) #(~space) Atom #(space) Expr --gluedSplit
+    | (Expr | Operand) TightOperation #(space) Operand --infix
+    | Operand #(space) Operand --prefix
+    | Operand
+
+  // a symbol glued to what follows, with no operand glued before it, is its prefix, and binds
+  // tighter than a glued operator: "1 + #k" is "1 + (#k)", "-x^2" is "(-x)^2" as "-x ^ 2"
+  // is. Before "(" it is called, "√(x)^2"; before a glyph it is that glyph's operand, "x-y"
+  Operand
+    = Operand #(~space ~identifier) Symbol #(~space) Application --infix
+    | Symbol #(~space ~"(" ~operator) Application --prefix
+    | Application
 
   // glued operators bind tighter than spaced ones – "1 + 2*3" is "1 + (2 * 3)". Only a
   // glyph glues as an operator here; a glued name is an operand – "(x)mul(2)" is x(mul(2))
@@ -70,7 +79,7 @@ Fluent {
   // names in every slot: "1🔥 2 * 3" is 🔥(1, 2 * 3)
   identifier      = (letter | idRanges) (alnum | idRanges)*
   idRanges        = ${ohmRanges(IDENTIFIER_RANGES)}
-  number          = "-"? digit+ ("." digit+)? (("e" | "E") ("+" | "-")? digit+)?
+  number          = digit+ ("." digit+)? (("e" | "E") ("+" | "-")? digit+)?
   String          = #("\"" (stringEscape | ~"\"" any)* "\"")
   stringEscape    = "\\" any
   Code            = #("${"`"}" (~"${"`"}" any)* "${"`"}")
@@ -170,10 +179,12 @@ function apply(this: any, left: any, right: any): SyntaxTreeNode {
 const syntaxTreeMapping: ActionDict<SyntaxTreeNode> = {
   Program(exprs, _) { return { type: "Program", content: toAST(exprs, this), origin: originOf(this) } },
   Expr_gluedSplit(left, operator, _, right) { return infix.call(this, left, operator, right) },
-  Expr_infix: infix,
+  Expr_infix(left, operator, _, right) { return infix.call(this, left, operator, right) },
   TightOperation_infix: infix,
+  Operand_infix: infix,
   Application_apply: apply,
-  Expr_prefix: apply,
+  Expr_prefix(operator, _, operand) { return apply.call(this, operator, operand) },
+  Operand_prefix: apply,
   List_multi(_, exprs, __, ___) { return leaf("List", toAST(exprs, this), this) },
   List_empty(_, __) { return leaf("List", [], this) },
   Symbol(value) { return leaf("Symbol", value.sourceString, this) },
@@ -1424,7 +1435,7 @@ const UNARY = natives({
   TensorDetach: engine.detach,
 }, (op) => (a: Value) => op(numericArg(a)))
 const BINARY = natives({
-  TensorAdd: engine.add, TensorMultiply: engine.multiply, TensorDivide: engine.divide,
+  TensorAdd: engine.add, TensorSubtract: engine.subtract, TensorMultiply: engine.multiply, TensorDivide: engine.divide,
   // a literal integer exponent is exponentiation by squaring in the engine – exact where
   // exp(e·ln x) is not (3^2 is 9, (-2)^2 is 4), and x^2 differentiates as x·x
   TensorPower: engine.power,

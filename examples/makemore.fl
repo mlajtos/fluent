@@ -27,7 +27,7 @@ batch: { d | d_floor(rand([B]) * (#d)) }, ; B windows of d, at random
 about: ${ cond(
   guard(isError(text), { text }),
   guard(isList(streams), {
-    StringConcat(String(#streams_0), " characters to train on, ", String(#streams_1), " held out")
+    StringConcat(String(#(streams_0)), " characters to train on, ", String(#(streams_1)), " held out")
   }),
   { "fetching names.txt…" }
 ) },

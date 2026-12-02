@@ -18,7 +18,7 @@ x*W ÷ 2*π,
 ; The same numbers, glued and spaced. A glued run reads left to right too – the last one is 1 − x, squared – so keep it short:
 Grid(3)(shown(`1 + 2*3`), shown(`1 + 2 * 3`), shown(`1-x^2`)),
 
-; Use one space or none, and never pad to line things up: the rows of a matrix or a table are the exception. Never glue one side only, as in `a ^2` – it hides how the line groups.
+; Use one space or none, and never pad to line things up: the rows of a matrix or a table are the exception. An operator glued on its right side only is a prefix: `x -y` is `x(-y)`, not x minus y.
 
 ; ## Parentheses
 ; Use a parenthesis only when it changes the parse. The second line needs none: it is the sum, multiplied.
@@ -33,8 +33,8 @@ Grid(2)(shown(`w - lr * slope(w)`), shown(`w - lr*slope(w)`)),
 ; Teaching material is the exception. There, a parenthesis that helps a reader used to school precedence is welcome: `(x + y) * 2`.
 
 ; ## Calling a function
-; `f(x)` calls f. A function of one argument can also stand next to its argument: `(√x)` is `√(x)`. There it takes the whole glued run that follows, and it stands alone only as a whole argument, a list element or a right side. Inside a longer line it is wrapped; bare, it is an error:
-Grid(2)(shown(`(√x*12)`), shown(`abs(-x)`), shown(`(√x) + 1`), shown(`√x + 1`)),
+; `f(x)` calls f. A function glued to what follows is its prefix, and it takes only its neighbour – a name, a number, a call or a parenthesis: `√x*12` is √x times 12, and `-x^2` is −x, squared. Glued so, it stands wherever a value does:
+Grid(2)(shown(`√x*12`), shown(`√(x*12)`), shown(`-x^2`), shown(`1 + √x`)),
 
 ; ## Bindings and lines
 ; `name: value` binds the name to everything on its right. Keep the colon glued to the name: spaced, it binds the name to the first number alone. The same holds for a write, `θ:= …`.
@@ -78,9 +78,9 @@ Grid(3)(
   shown(`h < 1 ∧ x > 2`), shown(`((h < 1) ∧ x) > 2`), shown(`h<1 ∧ x>2`),
   shown(`0 < h < 1`), shown(`(0 < h) < 1`), shown(`0<h ∧ h<1`),
   shown(`2^3^2`), shown(`(2^3)^2`), shown(`2^(3^2)`),
-  shown(`√x + 1`), Text("a call of `x`"), shown(`(√x) + 1`),
+  shown(`x -y`), Text("a call of `x`"), shown(`x - y`),
   shown(`3*-2`), Text("one unknown glyph, `*-`"), shown(`3 * -2`),
-  shown(`2π`), Text("a call of the number 2"), shown(`2*π`),
+  shown(`2π`), Text("an error, not a product"), shown(`2*π`),
   shown(`Σv`), Text("one name, `Σv`"), shown(`Σ(v)`),
   shown(`{ x }(5)`), Text("a function of no argument: `x` is the one above"), shown(`{ x | x }(5)`),
 ),
