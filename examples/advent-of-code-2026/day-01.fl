@@ -1,6 +1,6 @@
 ; # AoC, day 1: Dusty Shed
 
-; [The puzzle](https://adventofcode.com/2026/day/1) gives a list of container IDs, one a line, and asks:
+; [The puzzle](https://adventofcode.com/2026/day/1): the Elves' inventory records are lost, so nobody knows what a container's ID stands for – all they have is a list of the IDs, one a line, and how often each turns up in it. The puzzle asks:
 
 ; > Analyze your list of IDs. What do you get if you multiply together the three IDs which appear most often?
 
@@ -32,14 +32,18 @@ input: "57
 ids: "[" ++ StringReplace(input, "\n", ",") ++ "]"
   . execute,
 
+; ## Sorted
+; In the list's order, equal IDs lie scattered. Sorted, they stand side by side and the bars climb in steps: each step is one ID, as wide as the ID is common.
+ids . sort,
+
 ; ## Runs
-; Sorted, equal IDs stand side by side, and `chunk =` cuts the row wherever two neighbours differ: a run for each ID, as long as the ID is common. Their lengths, in the order of the IDs:
+; `chunk =` cuts the sorted IDs wherever two neighbours differ, so each step becomes a run of its own. How wide the steps are, one after another:
 runs: ids
   . sort
   chunk =,
 runs each # . stack,
 
-; ## The three most common
+; ## The three widest steps
 ; The runs sorted by their lengths, the last three, and an ID of each – `_ ⟜ 0`, the item at index `0`:
 three: runs
   sort #
