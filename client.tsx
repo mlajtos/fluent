@@ -1177,16 +1177,19 @@ const Axes = ({ y, x, inset = false, children }: { y?: [number, number], x?: [nu
 
 // Bars over the range they span, zero in it, with room above and below for a label. A few
 // bars are each labelled with its value at its end – a NaN at zero, ∞ at the top; more are
-// drawn in the same frame with no labels.
-const Bars = ({ id, range: [lo, hi], values }: { id: number, range: [number, number], values?: Float32Array }) => {
-  const n = values?.length ?? 0
+// drawn in the same frame with no labels. A bar is 40 pixels wide at most, as a heatmap's
+// cell is, so one value is one bar, not the panel's width.
+const Bars = ({ id, count, range: [lo, hi], values }: { id: number, count: number, range: [number, number], values?: Float32Array }) => {
+  const n = values?.length ?? 0, labels = [...values ?? []].map(short)
   const y = (v: number) => (hi - (Number.isNaN(v) ? 0 : Math.min(Math.max(v, lo), hi))) / (hi - lo || 1) * 100
+  // the longest label fits its bar, between 7 and 12 pixels high, as a heatmap cell's does
+  const longest = Math.max(1, ...labels.map((l) => l.length))
   return (
     <Axes y={[lo, hi]} inset>
-      <div className="absolute inset-x-0 top-4 bottom-4">
+      <div className="absolute left-0 top-4 bottom-4" style={{ width: `min(100%, ${count * 40}px)`, containerType: "inline-size" }}>
         <PaintedCanvas id={id} fill />
         {[...values ?? []].map((v, i) => (
-          <span key={i} className="absolute text-neutral-300" style={{ left: `${(i + 0.5) / n * 100}%`, top: `${y(v)}%`, transform: `translate(-50%, ${v < 0 ? 0 : -100}%)` }}>{short(v)}</span>
+          <span key={i} className="absolute text-neutral-300" style={{ left: `${(i + 0.5) / n * 100}%`, top: `${y(v)}%`, transform: `translate(-50%, ${v < 0 ? 0 : -100}%)`, fontSize: `clamp(7px, ${(100 / n / (longest * 0.62 + 0.8)).toFixed(2)}cqw, 12px)` }}>{labels[i]}</span>
         ))}
       </div>
     </Axes>
@@ -1236,8 +1239,8 @@ function TensorPlot({ d }: { d: TensorDesc }): JSX.Element {
   switch (view) {
     case "number": return <span style={{ color: `#${tokenColors.number}`, opacity: values ? 1 : 0.5 }}>{values ? numberText(values[0]!) : "…"}</span>
     case "bars":
-      if (few) { return <Bars id={d.id} range={extent([...values ?? [], 0])} values={values} /> }
-      return <Bars id={d.id} range={values ? [Math.min(values[0]!, 0), Math.max(values[1]!, 0)] : [0, 0]} />
+      if (few) { return <Bars id={d.id} count={d.shape[0]!} range={extent([...values ?? [], 0])} values={values} /> }
+      return <Bars id={d.id} count={d.shape[0]!} range={values ? [Math.min(values[0]!, 0), Math.max(values[1]!, 0)] : [0, 0]} />
     case "heat":
       if (few) { return <Cells id={d.id} values={values} shape={d.shape} /> }
   }

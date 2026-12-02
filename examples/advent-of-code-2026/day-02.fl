@@ -9,7 +9,12 @@ input: "obbvb",
 
 ; ## Colours as numbers
 ; The robot starts on red, so its trip is `"r"` and then the program. A colour is its place in the cycle, red 1 to violet 6; a character that is no colour – a line break at the end of a pasted input – is 0, and left out.
-stops: { program | "r" ++ program (⊗ =) "roygbv" @ (1 ..< 7) . (mask ⟜ (> ⟜ 0)) },
+stops: { program |
+  "r" ++ program
+    (⊗ =) "roygbv"
+    @ (1 ..< 7)
+    . (mask ⟜ (> ⟜ 0))
+},
 stops(input),
 
 ; ## 1. Move by move
