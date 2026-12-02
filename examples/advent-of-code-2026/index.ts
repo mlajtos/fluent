@@ -4,6 +4,7 @@
 
 import contents from "./contents.fl" with { type: "text" }
 import day1 from "./day-01.fl" with { type: "text" }
+import day2 from "./day-02.fl" with { type: "text" }
 
 // a gallery example opens with a line break, as a template literal does
 const example = (source: string) => "\n" + source
@@ -14,4 +15,5 @@ export const ADVENT = {
 
 export const ADVENT_DAYS = {
   "advent-of-code-2026-1": example(day1),
+  "advent-of-code-2026-2": example(day2),
 }

@@ -1,0 +1,31 @@
+; # Advent of Code 2026, Day 2: Fulminating Farmland – how far a robot walks along a row of coloured waypoints
+
+; [The puzzle](https://adventofcode.com/2026/day/2): waypoints stand in a row, red, orange, yellow, green, blue and violet, again and again. A robot starts on a red one, and its program is a string of colours – `r`, `o`, `y`, `g`, `b` and `v`; for each, the robot walks to the very next waypoint of that colour. The puzzle asks:
+
+; > Starting at a red waypoint, what distance would the program cause the robot to travel?
+
+; The puzzle's example program; paste your own over it, and the page gives your answer:
+input: "obbvb",
+
+; A colour is its place in the cycle, red 1 to violet 6; anything else – a line break at the end of a pasted input – is 0, and left out. The robot stands on red before its first move. A move goes forward to the next waypoint of its colour: the colour's place less the one before, less 1, around the cycle of 6, plus 1 – from 1 waypoint to 6, the whole cycle, when the colour is the one it stands on. The moves added up are the distance
+distance: { program |
+  program
+    (⊗ =) "roygbv"
+    @ (1 ..< 7)
+    . (mask ⟜ (> ⟜ 0))
+    . ([1] ⊸ ++)
+    . ((↓ ⟜ 1) (∘ -) (↓ ⟜ -1))
+    - 1
+    % 6
+    + 1
+    reduce +
+},
+distance(input),
+
+; The puzzle's other examples walk 11, 30 and 35
+("roygbv", "vbgyor", "vvvvvv") ' distance,
+
+; The same in one line, a glyph wherever a word has one
+input (⊗ =) "roygbv" @ (1 ..< 7) . (mask ⟜ (> ⟜ 0)) . ([1] ⊸ ++) . ((↓ ⟜ 1) (∘ -) (↓ ⟜ -1)) - 1 % 6 + 1 ⌿ +,
+
+; Back to [all the days](?example=advent-of-code-2026).

@@ -5,3 +5,4 @@
 ; | Day | Puzzle | The question |
 ; |---|---|---|
 ; | 1 | [Dusty Shed](?example=advent-of-code-2026-1) | the product of the three IDs seen most often |
+; | 2 | [Fulminating Farmland](?example=advent-of-code-2026-2) | how far a robot walks along a row of coloured waypoints |
