@@ -4,7 +4,7 @@
 
 ; > Analyze your list of IDs. What do you get if you multiply together the three IDs which appear most often?
 
-; The page answers it in two ways, and a last row shows that they agree. The puzzle's example list stands below; paste your own over it, and the page gives your answer.
+; The puzzle's example list stands below; paste your own over it, and the page gives your answer.
 input: "57
 57
 55
@@ -28,55 +28,31 @@ input: "57
 76",
 
 ; ## The IDs
-; One ID a line: the input cut at its line breaks – after `trim` takes a pasted line break off its end – and every line read as Fluent, which makes it a number.
-ids: input
-  . trim
-  split "\n"
-  each execute
-  . stack,
+; One ID a line: with a comma for every line break and brackets around, the input is a vector as Fluent writes one, `[57, 57, 55, …]`, and `execute` reads it. A line break after the last ID leaves a comma before the closing bracket, which Fluent allows.
+ids: "[" ++ StringReplace(input, "\n", ",") ++ "]"
+  . execute,
 
-; ## 1. Runs
+; ## Runs
 ; Sorted, equal IDs stand side by side, and `chunk =` cuts the row wherever two neighbours differ: a run for each ID, as long as the ID is common. Their lengths, in the order of the IDs:
-ids
+runs: ids
   . sort
-  chunk =
-  each #
+  chunk =,
+runs each # . stack,
+
+; ## The three most common
+; The runs sorted by their lengths, the last three, and an ID of each – `_ ⟜ 0`, the item at index `0`:
+three: runs
+  sort #
+  take -3
+  each (_ ⟜ 0)
   . stack,
 
-; The runs sorted by their lengths, the last three, an ID of each – `_ ⟜ 0`, the item at index `0` – multiplied:
-byRuns: { ids |
-  ids
-    . sort
-    chunk =
-    sort #
-    take -3
-    each (_ ⟜ 0)
-    reduce *
-},
-byRuns(ids),
+; ## The answer
+; The three IDs multiplied – the puzzle's 186276 for its example. Fluent's numbers are 32-bit, exact for whole numbers up to 16 777 216, so a larger product may be off in its last digits; the three IDs above let you check it by hand.
+three reduce *,
 
-; ## 2. A histogram
-; An ID is a whole number, so it can name its own place in a row of counts. Every ID against every number from `0` up to the largest ID is a table, a row for each ID and a `1` where the ID is the number:
-ids (⊗ =) (0 ..< (max(ids) + 1)),
-
-; Its rows added together, `reduce +`, count each number – most of them `0`, the IDs' places not:
-counts: ids (⊗ =) (0 ..< (max(ids) + 1)) reduce +,
-
-; `>` given one argument grades it down: the places in order of their counts, the largest first. A place is its ID, so the first three are the three IDs seen most often:
-counts . > take 3,
-
-byCounts: { ids |
-  ids
-    (⊗ =) (0 ..< (max(ids) + 1))
-    reduce +
-    . >
-    take 3
-    reduce *
-},
-byCounts(ids),
-
-; ## Both agree
-; The answer by runs and by the histogram – the puzzle's 186276 for its example. Fluent's numbers are 32-bit, exact for whole numbers up to 16 777 216, so a larger product may be off in its last digits; the three IDs of the histogram let you check it by hand.
-stack((byRuns, byCounts) ' { way | way(ids) }),
+; ## In one line
+; The whole in one line, a glyph wherever a word has one – `execute` is `⍎`, `take` is `↑`, `each` is `'` and `reduce` is `⌿`:
+"[" ++ StringReplace(input, "\n", ",") ++ "]" . ⍎ . sort chunk = sort # ↑ -3 ' (_ ⟜ 0) ⌿ *,
 
 ; Back to [all the days](?example=advent-of-code-2026).

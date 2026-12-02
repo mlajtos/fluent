@@ -2920,10 +2920,10 @@ describe("every name in shipped Fluent source resolves", () => {
     // course takes the first n throws, 30 learned lines and 300 new examples; the book
     // takes the first k numbers, a word up to its i-th letter and the last two of a list –
     // in its chapters, and again on its one page; the gallery's list reads a title's "# ",
-    // Advent of Code's first day the three longest runs and the three most common IDs, and split its pieces but the last
+    // Advent of Code's first day the three longest runs, and split its pieces but the last
     // and the last
     const book = ["2 ⌊ length(r)", "i", "k", "k", "k", "k"]
-    expect(counts.sort()).toEqual(["#b", "arrow", "dots", "Σ(k)", "argmax((more ++ [0]) = 0)", "argmax((more ++ [0]) = 0)", "n", "30", "300", "300", "300", "300", "2", "-3", "3", "3", "#at", "-1", ...book, ...book].sort())
+    expect(counts.sort()).toEqual(["#b", "arrow", "dots", "Σ(k)", "argmax((more ++ [0]) = 0)", "argmax((more ++ [0]) = 0)", "n", "30", "300", "300", "300", "300", "2", "-3", "-3", "#at", "-1", ...book, ...book].sort())
   })
 
   test("the README's names at a glance are each one function", async () => {
