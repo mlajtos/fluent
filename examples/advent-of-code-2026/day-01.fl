@@ -4,7 +4,7 @@
 
 ; > Analyze your list of IDs. What do you get if you multiply together the three IDs which appear most often?
 
-; The puzzle's example list stands below; paste your own over it, and the page gives your answer.
+; The page answers it in three ways, and a last row shows that they agree. The puzzle's example list stands below; paste your own over it, and the page gives your answer.
 input: "57
 57
 55
@@ -27,38 +27,43 @@ input: "57
 43
 76",
 
-; ## Reading the IDs
-; Fluent reads left to right, and each step takes the value so far. A name between the value and an argument is called with both: `input split "\n"` is `split(input, "\n")`, the input cut at every line break. After a `.`, a function takes the value alone: `input . trim` is `trim(input)`, the input without white space at its ends, so a line break pasted after the last ID leaves no empty line. `each execute` reads every line as Fluent, which makes a line a number, and `. stack` makes the numbers one vector.
+; ## The IDs
+; One ID a line: the input cut at its line breaks – after `trim` takes a pasted line break off its end – and every line read as Fluent, which makes it a number.
 ids: input . trim split "\n" each execute . stack,
 
-; ## Runs
-; Sorted, equal IDs stand side by side. `chunk` takes a function and cuts the row wherever the function says two neighbours part; here it is `=`, given by its name like any value.
-runs: ids . sort chunk =,
+; ## 1. Runs
+; Sorted, equal IDs stand side by side, and `chunk =` cuts the row wherever two neighbours differ: a run for each ID, as long as the ID is common. The first six:
+ids . sort chunk = take 6,
 
-; ## The three longest
-; `sort` given a function sorts by what the function says of each item; `#` says a run's length, so the longest runs come last, and `take -3` keeps the last three.
-longest: runs sort # take -3,
+; The runs sorted by their lengths, the last three, an ID of each – `_ ⟜ 0`, the item at index `0` – multiplied:
+byRuns: { ids | ids . sort chunk = sort # take -3 each (_ ⟜ 0) reduce * },
+byRuns(ids),
 
-; ## The answer
-; `each` gives every item to a function: here `_ ⟜ 0`, the item at index `0` – `_` indexes, and `⟜` fixes its right argument. `reduce *` multiplies what is left: the puzzle's 186276. Fluent's numbers are 32-bit, exact for whole numbers up to 16 777 216, so a larger product may be off in its last digits; the three IDs above let you check it by hand.
-longest each (_ ⟜ 0) reduce *,
+; ## 2. A histogram
+; An ID is a whole number, so it can name its own place in a row of counts. Every number from `0` up to the largest ID against every ID is a table, a row for each number and a `1` where the two are equal:
+(0 ..< (max(ids) + 1)) (⊗ =) ids,
 
-; ## In one chain
-; The same steps without names between them, a step a line:
-input
-    . trim
-    split "\n"
-    each execute
-    . stack
-    . sort
-    chunk =
-    sort #
-    take -3
-    each (_ ⟜ 0)
-    reduce *,
+; Its rows added up count each number – most of them `0`, the IDs' places not:
+counts: Σ((0 ..< (max(ids) + 1)) (⊗ =) ids, 1),
 
-; ## In glyphs
-; Many of Fluent's words have a glyph: `each` is `'`, `execute` is `⍎`, `take` is `↑` and `reduce` is `⌿`. The same chain in them:
-input . trim split "\n" ' ⍎ . stack . sort chunk = sort # ↑ -3 ' (_ ⟜ 0) ⌿ *,
+; `>` given one argument grades it down: the places in order of their counts, the largest first. A place is its ID, so the first three are the three IDs seen most often:
+counts . > take 3,
+
+byCounts: { ids | Σ((0 ..< (max(ids) + 1)) (⊗ =) ids, 1) . > take 3 reduce * },
+byCounts(ids),
+
+; ## 3. Without names
+; The runs as one function made of others, each `∘` handing one step's answer to the next. A function that `chunk`, `sort`, `each` and `reduce` take is bound as a constant function, `{ = }`: `⟜` given a function itself would call it.
+tacit: sort
+  ∘ (chunk ⟜ { = })
+  ∘ (sort ⟜ { # })
+  ∘ (take ⟜ -3)
+  ∘ (each ⟜ { _ ⟜ 0 })
+  ∘ (reduce ⟜ { * }),
+tacit(ids),
+
+; ## All three agree
+; The answer by runs, by the histogram and without names – the puzzle's 186276 for its example. Fluent's numbers are 32-bit, exact for whole numbers up to 16 777 216, so a larger product may be off in its last digits; the three IDs of the histogram let you check it by hand.
+stack((byRuns, byCounts, tacit) ' { way | way(ids) }),
 
 ; Back to [all the days](?example=advent-of-code-2026).
