@@ -142,14 +142,17 @@ describe("combinators", () => {
     // a constant binds
     expect([value("(1 ⊸ +)(41)"), value("(÷ ⟜ 2)(84)")]).toEqual([42, 42])
   })
-  test("._ with and _. to bind an argument, a function too", () => {
-    expect([value("(⌿ ._ +)([1, 2, 3])"), value("(⌿ with +)([1, 2, 3])")]).toEqual([6, 6])
-    expect([value("(1 _. +)(41)"), value("(10 to -)(3)")]).toEqual([42, 7])
+  test("._ and _. are ⟜ and ⊸; a function bound is a constant function", () => {
+    expect([value("(÷ ._ √)(16)"), value("9 (√ _. ÷) 3"), value("(1 _. +)(41)")]).toEqual([4, 1, 42])
+    expect([value("(⌿ ⟜ { + })([1, 2, 3])"), value("(⌿ ._ { + })([1, 2, 3])")]).toEqual([6, 6])
     expect(String(value(`(_ ._ 0)("abc")`))).toBe("a")
-    // given two arguments, the bound value takes its side's place
-    expect([value("10 (- ._ 3) 99"), value("99 (3 _. -) 10")]).toEqual([7, -7])
-    // a constant they bind as the hooks do
-    expect([value("(÷ ._ 2)(84)"), value("(÷ ⟜ 2)(84)")]).toEqual([42, 42])
+  })
+  test("identity gives its arguments as they are", () => {
+    expect([value("identity(3)"), value("identity([1, 2])")]).toEqual([3, [1, 2]])
+    expect(value("identity(2, 3) ≡ (2, 3)")).toBe(1)
+    expect(value("identity()")).toEqual([])
+    // a pipe spreads a list into arguments, and identity gathers them back
+    expect(value("((2, 3) . identity) ≡ (2, 3)")).toBe(1)
   })
   test("⊢ ⊣ tacks", () => {
     expect(value("3 ⊢ 5")).toBe(5)
@@ -172,7 +175,7 @@ describe("combinators", () => {
   test("a combinator's function prints as the call that made it, and reads back", () => {
     const cases: [string, string, number][] = [
       ["⍨ -", "3, 10", 7], ["abs ⍥ =", "-3, 3", 1], ["Σ (∘ ÷) #", "[1, 2, 3, 4]", 2.5],
-      ["1 ⊸ +", "41", 42], ["÷ ⟜ √", "16", 4], ["⌿ ._ +", "[1, 2, 3]", 6], ["1 _. +", "41", 42], ["swap(-)", "3, 10", 7], ["compose(√, +)", "9, 16", 5],
+      ["1 ⊸ +", "41", 42], ["÷ ⟜ √", "16", 4], ["swap(-)", "3, 10", 7], ["compose(√, +)", "9, 16", 5],
     ]
     for (const [made, args, answer] of cases) {
       expect(value(`String(${made})`)).toBe(made)
@@ -1446,6 +1449,11 @@ describe("chunk, split and sort by a key", () => {
     expect(value(`[[1, 2], [0, 0], [3, 4]] split [0, 0] ≡ ([[1, 2]], [[3, 4]])`)).toBe(1)
     expect(value(`"a,b,,c" split ","`)).toEqual(["a", "b", "", "c"])
   })
+  test("↑ and ↓ are take and drop, and grade is argsort", () => {
+    expect([String(value(`"hello" ↑ 3`)), String(value(`"hello" ↓ -2`))]).toEqual(["hel", "hel"])
+    expect([value("[10, 20, 30] ↑ -2"), value("[10, 20, 30] ↓ 1")]).toEqual([[20, 30], [20, 30]])
+    expect([value("grade([3, 1, 2])"), value("argsort([3, 1, 2])"), value("x: [3, 1, 2], x_(⍋x)")]).toEqual([[1, 2, 0], [1, 2, 0], [1, 2, 3]])
+  })
   test("sort with a key orders items by it and keeps equal keys in order", () => {
     expect(value(`("ccc", "a", "bb") sort #`).map(String)).toEqual(["a", "bb", "ccc"])
     expect(value(`sort([3, -1, 2, -3], abs)`)).toEqual([-1, 2, 3, -3])
@@ -2377,11 +2385,11 @@ describe("one vocabulary for items: a tensor's rows, a list's elements, a string
     expect(value("[] reduce ∨")).toBe(0)
     expect(value("() reduce ∧")).toBe(1)
     expect(text('"" reduce StringConcat')).toBe("")
-    expect(value("fill([0, 3], 0) reduce identity({ a, b | a + b }, 1)")).toEqual([1, 1, 1])   // one row's shape
-    expect(value("() reduce identity({ a, b | a + b }, 7)")).toBe(7)
+    expect(value("fill([0, 3], 0) reduce neutral({ a, b | a + b }, 1)")).toEqual([1, 1, 1])   // one row's shape
+    expect(value("() reduce neutral({ a, b | a + b }, 7)")).toBe(7)
     // an empty inner product of a ring whose fold has an identity
-    expect(value("fill([2, 0], 0) (× ∙ identity({ a, b | a + b }, 0)) fill([0, 3], 0)")).toEqual([[0, 0, 0], [0, 0, 0]])
-    expect((run("() reduce { a, b | a + b }") as Error).message).toBe("an empty fold needs f's identity – give one with identity(f, v)")
+    expect(value("fill([2, 0], 0) (× ∙ neutral({ a, b | a + b }, 0)) fill([0, 3], 0)")).toEqual([[0, 0, 0], [0, 0, 0]])
+    expect((run("() reduce { a, b | a + b }") as Error).message).toBe("an empty fold needs f's neutral element – give one with neutral(f, v)")
   })
 })
 
@@ -2893,7 +2901,7 @@ describe("every name in shipped Fluent source resolves", () => {
     const walk = (n: any) => {
       if (!n || typeof n !== "object") { return }
       if (Array.isArray(n)) { n.forEach(walk); return }
-      if (n.type === "Operation" && ["take", "TensorTake"].includes(symbolOf(n.content?.operator) ?? "")) { counts.push(n.content.args.content.value[1]?.origin?.source) }
+      if (n.type === "Operation" && ["take", "↑", "TensorTake"].includes(symbolOf(n.content?.operator) ?? "")) { counts.push(n.content.args.content.value[1]?.origin?.source) }
       for (const k of Object.keys(n)) { if (k !== "origin") { walk(n[k]) } }
     }
     for (const source of SHIPPED) { walk(parsed(source)) }

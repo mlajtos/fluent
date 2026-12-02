@@ -5,6 +5,7 @@
 
 import { COURSE } from "./course/index"
 import { LAIK } from "./examples/math-for-layman-iverson-sk/index"
+import { ADVENT, ADVENT_DAYS } from "./examples/advent-of-code-2026/index"
 import xgallery from "./examples/gallery.fl" with { type: "text" }
 import xfluent from "./examples/fluent.fl" with { type: "text" }
 import xstyle from "./examples/style.fl" with { type: "text" }
@@ -68,7 +69,6 @@ import xmakemore from "./examples/makemore.fl" with { type: "text" }
 import xcamera_edges from "./examples/camera-edges.fl" with { type: "text" }
 import xspectrum from "./examples/spectrum.fl" with { type: "text" }
 import xpitch_detector from "./examples/pitch-detector.fl" with { type: "text" }
-import xadvent_of_code_2026 from "./examples/advent-of-code-2026.fl" with { type: "text" }
 
 // a gallery example opens with a line break, as a template literal does
 const example = (source: string) => "\n" + source
@@ -137,7 +137,8 @@ export const EXAMPLES = {
   "camera-edges": example(xcamera_edges),
   "spectrum": example(xspectrum),
   "pitch-detector": example(xpitch_detector),
-  "advent-of-code-2026": example(xadvent_of_code_2026),
+  ...ADVENT,
   ...COURSE,
   ...LAIK,
+  ...ADVENT_DAYS,
 }

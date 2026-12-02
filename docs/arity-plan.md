@@ -65,8 +65,6 @@ A native that offers an optional argument passes it only when the callee takes i
 | `f (∘ g) h` | `g(f(args), h(args))` | the smaller of arity(f) and arity(h); g gets 2 |
 | `f ⊸ g` | `g(f(x), y)` / `g(f(x), x)` | 2 |
 | `f ⟜ g` | `f(x, g(y))` / `f(x, g(x))` | 2 |
-| `v _. g` | `g(v, y)` / `g(v, x)` | 1 |
-| `f ._ v` | `f(x, v)` / `f(x, v)` | 1 |
 
 A constant operand (a non-function tine, which the combinators already detect with `isFn`) binds an argument and lowers the result's arity: `(1 ⊸ +)(41)` is `+(1, 41)`, so `(1 ⊸ +)` takes 1, and `(1 ⊸ +)(x, y)`, which today drops x, becomes an error. In a fork, a constant tine takes any number of arguments and does not limit the result. The derivation sits beside the existing function-or-constant logic.
 
@@ -88,7 +86,7 @@ The code reasons about arity by hand in several places, and a declared arity rep
 
 - `FunctionArity`: `b == null ? unary(a) : binary(a, b)`
 - `⍨`: `b == null ? f(a, a) : f(b, a)`
-- `⊸` / `⟜`: `b == null ? a : b`, and `._` / `_.` alike
+- `⊸` / `⟜`: `b == null ? a : b`
 - the combinators' "a non-function tine is held constant"
 
 With a declared arity, dispatch matches the count against the contract, and over-application errors come with it. Arity becomes one more attribute the combinators transform lawfully.

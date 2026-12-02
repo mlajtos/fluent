@@ -83,6 +83,7 @@ import {
 import { EXAMPLES } from "./examples"
 import { COURSE } from "./course/index"
 import { LAIK } from "./examples/math-for-layman-iverson-sk/index"
+import { ADVENT_DAYS } from "./examples/advent-of-code-2026/index"
 import { blocksOf, notesOf, sourcesOf, type NotebookCell } from "./notebook"
 import { useSignals } from "@preact/signals-react/runtime"
 import { ErrorBoundary } from "react-error-boundary"
@@ -1669,8 +1670,8 @@ const SYMBOL_TABLE: [string, string, string, string][] = [
   ["⇒", "implies", "Implies", "implies Rightarrow =>"],
   ["⇐", "implied by", "Implied by", "implied by Leftarrow <="],
   ["⇔", "iff", "If and only if", "iff Leftrightarrow biconditional <=>"],
-  ["↑", "up arrow", "Up arrow", "up arrow uparrow"],
-  ["↓", "down arrow", "Down arrow", "down arrow downarrow"],
+  ["↑", "up arrow", "Up arrow / Take", "up arrow uparrow take"],
+  ["↓", "down arrow", "Down arrow / Drop", "down arrow downarrow drop"],
   ["↦", "maps to", "Maps to", "maps to mapsto"],
   ["⟳", "loop", "Loop / Repeat", "loop repeat cycle"],
   ["⍣", "power", "Power / Inverse / Until", "power iterate repeat star inverse until fixpoint"],
@@ -1876,8 +1877,9 @@ const SOURCE_OPTIONS: editor.IStandaloneEditorConstructionOptions = {
 }
 
 // Every example by the head of its first line, the gallery's and then the course's – the side
-// lists them, and so does ⌘O; the Slovak Math for the Layman opens by its link alone
-const LISTED = Object.entries(EXAMPLES).filter(([name]) => !(name in LAIK)).map(([name, code]) => {
+// lists them, and so does ⌘O; the Slovak Math for the Layman and Advent of Code's days open
+// by their links alone
+const LISTED = Object.entries(EXAMPLES).filter(([name]) => !(name in LAIK || name in ADVENT_DAYS)).map(([name, code]) => {
   const first = code.trim().split("\n")[0] ?? "", title = first.startsWith(";") ? first.replace(/^;\s*(?:# )?/, "") : name
   return { name, title, head: title.split(" – ")[0]! }
 })

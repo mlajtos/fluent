@@ -271,7 +271,7 @@ interface FunctionMeta {
   places?: Place[] | "cell"
   // a binary op's fold: what folding nothing gives, and a native reduction – `reduce +`
   // runs Σ rather than folding slice by slice
-  identity?: Value
+  neutral?: Value
   reducer?: (x: Value, axis?: Value) => Value
 }
 type Place = "cell" | "name" | null
@@ -871,7 +871,7 @@ const FunctionArity = (candidates: Function[]) => {
   // its card is its candidates': `+` shows add and abs in one hover; a doc() on the
   // dispatcher afterwards still wins. A fold of it is its binary's.
   const [b, u] = [binary, unary].map((f): FunctionMeta => typeof f === "function" ? getMeta(f) : {}) as [FunctionMeta, FunctionMeta]
-  setMeta(dispatch, { identity: b.identity, reducer: b.reducer })
+  setMeta(dispatch, { neutral: b.neutral, reducer: b.reducer })
   if (b.signature || u.signature) {
     setMeta(dispatch, {
       signature: [b.signature, u.signature].filter(Boolean).join("  ·  "),
@@ -882,12 +882,16 @@ const FunctionArity = (candidates: Function[]) => {
   return dispatch
 }
 
-// identity(f, v): f, knowing v as its identity element – what folding nothing with f
+// neutral(f, v): f, knowing v as its neutral element – what folding nothing with f
 // gives. Written beside the card, as doc is, and given back the same way.
-const FunctionIdentity = (f: Value, v: Value): Value => {
-  if (isFn(f)) { setMeta(f, { identity: v }) }
+const FunctionNeutral = (f: Value, v: Value): Value => {
+  if (isFn(f)) { setMeta(f, { neutral: v }) }
   return f
 }
+
+// identity(…): the arguments as they are – one is itself, more of them or none a list,
+// as a pipe spreads a list into arguments and hands anything else on as one
+const FunctionIdentity = (...args: Value[]): Value => args.length === 1 ? args[0]! : args
 
 // A tensor's data as nested JS arrays (a number for a scalar), for control flow and
 // structural arguments – the engine computes it if it isn't yet
@@ -1945,8 +1949,8 @@ const StringConcat = (...args: Value[]) => {
 }
 
 // The items folded left to right with f(acc, item), from init – or from the first item
-// when there is none. Folding nothing gives f's identity: + folds nothing to 0.
-const emptyFold = (fn: Function): Value => getMeta(fn).identity ?? new Error("an empty fold needs f's identity – give one with identity(f, v)")
+// when there is none. Folding nothing gives f's neutral element: + folds nothing to 0.
+const emptyFold = (fn: Function): Value => getMeta(fn).neutral ?? new Error("an empty fold needs f's neutral element – give one with neutral(f, v)")
 const ListReduce = function (this: CurrentScope, a: Value, map: Value, init?: Value) {
   const fn = asMap(map)
   if (!Array.isArray(a)) { return decline("a list", a) }
@@ -2078,7 +2082,7 @@ const DefaultEnvironment: Record<string, Value> = Object.assign(Object.create(nu
   SymbolAssign, CodeParse, CodeEvaluate,
   FunctionIterate, FunctionRepeat, FunctionMemo, FunctionThen, FunctionIs, FunctionFoldsNatively, TensorIs, ListIs, StringIs, ErrorIs, Identical,
   FunctionCascade, FunctionCond, FunctionArity, FunctionApply,
-  FunctionGuard, FunctionTry, FunctionWhen, ErrorCreate, doc, FunctionIdentity,
+  FunctionGuard, FunctionTry, FunctionWhen, ErrorCreate, doc, FunctionNeutral, FunctionIdentity,
   Reactive, SignalCreate, SignalComputed, SignalRead, SignalUpdate,
   ...UNARY, ...BINARY, ...REDUCTIONS,
   TensorApply, TensorStack, TensorUnstack, TensorRank, TensorOneHot, TensorSort, TensorArgSort, TensorGradient,

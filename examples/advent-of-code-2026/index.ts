@@ -1,0 +1,17 @@
+// Advent of Code 2026 in Fluent: ?example=advent-of-code-2026 lists the days, and
+// ?example=advent-of-code-2026-1 opens the first. Each day is a Fluent file beside this one;
+// the examples' side lists only the days' list.
+
+import contents from "./contents.fl" with { type: "text" }
+import day1 from "./day-01.fl" with { type: "text" }
+
+// a gallery example opens with a line break, as a template literal does
+const example = (source: string) => "\n" + source
+
+export const ADVENT = {
+  "advent-of-code-2026": example(contents),
+}
+
+export const ADVENT_DAYS = {
+  "advent-of-code-2026-1": example(day1),
+}

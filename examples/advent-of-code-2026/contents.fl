@@ -1,0 +1,7 @@
+; # Advent of Code 2026 – the puzzles in Fluent, a day a page
+
+; The puzzles of [Advent of Code 2026](https://adventofcode.com/2026), each solved in Fluent on a page of its own. A page links its puzzle, quotes the question, keeps the puzzle's example input and solves it; paste your own input over the example, and the page gives your answer.
+
+; | Day | Puzzle | The question |
+; |---|---|---|
+; | 1 | [Dusty Shed](?example=advent-of-code-2026-1) | the product of the three IDs seen most often |
