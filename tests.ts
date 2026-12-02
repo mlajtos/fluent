@@ -104,6 +104,10 @@ describe("whitespace is precedence", () => {
     expect(value("x: 5, y: 2, x - y")).toBe(3)
     expect(value("x: 5, y: 2, x-y")).toBe(3)
   })
+  test("a name glued between two operands is their operator, as a glyph is", () => {
+    expect(value("(3)mul(4)")).toBe(12)
+    expect(value("(3)*(4)")).toBe(12)
+  })
   test("scientific notation", () => {
     expect(value("1e-3 × 1000")).toBe(1)
   })

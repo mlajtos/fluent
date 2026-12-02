@@ -40,18 +40,19 @@ Fluent {
     | Operand #(space) Operand --prefix
     | Operand
 
-  // a symbol glued to what follows, with no operand glued before it, is its prefix, and binds
-  // tighter than a glued operator: "1 + #k" is "1 + (#k)", "-x^2" is "(-x)^2" as "-x ^ 2"
-  // is. Before "(" it is called, "√(x)^2"; before a glyph it is that glyph's operand, "x-y"
+  // a glued run binds tighter than a spaced one – "1 + 2*3" is "1 + (2 * 3)". A symbol glued
+  // between two operands is their operator, a name as a glyph is: "(x)mul(2)" is mul(x, 2).
+  // A symbol glued to what follows, with no operand glued before it, is its prefix and binds
+  // tighter still: "1 + #k" is "1 + (#k)", "-x^2" is "(-x)^2" as "-x ^ 2" is. Before "(" it
+  // is called, "√(x)^2"; before a glyph it is that glyph's operand, "x-y"
   Operand
-    = Operand #(~space ~identifier) Symbol #(~space) Application --infix
+    = Operand #(~space) Symbol #(~space) Application --infix
     | Symbol #(~space ~"(" ~operator) Application --prefix
     | Application
 
-  // glued operators bind tighter than spaced ones – "1 + 2*3" is "1 + (2 * 3)". Only a
-  // glyph glues as an operator here; a glued name is an operand – "(x)mul(2)" is x(mul(2))
+  // the operator of a spaced "a op b": a glued run with no prefix, "x g∘f y"
   TightOperation
-    = TightOperation #(~space ~identifier) Symbol #(~space) Application --infix
+    = TightOperation #(~space) Symbol #(~space) Application --infix
     | Application
 
   // application binds tightest – "f(x)", "∇(f)(x)". A "(...)" glued to the right of
