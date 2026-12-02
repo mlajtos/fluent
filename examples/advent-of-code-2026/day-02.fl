@@ -4,7 +4,7 @@
 
 ; > Starting at a red waypoint, what distance would the program cause the robot to travel?
 
-; The page finds the distance in five ways, and a last table shows that all five give the puzzle's answers. The puzzle's example program stands below; paste your own over it, and the page gives your answer.
+; The page finds the distance in four ways, and a last table shows that all four give the puzzle's answers. The puzzle's example program stands below; paste your own over it, and the page gives your answer.
 input: "obbvb",
 
 ; ## Colours as numbers
@@ -68,25 +68,9 @@ byTable: { program |
 },
 byTable(input),
 
-; ## 5. Without names
-; The first way as one function, each `∘` handing one step's answer to the next:
-tacit: ("r" ⊸ ++)
-  ∘ ((⊗ =) ⟜ "roygbv")
-  ∘ (@ ⟜ (1 ..< 7))
-  ∘ (mask ⟜ (> ⟜ 0))
-  ∘ ((↓ ⟜ 1) (∘ -) (↓ ⟜ -1))
-  ∘ (- ⟜ 1)
-  ∘ (% ⟜ 6)
-  ∘ (+ ⟜ 1)
-  ∘ (⌿ ⟜ { + }),
-tacit(input),
-
-; and as one line, a glyph wherever a word has one:
-"r" ++ input (⊗ =) "roygbv" @ (1 ..< 7) . (mask ⟜ (> ⟜ 0)) . ((↓ ⟜ 1) (∘ -) (↓ ⟜ -1)) - 1 % 6 + 1 ⌿ +,
-
-; ## All five agree
+; ## All four agree
 ; A row for each way, a column for each of the puzzle's examples, which it walks 16, 11, 30 and 35:
-ways: (byMoves, byRow, byLaps, byTable, tacit),
+ways: (byMoves, byRow, byLaps, byTable),
 examples: ("obbvb", "roygbv", "vbgyor", "vvvvvv"),
 stack(ways ' { way | stack(examples ' way) }),
 
