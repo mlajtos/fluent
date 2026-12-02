@@ -1926,7 +1926,8 @@ const wasListed = (): boolean => { try { return localStorage.getItem(LISTED_KEY)
 
 // A small ring turning beside the examples' button while the last program sent has no value
 // yet, or its value's numbers are on their way – from 300 ms on, so a quick run shows nothing;
-// a loop running on is no wait
+// a loop running on is no wait. It turns on a layer of its own: painted with the page, it
+// held WebKit to half its frames while a demo trained and keys were typed
 function Computing(): JSX.Element | null {
   useSignals()
   const busy = answered.value < sent.value || arriving.value > 0
@@ -1936,7 +1937,7 @@ function Computing(): JSX.Element | null {
     const wait = setTimeout(() => setShown(true), 300)
     return () => clearTimeout(wait)
   }, [busy])
-  return shown ? <div className="fixed left-11 top-3.5 z-40 w-4 h-4 rounded-full border-2 border-neutral-700 border-t-neutral-300 animate-spin pointer-events-none" role="status" aria-label="computing" data-testid="computing" /> : null
+  return shown ? <div className="fixed left-11 top-3.5 z-40 w-4 h-4 rounded-full border-2 border-neutral-700 border-t-neutral-300 animate-spin pointer-events-none" style={{ willChange: "transform" }} role="status" aria-label="computing" data-testid="computing" /> : null
 }
 
 // The examples' side: every example, the one open marked. It stands beside a wide page and
