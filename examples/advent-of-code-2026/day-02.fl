@@ -1,70 +1,100 @@
-; # Advent of Code 2026, Day 2: Fulminating Farmland – how far a robot walks along a row of coloured waypoints, in five ways
+; # Day 2: Fulminating Farmland
 
-; [The puzzle](https://adventofcode.com/2026/day/2): waypoints stand in a row, red, orange, yellow, green, blue and violet, again and again. A robot starts on a red one, and its program is a string of colours – `r`, `o`, `y`, `g`, `b` and `v`; for each, the robot walks to the very next waypoint of that colour. The puzzle asks:
+; [The puzzle](https://adventofcode.com/2026/day/2): waypoints stand in a row, coloured red, orange, yellow, green, blue and violet, over and over. A robot starts on a red one. Its program is a string of colours – `r`, `o`, `y`, `g`, `b` and `v` – and for each, the robot walks to the very next waypoint of that colour. The puzzle asks:
 
 ; > Starting at a red waypoint, what distance would the program cause the robot to travel?
 
-; The puzzle's example program; paste your own over it, and the page gives your answer:
+; The program turns the colours into numbers, then finds the distance in five ways, each from its own idea:
+; 1. move by move – the length of each move, added up;
+; 2. along an endless row – where the robot stands after each move;
+; 3. by laps – how many times the robot goes round the cycle;
+; 4. by a table – the length of every possible move, looked up;
+; 5. without names – the first way as one function.
+;
+; A last table shows that all five give the puzzle's answers. The puzzle's example program stands below; paste your own over it, and the page gives your answer.
 input: "obbvb",
 
-; ## Move by move
-; The robot starts on red, so its trip is `"r"` and then the program. A colour is its place in the cycle, red 1 to violet 6; anything else – a line break at the end of a pasted input – is 0, and left out. A move goes forward to the next waypoint of its colour: the colour's place less the one before, less 1, around the cycle of 6, plus 1 – from 1 waypoint to 6, the whole cycle, when the colour is the one it stands on. The moves added up are the distance
-byMoves: { program |
-  "r" ++ program
-    (⊗ =) "roygbv"
-    @ (1 ..< 7)
-    . (mask ⟜ (> ⟜ 0))
+; ## Colours as numbers
+; The robot starts on red, so its trip is `"r"` and then the program. A colour is its place in the cycle, red 1 to violet 6; a character that is no colour – a line break at the end of a pasted input – is 0, and left out.
+stops: { program | "r" ++ program (⊗ =) "roygbv" @ (1 ..< 7) . (mask ⟜ (> ⟜ 0)) },
+stops(input),
+
+; ## 1. Move by move
+; A move goes forward to the next waypoint of its colour. Its length is the difference of two neighbouring places, less 1, around the cycle of 6, plus 1: from 1 waypoint up to 6, the whole cycle, when the robot goes to the colour it stands on.
+moves: { s |
+  s
     . ((↓ ⟜ 1) (∘ -) (↓ ⟜ -1))
     - 1
     % 6
     + 1
-    reduce +
 },
+moves(stops(input)),
+
+; The distance is the moves added up – the answer:
+byMoves: { program | stops(program) . moves reduce + },
 byMoves(input),
 
-; The other ways start from the trip's colours, the first four steps of the one above:
-stops: { program | "r" ++ program (⊗ =) "roygbv" @ (1 ..< 7) . (mask ⟜ (> ⟜ 0)) },
-stops(input),
-
-; ## Along an endless row
-; Number the waypoints 1, 2, 3, … from the red one the robot starts on, so a waypoint's colour is its number around the cycle of 6. A move goes to the first waypoint past the robot's that has its colour, and a scan keeps where the robot stands after each – it starts on 1, which is red's place too. The distance is how far the last waypoint is from the first
+; ## 2. Along an endless row
+; Number the waypoints 1, 2, 3, … from the red one the robot starts on. Waypoint n then has the colour at place n around the cycle of 6, and the robot starts on 1, red's place. A move goes to the first waypoint past the robot's that has its colour; a scan keeps where the robot stands after each move – here on the puzzle's example.
 row: { s | s ⍀ { at, c | at + 1 + (c - at - 1 % 6) } },
-row(stops(input)),
+row(stops("obbvb")),
 
-; The example's walk, the waypoints the robot stops on marked:
+; The example's walk, with the waypoints the robot stops on marked:
 walk: { p |
   waypoints: 1 ..< (p_(-1) + 1),
-  Text("```\n" ++ ("roygbv"_(waypoints - 1 % 6)) ++ "\n" ++ (" ^"_(p (⊗ =) waypoints ⌿ ⌈)) ++ "\n```")
+  colours: "roygbv"_(waypoints - 1 % 6),
+  marks: " ^"_(p (⊗ =) waypoints ⌿ ⌈),
+  Text("```\n" ++ colours ++ "\n" ++ marks ++ "\n```")
 },
 walk(row(stops("obbvb"))),
 
+; The distance is from the first waypoint to the last. The scan takes one move at a time, so on a long program this way is slow – 10 000 moves take seconds, where the other ways take a fraction of one – and the page walks only the example this way.
 byRow: { program | p: row(stops(program)), p_(-1) - 1 },
+byRow("obbvb"),
 
-; The scan takes one move at a time, so a long program is slow this way – 10 000 moves take seconds, where the other ways take a fraction of one.
+; ## 3. By laps
+; The trip goes round the cycle in laps: a lap goes on while each colour is further along than the one before. `chunk <` cuts the colours into laps – the example's three:
+stops("obbvb") chunk <,
 
-; ## Laps
-; The trip goes around the cycle in laps: a lap goes on while each colour is further along than the one before, and `chunk <` cuts the colours into them:
-stops(input) chunk <,
+; Each lap but the last takes the robot once round the cycle, 6 waypoints; the last takes it from red, 1, to the trip's last colour.
+byLaps: { program |
+  s: stops(program),
+  laps: s chunk <,
+  (#laps) - 1 * 6 + (s_(-1)) - 1
+},
+byLaps(input),
 
-; Every lap but the last is a whole cycle, 6 waypoints, and the last one goes from red, 1, as far as the trip's last colour
-byLaps: { program | s: stops(program), laps: s chunk <, (#laps) - 1 * 6 + (s_(-1)) - 1 },
-
-; ## A table of gaps
-; How far the robot walks from each colour to the next waypoint of each colour – a row for the colour it stands on, a column for the one it goes to:
+; ## 4. By a table
+; The length of every possible move: a row for the colour the robot stands on, a column for the colour it goes to.
 gaps: (1 ..< 7) (⊗ { from, to | to - from - 1 % 6 + 1 }) (1 ..< 7),
 
-; A colour written as a row of 0s with a 1 at its place picks its row of the table, and the next colour picks the column in that row: all the moves at once are one matrix product, kept where the next colour's 1 is, and added up. A line break at the end is a row of 0s and adds nothing
-byTable: { program | o: "r" ++ program (⊗ =) "roygbv", Σ(o ↓ -1 @ gaps * (o ↓ 1)) },
+; Written as a row of six 0s with a 1 at its place, a colour of the trip picks its row of the table, and the next colour picks the column in that row. So all the moves at once are one matrix product, kept where the next colour's 1 stands, and added up. A line break at the end is a row of 0s, and adds nothing.
+byTable: { program |
+  o: "r" ++ program (⊗ =) "roygbv",
+  Σ(o ↓ -1 @ gaps * (o ↓ 1))
+},
+byTable(input),
 
-; ## Without names
-; The move-by-move way as one function made of others, each `∘` handing one's answer to the next:
-tacit: ("r" ⊸ ++) ∘ ((⊗ =) ⟜ "roygbv") ∘ (@ ⟜ (1 ..< 7)) ∘ (mask ⟜ (> ⟜ 0)) ∘ ((↓ ⟜ 1) (∘ -) (↓ ⟜ -1)) ∘ (- ⟜ 1) ∘ (% ⟜ 6) ∘ (+ ⟜ 1) ∘ (⌿ ⟜ { + }),
+; ## 5. Without names
+; The first way as one function, each `∘` handing one step's answer to the next:
+tacit: ("r" ⊸ ++)
+  ∘ ((⊗ =) ⟜ "roygbv")
+  ∘ (@ ⟜ (1 ..< 7))
+  ∘ (mask ⟜ (> ⟜ 0))
+  ∘ ((↓ ⟜ 1) (∘ -) (↓ ⟜ -1))
+  ∘ (- ⟜ 1)
+  ∘ (% ⟜ 6)
+  ∘ (+ ⟜ 1)
+  ∘ (⌿ ⟜ { + }),
+tacit(input),
 
-; And as one line, a glyph wherever a word has one:
+; and as one line, a glyph wherever a word has one:
 "r" ++ input (⊗ =) "roygbv" @ (1 ..< 7) . (mask ⟜ (> ⟜ 0)) . ((↓ ⟜ 1) (∘ -) (↓ ⟜ -1)) - 1 % 6 + 1 ⌿ +,
 
-; ## Every way, every example
-; A row for each way – move by move, along the row, by laps, by the table and without names – and a column for each of the puzzle's examples. The puzzle walks them 16, 11, 30 and 35
-stack((byMoves, byRow, byLaps, byTable, tacit) ' { way | stack(("obbvb", "roygbv", "vbgyor", "vvvvvv") ' way) }),
+; ## All five agree
+; A row for each way, a column for each of the puzzle's examples, which it walks 16, 11, 30 and 35:
+ways: (byMoves, byRow, byLaps, byTable, tacit),
+examples: ("obbvb", "roygbv", "vbgyor", "vvvvvv"),
+stack(ways ' { way | stack(examples ' way) }),
 
 ; Back to [all the days](?example=advent-of-code-2026).

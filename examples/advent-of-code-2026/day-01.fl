@@ -1,10 +1,10 @@
-; # Advent of Code 2026, Day 1: Dusty Shed – the three IDs seen most often, multiplied
+; # Day 1: Dusty Shed
 
 ; [The puzzle](https://adventofcode.com/2026/day/1) gives a list of container IDs, one a line, and asks:
 
 ; > Analyze your list of IDs. What do you get if you multiply together the three IDs which appear most often?
 
-; The puzzle's example input; paste your own over it, and the page gives your answer:
+; The program reads the IDs, gathers equal ones into runs, keeps the three longest runs and multiplies an ID of each. The puzzle's example list stands below; paste your own over it, and the page gives your answer.
 input: "57
 57
 55
@@ -27,12 +27,25 @@ input: "57
 43
 76",
 
-; The lines as numbers, sorted; equal IDs stand in runs – the runs by length, the three
-; longest, an ID of each, multiplied
-input
-    split "\n"
-    each execute
-    . stack
+; ## The IDs
+; One ID a line: with a comma for every line break and brackets around, the input is a list as Fluent writes one, `[57, 57, 55, …]`, and `⍎` reads it. A line break after the last ID leaves a comma before the closing bracket, which Fluent allows.
+ids: ⍎("[" ++ StringReplace(input, "\n", ",") ++ "]"),
+
+; ## Runs
+; Sorted, equal IDs stand side by side, and `chunk =` cuts the row wherever two neighbours differ: a run for each ID, as long as the ID is common.
+runs: ids . sort chunk =,
+
+; ## The three longest
+; Sorted by their lengths, the three longest runs are the last three.
+longest: runs sort # ↑ -3,
+
+; ## The answer
+; An ID of each run – its first – and the three multiplied; for the example, the puzzle's 186276. Fluent's numbers are 32-bit: whole numbers are exact up to 16 777 216, so a larger product may be off in its last digits, and the three IDs above let you check it by hand.
+longest ¨ (_ ⟜ 0) ⌿ *,
+
+; ## In one chain
+; The same steps from the IDs, a step a line:
+ids
     . sort
     chunk =
     sort #
@@ -40,7 +53,7 @@ input
     each (_ ⟜ 0)
     reduce *,
 
-; The same in one line, a glyph wherever a word has one
-input split "\n" ¨ ⍎ . stack . sort chunk = sort # ↑ -3 ¨ (_ ⟜ 0) ⌿ *,
+; and in one line, a glyph wherever a word has one:
+ids . sort chunk = sort # ↑ -3 ¨ (_ ⟜ 0) ⌿ *,
 
 ; Back to [all the days](?example=advent-of-code-2026).

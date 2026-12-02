@@ -1,6 +1,6 @@
-; # Advent of Code 2026 – the puzzles in Fluent, a day a page
+; # Advent of Code 2026
 
-; The puzzles of [Advent of Code 2026](https://adventofcode.com/2026), each solved in Fluent on a page of its own. A page links its puzzle, quotes the question, keeps the puzzle's example input and solves it; paste your own input over the example, and the page gives your answer.
+; The puzzles of [Advent of Code 2026](https://adventofcode.com/2026), solved in Fluent, a day a page. A page links its puzzle, quotes the question and keeps the puzzle's example input; paste your own input over the example, and the page gives your answer.
 
 ; | Day | Puzzle | The question |
 ; |---|---|---|
