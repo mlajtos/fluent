@@ -348,8 +348,12 @@ const pythonColors = {
   operator: "D4D4D4",
   delimiter: "D4D4D4",
 }
+// brackets take the editor's bracket pair colors by how deep they stand, each kind counted
+// on its own: the tokenizer gives them too, so code in a card or in prose matches the editor
+const BRACKET_COLORS = ["FFD700", "DA70D6", "179FFF"]
 const COLORS: editor.ITokenThemeRule[] = [
   ...Object.entries(tokenColors).map(([token, foreground]) => ({ token, foreground })),
+  ...BRACKET_COLORS.map((foreground, depth) => ({ token: `bracket.${depth}`, foreground })),
   ...Object.entries(pythonColors).map(([token, foreground]) => ({ token: `${token}.py`, foreground })),
   { token: "comment.md", foreground: "7F7F7F" },
   { token: "keyword.md", foreground: "7F7F7F" },
@@ -363,13 +367,16 @@ const colorOf = (label: string): string => {
   return kind ? `#${tokenColors[kind]}` : "#D4D4D4"
 }
 
+// the color the editor gives a token of this type – a bracket by its depth
+const tokenColor = (type: string | undefined): string => {
+  const [kind, depth] = (type ?? "").split(".")
+  return `#${kind === "bracket" ? BRACKET_COLORS[Number(depth)] : tokenColors[kind as keyof typeof tokenColors] ?? tokenColors.string}`
+}
+
 // each character of a line of Fluent in the color the editor gives it
 const colorsOf = (text: string): string[] => {
   const tokens = monaco.editor.tokenize(text, "fluent")[0] ?? []
-  return Array.from({ length: text.length }, (_, at) => {
-    const kind = tokens.findLast(({ offset }) => offset <= at)?.type.split(".")[0]
-    return `#${tokenColors[kind as keyof typeof tokenColors] ?? tokenColors.string}`
-  })
+  return Array.from({ length: text.length }, (_, at) => tokenColor(tokens.findLast(({ offset }) => offset <= at)?.type))
 }
 
 const StringSerialize = (s: string) => Base64.encodeURI(s)
@@ -1468,8 +1475,17 @@ function fluentTokenAt(model: editor.ITextModel, position: monaco.Position): str
 // example. Completion's details pane already shows the signature as its header, so its
 // body leaves it out.
 const fenced = (code?: string) => code && "```fluent\n" + code + "\n```"
-const docCard = (m: Doc, signature = true): string =>
-  [signature && fenced(m.signature), m.doc, m.also && "Also " + m.also.map((name) => "`" + name + "`").join(", "), fenced(m.example)].filter(Boolean).join("\n\n")
+const backticked = (code: string) => "`" + code + "`"
+const docCard = (m: Doc, signature = true, inline = backticked): string =>
+  [signature && fenced(m.signature), m.doc?.replace(/`([^`]+)`/g, (_, code: string) => inline(code)), m.also && "Also " + m.also.map(inline).join(", "), fenced(m.example)].filter(Boolean).join("\n\n")
+// Monaco's hover and completion cards leave inline `code` one color: there a card's inline
+// code is colored spans, the only HTML they keep, every other character an entity so the
+// Markdown around it reads none of it
+const coloredInline = (code: string): string => {
+  const tokens = monaco.editor.tokenize(code, "fluent")[0] ?? []
+  const safe = (text: string) => [...text].map((c) => /[A-Za-z0-9 ]/.test(c) ? c : `&#${c.codePointAt(0)};`).join("")
+  return "<code>" + tokens.map((t, i) => `<span style="color:${tokenColor(t.type)};">${safe(code.slice(t.offset, tokens[i + 1]?.offset ?? code.length))}</span>`).join("") + "</code>"
+}
 
 // Monaco's language setup is global, so it runs once, as the page loads – before any
 // editor mounts or any text is colorized. register*Provider calls accumulate, each one
@@ -1489,22 +1505,37 @@ registeredProviders.push(monaco.languages.registerHoverProvider("fluent", {
   provideHover(model, position) {
     const token = fluentTokenAt(model, position)
     const meta = token ? environmentNames.peek().get(token)?.doc : null
-    return meta ? { contents: [{ value: docCard(meta) }] } : null
+    return meta ? { contents: [{ value: docCard(meta, true, coloredInline), supportHtml: true }] } : null
   },
 }))
 
+// Brackets are counted as they open and close, all kinds together as the editor counts
+// them: the state stack holds how deep the text stands, three colors round, so a bracket's
+// token says its depth. The first state pops nothing – a closing bracket nothing opened
+// stays a delimiter. A number glued after an opening bracket keeps its - as its sign.
+const [lineStart, afterSpace, , bareNumber] = numberRules.map(([regexp, ...tokens]): [RegExp, string | string[]] => [regexp, tokens.length > 1 ? tokens : tokens[0]!])
+const fluentRules = (depth: number, top: boolean): monaco.languages.IMonarchLanguageRule[] => {
+  const open = { token: `bracket.${depth}`, next: `@d${(depth + 1) % 3}` }, close = { token: `bracket.${(depth + 2) % 3}`, next: "@pop" }
+  return [
+    [/;.*$/, { token: "comment" }],
+    lineStart!, afterSpace!,
+    [new RegExp(`([(\\[{])(${numberRegexp.source})`), [open, "number"]],
+    [/[(\[{]/, open],
+    ...top ? [] : [[/[)\]}]/, close] as monaco.languages.IMonarchLanguageRule],
+    [new RegExp(`([|,])(${numberRegexp.source})`), ["delimiter", "number"]],
+    bareNumber!,
+    [/"/, { token: "string", next: "@string" }],
+    [identifierRegexp, { token: "identifier" }],
+    [delimiterRegexp, { token: "delimiter" }],
+    [operatorRegexp, { token: "operator" }],
+  ]
+}
 monaco.languages.setMonarchTokensProvider("fluent", {
   defaultToken: "",
   unicode: true,
   tokenizer: {
-    root: [
-      [/;.*$/, { token: "comment" }],
-      ...numberRules.map(([regexp, ...tokens]): [RegExp, string | string[]] => [regexp, tokens.length > 1 ? tokens : tokens[0]!]),
-      [/"/, { token: "string", next: "@string" }],
-      [identifierRegexp, { token: "identifier" }],
-      [delimiterRegexp, { token: "delimiter" }],
-      [operatorRegexp, { token: "operator" }],
-    ],
+    root: fluentRules(0, true),
+    d0: fluentRules(0, false), d1: fluentRules(1, false), d2: fluentRules(2, false),
     // a backslash escapes the character after it
     string: [
       [/[^"\\]+/, { token: "string" }],
@@ -1555,6 +1586,7 @@ monaco.editor.defineTheme("fluentTheme", {
     "editorSuggestWidget.foreground": "#D8D8D8",
     "editorSuggestWidget.background": "#1C1C1C",
     "editor.background": "#1C1C1C",
+    ...Object.fromEntries(BRACKET_COLORS.map((color, depth) => [`editorBracketHighlight.foreground${depth + 1}`, `#${color}`])),
     "focusBorder": "#FF000000",
   },
 })
@@ -1712,7 +1744,7 @@ registeredProviders.push(monaco.languages.registerCompletionItemProvider("fluent
           const names = /[\p{L}\p{N}\x00-\x7f]/u.test(key) || TABLED.has(key) ? [] : [...doc?.also ?? []].sort((a, b) => a.length - b.length)
           return {
             label: [key, ...names].join(" "), kind: monaco.languages.CompletionItemKind.Function, insertText: key,
-            documentation: doc ? { value: docCard(doc, false) } : `Function: ${key}`, detail, range, filterText: [...names, key].join(" "),
+            documentation: doc ? { value: docCard(doc, false, coloredInline), supportHtml: true } : `Function: ${key}`, detail, range, filterText: [...names, key].join(" "),
           }
         }),
       ],
