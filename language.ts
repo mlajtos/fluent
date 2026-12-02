@@ -31,12 +31,13 @@ Fluent {
   //  · glued-LEFT "a op· b" is the loosest. It splits: the whole chain on its left, the
   //    whole rest on its right, right-associatively – "a: 1 + 2"; "1 + 2* 3 + 4" is
   //    "(1 + 2) * (3 + 4)". The operator is any Atom: "1add 2 * 3" is add(1, 2*3).
-  //  · spaced "a op b" chains left to right.
+  //  · spaced "a op b" chains left to right; the operator is any operand – "+", "f(1)",
+  //    "g∘f", a prefix too: "3 ⍨sub 10" is sub(10, 3).
   //  · two operands spaced apart at the start call the first with the second: "f x" is
   //    f(x), and "f -y" is f(-y), as an operator glued to its right is that side's prefix.
   Expr
     = (Expr | Operand) #(~space) Atom #(space) Expr --gluedSplit
-    | (Expr | Operand) TightOperation #(space) Operand --infix
+    | (Expr | Operand) Operand #(space) Operand --infix
     | Operand #(space) Operand --prefix
     | Operand
 
@@ -48,11 +49,6 @@ Fluent {
   Operand
     = Operand #(~space) Symbol #(~space) Application --infix
     | Symbol #(~space ~"(" ~operator) Application --prefix
-    | Application
-
-  // the operator of a spaced "a op b": a glued run with no prefix, "x g∘f y"
-  TightOperation
-    = TightOperation #(~space) Symbol #(~space) Application --infix
     | Application
 
   // application binds tightest – "f(x)", "∇(f)(x)". A "(...)" glued to the right of
@@ -181,7 +177,6 @@ const syntaxTreeMapping: ActionDict<SyntaxTreeNode> = {
   Program(exprs, _) { return { type: "Program", content: toAST(exprs, this), origin: originOf(this) } },
   Expr_gluedSplit(left, operator, _, right) { return infix.call(this, left, operator, right) },
   Expr_infix(left, operator, _, right) { return infix.call(this, left, operator, right) },
-  TightOperation_infix: infix,
   Operand_infix: infix,
   Application_apply: apply,
   Expr_prefix(operator, _, operand) { return apply.call(this, operator, operand) },

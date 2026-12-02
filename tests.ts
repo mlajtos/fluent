@@ -108,6 +108,10 @@ describe("whitespace is precedence", () => {
     expect(value("(3)mul(4)")).toBe(12)
     expect(value("(3)*(4)")).toBe(12)
   })
+  test("a spaced operator is any operand, a prefix too", () => {
+    expect(value("3 ⍨sub 10")).toBe(7)      // sub(10, 3)
+    expect(value("3 (⍨ sub) 10")).toBe(7)
+  })
   test("scientific notation", () => {
     expect(value("1e-3 × 1000")).toBe(1)
   })
