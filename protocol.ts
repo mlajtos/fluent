@@ -202,10 +202,13 @@ export const mirrors = new Map<number, Mirror>()
 export const root = mirror()
 // a tensor's values, or the message saying why they couldn't be computed
 export const payloads = new Map<number, Signal<Float32Array | string | undefined>>()
-// the tensors whose numbers are still on their way – a picture's come by the painter
+// the tensors of the program's newest value whose numbers are still on their way – a loop's
+// later values are no wait, and a picture's numbers come by the painter
 const awaited = new Set<number>()
 export const arriving = signal(0)
+let answering = false
 const awaiting = (id: number, waits: boolean) => {
+  if (waits ? !answering : !awaited.has(id)) { return }
   if (waits) { awaited.add(id) } else { awaited.delete(id) }
   arriving.value = awaited.size
 }
@@ -287,7 +290,10 @@ export const update = (m: Extract<ToPage, { t: "lives" | "tensor" }>) => {
     // nothing here shows it any more: count what it mentions, and give it all back
     if (!held) { hold(desc); release(desc); continue }
     held.ack = ack
+    // the program's value is id 0: what it holds is the answer the page waits for
+    answering = id === 0
     show(held, desc)
+    answering = false
   }
 }
 

@@ -1925,7 +1925,8 @@ const LISTED_KEY = "fluent:examples"
 const wasListed = (): boolean => { try { return localStorage.getItem(LISTED_KEY) === "open" } catch { return false } }
 
 // A small ring turning beside the examples' button while the last program sent has no value
-// yet, or a value's numbers are on their way – from 300 ms on, so a quick run shows nothing
+// yet, or its value's numbers are on their way – from 300 ms on, so a quick run shows nothing;
+// a loop running on is no wait
 function Computing(): JSX.Element | null {
   useSignals()
   const busy = answered.value < sent.value || arriving.value > 0
