@@ -317,6 +317,11 @@ CodesToString: { text | doc({ t | cond(guard((#shape(t)) > 1, { unstack(t) ' Cod
 StringOnly: doc({ f | { x, y | cond(guard(isString(x), { f(x, y) }), guard(isList(x), { cond(guard((#x) > 0 ∧ (x ' isString ⌿ ∧), { f(x, y) })) })) } }, "StringOnly(f)", "f for text only – a string, or a ( … ) list of strings – declining any other value, as a member of a cascade of kinds.", "cascade((TensorOnly(TensorSort), StringOnly({ s | 0 }), TensorSort))(\"ba\") = 0"),
 StringSort: doc(StringOnly({ s | CodesToString(TensorSort(StringToCodes(s))) }), "StringSort(text)", "The letters of text in ascending order of their codes – a table's every row on its own.", "StringSort(\"REVEL\") = \"EELRV\""),
 StringArgSort: doc(StringOnly({ s | TensorArgSort(StringToCodes(s)) }), "StringArgSort(text)", "The places of text's letters in the order that sorts them.", "StringArgSort(\"bca\") = [2, 0, 1]"),
+; white space is every code up to 32: spaces, tabs and line breaks
+trim: StringTrim: doc({ s |
+  ink: StringToCodes(s) > 32,
+  cond(guard(Σ(ink) = 0, { "" }), { s ↓ argmax(ink) ↓ (0 - argmax(reverse(ink))) })
+}, "trim(text)", "text without the white space at either end: spaces, tabs and line breaks.", "trim(\"  57\\n\") = \"57\""),
 StringEqual: doc(StringOnly({ a, b | TensorEqual(StringToCodes(a), StringToCodes(b)) }), "StringEqual(a, b)", "1 where a's letter is b's, else 0, letter by letter.", "StringEqual(\"REVEL\", \"LEVER\") = [0, 1, 1, 1, 0]"),
 StringLess: doc(StringOnly({ a, b | TensorLess(StringToCodes(a), StringToCodes(b)) }), "StringLess(a, b)", "1 where a's letter comes before b's by its code, else 0, letter by letter.", "StringLess(\"abc\", \"b\") = [1, 0, 0]"),
 StringShape: doc(StringOnly({ s | TensorShape(StringToCodes(s)) }), "StringShape(text)", "A word's length, or a table of words' rows and columns, as a vector.", "StringShape((\"ab\", \"cd\", \"ef\")) = [3, 2]"),
@@ -499,8 +504,9 @@ gelu: TensorGelu: doc({ x | 0.5 × x × (1 + tanh(0.7978845608 × (x + (0.044715
 mish: TensorMish: doc({ x | x × tanh(softplus(x)) }, "mish(x)", "A self-gated activation, x · tanh(softplus x) – smooth and non-monotonic.", "mish([-1, 0, 1]) ≈ [-0.3034, 0, 0.8651]"),
 
 ; Comparison
-(<): less: doc(cascade((TensorOnly(TensorLess), StringLess, TensorLess)), "x < y", "Element-wise less-than: 1 where x is below y, else 0; shapes broadcast. Text compares letter by letter, by their codes.", "([1, 2, 3] < 2) = [1, 0, 0], (\"abc\" < \"b\") = [1, 0, 0]"),
-(>): greater: TensorGreater: doc({ x, y | y < x }, "x > y", "Element-wise greater-than: 1 where x is above y, else 0; shapes broadcast.", "([1, 2, 3] > 2) = [0, 0, 1]"),
+; given one argument, < and > grade it, up and down, as in K: equal items keep their order
+(<): less: doc(FunctionArity((cascade((TensorOnly(TensorLess), StringLess, TensorLess)), cascade((TensorOnly(TensorArgSort), StringArgSort, TensorArgSort)))), "x < y  ·  <x", "Element-wise less-than: 1 where x is below y, else 0; shapes broadcast. Text compares letter by letter, by their codes. Given one argument, grade up, as ⍋: the indices that sort x up.", "([1, 2, 3] < 2) = [1, 0, 0], (\"abc\" < \"b\") = [1, 0, 0], <[3, 1, 2] = [1, 2, 0]"),
+(>): greater: TensorGreater: doc(FunctionArity(({ x, y | y < x }, cascade((TensorOnly({ x | TensorArgSort(0 - x) }), StringOnly({ s | TensorArgSort(0 - StringToCodes(s)) }), { x | TensorArgSort(0 - x) })))), "x > y  ·  >x", "Element-wise greater-than: 1 where x is above y, else 0; shapes broadcast. Given one argument, grade down: the indices that sort x down, equal items in their order.", "([1, 2, 3] > 2) = [0, 0, 1], >[3, 1, 2] = [0, 2, 1]"),
 (≤): (<=): lessEqual: TensorLessEqual: doc({ x, y | x<y ⌈ x=y }, "x ≤ y", "Element-wise less-than-or-equal: 1 where x is at most y, else 0; shapes broadcast.", "([1, 2, 3] ≤ 2) = [1, 1, 0]"),
 (≥): (>=): greaterEqual: TensorGreaterEqual: doc({ x, y | y<x ⌈ x=y }, "x ≥ y", "Element-wise greater-than-or-equal: 1 where x is at least y, else 0; shapes broadcast.", "([1, 2, 3] ≥ 2) = [0, 1, 1]"),
 (=): equal: doc(cascade((TensorOnly(TensorEqual), StringEqual, TensorEqual)), "x = y", "Element-wise equality: 1 where the operands are equal, else 0; shapes broadcast. Text compares letter by letter – ≡ compares it whole.", "([1, 2, 3] = 2) = [0, 1, 0], (\"REVEL\" = \"LEVER\") = [0, 1, 1, 1, 0]"),

@@ -1449,6 +1449,15 @@ describe("chunk, split and sort by a key", () => {
     expect(value(`[[1, 2], [0, 0], [3, 4]] split [0, 0] ≡ ([[1, 2]], [[3, 4]])`)).toBe(1)
     expect(value(`"a,b,,c" split ","`)).toEqual(["a", "b", "", "c"])
   })
+  test("one argument to < and > grades it, up and down, as in K", () => {
+    expect([value("<[3, 1, 2]"), value(">[3, 1, 2]"), value(`<"bca"`), value(`>"bca"`)]).toEqual([[1, 2, 0], [0, 2, 1], [2, 0, 1], [1, 0, 2]])
+    // equal items keep their order either way
+    expect([value("<[2, 1, 2]"), value(">[2, 3, 2, 1]")]).toEqual([[1, 0, 2], [1, 0, 2, 3]])
+    expect([value("x: [3, 1, 2], x_(<x)"), value("x: [3, 1, 2], x_(>x)"), value("[1, 2, 3] < 2")]).toEqual([[1, 2, 3], [3, 2, 1], [1, 0, 0]])
+  })
+  test("trim cuts the white space off both ends of text", () => {
+    expect([value(`trim("  57\n43 \n")`), value(`trim(" \n\t ")`), value(`trim("abc")`)].map(String)).toEqual(["57\n43", "", "abc"])
+  })
   test("↑ and ↓ are take and drop, and grade is argsort", () => {
     expect([String(value(`"hello" ↑ 3`)), String(value(`"hello" ↓ -2`))]).toEqual(["hel", "hel"])
     expect([value("[10, 20, 30] ↑ -2"), value("[10, 20, 30] ↓ 1")]).toEqual([[20, 30], [20, 30]])
