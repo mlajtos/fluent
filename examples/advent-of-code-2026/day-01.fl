@@ -32,24 +32,24 @@ input: "57
 ids: input . trim split "\n" each execute . stack,
 
 ; ## 1. Runs
-; Sorted, equal IDs stand side by side, and `chunk =` cuts the row wherever two neighbours differ: a run for each ID, as long as the ID is common. The first six:
-ids . sort chunk = take 6,
+; Sorted, equal IDs stand side by side, and `chunk =` cuts the row wherever two neighbours differ: a run for each ID, as long as the ID is common. Their lengths, in the order of the IDs:
+ids . sort chunk = each # . stack,
 
 ; The runs sorted by their lengths, the last three, an ID of each – `_ ⟜ 0`, the item at index `0` – multiplied:
 byRuns: { ids | ids . sort chunk = sort # take -3 each (_ ⟜ 0) reduce * },
 byRuns(ids),
 
 ; ## 2. A histogram
-; An ID is a whole number, so it can name its own place in a row of counts. Every number from `0` up to the largest ID against every ID is a table, a row for each number and a `1` where the two are equal:
-(0 ..< (max(ids) + 1)) (⊗ =) ids,
+; An ID is a whole number, so it can name its own place in a row of counts. Every ID against every number from `0` up to the largest ID is a table, a row for each ID and a `1` where the ID is the number:
+ids (⊗ =) (0 ..< (max(ids) + 1)),
 
-; Its rows added up count each number – most of them `0`, the IDs' places not:
-counts: Σ((0 ..< (max(ids) + 1)) (⊗ =) ids, 1),
+; Its columns added up count each number – most of them `0`, the IDs' places not:
+counts: Σ(ids (⊗ =) (0 ..< (max(ids) + 1)), 0),
 
 ; `>` given one argument grades it down: the places in order of their counts, the largest first. A place is its ID, so the first three are the three IDs seen most often:
 counts . > take 3,
 
-byCounts: { ids | Σ((0 ..< (max(ids) + 1)) (⊗ =) ids, 1) . > take 3 reduce * },
+byCounts: { ids | Σ(ids (⊗ =) (0 ..< (max(ids) + 1)), 0) . > take 3 reduce * },
 byCounts(ids),
 
 ; ## 3. Without names
