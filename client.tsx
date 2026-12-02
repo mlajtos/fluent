@@ -1045,7 +1045,8 @@ function View({ d }: { d: Desc }): JSX.Element {
 function ViewInner({ d }: { d: Desc }): JSX.Element {
   switch (d.k) {
     case "null": return <div className="font-extrabold text-3xl">◌</div>
-    case "string": return <div style={{ color: `#${tokenColors.string}` }}>"{d.v}"</div>
+    // a string shows its line breaks and spaces as they are
+    case "string": return <div style={{ color: `#${tokenColors.string}`, whiteSpace: "pre-wrap" }}>"{d.v}"</div>
     case "other": return <div className="text-violet-500">{d.v}</div>
     case "list": return (
       <div className="grid gap-1 rounded-xl">

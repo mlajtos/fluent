@@ -1,4 +1,4 @@
-; # Day 2: Fulminating Farmland
+; # AoC, day 2: Fulminating Farmland
 
 ; [The puzzle](https://adventofcode.com/2026/day/2): waypoints stand in a row, coloured red, orange, yellow, green, blue and violet, over and over. A robot starts on a red one. Its program is a string of colours – `r`, `o`, `y`, `g`, `b` and `v` – and for each, the robot walks to the very next waypoint of that colour. The puzzle asks:
 

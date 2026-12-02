@@ -1,4 +1,4 @@
-; # Day 1: Dusty Shed
+; # AoC, day 1: Dusty Shed
 
 ; [The puzzle](https://adventofcode.com/2026/day/1) gives a list of container IDs, one a line, and asks:
 
@@ -27,25 +27,29 @@ input: "57
 43
 76",
 
-; ## The IDs
-; One ID a line: with a comma for every line break and brackets around, the input is a list as Fluent writes one, `[57, 57, 55, …]`, and `⍎` reads it. A line break after the last ID leaves a comma before the closing bracket, which Fluent allows.
-ids: ⍎("[" ++ StringReplace(input, "\n", ",") ++ "]"),
+; ## Reading the IDs
+; Fluent reads left to right, and each step takes the value so far. A name between the value and an argument is called with both: `input split "\n"` is `split(input, "\n")`, the input cut at every line break. After a `.`, a function takes the value alone: `input . trim` is `trim(input)`, the input without white space at its ends, so a line break pasted after the last ID leaves no empty line. `each execute` reads every line as Fluent, which makes a line a number, and `. stack` makes the numbers one vector.
+ids: input . trim split "\n" each execute . stack,
 
 ; ## Runs
-; Sorted, equal IDs stand side by side, and `chunk =` cuts the row wherever two neighbours differ: a run for each ID, as long as the ID is common.
+; Sorted, equal IDs stand side by side. `chunk` takes a function and cuts the row wherever the function says two neighbours part; here it is `=`, given by its name like any value.
 runs: ids . sort chunk =,
 
 ; ## The three longest
-; Sorted by their lengths, the three longest runs are the last three.
-longest: runs sort # ↑ -3,
+; `sort` given a function sorts by what the function says of each item; `#` says a run's length, so the longest runs come last, and `take -3` keeps the last three.
+longest: runs sort # take -3,
 
 ; ## The answer
-; An ID of each run – its first – and the three multiplied; for the example, the puzzle's 186276. Fluent's numbers are 32-bit: whole numbers are exact up to 16 777 216, so a larger product may be off in its last digits, and the three IDs above let you check it by hand.
-longest ' (_ ⟜ 0) ⌿ *,
+; `each` gives every item to a function: here `_ ⟜ 0`, the item at index `0` – `_` indexes, and `⟜` fixes its right argument. `reduce *` multiplies what is left: the puzzle's 186276. Fluent's numbers are 32-bit, exact for whole numbers up to 16 777 216, so a larger product may be off in its last digits; the three IDs above let you check it by hand.
+longest each (_ ⟜ 0) reduce *,
 
 ; ## In one chain
-; The same steps from the IDs, a step a line:
-ids
+; The same steps without names between them, a step a line:
+input
+    . trim
+    split "\n"
+    each execute
+    . stack
     . sort
     chunk =
     sort #
@@ -53,7 +57,8 @@ ids
     each (_ ⟜ 0)
     reduce *,
 
-; and in one line, a glyph wherever a word has one:
-ids . sort chunk = sort # ↑ -3 ' (_ ⟜ 0) ⌿ *,
+; ## In glyphs
+; Many of Fluent's words have a glyph: `each` is `'`, `execute` is `⍎`, `take` is `↑` and `reduce` is `⌿`. The same chain in them:
+input . trim split "\n" ' ⍎ . stack . sort chunk = sort # ↑ -3 ' (_ ⟜ 0) ⌿ *,
 
 ; Back to [all the days](?example=advent-of-code-2026).
