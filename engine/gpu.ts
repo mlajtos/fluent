@@ -520,16 +520,20 @@ export class GPU {
   // ── the live path: synchronous, results stay on the device ────────────────────────
   // computeSync runs the graph and returns one fresh buffer per root, which the caller owns
   // (free it with release). A BUFFER leaf binds the buffer `resolve` names; a CONSTANT is
-  // uploaded once and kept as long as its node lives.
-  computeSync(roots: UOp[], resolve: (name: string) => GPUBuffer | undefined): GPUBuffer[] {
+  // uploaded once and kept as long as its node lives. With `turns` the graph is a loop's
+  // step and runs n times in the one call: root j is the next value of the leaf names[j],
+  // which each run after the first reads from the run before it. Two sets of results take
+  // turns, and the call returns the last.
+  computeSync(roots: UOp[], resolve: (name: string) => GPUBuffer | undefined, turns: { names: readonly string[]; n: number } = { names: [], n: 1 }): GPUBuffer[] {
     const { plan, bind } = this.#plan(roots), dev = this.#dev;
     dev.pushErrorScope("validation");
     // a result read no more waits in `free` for a later kernel of its size; the pool gets the
     // call's buffers back once its work is submitted
-    const store = new Map<number, GPUBuffer>(), transient = new Set<GPUBuffer>(), free = new Map<number, GPUBuffer[]>();
+    const transient = new Set<GPUBuffer>(), free = new Map<number, GPUBuffer[]>(), sets: GPUBuffer[][] = [];
+    let store = new Map<number, GPUBuffer>(), before: GPUBuffer[] | null = null;
     const bufOf = (u0: UOp): GPUBuffer => {
       const u = bind.get(u0.id) ?? u0;
-      if (u.op === "BUFFER") return resolve(bufName(u)) ?? ((): never => { throw new Error(`gpu: unbound leaf '${bufName(u)}'`); })();
+      if (u.op === "BUFFER") return before?.[turns.names.indexOf(bufName(u))] ?? resolve(bufName(u)) ?? ((): never => { throw new Error(`gpu: unbound leaf '${bufName(u)}'`); })();
       if (u.op === "CONSTANT") {
         let b = this.#uploaded.get(u);
         if (!b) {
@@ -543,7 +547,6 @@ export class GPU {
       if (!b) { const bytes = this.#bytes(u); b = free.get(bytes)?.pop() ?? this.#take(bytes); store.set(u.id, b); transient.add(b); }
       return b;
     };
-    for (const r of plan.lowered) if (r.op === "KERNEL" && !store.has(r.id)) store.set(r.id, this.#take(this.#bytes(r)));   // the roots' buffers outlive the call
     for (const u of plan.leaves) bufOf(u);
     const kernels = plan.waves.flat();
     // an encoder is made when there is something to encode: Safari holds one left unfinished,
@@ -551,34 +554,37 @@ export class GPU {
     let enc: GPUCommandEncoder | null = null, dispatched = 0;
     const encoding = () => (enc ??= dev.createCommandEncoder());
     const flush = () => { if (enc) dev.queue.submit([enc.finish()]); enc = null; dispatched = 0; };
-    const timed = this.profile && this.#timestamps && kernels.length ? { qs: dev.createQuerySet({ type: "timestamp", count: Math.min(4096, 2 * kernels.length) }), labels: [] as string[], kernels: [] as UOp[] } : null;
-    for (const [wave, ks] of plan.waves.entries()) {
-      const tw = (j: number) => (timed ? { timestampWrites: { querySet: timed.qs, beginningOfPassWriteIndex: 2 * (timed.labels.length + j), endOfPassWriteIndex: 2 * (timed.labels.length + j) + 1 } } : undefined);
-      let p = encoding().beginComputePass(tw(0));
-      ks.forEach((u, j) => {
-        if (timed && j) { p.end(); p = encoding().beginComputePass(tw(j)); }
-        const a = u.arg as { wgsl: string; dispatch: number[] }, pipe = this.#pipes.get(a.wgsl)!.pipe;
-        const entries: GPUBindGroupEntry[] = [...u.src, u].map((x, i) => ({ binding: i, resource: { buffer: bufOf(x) } }));
-        const slot = plan.slots.get(u.id);
-        if (slot) entries.push({ binding: u.src.length + 1, resource: { buffer: plan.uniform!, offset: slot.offset, size: slot.size } });
-        p.setPipeline(pipe); p.setBindGroup(0, dev.createBindGroup({ layout: pipe.getBindGroupLayout(0), entries }));
-        p.dispatchWorkgroups(a.dispatch[0]!, a.dispatch[1] ?? 1, a.dispatch[2] ?? 1); dispatched++;
-      });
-      p.end();
-      for (const id of plan.frees[wave]!) { const b = store.get(id)!; store.delete(id); (free.get(b.size) ?? free.set(b.size, []).get(b.size)!).push(b); }
-      if (timed) for (const u of ks) { const w = (u.arg as { wgsl: string }).wgsl; timed.kernels.push(u); timed.labels.push(`${u.site ? siteLabel(u.site) + " " : ""}[${u.shape}] ${w.includes("var<workgroup> As") ? "tile" : w.includes("var<workgroup> part") ? "coop" : "map"}/${u.src.length}in`); }
-      if (dispatched >= SUBMIT_CHUNK) flush();
+    // a query set times 2,048 passes at most: the first of a long loop's
+    const timed = this.profile && this.#timestamps && kernels.length ? { qs: dev.createQuerySet({ type: "timestamp", count: Math.min(4096, 2 * kernels.length * turns.n) }), labels: [] as string[], kernels: [] as UOp[] } : null;
+    let result: GPUBuffer[] = [];
+    for (let run = 0; run < turns.n; run++) {
+      // the roots' buffers outlive the call: every root has one of its own, and a root that is
+      // a leaf (the graph simplified to its input), or a second root equal to the first, is
+      // copied into it
+      result = sets[run & 1] ??= plan.lowered.map((r) => this.#take(this.#bytes(r)));
+      store = new Map();
+      plan.lowered.forEach((r, j) => { if (r.op === "KERNEL" && !store.has(r.id)) store.set(r.id, result[j]!); });
+      for (const [wave, ks] of plan.waves.entries()) {
+        const tw = (j: number) => (timed && timed.labels.length + j < timed.qs.count / 2 ? { timestampWrites: { querySet: timed.qs, beginningOfPassWriteIndex: 2 * (timed.labels.length + j), endOfPassWriteIndex: 2 * (timed.labels.length + j) + 1 } } : undefined);
+        let p = encoding().beginComputePass(tw(0));
+        ks.forEach((u, j) => {
+          if (timed && j) { p.end(); p = encoding().beginComputePass(tw(j)); }
+          const a = u.arg as { wgsl: string; dispatch: number[] }, pipe = this.#pipes.get(a.wgsl)!.pipe;
+          const entries: GPUBindGroupEntry[] = [...u.src, u].map((x, i) => ({ binding: i, resource: { buffer: bufOf(x) } }));
+          const slot = plan.slots.get(u.id);
+          if (slot) entries.push({ binding: u.src.length + 1, resource: { buffer: plan.uniform!, offset: slot.offset, size: slot.size } });
+          p.setPipeline(pipe); p.setBindGroup(0, dev.createBindGroup({ layout: pipe.getBindGroupLayout(0), entries }));
+          p.dispatchWorkgroups(a.dispatch[0]!, a.dispatch[1] ?? 1, a.dispatch[2] ?? 1); dispatched++;
+        });
+        p.end();
+        for (const id of plan.frees[wave]!) { const b = store.get(id)!; store.delete(id); (free.get(b.size) ?? free.set(b.size, []).get(b.size)!).push(b); }
+        if (timed) for (const u of ks) { if (timed.labels.length >= timed.qs.count / 2) break; const w = (u.arg as { wgsl: string }).wgsl; timed.kernels.push(u); timed.labels.push(`${u.site ? siteLabel(u.site) + " " : ""}[${u.shape}] ${w.includes("var<workgroup> As") ? "tile" : w.includes("var<workgroup> part") ? "coop" : "map"}/${u.src.length}in`); }
+        if (dispatched >= SUBMIT_CHUNK) flush();
+      }
+      plan.lowered.forEach((r, j) => { if (store.get(r.id) !== result[j]) encoding().copyBufferToBuffer(bufOf(r), 0, result[j]!, 0, this.#bytes(r)); });
+      before = turns.names.length ? result : null;
     }
-    // every root returns a buffer of its own: a root that is a leaf (the graph simplified to
-    // its input), or a second root equal to the first, is copied into one
-    const given = new Set<GPUBuffer>();
-    const result = plan.lowered.map((r) => {
-      const b = r.op === "KERNEL" ? store.get(r.id)! : null;
-      if (b && !given.has(b)) { given.add(b); return b; }
-      const own = this.#take(this.#bytes(r));
-      encoding().copyBufferToBuffer(bufOf(r), 0, own, 0, this.#bytes(r));
-      return own;
-    });
+    for (const set of sets) if (set !== result) for (const b of set) transient.add(b);
     if (timed) {
       const n = timed.labels.length, resolve = dev.createBuffer({ size: 16 * n, usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC });
       const read = dev.createBuffer({ size: 16 * n, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });

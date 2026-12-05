@@ -19,6 +19,20 @@ export default async function (): Promise<{ fails: number }> {
   check("2000 steps hold two states", count.held <= 2.5 * state, `${mb(count.held)} for a ${mb(state)} state`);
   check("a count loop runs every step", count.v[n - 1] === 2000);
 
+  // a count loop's steps after the first go to the device in one call, each on the states the
+  // one before gave: two states that swap – the step's plan is a copy of each – and a third
+  // that adds the first start, which the step closes over too; an odd count and an even one
+  for (const steps of [1101, 1102]) {
+    const a0 = full([n], 1), b0 = full([n], 2), queue = engineGpu()?.device.queue, submit = queue?.submit;
+    let submits = 0;
+    if (queue) queue.submit = function (...xs: Parameters<GPUQueue["submit"]>) { submits++; return submit!.apply(this, xs); };
+    const [a, b, c] = loop([a0, b0, a0], steps, false, ([a, b, c]) => [multiply(b!, 1), multiply(a!, 1), add(c!, a0)])!;
+    if (queue) queue.submit = submit!;
+    const got = [(await a!.read())[n - 1], (await b!.read())[n - 1], (await c!.read())[n - 1]];
+    check(`${steps} steps swap two states ${steps} times and add ${steps} times`, got.join() === [steps % 2 ? 2 : 1, steps % 2 ? 1 : 2, 1 + steps].join(), got.join());
+    if (queue) check("their work is submitted in chunks, not step by step", submits < steps / 8, `${submits} submits`);
+  }
+
   const until = await held(() => loop([full([n], 0)], 10000, true, ([x]) => { const y = add(x!, 1); return [y, min(less(199.5, y))]; })![0]!.read())();
   check("a loop until holds two states", until.held <= 2.5 * state, mb(until.held));
   check("it stops where its verdict holds", until.v[n - 1] === 200);

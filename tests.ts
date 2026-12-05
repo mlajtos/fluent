@@ -1834,6 +1834,25 @@ describe("⍣ power: counts, inverses, and fixed points", () => {
     expect(value("∇({ v | Σ(({ c | ({ s | s × c } ⍣ { n, o | n < 0.001 })(1) } ⍤ 0)(v)) })([0.5, 0.6])"))
       .toEqual([10 * 0.5 ** 9, 14 * 0.6 ** 13].map((x) => expect.closeTo(x, 6)))
   })
+  test("a loop that runs on the host works each step out once", async () => {
+    const { made } = await import("./engine/ir.ts")
+    // the step branches on its state's numbers, so it runs step by step: the read of step k
+    // starts from step k - 1's numbers, never from the start again
+    const work = (steps: number) => {
+      const before = made()
+      value(`pts: 0 ..< 6750 ÷ 200, walk: { t | cond(guard(Σ(t) > 1e9, { t }), { t + sin(pts + t) * 0.01 }) }, Σ((walk ⍣ ${steps})(pts * 0))`)
+      return made() - before
+    }
+    expect(work(40) / work(10)).toBeLessThan(6)
+    expect(value("pts: 0 ..< 8 ÷ 4, walk: { t | cond(guard(Σ(t) > 1e9, { t }), { t + sin(pts + t) * 0.01 }) }, (walk ⍣ 3)(pts * 0)"))
+      .toEqual(value("pts: 0 ..< 8 ÷ 4, walk: { t | t + sin(pts + t) * 0.01 }, walk(walk(walk(pts * 0)))"))
+  })
+  test("a start of several values that follow a cell loops as a start of one does", () => {
+    // each value in the list is read as a single one would be, so the loop is the engine's
+    const words = "c: $[1], w: { p | one: p + 1, ({ s | (s_1, s_0 + s_1) } ⍣ 5)((one, one)) }"
+    expect(value(`${words}, String(w(c * 2))`)).toBe("([24], [39])")
+    expect(value(`${words}, c:= [0], String(w(c * 2))`)).toBe("([8], [13])")
+  })
   test("∇ through steps that stack and unstack is planned in the time its steps take", () => {
     // each step reads its state through a pad and a slice of an axis that isn't the first, so
     // the indices nest a step deeper each round: sin five times over, read back as a column

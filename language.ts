@@ -960,6 +960,8 @@ const FunctionRepeat = function (this: CurrentScope, f: Value, n: Value, invert?
       }
       const prev: Value = value
       value = step(prev)
+      // a step run here is an instant, as a line is: what a later step reads of it is worked out once
+      engine.instant()
       // a failed step is the answer – iterating an Error only repeats it
       if (value instanceof Error) { return value }
       if (!until) { continue }
@@ -981,7 +983,8 @@ const FunctionRepeat = function (this: CurrentScope, f: Value, n: Value, invert?
 // random numbers or gives anything but numbers of the state's shapes, and a loop ∇
 // follows, runs step by step instead (undefined), and the draws it made are taken back.
 const loopStep = (step: Function, until: Value, value: Value, n: number, scope: CurrentScope): Value | undefined => {
-  const list = Array.isArray(value), xs = list ? value : [value]
+  // a state of several values is read as one value is: each cell in the list is its value now
+  const list = Array.isArray(value), xs = list ? value.map(sampled) : [value]
   if (!xs.length || !xs.every(isTensor)) { return undefined }
   const outer = reader, before = new Map(draws), tallied = new Map(tally), drawn = drawCount
   reader = { read: (s) => outer ? outer.read(s) : s.peek() }

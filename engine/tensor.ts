@@ -118,12 +118,18 @@ function computeOwn(fresh: UOp[]): void {
     return;
   }
   gpu.computeSync(roots, (name) => onDevice.get(name)).forEach((b, i) => {
-    const n = need[i]!, name = `%v${nextLeaf++}`, buf = ir.buffer(name, n.shape.length ? n.shape : [1]), leaf = rank0(buf, n.shape);
-    stand(name, b); freeOnCollect.register(buf, name);
-    leafOf.set(n, leaf); leafOf.set(leaf, leaf);
+    const n = need[i]!, leaf = standing(b, n.shape);
+    leafOf.set(n, leaf);
     if (!cutAll.kept.includes(n)) steps.at(-1)?.add(leaf);
   });
 }
+// the leaf a device buffer stands on from now on
+const standing = (b: GPUBuffer, shape: readonly number[]): UOp => {
+  const name = `%v${nextLeaf++}`, buf = ir.buffer(name, shape.length ? shape : [1]), leaf = rank0(buf, shape);
+  stand(name, b); freeOnCollect.register(buf, name);
+  leafOf.set(leaf, leaf);
+  return leaf;
+};
 // the site the ops built now come from – the Fluent call the language is making
 export const at = ir.at;
 // a run of the program finished: the plans it used stay for the runs after it
@@ -266,8 +272,9 @@ const laned = (b: ir.Body): { carries: UOp[]; outs: UOp[] } => {
 // again by its structure: every step runs the plan the first one built. A synchronous loop
 // waits for no collection, so what a step computed that no later step reads – the state
 // before it, the verdict, an inner loop's leaves – goes back to the device's pool at once,
-// and the device holds about two states however long the loop runs. What a loop ends with
-// passes to the step around it, if it runs inside one.
+// and the device holds about two states however long the loop runs – three while a count
+// loop's steps run in one call (turns). What a loop ends with passes to the step around it,
+// if it runs inside one.
 // the device leaves each running step computed, and each loop's last run, which its other
 // states share
 const steps: Set<UOp>[] = [];
@@ -279,6 +286,55 @@ const substitute = (roots: readonly UOp[], bound: ReadonlyMap<UOp, UOp>): UOp[] 
     memo.set(u.id, b ?? (src.every((s, i) => s === u.src[i]) ? u : ir.node(u.op, src, u.arg, u.shape, u.site)));
   }
   return roots.map((r) => memo.get(r.id)!);
+};
+// What a step computes from what the body closes over alone is the same at every step. Its
+// small values – a turn's matrix, a direction negated, a literal point – are computed once,
+// after the first step, and laid in one block: a later step reads the block at an offset,
+// so none runs a kernel for a value it had, or lays the block again (packMany in opt.ts).
+const SHARED = 256;                                                          // opt.ts's SMALL_INPUT: an input this small shares a binding
+const blockFixed = (outs: readonly UOp[], carries: readonly UOp[], bound: Map<UOp, UOp>, kept: UOp[]): void => {
+  const carried = new Set<UOp>(carries), fixed = new Set<UOp>(), seen = new Set<UOp>();
+  for (const x of ir.toposort(outs, (x) => (bound.has(x) ? [] : x.src))) if (!bound.has(x) && x.src.some((s) => carried.has(s))) carried.add(x);
+  // the small values no carry reaches, each under the views it is read through; a single
+  // number written in the program is in the kernel's own numbers already
+  const take = (s: UOp): void => {
+    let b = s;
+    while (VIEWS.has(b.op) && !bound.has(b)) b = b.src[0]!;
+    if (carried.has(b) || seen.has(b)) return;
+    seen.add(b);
+    const n = ir.numel(b.shape);
+    if (n <= SHARED) { if (n > 0 && !(b.op === "CONSTANT" && n === 1)) fixed.add(b); }
+    else if (!bound.has(b)) b.src.forEach(take);
+  };
+  for (const x of carried) if (!carries.includes(x)) x.src.forEach(take);
+  const nodes = [...fixed], values = substitute(nodes, bound);
+  if (nodes.length < 2 && values.every(isLeaf)) return;
+  const made = new Set<UOp>();
+  steps.push(made);
+  try {
+    compute(values);
+    const leaves = values.map((v) => leaf(v));
+    if (leaves.some((l) => !l)) return;
+    const block = join(leaves.map((l) => ir.reshape(l!, [Math.max(ir.numel(l!.shape), 1)])), 0);
+    compute([block]);
+    const b = leaf(block);
+    if (!b) return;
+    let at = 0;
+    for (const x of nodes) { const len = Math.max(ir.numel(x.shape), 1); bound.set(x, ir.reshape(ir.slice(b, 0, at, len), x.shape)); at += len; }
+  } finally { steps.pop(); kept.push(...made); }
+};
+// A count loop's steps after the first are one plan, run on the states the step before gave:
+// the device is told all of them in one call, and the host builds no graph for a step, nor
+// looks its plan up. undefined when a step is not one plan on the device: it runs a loop of
+// its own, is small enough for the host, or keeps a value for later.
+const turns = (roots: readonly UOp[], state: readonly UOp[], n: number): UOp[] | undefined => {
+  if (!gpu || n < 2 || roots.some((r) => r.op === "DETACH")) return undefined;
+  const names = state.map((l) => { const s = stored(l); return s.op === "BUFFER" ? ir.bufName(s) : ""; });
+  if (names.some((x) => !onDevice.has(x)) || new Set(names).size < names.length) return undefined;
+  if (ir.toposort(roots, toLeaves).some((x) => x.op === "LOOP" && !leafOf.has(x))) return undefined;
+  const c = cut([...roots]);
+  if (c.hostOnly || c.kept.length) return undefined;
+  return gpu.computeSync(c.roots, (name) => onDevice.get(name), { names, n }).map((b, j) => standing(b, roots[j]!.shape));
 };
 function runLoop(u: UOp): void {
   const { body, n, out } = u.arg as ir.LoopArg, k = body.carries.length, until = body.outs.length > k;
@@ -294,10 +350,19 @@ function runLoop(u: UOp): void {
       if (i >= n) throw new Error(`\`(f ⍣ p)\`: the predicate didn't hold within ${n} steps${lanes.length ? ` in ${readNode(state[k]!).filter((d) => !d).length} of ${ir.numel(lanes)} cells` : ""}`);
       carries.forEach((c, j) => bound.set(c, state[j]!));
       const roots = substitute(outs, bound), made = new Set<UOp>();
+      // a state the loop made is read by nothing but the step
+      const rest = i === 1 && !until && state.every((l) => owned.has(l)) ? turns(roots, state, n - 1) : undefined;
+      if (rest) {
+        for (const l of owned) give(l);
+        owned.clear();
+        for (const l of state = rest) owned.add(l);
+        break;
+      }
       let done = false;
       steps.push(made);
       try { compute(i ? roots : [...roots, ...frontier]); done = until && readNode(roots[K]!)[0] !== 0; } finally { steps.pop(); }
       if (!i) body.frontier.forEach((p, m) => { const l = leaf(frontier[m]!)!; bound.set(p, l); if (made.delete(l)) kept.push(l); });
+      if (!i && (until || n > 1)) blockFixed(outs, carries, bound, kept);
       const next = roots.slice(0, K).map((r) => leaf(r)!);
       for (const l of [...owned, ...made]) if (!next.includes(l)) { owned.delete(l); give(l); }
       for (const l of next) if (made.has(l)) owned.add(l);
