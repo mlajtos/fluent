@@ -53,6 +53,15 @@ test("evaluates a program and renders the result", async ({ page }) => {
   await expect(panel(page)).toContainText("2")
 })
 
+test("a program imports a file of the site by its address, and has the words it took", async ({ page }) => {
+  // the address is the deployed site's; the worker reads the file from the site it runs on
+  const read: string[] = []
+  page.on("request", (request) => { if (request.url().endsWith(".fluent")) { read.push(new URL(request.url()).pathname) } })
+  await open(page, `(unit, cross): import("https://mlajtos.github.io/fluent/examples/rays.fluent"),\nΣ(unit([3, 0, 4]) * 5 + cross([1, 0, 0], [0, 1, 0]))`)
+  await expect(panel(page)).toHaveText("8")
+  expect(read).toEqual(["/examples/rays.fluent"])
+})
+
 test("typing re-renders the editor, not the output", async ({ page }) => {
   // regression: the page read the program, so every keystroke re-rendered the whole
   // output (12 keystrokes redrew 4 plots 52 times). React reports each commit to a

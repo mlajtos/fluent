@@ -2,6 +2,8 @@
 
 SymbolAssign(:, doc(SymbolAssign, "name: value", "Bind a name in the current scope. Glued to its left operand, `:` takes everything to its right – `a: 1 + 2` binds `3`.", "a: 1 + 2, a × 10 = 30")),
 (←): (:=): SignalWrite: TensorAssign: doc(SignalUpdate, "cell← value  |  θ:= value", "Write a value into a cell – `$` or `~` – and everything that reads it follows; `←` and `:=` are the same write. A variable takes numbers. A list of cells takes a list of as many values, every one read before any is written: `(a, b) ← (b, a)` swaps. A live value that holds cells writes the cells it holds now. Chains like any spaced operator: parenthesize compound values, `s ← (a + b)`.", "a: $1, b: $2, (a, b) ← (b, a), b:= b + 5, [a, b] = [2, 6]"),
+export: ModuleExport: doc(ModuleExport, "export(a, b)", "What this file gives a file that imports it: a module of the words `a` and `b`, names bound above. A file exports once, and one that exports nothing gives nothing.", "double: { x | x × 2 }, export(double)"),
+import: ModuleImport: doc(ModuleImport, "(a, b): import(address)", "The module a Fluent file exports. The file is named by its whole address, written out; it runs once, in a scope of its own under the Prelude. `(a, b): import(…)` binds the module's words of those names, in any order.", "(unit,): import(\"https://mlajtos.github.io/fluent/examples/rays.fluent\"), unit([3, 0, 4]) = [0.6, 0, 0.8]"),
 
 ; Minus – a negative number, -1, is - applied to 1, so - is bound before any line reads one
 neg: TensorNegate: doc({ x | 0 - x }, "neg(x)", "Negate each element.", "neg([1, -2]) = [-1, 2]"),

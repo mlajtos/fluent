@@ -3,8 +3,9 @@
 // backend (Bun has no WebGPU). `bun test` runs this file.
 
 import { describe, test, expect, beforeAll, afterAll } from "bun:test"
+import { readFileSync } from "node:fs"
 import { CodeParse, getParseErrors, evaluateSyntaxTreeNode, evaluateCells, evaluateGeneration, flushRetirements, createScope, engine, FluentVariable, setCodeNodePrinter, setMeta, extendEnvironment, SignalCreate, CodeEvaluate, DefaultEnvironment, NoMatch, getOrigin, PRELUDE, Signal, occurrence, keepingFrom, type Value } from "./language"
-import { startHost } from "./host"
+import { startHost, giveFile, forgetModules, SITE } from "./host"
 import { numberText, tensorView, connect, update, call, write, mirrors, documentHash, type ToPage, type ToWorker } from "./protocol"
 import { EXAMPLES } from "./examples"
 import { TOUR_SOURCE } from "./tour"
@@ -35,6 +36,8 @@ const hold = (what: keyof typeof held) => {
 const loading = { LoadTensorFromImageUrl: () => SignalCreate(engine.zeros([16, 16, 3])), Fetch: () => SignalCreate(""), LoadSafeTensorFromURL: () => SignalCreate([]) }
 const hostFetch = DefaultEnvironment.Fetch
 extendEnvironment(loading as Record<string, Value>)
+// the site's Fluent files are the checkout's: an import of one reads no web
+for (const path of new Bun.Glob("{examples,course}/**/*.fluent").scanSync()) { giveFile(SITE + path, readFileSync(path, "utf8")) }
 // as the host does: every example, a (name, source) pair
 extendEnvironment({ Examples: Object.entries(EXAMPLES) } as Record<string, Value>)
 
@@ -1647,6 +1650,66 @@ describe("apply and evaluate", () => {
   })
 })
 
+// A file gives another file what it exported, and nothing else: its words, by name
+describe("modules: a file gives the words it exports", () => {
+  const at = (name: string) => `${SITE}tests/${name}.fluent`
+  const give = (name: string, text: string) => { giveFile(at(name), text); forgetModules() }
+  afterAll(forgetModules)
+  test("(a, b): import(address) binds the module's words of those names, in any order", () => {
+    give("stats", "mean: { x | Σ(x) ÷ length(x) }, spread: { x | max(x) - min(x) }, helper: 5, export(mean, spread)")
+    expect(value(`(spread, mean): import("${at("stats")}"), stack((mean([1, 2, 6]), spread([1, 2, 6])))`)).toEqual([3, 5])
+    expect(value(`(mean,): ModuleImport("${at("stats")}"), mean([2, 4])`)).toBe(3)
+    // the module is a value: bound under a name, and read later
+    expect(value(`m: import("${at("stats")}"), (mean,): m, mean([2, 4])`)).toBe(3)
+    expect(String(run(`import("${at("stats")}")`))).toBe("ModuleExport(mean, spread)")
+    // a name the file bound and did not export stays the file's
+    expect((run(`(helper, mean): import("${at("stats")}"), helper`) as Error).message).toBe("the module has no `helper` – it has mean, spread")
+    expect(value(`(helper, mean): import("${at("stats")}"), mean([2, 4])`)).toBe(3)
+  })
+  test("a file runs in a scope of its own: it reads nothing of the program that imports it", () => {
+    give("apart", "leak: { x | x + outside }, own: 2, export(leak, own)")
+    expect((run(`outside: 1, (leak,): import("${at("apart")}"), leak(1)`) as Error).message).toContain("unknown name: outside")
+    expect(value(`own: 7, (leak,): import("${at("apart")}"), own`)).toBe(7)
+  })
+  test("there is one way out of a file, export, once, of names it bound", () => {
+    give("silent", "a: 1, a + 1")
+    expect((run(`import("${at("silent")}")`) as Error).message).toBe(`ModuleImport: ${at("silent")} exports nothing – a file gives the words its ModuleExport names`)
+    expect((run("a: 1, export(a), export(a)") as Error).message).toContain("a file exports once")
+    expect((run("a: 1, export(a, b)") as Error).message).toBe("ModuleExport: `b` is not a name this file binds above")
+    expect((run("export(1 + 2)") as Error).message).toContain("takes the names of words bound above it")
+    // a ( … ) list of names takes words from a module, and from nothing else
+    expect((run("(a, b): (1, 2)") as Error).message).toContain("binds a module's words of those names")
+  })
+  test("a file is named by its whole address, read before the run", () => {
+    expect((run('import("rays.fluent")') as Error).message).toContain("a file is named by its whole address")
+    expect((run('import("https://nowhere.test/x.fluent")') as Error).message).toContain("was not read before the run")
+    expect((run("import(5)") as Error).message).toContain("takes a file's whole address as text")
+    give("broken", "a: (1, export(a)")
+    expect((run(`import("${at("broken")}")`) as Error).message).toContain(`${at("broken")} does not parse`)
+    // the words of a file that failed are its Error
+    expect((run(`(a,): import("${at("broken")}"), a`) as Error).message).toContain("does not parse")
+    give("self", `(me,): import("${at("self")}"), me: 1, export(me)`)
+    expect(value(`(me,): import("${at("self")}"), me`)).toBe(1)
+    expect((run(`(a,): import("${at("self")}"), a`) as Error).message).toContain("has no `a`")
+  })
+  test("a file runs once: every import of it has the same module, cells and all, until the files are forgotten", () => {
+    give("state", "n: $0, r: rand([2]), export(n, r)")
+    expect(value(`(n,): import("${at("state")}"), n := 5, n`)).toBe(5)
+    expect(value(`(n,): import("${at("state")}"), n`)).toBe(5)
+    // what a file draws is drawn under its address: the same whatever the importing program drew
+    const r = value(`(r,): import("${at("state")}"), r`)
+    expect(value(`x: rand([2]), y: rand([2]), (r,): import("${at("state")}"), r`)).toEqual(r)
+    expect(value(`x: rand([2]), x`)).not.toEqual(r)
+    forgetModules()
+    expect(value(`(n,): import("${at("state")}"), n`)).toBe(0)
+    expect(value(`(r,): import("${at("state")}"), r`)).toEqual(r)
+  })
+  test("Rays' words reach a page that imports them", () => {
+    expect(value(`(unit, cross): import("${SITE}examples/rays.fluent"), stack((unit([3, 0, 4]), cross([1, 0, 0], [0, 1, 0])))`))
+      .toEqual([[0.6000000238418579, 0, 0.800000011920929], [0, 0, 1]])
+  })
+})
+
 describe("errors", () => {
   test("parse errors evaluate to Error values", () => {
     expect(run("} {")).toBeInstanceOf(Error)
@@ -2892,7 +2955,11 @@ describe("every name in shipped Fluent source resolves", () => {
       if (n.type === "Code") { return }
       // `name: value` – an Operation over ":" whose first operand is a Symbol – and
       // a lambda's parameters
-      if (n.type === "Operation" && symbolOf(n.content?.operator) === ":") { bound.add(symbolOf(n.content?.args?.content?.value?.[0]) ?? "") }
+      // a module's words, `(a, b): module`, are bound as a name is
+      if (n.type === "Operation" && symbolOf(n.content?.operator) === ":") {
+        const to = n.content?.args?.content?.value?.[0]
+        for (const name of to?.type === "List" ? to.content.value : [to]) { bound.add(symbolOf(name) ?? "") }
+      }
       if (n.type === "Lambda") { for (const a of n.content.args) { bound.add(symbolOf(a) ?? "") } }
       // operators are symbols too; only letter-led names can be "unresolved"
       const s = symbolOf(n)
@@ -3475,6 +3542,41 @@ describe("the evaluation host", () => {
     expect(numberIn(d)).toBe(2)
   })
 
+  test("the files a program imports are read before it runs, and the files those import, each once", async () => {
+    const web: Record<string, string> = {
+      "https://files.test/a.fluent": `(two,): import("https://files.test/b.fluent"), four: two * 2, export(four)`,
+      "https://files.test/b.fluent": "two: 2, export(two)",
+    }
+    const real = globalThis.fetch, asked: string[] = []
+    globalThis.fetch = (async (url: unknown) => {
+      asked.push(String(url))
+      return web[String(url)] === undefined ? new Response("", { status: 404 }) : new Response(web[String(url)])
+    }) as typeof fetch
+    try {
+      expect(numberIn(await evaluate(`(four,): import("https://files.test/a.fluent"), four + 1`))).toBe(5)
+      expect(asked).toEqual(["https://files.test/a.fluent", "https://files.test/b.fluent"])
+      expect(numberIn(await evaluate(`(four,): import("https://files.test/a.fluent"), four + 2`))).toBe(6)
+      expect(asked.length).toBe(2)
+      // a file that is not there is an Error that names it, and the next run asks again
+      const missing = await evaluate(`(x,): import("https://files.test/none.fluent"), x`)
+      expect(missing.chain[0].message).toBe("ModuleImport: https://files.test/none.fluent could not be read – 404 https://files.test/none.fluent")
+      web["https://files.test/none.fluent"] = "x: 3, export(x)"
+      expect(numberIn(await evaluate(`(x,): import("https://files.test/none.fluent"), x + 1`))).toBe(4)
+    } finally { globalThis.fetch = real }
+  })
+  test("an edit runs with the files the program had, and a program opened runs them afresh", async () => {
+    giveFile(`${SITE}tests/count.fluent`, "n: $0, export(n)")
+    const cells = async (opened: number, ...sources: string[]): Promise<any> => {
+      const start = inbox.length
+      toHost({ t: "cells", sources, opened, sent: 0 })
+      return until(() => inbox.slice(start).flatMap((m) => m.t === "lives" ? [descOf(m, 0)] : []).find((d) => d?.k === "list"), "the cells' values")
+    }
+    const count = (d: any) => numberIn(d.items.at(-1).now ?? d.items.at(-1))
+    const first = `(n,): import("${SITE}tests/count.fluent")`
+    expect(count(await cells(101, first, "n := 5", "n"))).toBe(5)
+    expect(count(await cells(101, first, "n"))).toBe(5)
+    expect(count(await cells(102, first, "n"))).toBe(0)
+  })
   test("a top-level assignment runs the program once, not again on its own write", async () => {
     for (const source of ["θ: ~[0, 0], θ:= [1, 2], θ", "D: $[1], D:= [3, 4], D"]) {
       const start = inbox.length

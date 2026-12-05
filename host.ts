@@ -5,7 +5,7 @@
 // back through ids.
 
 import {
-  CodeParse, getParseErrors, evaluateProgram, evaluateCells, CodeEvaluate, createScope, DefaultEnvironment,
+  CodeParse, getParseErrors, evaluateProgram, evaluateCells, setFiles, forgetModules, treeOf as parsedOnce, Module, CodeEvaluate, createScope, DefaultEnvironment,
   extendEnvironment, setCodeNodePrinter, beginGeneration, registerDisposable,
   getAsSyncList, getMeta, setMeta, getOrigin, SignalCreate, SignalUpdate, StringLiteral,
   Signal, computed, signal, onWrite, awaiting, occurrence, keepingFrom, density,
@@ -419,6 +419,8 @@ const describeBare = (value: unknown, depth: number): Desc => {
   }
   if (value instanceof Callback) { return describeCallback(value.fn) }
   if (value instanceof CodeTree) { return describeTree(value.node) }
+  // a module is drawn as the export that made it: the names of its words
+  if (value instanceof Module) { return { k: "other", v: String(value) } }
   if (value instanceof Numbers) {
     if (!isTensor(value.value)) { return inner(value.value) }
     const id = ++nextId
@@ -687,6 +689,54 @@ const LoadSafeTensorFromURL = (url?: Value) => url == null
   ? new Error("LoadSafeTensorFromURL: url is required")
   : arriving("LoadSafeTensorFromURL", [], () => withProxy(String(url), cachedFetch).then(parseSafetensors))
 
+// MARK: Files
+// A Fluent file is named by its whole address, as a module of Deno is. The files a program
+// imports are read before it runs, and the files those import: the addresses are written
+// out in the program, so a run waits for nothing, and a file is read once for as long as
+// the page is open. The site's own address is this copy of the site, wherever it is served.
+const SITE = "https://mlajtos.github.io/fluent/"
+const WHOLE = /^https?:\/\/\S+$/
+const files = new Map<string, string>(), parsed = new Map<string, SyntaxTreeNode>(), unread = new Map<string, Error>()
+const whereIs = (address: string) => address.startsWith(SITE) && typeof location !== "undefined" ? new URL(address.slice(SITE.length), location.href).href : address
+// a file as it was read, to run: its lines are placed under its address
+const treeAt = (address: string): SyntaxTreeNode | undefined => {
+  const text = files.get(address)
+  if (text === undefined || parsed.has(address)) { return parsed.get(address) }
+  const tree = CodeParse(text, address)
+  parsed.set(address, tree)
+  return tree
+}
+// the addresses a program's imports spell out
+const IMPORTS = ["ModuleImport", "import"]
+const importsOf = (node: unknown, found: string[] = []): string[] => {
+  if (!node || typeof node !== "object") { return found }
+  if (Array.isArray(node)) { node.forEach((n) => importsOf(n, found)); return found }
+  const { type, content } = node as SyntaxTreeNode
+  if (type === "Operation" && content.operator.type === "Symbol" && IMPORTS.includes(content.operator.content.value)) {
+    const first = content.args.content.value[0]
+    if (first?.type === "String") { found.push(first.content.value) }
+  }
+  for (const key in node) { if (key !== "origin") { importsOf((node as Record<string, unknown>)[key], found) } }
+  return found
+}
+const reading = new Map<string, Promise<void>>()
+const read = (address: string): Promise<void> => {
+  if (files.has(address) || !WHOLE.test(address)) { return Promise.resolve() }
+  let arrival = reading.get(address)
+  if (!arrival) {
+    reading.set(address, arrival = withProxy(whereIs(address), (u) => fetched(u).then((r) => r.text())).then(
+      (text) => { unread.delete(address); files.set(address, text); return readAll(treeAt(address)!) },
+      (e) => { unread.set(address, new Error(`ModuleImport: ${address} could not be read – ${e?.message ?? e}`)) },
+    ).finally(() => reading.delete(address)))
+  }
+  return arrival
+}
+const readAll = (tree: SyntaxTreeNode): Promise<void> => Promise.all(importsOf(tree).map(read)).then(() => { })
+
+// the language asks here for a file's tree: one read before the run, or why there is none
+setFiles((address) => !WHOLE.test(address) ? new Error(`ModuleImport: a file is named by its whole address, as ${SITE}examples/rays.fluent – got ${StringLiteral(address)}`)
+  : treeAt(address) ?? unread.get(address) ?? new Error(`ModuleImport: ${address} was not read before the run – write the address out, as ModuleImport("…")`))
+
 // A widget's places: the cell it writes, and the slots and children it shows live
 for (const f of [Text, Button, Slider, Checkbox, Scrubber, ImageUpload, Center, Point2D, Trail, Pointer, Code, CodeEditor, Print, Table]) { setMeta(f, { places: ["cell"] }) }
 setMeta(TextEditor, { places: ["cell", "cell"] })
@@ -736,19 +786,27 @@ const run = async () => {
   runScheduled = false
   // the run on now hears of the newer text, stops, and runs it
   if (source === null || running) { return }
+  const code = source
+  running = true
+  // the files it imports are read first; a newer text that came meanwhile runs instead
+  const whole = typeof code === "string" ? CodeParse(code) : null
+  const wanted = (whole ? [whole] : (code as string[]).map(parsedOnce)).flatMap((tree) => importsOf(tree)).filter((address) => !files.has(address))
+  if (wanted.length) {
+    await Promise.all(wanted.map(read))
+    if (source !== code) { running = false; afterRun(code); return }
+  }
   documentIds.clear()
   sampleRateRead = false
   warnings.clear()
-  const code = source, scope = createScope(), from = lastScope, of = { opened, sent }
-  running = true
+  const scope = createScope(), from = lastScope, of = { opened, sent }
   const end = beginGeneration()
   let value: Value = null, stale = false
   try {
     // the cells the last run trained are this run's, where the program still makes them
     // an Error that a statement before the last gives is shown nowhere, so it is marked where it is
     const dropped = (v: Value, statement: SyntaxTreeNode) => { if (v instanceof Error) { warn(v, statement.origin) } }
-    if (typeof code === "string") {
-      value = keepingFrom(from, scope, () => evaluateProgram(CodeParse(code), scope, dropped))
+    if (whole) {
+      value = keepingFrom(from, scope, () => evaluateProgram(whole!, scope, dropped))
     } else {
       const values: Value[] = []
       let since = performance.now()
@@ -827,7 +885,7 @@ const receive = (m: ToWorker) => {
     }
     case "cells": {
       // another program is no edit of the last one: it starts with none of its cells
-      if (m.opened !== opened) { opened = m.opened; lastScope = null }
+      if (m.opened !== opened) { opened = m.opened; lastScope = null; forgetModules() }
       sent = m.sent
       source = m.sources
       scheduleRun()
@@ -932,6 +990,10 @@ const receive = (m: ToWorker) => {
   }
 }
 
+// a file given without the web: a test's, read from the checkout
+export const giveFile = (address: string, text: string): void => { files.set(address, text); parsed.delete(address) }
+export { forgetModules }
+export { SITE }
 export const startHost = (postMessage: Post): ((message: ToWorker) => void) => {
   post = postMessage
   const gpu = engine.engineGpu()

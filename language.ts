@@ -223,6 +223,8 @@ const failureAt = (match: Match): number => (match as unknown as { getRightmostF
 // Where a call is written: the names of the definitions around it, outermost first, and
 // its place among the calls under the innermost one – f(…) counted apart from a + b, so
 // arithmetic added around a call moves it nowhere. An edit elsewhere leaves it alone.
+// A file another program imports is placed under its address (CodeParse's `under`): what
+// it draws at random is its own, whichever program imports it.
 const places = new WeakMap<Origin, string>()
 const place = (node: any, under: string, count: { call: number, infix: number }): void => {
   if (!node || typeof node !== "object") { return }
@@ -238,11 +240,11 @@ const place = (node: any, under: string, count: { call: number, infix: number })
   for (const key in node) { if (key !== "origin") { place(node[key], under, count) } }
 }
 
-const CodeParse = (program: string): SyntaxTreeNode => {
+const CodeParse = (program: string, under = ""): SyntaxTreeNode => {
   const text = String(program), match = CodeGrammarCompiled.match(text)
   if (match.succeeded()) {
     const tree = ohmToAST(match, syntaxTreeMapping) as SyntaxTreeNode
-    place(tree, "", { call: 0, infix: 0 })
+    place(tree, under, { call: 0, infix: 0 })
     return tree
   }
   const start = lineAndColumn(text, failureAt(match))
@@ -264,7 +266,7 @@ const getParseErrors = (program: string): ParseError[] => {
 
 // MARK: Evaluate
 
-type Value = engine.Tensor | FluentVariable | Function | Signal<Value> | Error | string | String | symbol | null | Value[]
+type Value = engine.Tensor | FluentVariable | Function | Signal<Value> | Error | Module | string | String | symbol | null | Value[]
 type CurrentScope = Record<string, Value>
 
 // What a function says about itself: its card, and how it takes its arguments
@@ -274,8 +276,8 @@ interface FunctionMeta {
   example?: string
   // its places, by argument – "cell" for each argument when it is a string. A place is
   // handed over as it is, never read: a cell there stays the cell. The name `:` binds is
-  // a place too: a bare name there stays the name.
-  places?: Place[] | "cell"
+  // a place too: a bare name there stays the name, and a ( … ) list of bare names the names.
+  places?: Place[] | "cell" | "name"
   // a binary op's fold: what folding nothing gives, and a native reduction – `reduce +`
   // runs Σ rather than folding slice by slice
   neutral?: Value
@@ -287,7 +289,7 @@ const getMeta = (fn: Function): FunctionMeta => (fn as any).__meta__ ?? NO_META
 const setMeta = (fn: Function, updates: Partial<FunctionMeta>): void => { (fn as any).__meta__ = { ...getMeta(fn), ...updates } }
 const placeAt = (fn: Value, i: number): Place => {
   const places = isFn(fn) ? getMeta(fn).places : undefined
-  return places === "cell" ? "cell" : places?.[i] ?? null
+  return places === "cell" || places === "name" ? places : places?.[i] ?? null
 }
 
 // Where a value came from in the source – a function's too: a composed closure prints the
@@ -393,6 +395,10 @@ function evaluateSyntaxTreeNode(node: SyntaxTreeNode, env: CurrentScope): Value 
 
 // A function applied, its head already found. A binding among a call's arguments,
 // f(a: 2, b), is local to the call; infix operands are not an explicit ( … ), so a: b: 23
+// the names a ( … ) list spells, if bare names are all it holds
+const namesOf = (node: SyntaxTreeNode): string[] | null =>
+  node.type === "List" && !node.content.synthetic && node.content.value.length > 0 && node.content.value.every((n) => n.type === "Symbol")
+    ? node.content.value.map((n) => (n as SyntaxTreeNode & { type: "Symbol" }).content.value) : null
 // binds both. Only an operation can bind, so a call with none among its arguments shares
 // the caller's scope. The arguments run in reading order; a bare name in a name place –
 // the name `:` binds – stays the name it spells.
@@ -400,7 +406,9 @@ const operation = (node: SyntaxTreeNode & { type: "Operation" }, fn: Value, env:
   const { synthetic, value: argNodes } = node.content.args.content
   const argsEnv = (synthetic || !argNodes.some((a) => a.type === "Operation") ? env : Object.create(env)) as CurrentScope
   const args = argNodes.map((arg, i) =>
-    placeAt(fn, i) === "name" && arg.type === "Symbol" ? Symbol.for(arg.content.value) : evaluateSyntaxTreeNode(arg, argsEnv))
+    placeAt(fn, i) !== "name" ? evaluateSyntaxTreeNode(arg, argsEnv)
+      : arg.type === "Symbol" ? Symbol.for(arg.content.value)
+        : namesOf(arg)?.map((name) => Symbol.for(name)) ?? evaluateSyntaxTreeNode(arg, argsEnv))
   return safeApply(fn, args, env, node)
 }
 
@@ -1223,13 +1231,92 @@ const writeCells = (places: Value[], given: Value[]): Value => {
 // $v: a signal holding v, or a computed signal of a thunk
 const Reactive = (a: Value) => isFn(a) ? SignalComputed(a as () => Value) : SignalCreate(a)
 
+// A module is what a file gives another: the words it exported, by name. ModuleExport(a, b)
+// makes it of names bound above it, once a file; `(a, b): module` binds its words of those
+// names, in any order, and a name it lacks is an Error that lists what it has.
+class Module {
+  constructor(readonly words: Record<string, Value>) { }
+  toString() { return `ModuleExport(${Object.keys(this.words).join(", ")})` }
+}
+const exported = new WeakMap<CurrentScope, Module>()
+const ModuleExport = function (this: CurrentScope, ...names: Value[]) {
+  if (exported.has(this)) { return new Error("ModuleExport: a file exports once – name all its words in the one call") }
+  const words: Record<string, Value> = Object.create(null)
+  for (const name of names) {
+    const key = typeof name === "symbol" ? Symbol.keyFor(name) ?? "" : ""
+    if (!key) { return new Error(`\`ModuleExport(a, b)\` takes the names of words bound above it, got ${describeArg(name)}`) }
+    if (!Object.hasOwn(this, key)) { return new Error(`ModuleExport: \`${key}\` is not a name this file binds above`) }
+    words[key] = this[key]!
+  }
+  const module = new Module(words)
+  exported.set(this, module)
+  return module
+}
+setMeta(ModuleExport, { places: "name" })
+const wordsOf = function (this: CurrentScope, names: symbol[], made: Value) {
+  if (made instanceof Error) {
+    for (const name of names) { bind(this, Symbol.keyFor(name) ?? "", made) }
+    return made
+  }
+  if (!(made instanceof Module)) { return new Error(`\`(a, b): module\` binds a module's words of those names – what ModuleImport gives – got ${describeArg(made)}`) }
+  let missing: Error | null = null
+  for (const name of names) {
+    const key = Symbol.keyFor(name) ?? "", has = Object.hasOwn(made.words, key)
+    const value = has ? made.words[key]! : new Error(`the module has no \`${key}\` – it has ${Object.keys(made.words).join(", ")}`)
+    if (!has) { missing ??= value as Error }
+    bind(this, key, value)
+  }
+  return missing ?? made
+}
+const bind = (scope: CurrentScope, key: string, value: Value) => {
+  try { scope[key] = value } catch { Object.defineProperty(scope, key, { value, writable: true, enumerable: true, configurable: true }) }
+}
+
+// ModuleImport(address) is what a Fluent file gives: the module its ModuleExport made. The
+// host says how a file is found – its tree, read before the run, or why there is none. The
+// file runs as a program does, as a definition wherever it is asked for, in a scope of its
+// own under the Prelude: it sees nothing of the program that imports it. And it runs once:
+// every import of it, and every run of the program after an edit, has the same module,
+// cells and all, until the files are forgotten – as when another program is opened. What a
+// file starts – a loop, a live source – goes on until then. A file that imports itself is an
+// Error.
+let fileAt = (address: string): SyntaxTreeNode | Error => new Error(`ModuleImport: no file can be read here – ${address}`)
+const setFiles = (at: typeof fileAt) => { fileAt = at }
+const modules = new Map<string, { value: Value, retire: () => void }>()
+const forgetModules = () => {
+  for (const { retire } of modules.values()) { retire() }
+  modules.clear()
+}
+const ModuleImport = (address: Value) => {
+  if (!isText(address)) { return new Error(`\`ModuleImport(address)\` takes a file's whole address as text, got ${describeArg(address)}`) }
+  const at = String(address), had = modules.get(at)
+  if (had) { return had.value }
+  const tree = fileAt(at)
+  if (tree instanceof Error) { return tree }
+  if (tree.type === "Error") { return new Error(`ModuleImport: ${at} does not parse – ${tree.content}`) }
+  const entry = { value: new Error(`ModuleImport: ${at} imports itself`) as Value, retire: () => { } }
+  modules.set(at, entry)
+  const scope = createScope(), around = currentGeneration, own: Generation = currentGeneration = { disposables: new Set(), open: false }
+  entry.retire = () => { for (const dispose of own.disposables) { try { dispose() } catch { /* already gone */ } } }
+  try {
+    occurring(false, () => evaluateProgram(tree, scope))
+    entry.value = exported.get(scope) ?? new Error(`ModuleImport: ${at} exports nothing – a file gives the words its ModuleExport names`)
+  } catch (e) {
+    entry.value = new Error(`ModuleImport: ${at} – ${asError(e).message}`, { cause: e })
+  } finally {
+    currentGeneration = around
+  }
+  return entry.value
+}
+
 // name: value binds in the scope it is called from; the name arrives as the name, and the
 // value as it is – a cell stays the cell. A binding is the scope's own, even over a name
 // the environment reads through a getter (Tour).
 const SymbolAssign = function (this: CurrentScope, name: Value, made: Value) {
+  if (Array.isArray(name) && name.every((n) => typeof n === "symbol")) { return wordsOf.call(this, name as unknown as symbol[], made) }
   if (typeof name !== "symbol") { return new Error(`\`name: value\` binds a name, got ${describeArg(name)}`) }
   const key = Symbol.keyFor(name) ?? name.description ?? "", value = kept(this, key, made)
-  try { this[key] = value } catch { Object.defineProperty(this, key, { value, writable: true, enumerable: true, configurable: true }) }
+  bind(this, key, value)
   return value ?? null
 }
 
@@ -1367,6 +1454,7 @@ const describeArg = (v: Value): string =>
     : Array.isArray(v) ? `a ( … ) list of ${v.length}`
     : isText(v) ? "a string"
     : isFn(v) ? "a function"
+    : v instanceof Module ? "a module"
     : isTensor(v) ? numbers(v.shape)
     : "a value"
 const numbers = (shape: readonly number[]): string =>
@@ -2092,7 +2180,7 @@ const Storage = (key: Value): Value => {
 // members instead of staying unbound (and `constructor(5)` would run Object(5)).
 const DefaultEnvironment: Record<string, Value> = Object.assign(Object.create(null), {
   Null: null, null: null,
-  SymbolAssign, CodeParse, CodeEvaluate,
+  SymbolAssign, ModuleExport, ModuleImport, CodeParse, CodeEvaluate,
   FunctionIterate, FunctionRepeat, FunctionMemo, FunctionThen, FunctionIs, FunctionFoldsNatively, TensorIs, ListIs, StringIs, ErrorIs, Identical,
   FunctionCascade, FunctionCond, FunctionArity, FunctionApply,
   FunctionGuard, FunctionTry, FunctionWhen, ErrorCreate, doc, FunctionNeutral, FunctionIdentity,
@@ -2157,7 +2245,7 @@ const createScope = (): CurrentScope => {
 export {
   engine, FluentVariable, isTensor, TensorScalarLive,
   CodeParse, getParseErrors,
-  evaluateSyntaxTreeNode, evaluateProgram, evaluateCells, CodeEvaluate, getAsSyncList, getMeta, setMeta, getOrigin,
+  evaluateSyntaxTreeNode, evaluateProgram, evaluateCells, setFiles, forgetModules, treeOf, Module, CodeEvaluate, getAsSyncList, getMeta, setMeta, getOrigin,
   evaluateGeneration, beginGeneration, flushRetirements, registerDisposable, nextFrame, stepsWaiting, asError,
   NoMatch, StringLiteral,
   DefaultEnvironment, extendEnvironment, setCodeNodePrinter, PRELUDE, createScope,

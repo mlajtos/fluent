@@ -241,3 +241,7 @@ polished: { p |
   where(big(p) < small(p), metal([0.9, 0.9, 0.9]), glossy(blue)))
 },
 canvas(320, 260) . shot(mirrored(see(scene, day, polished)), view),
+
+; ## For other pages
+; What this page gives a page that imports it: the words that shoot a scene. The two balls, their camera and the pictures above stay here.
+export(up, unit, cross, camera, project, aim, rays, march, normal, sun, bulb, noon, day, lit, open, matte, glossy, metal, see, stretch, shot, mirrored),

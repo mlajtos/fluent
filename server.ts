@@ -71,6 +71,14 @@ const reading = (strokes: unknown): Promise<Reading> => {
   });
 };
 
+// A Fluent file of the site by its address, as the deployed site serves it (build.ts copies
+// them): what a page's import reads
+const fluentFile = async (req: Request) => {
+  const path = decodeURIComponent(new URL(req.url).pathname).slice(1);
+  const known = /^(examples|course)\/[\w./-]+\.fluent$/.test(path) && !path.includes("..") && await Bun.file(path).exists();
+  return known ? new Response(Bun.file(path), { headers: { "Content-Type": "text/plain; charset=utf-8" } }) : new Response("no such file", { status: 404 });
+};
+
 // The socket is loopback-only unless $HOST opens it – HOST=0.0.0.0 lets a tablet on the
 // same network write on the paper
 const HOST = process.env.HOST ?? "127.0.0.1";
@@ -86,6 +94,8 @@ const server = serve({
     "/names.txt": () => new Response(Bun.file("./names.txt")),
     // symbol font for the editor and AST viz (build.ts copies it for prod)
     "/BQN386.ttf": () => new Response(Bun.file("./BQN386.ttf")),
+    "/examples/*": fluentFile,
+    "/course/*": fluentFile,
     // CORS proxy for LoadTensorFromImageUrl / LoadSafeTensorFromURL. It
     // fetches whatever it is handed, so it is confined to what it is for:
     // http(s) only, or `file:` and `data:` would make it an arbitrary local

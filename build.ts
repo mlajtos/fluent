@@ -37,6 +37,8 @@ const app = await bundle("App", {
 await Bun.write(`${outdir}/mnist.safetensors`, Bun.file("./mnist.safetensors"));
 await Bun.write(`${outdir}/names.txt`, Bun.file("./names.txt"));
 await Bun.write(`${outdir}/BQN386.ttf`, Bun.file("./BQN386.ttf"));
+// The site's Fluent files, each at its address: what a page's import reads
+for (const path of new Bun.Glob("{examples,course}/**/*.fluent").scanSync(".")) { await Bun.write(`${outdir}/${path}`, Bun.file(path)); }
 
 console.log("Build complete!");
 console.log(`Output: ${outdir}`);
