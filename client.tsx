@@ -84,7 +84,7 @@ import { EXAMPLES } from "./examples"
 import { COURSE } from "./course/index"
 import { LAIK } from "./examples/math-for-layman-iverson-sk/index"
 import { ADVENT_DAYS } from "./examples/advent-of-code-2026/index"
-import { blocksOf, notesOf, sourcesOf, type NotebookCell } from "./notebook"
+import { blocksOf, codeOf, notesOf, sourcesOf, type NotebookCell } from "./notebook"
 import { useSignals } from "@preact/signals-react/runtime"
 import { ErrorBoundary } from "react-error-boundary"
 import { useEffect, useLayoutEffect, type CSSProperties, type JSX, memo, useMemo, useRef, useState } from "react"
@@ -1045,8 +1045,9 @@ function View({ d }: { d: Desc }): JSX.Element {
 function ViewInner({ d }: { d: Desc }): JSX.Element {
   switch (d.k) {
     case "null": return <div className="font-extrabold text-3xl">◌</div>
-    // a string shows its line breaks and spaces as they are
-    case "string": return <div style={{ color: `#${tokenColors.string}`, whiteSpace: "pre-wrap" }}>"{d.v}"</div>
+    // a string shows its line breaks and spaces as they are, in the source's face, where every
+    // character is as wide as the next: a map drawn in text stands as it was drawn
+    case "string": return <div className="font-mono leading-snug" style={{ color: `#${tokenColors.string}`, whiteSpace: "pre-wrap" }}>"{d.v}"</div>
     case "other": return <div className="text-violet-500">{d.v}</div>
     case "list": return (
       <div className="grid gap-1 rounded-xl">
@@ -1109,14 +1110,14 @@ function Framed({ d }: { d: Desc | null }): JSX.Element {
 }
 
 // a function's source, whole – a long line wraps – colored as the editor colors it
-const SourceView = ({ source }: { source: string }) => {
+const SourceView = ({ source, className = "text-sm" }: { source: string, className?: string }) => {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     let current = true
     colorize(source).then((html) => { if (current && ref.current) { ref.current.innerHTML = html } }, () => { })
     return () => { current = false }
   }, [source])
-  return <div ref={ref} className="text-sm font-mono whitespace-pre-wrap [overflow-wrap:anywhere]">{source}</div>
+  return <div ref={ref} className={`${className} font-mono whitespace-pre-wrap [overflow-wrap:anywhere]`}>{source}</div>
 }
 
 // a function shows its doc card; one that has none, its source
@@ -1979,21 +1980,33 @@ const Drawn = memo(function Drawn({ d }: { d: Desc }): JSX.Element {
 // A cell as it reads: its prose, or its value – among the comments its source carries, in
 // the source's order, so no comment on the source side is missing from this one
 const Prose = ({ text }: { text: string }) => text === "" ? null : <div className="px-2 py-1 min-w-0"><Markdown text={text} /></div>
-const DrawnCell = memo(({ kind, source, n }: { kind: NotebookCell["kind"], source: string, n: number }) => {
+// On a narrow screen no source stands beside the drawn side, so a cell shows its code there,
+// between its prose and its value
+const DrawnCell = memo(({ kind, source, n, coded }: { kind: NotebookCell["kind"], source: string, n: number, coded: boolean }) => {
   if (kind === "text") { return <Prose text={source} /> }
   const { above, below } = notesOf(source)
-  return <><Prose text={above} /><CellValue index={n - 1} /><Prose text={below} /></>
+  return <><Prose text={above} />{coded && <CellCode code={codeOf(source)} />}<CellValue index={n - 1} /><Prose text={below} /></>
 })
+// a cell's code on the drawn side, set as a block of code in prose is, with a rule at its left
+const CellCode = ({ code }: { code: string }) => (
+  <div className="mx-2 my-1 pl-2.5 border-l-2 border-neutral-700" data-testid="cell-code"><SourceView source={code} className="text-[13px] leading-5" /></div>
+)
 
-const NARROW = "(max-width: 767px)"
-const useNarrow = (): boolean => {
-  const [narrow, setNarrow] = useState(() => window.matchMedia(NARROW).matches)
+const useMedia = (media: string): boolean => {
+  const [matches, setMatches] = useState(() => window.matchMedia(media).matches)
   useEffect(() => {
-    const query = window.matchMedia(NARROW), changed = () => setNarrow(query.matches)
+    const query = window.matchMedia(media), changed = () => setMatches(query.matches)
     query.addEventListener("change", changed)
     return () => query.removeEventListener("change", changed)
-  }, [])
-  return narrow
+  }, [media])
+  return matches
+}
+const NARROW = "(max-width: 767px)"
+// a phone on its side: wide enough for both sides, and a few lines tall
+const LOW = "(max-height: 500px) and (pointer: coarse)"
+// the source where the screen is low: smaller type, and no line numbers
+const LOW_SOURCE_OPTIONS: editor.IStandaloneEditorConstructionOptions = {
+  ...SOURCE_OPTIONS, fontSize: 12, lineNumbers: "off", folding: false, lineDecorationsWidth: 10, lineNumbersMinChars: 0,
 }
 
 // a gap in the source, and the row it pads: -1 is the drawn side's header
@@ -2004,7 +2017,7 @@ function Page(): JSX.Element {
   const text = program.value, cells = blocks.value, keys = cellKeys.value, which = opened.value
   // the row the cursor is in
   const [active, setActive] = useState(-1)
-  const narrow = useNarrow(), [shown, setShown] = useState<Side>("drawn"), [listed, setListed] = useState(wasListed)
+  const narrow = useMedia(NARROW), low = useMedia(LOW), [shown, setShown] = useState<Side>("drawn"), [listed, setListed] = useState(wasListed)
   const list = (open: boolean) => { setListed(open); try { localStorage.setItem(LISTED_KEY, open ? "open" : "closed") } catch { /* nowhere to keep it */ } }
   // one sheet scrolls both sides: the drawn side, and the source as tall as its text
   const sheet = useRef<HTMLDivElement>(null), drawn = useRef<HTMLDivElement>(null), lead = useRef<HTMLDivElement>(null)
@@ -2203,6 +2216,39 @@ function Page(): JSX.Element {
     }
   }, [])
 
+  // A finger on the source scrolls the sheet, as it does on the drawn side: the editor would
+  // take the swipe for a scroll of its own, which the sheet holds still. A tap puts the
+  // cursor where it touched – unless it only stopped the sheet from scrolling on.
+  const sourceSide = useRef<HTMLDivElement>(null), scrolledAt = useRef(0)
+  useEffect(() => {
+    const side = sourceSide.current
+    if (!side) { return }
+    let tap: { x: number, y: number, at: number } | null = null
+    const start = (e: TouchEvent) => {
+      e.stopPropagation()
+      const touch = e.touches.length === 1 ? e.touches[0] : undefined
+      tap = touch && performance.now() - scrolledAt.current > 250 ? { x: touch.clientX, y: touch.clientY, at: performance.now() } : null
+    }
+    const move = (e: TouchEvent) => {
+      e.stopPropagation()
+      const touch = e.touches[0]
+      if (tap && touch && Math.hypot(touch.clientX - tap.x, touch.clientY - tap.y) > 10) { tap = null }
+    }
+    const end = (e: TouchEvent) => {
+      e.stopPropagation()
+      const ed = source.current, touch = e.changedTouches[0], was = tap
+      tap = null
+      if (!ed || !touch || !was || performance.now() - was.at > 500) { return }
+      const target = ed.getTargetAtClientPoint(touch.clientX, touch.clientY)
+      if (target?.position) { ed.setPosition(target.position); ed.focus() }
+    }
+    const cancel = (e: TouchEvent) => { e.stopPropagation(); tap = null }
+    const options = { capture: true, passive: true }
+    const handlers = [["touchstart", start], ["touchmove", move], ["touchend", end], ["touchcancel", cancel]] as const
+    for (const [type, handler] of handlers) { side.addEventListener(type, handler, options) }
+    return () => { for (const [type, handler] of handlers) { side.removeEventListener(type, handler, options) } }
+  }, [])
+
   // the page turned over: the row on top of the side that was shown is on top of the other
   const turn = () => {
     const pane = sheet.current, ed = source.current, to: Side = shown === "drawn" ? "source" : "drawn"
@@ -2222,11 +2268,12 @@ function Page(): JSX.Element {
 
   let n = 0
   return (
-    <div className="absolute inset-0 z-50 bg-neutral-900 text-white grid" style={{ gridTemplateColumns: `${listed && !narrow ? "15rem " : ""}minmax(0, 1fr)` }} data-split>
-      {/* in the corner, whatever is scrolled: every example, by name – the editor's ⌘O for a pointer, and for a phone */}
-      <button className="fixed left-2 top-2 z-40 w-7 h-7 rounded bg-neutral-900/80 text-neutral-400 hover:bg-neutral-800 hover:text-neutral-100 cursor-pointer" onClick={() => list(!listed)} aria-label="examples" aria-expanded={listed} data-testid="examples-toggle">☰</button>
+    // A phone's screen runs under its camera and its corners: the page stands inside its safe area
+    <div className="absolute inset-0 z-50 bg-neutral-900 text-white grid pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]" style={{ gridTemplateColumns: `${listed && !narrow ? "15rem " : ""}minmax(0, 1fr)` }} data-split data-low={low || undefined}>
+      {/* in the corner, whatever is scrolled: every example, by name – the editor's ⌘O for a pointer, and for a phone; on a phone on its side, in the margin its camera leaves */}
+      <button className="fixed left-[max(0.5rem,calc(env(safe-area-inset-left)-2.25rem))] top-[max(0.5rem,env(safe-area-inset-top))] z-40 w-7 h-7 rounded bg-neutral-900/80 text-neutral-400 hover:bg-neutral-800 hover:text-neutral-100 cursor-pointer" onClick={() => list(!listed)} aria-label="examples" aria-expanded={listed} data-testid="examples-toggle">☰</button>
       {listed && <Examples current={example} over={narrow} close={() => list(false)} />}
-      <div ref={sheet} className="overflow-y-auto overscroll-none [overflow-anchor:none] min-h-0" onScroll={() => { stood.current = sheet.current!.scrollTop; note(); slide() }} data-testid="split-sheet">
+      <div ref={sheet} className="overflow-y-auto overscroll-none [overflow-anchor:none] min-h-0" onScroll={() => { stood.current = sheet.current!.scrollTop; scrolledAt.current = performance.now(); note(); slide() }} data-testid="split-sheet">
       <div className="grid relative" style={{ gridTemplateColumns: narrow ? "minmax(0, 1fr)" : "minmax(0, 1fr) minmax(0, 1fr)" }}>
       <div ref={tint} className="row-pointed absolute inset-x-0 z-10 pointer-events-none" hidden data-testid="row-tint" />
       {/* The pointer is heard as the editor hears it, by the mouse's events, and on every move:
@@ -2236,21 +2283,21 @@ function Page(): JSX.Element {
         <div className="pb-[100vh]">
           {/* the room the examples' button stands over while the page is at its top; scrolled, a wide page's left margin is under it */}
           <div ref={lead} className="h-10" />
-          {failed?.k === "error" && <div className="px-1 sm:pl-10 sm:pr-4"><ErrorView d={failed} /></div>}
+          {failed?.k === "error" && <div className={low ? "px-1" : "px-1 sm:pl-10 sm:pr-4"}><ErrorView d={failed} /></div>}
           <div key={which} data-testid="split-cells">{cells.map((cell, i) => (
             <div
               key={keys[i]}
               data-cell={i}
-              className={`border-l-2 pl-1 pr-1 sm:pl-10 sm:pr-4 ${i === active ? "border-[#3987e5]" : "border-transparent"}`}
+              className={`border-l-2 ${low ? "px-1" : "pl-1 pr-1 sm:pl-10 sm:pr-4"} ${i === active ? "border-[#3987e5]" : "border-transparent"}`}
               onMouseMove={() => point(i)}
             >
-              <div className="flow-root"><DrawnCell kind={cell.kind} source={cell.source} n={cell.kind === "code" ? ++n : 0} /></div>
+              <div className="flow-root"><DrawnCell kind={cell.kind} source={cell.source} n={cell.kind === "code" ? ++n : 0} coded={narrow} /></div>
             </div>
           ))}</div>
         </div>
       </div>
       {/* either side scrolls a screen past its end */}
-      <div className={`relative min-w-0 pb-[100vh] ${hidden("source")}`} onFocusCapture={hold} data-testid="split-source">
+      <div ref={sourceSide} className={`relative min-w-0 pb-[100vh] ${hidden("source")}`} onFocusCapture={hold} data-testid="split-source">
         <div ref={bar} className="row-active absolute z-10 w-[2px] pointer-events-none" hidden data-testid="row-bar" />
         <div ref={box} className="relative">
         <div ref={win} className="absolute inset-x-0 top-0 h-full">
@@ -2258,7 +2305,7 @@ function Page(): JSX.Element {
           value={text}
           onChange={(next) => { program.value = next }}
           auto={false}
-          options={SOURCE_OPTIONS}
+          options={low ? LOW_SOURCE_OPTIONS : SOURCE_OPTIONS}
           frame=""
           mounted={(ed) => {
             source.current = ed
@@ -2284,7 +2331,7 @@ function Page(): JSX.Element {
       </div>
       </div>
       {narrow && (
-        <button className="fixed right-3 bottom-3 z-10 px-3 py-1.5 rounded-full bg-neutral-800 text-neutral-200 text-xs font-mono shadow-lg cursor-pointer" onClick={turn} data-testid="turn">
+        <button className="fixed right-[calc(0.75rem+env(safe-area-inset-right))] bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-10 px-3 py-1.5 rounded-full bg-neutral-800 text-neutral-200 text-xs font-mono shadow-lg cursor-pointer" onClick={turn} data-testid="turn">
           {shown === "drawn" ? "source" : "page"}
         </button>
       )}

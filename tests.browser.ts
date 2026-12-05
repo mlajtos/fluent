@@ -522,6 +522,40 @@ test("a narrow screen shows one side at a time, and turns the page over at the r
   await expect.poll(() => page.getByTestId("split-sheet").evaluate((pane) => Math.abs(pane.scrollTop - (pane.querySelector('[data-cell="20"]') as HTMLElement).offsetTop))).toBeLessThan(2)
 })
 
+test("a narrow screen draws a cell's code between its notes and its value, and a wide one does not", async ({ page }) => {
+  await page.setViewportSize({ width: 400, height: 700 })
+  await open(page, "; # Sums\n\n; three numbers added\ns: 1 + 2 + 3, ; six")
+  const drawn = page.getByTestId("split-drawn"), code = drawn.getByTestId("cell-code")
+  await expect(code).toHaveCount(1)
+  // the note is prose, the comment at the end of the line is code
+  await expect(code).toHaveText("s: 1 + 2 + 3 ; six")
+  const top = async (l: Locator) => (await l.boundingBox())!.y
+  const note = drawn.getByText("three numbers added"), value = drawn.getByTestId("cell-value")
+  expect(await top(note)).toBeLessThan(await top(code))
+  expect(await top(code)).toBeLessThan(await top(value))
+  await page.setViewportSize({ width: 1200, height: 700 })
+  await expect(code).toHaveCount(0)
+})
+
+test.describe("on a phone on its side", () => {
+  test.use({ viewport: { width: 874, height: 402 }, isMobile: true, hasTouch: true })
+  test("a finger on the source scrolls the page, and a tap puts the cursor where it touched", async ({ page, context, browserName }) => {
+    test.skip(browserName !== "chromium", "only Chrome's DevTools protocol synthesizes a swipe")
+    await open(page, Array.from({ length: 15 }, (_, i) => `; ## Part ${i}\n; words\n\nx${i}: ${i} + 100,`).join("\n\n"))
+    const sheet = page.getByTestId("split-sheet"), source = page.getByTestId("split-source")
+    await expect(page.getByTestId("split-drawn").getByTestId("cell-value")).toHaveCount(15)
+    await expect(source).toBeVisible()
+    const box = (await source.boundingBox())!, cdp = await context.newCDPSession(page)
+    await cdp.send("Input.synthesizeScrollGesture", { x: Math.round(box.x + box.width / 2), y: 300, yDistance: -200, gestureSourceType: "touch", speed: 800 })
+    await expect.poll(() => sheet.evaluate((pane) => pane.scrollTop)).toBeGreaterThan(100)
+    // a tap once the page stands still
+    await page.waitForTimeout(300)
+    const line = source.locator(".view-line", { hasText: "x5: 5 + 100" }), at = (await line.boundingBox())!
+    await page.touchscreen.tap(at.x + 20, at.y + at.height / 2)
+    await expect(page.getByTestId("row-bar")).toHaveAttribute("data-row", "11")
+  })
+})
+
 test("the minimal TODO keeps each task's text as it was when added", async ({ page }) => {
   await page.goto("/?example=tasks-mini")
   await hideDevOverlay(page)

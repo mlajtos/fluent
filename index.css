@@ -27,6 +27,33 @@ html, body {
   overscroll-behavior: none;
 }
 
+/* A phone sets the type at the size the page asks for, turned on its side too, not larger */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* A phone held upright: a page's title, short as it is, on one line */
+@media (max-width: 767px) {
+  [data-split] [data-cell] .prose h1 {
+    font-size: 1.75em;
+  }
+}
+
+/* A phone on its side has a few lines a screen: the drawn side's prose a size smaller, as
+   the source's type is, and its titles less tall */
+[data-low] [data-cell] .prose {
+  font-size: 14px;
+  line-height: 1.6;
+}
+[data-low] [data-cell] .prose h1 {
+  font-size: 1.6em;
+}
+[data-low] [data-cell] .prose h2 {
+  font-size: 1.25em;
+  margin-top: 1em;
+}
+
 /* prose: a block of another language's code is set as the source is, with a rule at its left */
 [data-split] [data-cell] [data-code] > div {
   font-family: "BQN386", Menlo, Monaco, "Courier New", monospace !important;

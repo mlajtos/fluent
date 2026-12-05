@@ -74,5 +74,12 @@ export const notesOf = (source: string): { above: string, below: string } => {
   return { above: prose(0, end + 1), below: prose(end + 1, lines.length) }
 }
 
+// A code cell's lines of code: its notes left out, the comments inside brackets and at the end
+// of a line kept – what a view that draws the notes as prose shows as the cell's code
+export const codeOf = (source: string): string => {
+  const { open } = scan(source)
+  return source.split("\n").filter((line, i) => open[i] || !line.trimStart().startsWith(";")).join("\n")
+}
+
 // what the worker runs: the code cells, in order
 export const sourcesOf = (cells: NotebookCell[]): string[] => cells.filter((cell) => cell.kind === "code").map((cell) => cell.source)
