@@ -7,11 +7,11 @@ import { grammar, type ActionDict } from "ohm-js"
 import { toAST as ohmToAST } from "ohm-js/extras"
 import dedent from "ts-dedent"
 import * as engine from "./engine/tensor.ts"
-import CODE from "./prelude.fl" with { type: "text" }
-import FONTS from "./fonts.fl" with { type: "text" }
+import CODE from "./prelude.fluent" with { type: "text" }
+import FONTS from "./fonts.fluent" with { type: "text" }
 import { OPERATOR_RANGES, IDENTIFIER_RANGES, numberText } from "./protocol"
 
-// the Prelude: prelude.fl, then the fonts it draws with, which font.ts writes into fonts.fl
+// the Prelude: prelude.fluent, then the fonts it draws with, which font.ts writes into fonts.fluent
 const PRELUDE = CODE + FONTS
 
 const isTensor = (v: unknown): v is engine.Tensor => v instanceof engine.Tensor
@@ -1047,7 +1047,7 @@ const FunctionMemo = (map: Value) => {
 
 // MARK: Combinators
 // The tacit aviary, after Conor Hoekstra's taxonomy (combinatorylogic.com), is written in
-// Fluent in prelude.fl, on FunctionArity – all but ∘, below. Each combinator is a plain
+// Fluent in prelude.fluent, on FunctionArity – all but ∘, below. Each combinator is a plain
 // higher-order value, so a composed function drops into operator position like any
 // function: a (f ∘ g) b.
 

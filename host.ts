@@ -264,7 +264,7 @@ const numbersOf = (id: number, t: engine.Tensor): { payload?: Float32Array } => 
   return {}
 }
 
-// How a tensor looks is the prelude's own heat and bars (prelude.fl, Drawing), so a
+// How a tensor looks is the prelude's own heat and bars (prelude.fluent, Drawing), so a
 // program that binds its own doesn't change how values show
 let seeing: Record<"DrawHeatOf" | "DrawTiles" | "DrawBarsOf" | "DrawExtent" | "DrawLight" | "DrawShown", (...args: Value[]) => Value>
 const tensorOf = (v: Value): engine.Tensor => {

@@ -2,30 +2,30 @@
 // opens its contents, ?example=laik-1 the first chapter. Each is a Fluent file beside this one;
 // the examples' side does not list them.
 
-import obsah from "./0-obsah.fl" with { type: "text" }
-import laik0 from "./0-predhovor.fl" with { type: "text" }
-import laik1 from "./1-cisla.fl" with { type: "text" }
-import laik2 from "./2-pocitac-a-pokusy.fl" with { type: "text" }
-import laik3 from "./3-grafy.fl" with { type: "text" }
-import laik4 from "./4-polynomy.fl" with { type: "text" }
-import laik5 from "./5-mocninove-rady.fl" with { type: "text" }
-import laik6 from "./6-sklon-a-derivacia.fl" with { type: "text" }
-import laik7 from "./7-rast-a-utlm.fl" with { type: "text" }
-import laik8 from "./8-kmity.fl" with { type: "text" }
-import laik9 from "./9-inverzy-a-rovnice.fl" with { type: "text" }
-import laik10 from "./10-jazyk-a-gramatika.fl" with { type: "text" }
-import laik11 from "./11-dokazy.fl" with { type: "text" }
-import laik12 from "./12-anagramy-a-permutacie.fl" with { type: "text" }
-import laik13 from "./13-logika-a-mnoziny.fl" with { type: "text" }
-import laik14 from "./14-vlastnosti-funkcii.fl" with { type: "text" }
-import laik15 from "./15-linearne-funkcie-vektorov.fl" with { type: "text" }
-import laik16 from "./16-polynomy-a-ciselne-sustavy.fl" with { type: "text" }
-import laik17 from "./17-algoritmy.fl" with { type: "text" }
-import laik18 from "./18-antiderivacia-a-integral.fl" with { type: "text" }
-import laik19 from "./19-komplexne-cisla.fl" with { type: "text" }
-import laik20 from "./20-dalsie-temy.fl" with { type: "text" }
-import pomocky from "./pomocky.fl" with { type: "text" }
-import kniha from "./kniha.fl" with { type: "text" }
+import obsah from "./0-obsah.fluent" with { type: "text" }
+import laik0 from "./0-predhovor.fluent" with { type: "text" }
+import laik1 from "./1-cisla.fluent" with { type: "text" }
+import laik2 from "./2-pocitac-a-pokusy.fluent" with { type: "text" }
+import laik3 from "./3-grafy.fluent" with { type: "text" }
+import laik4 from "./4-polynomy.fluent" with { type: "text" }
+import laik5 from "./5-mocninove-rady.fluent" with { type: "text" }
+import laik6 from "./6-sklon-a-derivacia.fluent" with { type: "text" }
+import laik7 from "./7-rast-a-utlm.fluent" with { type: "text" }
+import laik8 from "./8-kmity.fluent" with { type: "text" }
+import laik9 from "./9-inverzy-a-rovnice.fluent" with { type: "text" }
+import laik10 from "./10-jazyk-a-gramatika.fluent" with { type: "text" }
+import laik11 from "./11-dokazy.fluent" with { type: "text" }
+import laik12 from "./12-anagramy-a-permutacie.fluent" with { type: "text" }
+import laik13 from "./13-logika-a-mnoziny.fluent" with { type: "text" }
+import laik14 from "./14-vlastnosti-funkcii.fluent" with { type: "text" }
+import laik15 from "./15-linearne-funkcie-vektorov.fluent" with { type: "text" }
+import laik16 from "./16-polynomy-a-ciselne-sustavy.fluent" with { type: "text" }
+import laik17 from "./17-algoritmy.fluent" with { type: "text" }
+import laik18 from "./18-antiderivacia-a-integral.fluent" with { type: "text" }
+import laik19 from "./19-komplexne-cisla.fluent" with { type: "text" }
+import laik20 from "./20-dalsie-temy.fluent" with { type: "text" }
+import pomocky from "./pomocky.fluent" with { type: "text" }
+import kniha from "./kniha.fluent" with { type: "text" }
 
 // a gallery example opens with a line break, as a template literal does
 const example = (source: string) => "\n" + source

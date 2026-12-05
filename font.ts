@@ -1,4 +1,4 @@
-// Write the font letters draws with – BQN386, the IDE's font – into fonts.fl, as outlines.
+// Write the font letters draws with – BQN386, the IDE's font – into fonts.fluent, as outlines.
 //   bun font.ts
 // A glyph is its contours, read from the font file: lines as they are, and each quadratic
 // curve cut into lines that stray from it at most TOL of the font's size. Its points are in
@@ -110,5 +110,5 @@ const polygon = (c: Point[]): [number, number][] => {
 const digits = (v: number) => String.fromCharCode(35 + Math.floor(v / 92), 35 + (v % 92))
 const text = (s: string) => `"${s.replace(/[\\"]/g, "\\$&")}"`
 const fonts = await Promise.all(Object.entries(FONTS).map(async ([name, file]) => `${name}: ${await outlines(file)},\n`))
-await Bun.write(`${import.meta.dir}/fonts.fl`, `; The font letters draws with, as font.ts writes it from its file: BQN386
+await Bun.write(`${import.meta.dir}/fonts.fluent`, `; The font letters draws with, as font.ts writes it from its file: BQN386
 ${fonts.join("")}`)

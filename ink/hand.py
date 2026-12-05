@@ -36,7 +36,7 @@ def shapes(glyphs):
     book = cells()
     return {glyph: middle([strokes for _, strokes in book[glyph]])[0] for glyph in glyphs if book.get(glyph)}
 
-# The forms as they are kept for the readers of lines – serve.py, and hand.fl in the page
+# The forms as they are kept for the readers of lines – serve.py, and hand.fluent in the page
 # that reads by itself – in paper/ink/forms.safetensors: `glyphs`, the code point of each
 # glyph that has a form; `strokes`, how many strokes its form has; and `forms`, of each
 # stroke its points' x and y – a form of fewer strokes than the most is filled up with its

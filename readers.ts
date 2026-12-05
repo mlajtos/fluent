@@ -1,4 +1,4 @@
-// The page reading its ink by itself: ink/reader.fl and ink/hand.fl, with the weights
+// The page reading its ink by itself: ink/reader.fluent and ink/hand.fluent, with the weights
 // page.py kept and the forms hand.py kept, in the worker that runs the program. Here is
 // what stays outside Fluent – a line's ink into a shape, and what comes back into a line's
 // text and the places its strokes go to. A line is read first, and formed when no line
@@ -25,7 +25,7 @@ export const inked = (strokes: number[][][]): { strokes: Numbers, real: Numbers 
   return { strokes: { shape: [S, P, 2], values: ink }, real: { shape: [S], values: real } }
 }
 
-// What reader.fl's read says of a line, [S, 5], as the page has a line. A row is: which
+// What reader.fluent's read says of a line, [S, 5], as the page has a line. A row is: which
 // glyph the stroke is of; then, of the place: whether a glyph starts there, after a space,
 // its code point, how sure
 export const told = ({ values }: Numbers, strokes: number): Read => {
@@ -36,7 +36,7 @@ export const told = ({ values }: Numbers, strokes: number): Read => {
     sure: glyphs.map((row) => Math.round(row[4]! * 1000) / 1000),
   }
 }
-// What hand.fl's formed says of it, [S, 1 + 2×N]: of each stroke whether it has a place in
+// What hand.fluent's formed says of it, [S, 1 + 2×N]: of each stroke whether it has a place in
 // its glyph's form, and that place's N points
 export const placed = ({ shape, values }: Numbers, strokes: number): Places => {
   const wide = shape[1]!
@@ -55,7 +55,7 @@ const got = async (url: string): Promise<Response> => {
 const know = async () => {
   const names = await (await got("readers")).json() as string[]
   const [reader, hand, forms, ...files] = await Promise.all([
-    got("ink/reader.fl").then((r) => r.text()), got("ink/hand.fl").then((r) => r.text()),
+    got("ink/reader.fluent").then((r) => r.text()), got("ink/hand.fluent").then((r) => r.text()),
     ...["forms", ...names.map((name) => `readers/${name}`)].map((url) => got(url).then((r) => r.arrayBuffer())),
   ]) as [string, string, ...ArrayBuffer[]]
   await ask(`${reader}${hand}says: read(files), places: formed(forms)`, { files, forms: forms! }, [forms!, ...files])

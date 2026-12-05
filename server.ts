@@ -161,8 +161,8 @@ const server = serve({
       const { name } = (req as Request & { params: { name: string } }).params;
       return /^canvas-\d+$/.test(name) ? new Response(Bun.file(`paper/ink/${name}.safetensors`)) : new Response("no such reader", { status: 404 });
     },
-    "/ink/reader.fl": () => new Response(Bun.file("ink/reader.fl")),
-    "/ink/hand.fl": () => new Response(Bun.file("ink/hand.fl")),
+    "/ink/reader.fluent": () => new Response(Bun.file("ink/reader.fluent")),
+    "/ink/hand.fluent": () => new Response(Bun.file("ink/hand.fluent")),
     "/forms": () => new Response(Bun.file("paper/ink/forms.safetensors")),
     "/canvases": () => Response.json(readdirSync("paper/canvases").filter((file) => /^\d+\.json$/.test(file))
       .map((file) => ({ name: file.slice(0, -5), at: statSync(`paper/canvases/${file}`).mtimeMs })).sort((a, b) => Number(a.name) - Number(b.name))),
@@ -178,7 +178,7 @@ const server = serve({
   tls: process.env.TLS_CERT ? { cert: Bun.file(process.env.TLS_CERT), key: Bun.file(process.env.TLS_KEY!) } : undefined,
   // no hot reload: with its socket open over TLS, Bun 1.4.3 spins a core for as long as a
   // page is open, and it hands a text import that changed on disk to the page as an asset
-  // path, so an edited course/*.fl would open as "/_bun/asset/….fl". NODE_ENV=production
+  // path, so an edited course/*.fluent would open as "/_bun/asset/….fluent". NODE_ENV=production
   // serves the page as the deploy builds it, with React's production build, bundled once
   development: process.env.NODE_ENV === "production" ? false : { hmr: false },
 });

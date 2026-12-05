@@ -4,7 +4,7 @@
 // Exits 1 when a cell fails to parse or holds an Error anywhere in its value, or when a
 // code span in a lesson's prose – which the page colors as Fluent – does not parse as Fluent:
 // mathematics is written as text, or in a ```text block.
-// Usage: bun course/check.ts course/1-1-linearna-regresia.fl …   (no files: all of them)
+// Usage: bun course/check.ts course/1-1-linearna-regresia.fluent …   (no files: all of them)
 //        bun course/check.ts example:mandelbrot …                (a gallery example by name)
 
 import { getParseErrors, evaluateCells, evaluateGeneration, createScope, engine, Signal, type Value } from "../language"
@@ -42,7 +42,7 @@ const show = (v: any, depth = 0): any => {
 }
 
 const args = Bun.argv.slice(2)
-const files = args.length > 0 ? args : [...new Glob("course/*.fl").scanSync(".")].sort()
+const files = args.length > 0 ? args : [...new Glob("course/*.fluent").scanSync(".")].sort()
 
 for (const file of files) {
   const source = file.startsWith("example:") ? (EXAMPLES as Record<string, string>)[file.slice(8)]?.trim() ?? "" : await Bun.file(file).text()

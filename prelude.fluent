@@ -1016,7 +1016,7 @@ constrain: DragConstrain: doc({ f | { move | { s, i, t, spots | f(move(s, i, t, 
 ; Plotting – lines on one pair of axes, drawn with the words above, and text drawn as a
 ; shape: letters, in a font. A font is the codes of its characters, in order; each one's
 ; width, in thousandths of the font's size; and their glyphs' edges, [glyphs, E, 6], as
-; DrawEdges gives them – the last glyph a blank one, as wide as a space. fonts.fl holds
+; DrawEdges gives them – the last glyph a blank one, as wide as a space. fonts.fluent holds
 ; BQN386, the font the IDE shows code in, as font.ts writes it from its file: each
 ; glyph's closed contours in a line 1.2 of the size tall, as points in
 ; thousandths of the size from where the glyph starts on the line's top, each 100 more. A

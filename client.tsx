@@ -6,7 +6,7 @@
 2. install dependencies: `cd fluent && bun install`
 3. start the development server: `bun dev`
 4. open `http://localhost:3000/?code=RG9jdW1lbnRhdGlvbg` in your browser
-5. edit `language.ts` and `prelude.fl` to modify the language; the IDE is
+5. edit `language.ts` and `prelude.fluent` to modify the language; the IDE is
    `host.ts` (the worker: evaluation, widgets, sources) and `client.tsx` (this
    file: the page, drawing what the worker describes)
 6. share your changes with others

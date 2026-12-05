@@ -69,7 +69,7 @@ From 2026-11-06 to 2026-11-27. The commit messages say each change in detail; th
 - `Scrubber(x, step, [lo, hi])` takes the ends its value stays within.
 - The examples open from a side beside the page.
 - A program opened is not an edit of the one before: it keeps none of its cells and is read from its top.
-- Pages for a pen: a copybook, a canvas and the hand's forms (`?copybook`, `?canvas`, `?hand`). The ink is read by readers of one hand, written in Fluent in [ink/reader.fl](ink/reader.fl).
+- Pages for a pen: a copybook, a canvas and the hand's forms (`?copybook`, `?canvas`, `?hand`). The ink is read by readers of one hand, written in Fluent in [ink/reader.fluent](ink/reader.fluent).
 
 ### Engine
 
@@ -80,7 +80,7 @@ From 2026-11-06 to 2026-11-27. The commit messages say each change in detail; th
 
 - A machine-learning course, 73 lessons in Slovak over 13 weeks, in [course/](course/): each lesson is a program that reads as a document.
 - Each example is a file in [examples/](examples/), and every one reads as a document: an introduction, a caption over each cell, and each cell ends in what it shows.
-- `?example=fluent` walks the whole language on one page, and `?example=style` is the style guide with every line computed: [examples/style.fl](examples/style.fl) replaces Style.md.
+- `?example=fluent` walks the whole language on one page, and `?example=style` is the style guide with every line computed: [examples/style.fluent](examples/style.fluent) replaces Style.md.
 - The gallery and the course write `*`, `@`, `'` and `:=`.
 - The tacit Game of Life wraps around its edges, as the plain one does.
 
@@ -119,7 +119,7 @@ From 2026-11-06 to 2026-11-27. The commit messages say each change in detail; th
 
 ### Language
 
-- The Prelude is Fluent, in [prelude.fl](prelude.fl): arithmetic, comparisons, shape functions, `⊗`, `⍤`, `∙`, the tacit combinators, optimizers, drawing, `plot`, `einsum` and the FFT. `language.ts` is 41% smaller.
+- The Prelude is Fluent, in [prelude.fluent](prelude.fluent): arithmetic, comparisons, shape functions, `⊗`, `⍤`, `∙`, the tacit combinators, optimizers, drawing, `plot`, `einsum` and the FFT. `language.ts` is 41% smaller.
 - One vocabulary for arrays, lists and strings: `length`, `take`, `drop`, `reverse`, `concat`, `x_i`.
 - Each, reduce and scan walk the items, data first: `x ¨ f`, `x ⌿ f`, `x ⍀ f`. They also type as ASCII, as in K: `x ' f`, `x / f`, `x \ f`. `/` divides by anything but a function.
 - `++` is `concat`, `⍕` is `format` and `⍎` is `execute`; `⍎(⍕x)` is x for data.
@@ -135,7 +135,7 @@ From 2026-11-06 to 2026-11-27. The commit messages say each change in detail; th
 ### Pictures
 
 - A picture is a Fluent value: `draw`, `dots`, `line`, `polygon`, `bezier`, `arc` and `letters`, lit with inks. They are drawn in units, at the display's own pixels.
-- Fonts are values, in [fonts.fl](fonts.fl): BQN386 and Hyperlegible.
+- Fonts are values, in [fonts.fluent](fonts.fluent): BQN386 and Hyperlegible.
 - `plot`, `viridis`, `heat` and `bars` are in the Prelude; Plotly is gone.
 - `drag(model, spots, move, view)` lets a hand move a state.
 

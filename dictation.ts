@@ -11,7 +11,7 @@ import { CodeParse, type SyntaxTreeNode } from "./language"
 // The pen's alphabet: the keyboard's characters, the Greek letters, and the glyphs – every
 // other character the Prelude's code is written in
 const GREEK = /[Α-Ωα-ω]/
-const PRELUDE = readFileSync(join(import.meta.dir, "prelude.fl"), "utf8")
+const PRELUDE = readFileSync(join(import.meta.dir, "prelude.fluent"), "utf8")
 const BARE = PRELUDE.replace(new RegExp(stringRegexp.source, "g"), '""').replace(/;[^\n]*/g, "")
 const CODE = [...new Set(BARE)].sort()
 const GLYPHS = CODE.filter((c) => c > "~" && !GREEK.test(c))

@@ -97,7 +97,7 @@ The whole thing fits in a handful of files — read it, change it:
 | file | what |
 |---|---|
 | [`language.ts`](language.ts) | the language — grammar ([Ohm](https://ohmjs.org)), evaluator, cells, native built-ins |
-| [`prelude.fl`](prelude.fl) | the standard library, written in Fluent |
+| [`prelude.fluent`](prelude.fluent) | the standard library, written in Fluent |
 | [`engine/`](engine) | Fluent's own tensor engine — WebGPU, with a CPU fallback |
 | [`host.ts`](host.ts), [`worker.ts`](worker.ts) | the evaluation host, run in a worker: widgets, live sources, values described to the page |
 | [`client.tsx`](client.tsx) | the IDE — components, visualizers, Monaco editor, playground |

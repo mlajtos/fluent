@@ -1,4 +1,4 @@
-// reader.fl and hand.fl beside page.py and hand.py: the lines of a canvas read and formed
+// reader.fluent and hand.fluent beside page.py and hand.py: the lines of a canvas read and formed
 // by both, on the engine this process has – the CPU, where a line takes seconds – and by
 // the readers the paper's server keeps.
 //   bun ink/same.ts [paper/canvases/1.json] [how many lines]
@@ -23,7 +23,7 @@ const scope = createScope()
 const run = (source: string) => evaluateGeneration(() => evaluateSyntaxTreeNode(CodeParse(source), scope))
 scope.files = readdirSync(`${HERE}/../paper/ink`).filter((name) => /^canvas-\d+\.safetensors$/.test(name)).sort().map((name) => kept(`${HERE}/../paper/ink/${name}`)) as Value
 scope.forms = kept(`${HERE}/../paper/ink/forms.safetensors`) as Value
-run(readFileSync(`${HERE}/reader.fl`, "utf8") + readFileSync(`${HERE}/hand.fl`, "utf8") + "says: read(files), places: formed(forms)")
+run(readFileSync(`${HERE}/reader.fluent`, "utf8") + readFileSync(`${HERE}/hand.fluent`, "utf8") + "says: read(files), places: formed(forms)")
 
 const lines = (JSON.parse(readFileSync(file, "utf8")).lines as { strokes: { points: number[][] }[] }[]).filter(({ strokes }) => strokes.length).slice(0, Number(many))
 let same = 0

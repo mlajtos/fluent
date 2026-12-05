@@ -2761,7 +2761,7 @@ describe("gallery examples smoke suite", () => {
     } finally { extendEnvironment({ Microphone: microphone! }) }
   })
   // Fluent has no modules, so a page that shoots a scene carries the ray tracer's words. They
-  // are rays.fl's, letter for letter: a change to one is a change to all of them
+  // are rays.fluent's, letter for letter: a change to one is a change to all of them
   test("a page that shoots a scene carries the words of Rays as Rays has them", () => {
     const words = (src: string) => new Map([...src.matchAll(/^(\w+): .*(?:\n[ }].*)*/gm)].map((m) => [m[1]!, m[0]]))
     const rays = words(EXAMPLES.rays!)

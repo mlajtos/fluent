@@ -2,12 +2,12 @@
 // ?example=advent-of-code-2026-1 opens the first. Each day is a Fluent file beside this one;
 // the examples' side lists only the days' list.
 
-import contents from "./contents.fl" with { type: "text" }
-import day1 from "./day-01.fl" with { type: "text" }
-import day2 from "./day-02.fl" with { type: "text" }
-import day3 from "./day-03.fl" with { type: "text" }
-import day4 from "./day-04.fl" with { type: "text" }
-import day5 from "./day-05.fl" with { type: "text" }
+import contents from "./contents.fluent" with { type: "text" }
+import day1 from "./day-01.fluent" with { type: "text" }
+import day2 from "./day-02.fluent" with { type: "text" }
+import day3 from "./day-03.fluent" with { type: "text" }
+import day4 from "./day-04.fluent" with { type: "text" }
+import day5 from "./day-05.fluent" with { type: "text" }
 
 // a gallery example opens with a line break, as a template literal does
 const example = (source: string) => "\n" + source

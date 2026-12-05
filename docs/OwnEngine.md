@@ -14,7 +14,7 @@ forward to catch drift, GPU times from timestamp queries (≈3.5 µs resolution)
 
 | | on jax-js (2026-10-14) | own engine (2026-10-17) |
 |---|---|---|
-| language core | `language.ts` 3,966, of which the prelude 367 | `language.ts` 2,495 + `prelude.fl` 804 |
+| language core | `language.ts` 3,966, of which the prelude 367 | `language.ts` 2,495 + `prelude.fluent` 804 |
 | tensor engine | jax-js 0.1.18: 17,369 shipped (20,628 source) | `engine/` 2,336 |
 | optimizers, loaders | optax + loaders: 1,313 | the prelude; a safetensors reader and OPFS cache in `host.ts` |
 | **total** | **~22.6k** | **5,635** |
@@ -39,7 +39,7 @@ grammar is written in Ohm, Alessandro Warth's successor to OMeta.
 - **The engine is a kernel.** It holds the primitives, the graph and the mechanisms: the
   rewrite engine, ∇, the scheduler, the printers, the executor, memory.
 - **The vocabulary is Fluent.** softmax, FFT, the optimizers and most of the library live
-  in `prelude.fl`. The engine fuses what the prelude composes, and computes constant-only
+  in `prelude.fluent`. The engine fuses what the prelude composes, and computes constant-only
   values while the graph is built (§3.2), so metadata code costs nothing per step.
 - **The measure** is how small the kernel stays while the language grows. A feature asks
   first whether it can be prelude, and only last whether it must be kernel.
@@ -231,7 +231,7 @@ reading a spec takes about 3 ms, and a training step builds its graph afresh eve
 (the plan cache skips lowering, not building), so einsum keeps what it read with `memo`,
 per spec and operand shapes. After the first call, a call costs about 0.05 ms.
 
-**Prelude**, in `prelude.fl`: `-`, `neg`, `>`, `≤`, `≥`, `≠`, `∨ ∧ ¬ ⊻ ⍲ ⍱`, `ceil`,
+**Prelude**, in `prelude.fluent`: `-`, `neg`, `>`, `≤`, `≥`, `≠`, `∨ ∧ ¬ ⊻ ⍲ ⍱`, `ceil`,
 `trunc`, `%`, `hypot`, `sinc`, `erf`, `mean`, `variance`, `std`, `norm`, `softmax`,
 `logSoftmax`, `crossEntropy`, `argmax`, `argmin`, `scan` (log₂n doubling passes),
 `fft`, `randn`, `roll`, `reverse`, `tile`, `repeat`, `pad`, `moveaxis`, `transpose`,
@@ -457,7 +457,7 @@ Every step keeps the tests and the gallery green.
 | S2 | Fluent's native layer on the engine in Bun, checked call by call against jax-js | done |
 | S3 | the browser: device leaves, placement by work, the structural plan cache, the index simplifier | done |
 | S4 | jax-js, optax and loaders deleted, with the ownership glue | done |
-| S5 | the primitive core: folding, IOTA, built-ins moved to the prelude, GPU sorting, one Tensor type in `engine/tensor.ts`, `prelude.fl` | done |
+| S5 | the primitive core: folding, IOTA, built-ins moved to the prelude, GPU sorting, one Tensor type in `engine/tensor.ts`, `prelude.fluent` | done |
 | S6 | learning in userland: `∇(loss)()`, `optimizer(…)` and the optimizers in the prelude | done |
 | S7 | the evaluator, engine and GPU in a worker | done |
 | S8 | derivatives and laws as values (`derivative(sin, …)`, `law(…)`) | not taken |
@@ -498,7 +498,7 @@ lookahead; Shampoo and SOAP wait for S9.
 11. **Limits:** request the adapter's maxima.
 12. **◌ means an argument not given**, for natives and lambdas alike.
 13. **Optimizers train the variables their loss reads**; an explicit list stays possible.
-14. **The prelude is its own file**, `prelude.fl`; `language.ts` is TypeScript only.
+14. **The prelude is its own file**, `prelude.fluent`; `language.ts` is TypeScript only.
 15. **Open: records**, which S8's structural rules and S10's attributes need, and
     Plotly → plots written in Fluent (S10), a visible change.
 

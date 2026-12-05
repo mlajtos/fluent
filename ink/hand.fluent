@@ -17,7 +17,7 @@
 ; whether it has a place and, if so, the place's N points, x and y, from
 ; the end the pen began at. A stroke has a place when the pen wrote its
 ; glyph in as many strokes as the form has. `said`, `strokes` and `real`
-; are reader.fl's, and so are `held` and `even`.
+; are reader.fluent's, and so are `held` and `even`.
 
 N: 48, ; the points of a form's stroke
 

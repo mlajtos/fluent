@@ -52,7 +52,7 @@ export type Desc = { o?: Where } & (
 // How a tensor shows – the one rule both sides follow. Rank 0 is a number and rank 1 bars.
 // [h, w, 3] and [h, w, 4] are a picture's colors, RGB and RGBA: an image. Anything else is
 // a heatmap: a matrix is one map, and a tensor of rank 3 or more shows its last two axes
-// as maps side by side, all on one scale (prelude.fl, DrawTiles).
+// as maps side by side, all on one scale (prelude.fluent, DrawTiles).
 export type TensorView = "number" | "bars" | "heat" | "image"
 export const tensorView = (shape: readonly number[]): TensorView =>
   shape.length === 0 ? "number" : shape.length === 1 ? "bars"

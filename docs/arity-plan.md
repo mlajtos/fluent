@@ -15,7 +15,7 @@ A function called with more arguments than it takes ignores the surplus: the JS 
 ## Two facts the design must respect
 
 1. **A missing argument is ◌.** A lambda called with fewer arguments than parameters binds the rest to ◌ (`args[i] ?? null` in the lambda factory), and the prelude relies on it: `softmax` is `{ x, k | … }`, `μ` is `{ x, k, keep | … }`, `adam` is `{ lr, a | … }`, and each reads a missing argument as its default (`softmax` tests `identical(k, ◌)`). `softmax([1, 2])`, `μ(x)` and `adam(0.01)` are valid calls. Natives follow the same rule. So under-application is not an error in Fluent: a function that needs an argument answers ◌ with its own Error.
-2. **Some natives offer optional extra arguments.** `ListMap(list, f)` calls `f(value, index)` through `FunctionApply`, and the prelude passes it one-parameter lambdas (`ListMap(vs, { v | make(v) })`, 11 of them in `prelude.fl`). A check on every call would reject these.
+2. **Some natives offer optional extra arguments.** `ListMap(list, f)` calls `f(value, index)` through `FunctionApply`, and the prelude passes it one-parameter lambdas (`ListMap(vs, { v | make(v) })`, 11 of them in `prelude.fluent`). A check on every call would reject these.
 
 So the only error is over-application: more arguments than the function takes.
 
