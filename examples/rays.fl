@@ -1,0 +1,243 @@
+; # 🔦 Rays: a camera, a walk, the light
+
+; A scene is one function: from a point of space to the distance to the nearest surface, in millimetres. This page asks nothing more of it. Each word here is about one ray – where it leaves the camera, how far it goes, how the place it finds is lit, what a mirror there shows – and `shot` sends a ray through each unit of a picture, all of them at once. It never learns what the scene is made of. [Solids as values](?example=manifold3d) builds scenes out of solids; here two balls on the ground are enough.
+
+; ## Directions
+; `z` is up. `unit` keeps a vector's direction and makes it 1 long. `cross` of two vectors is square to both.
+
+; A vector 5 long, at length 1:
+up: [0, 0, 1],
+unit: { v | v ÷ (norm(v, -1, 1) ⌈ 1e-9) },
+cross: { a, b |
+  roll(a, -1, -1) * roll(b, 1, -1)
+  - (roll(a, 1, -1) * roll(b, -1, -1))
+},
+unit([3, 0, 4]),
+
+; ## A scene
+; A ball is as far as its middle, less its radius, and the ground as far as the point is high. From any point, things together are as far as the nearest of them: `⌊`.
+
+; From 100 mm up: how far a ball lying on the ground is, a smaller one beside it, and the scene of both on the ground:
+big: { p | norm(p - [0, 0, 20], -1) - 20 },
+small: { p | norm(p - [26, -14, 8], -1) - 8 },
+ground: { p | p @ up },
+scene: { p | big(p) ⌊ small(p) ⌊ ground(p) },
+(big([0, 0, 100]), small([0, 0, 100]), scene([0, 0, 100])),
+
+; ## The camera
+; A camera stands at `from` and looks at `to`. It has three axes of its own in space: `across` its picture, `down` it, and `away` from it. A millimetre `d` mm away shows `zoom ÷ d` units long, on a picture `size` units wide and high.
+
+; The camera of this page's pictures, 320 by 260: where it stands, and its three axes:
+camera: { from, to, zoom, size |
+  away: unit(to - from),
+  across: unit(cross(away, up)),
+  down: cross(away, across),
+  (from, stack((across, down, away)), zoom, size)
+},
+view: camera([95, -150, 80], [10, -6, 14], 620, [320, 260]),
+(view_0, view_1),
+
+; ## Onto the picture
+; `project` says where a point of space shows on the picture. Measured along the camera's axes, the point lies so far across, down and away; for each millimetre away, across and down are `zoom` units from the picture's `middle`, where what the camera looks at shows.
+
+; Where the big ball's middle shows:
+project: { view |
+  from: view_0,
+  frame: view_1,
+  zoom: view_2,
+  middle: view_3÷2,
+  { p |
+    q: p - from @ transpose(frame),
+    q ↑ 2 ÷ q_2 * zoom + middle
+  } ⍤ 1
+},
+project(view)([0, 0, 20]),
+
+; ## Through the picture
+; `aim` goes the other way: the direction of the ray that leaves the camera through a spot of the picture. The spot lies so far across and down from the middle, and the picture stands `zoom` units away. A picture's `rays` go through the middles of its units, a ray a unit.
+
+; The ray through the picture's top left corner, and the shape of the picture's rays – 260 rows of 320, three numbers each:
+aim: { view |
+  frame: view_1,
+  zoom: view_2,
+  middle: view_3÷2,
+  { spot | unit(spot - middle ++ [zoom] @ frame) } ⍤ 1
+},
+rays: { view |
+  size: view_3,
+  middles: stack(meshgrid(0 ..< size_0 + 0.5, 0 ..< size_1 + 0.5), -1),
+  aim(view)(middles)
+},
+(aim(view)([0, 0]), shape(rays(view))),
+
+; ## The walk
+; The scene's distance at a point says how far a ray may go from there without touching anything. So the ray goes that far, 56 times over. The steps shrink as a surface nears, and the ray has landed once the surface is nearer than one unit of the picture is wide at that distance: there it stays. A ray that meets nothing stops 2000 mm out. A walk starts `from` anywhere; these start at the camera.
+
+; How far each ray of the picture goes, brighter the farther, up to 400 mm:
+march: { scene | { from, ray, zoom |
+  step: { t |
+    d: scene(from + t*ray),
+    far: d > (t ÷ zoom),
+    far * d + t ⌊ 2000
+  },
+  (step ⍣ 56)(0)
+} },
+walked: (march(scene) ⍤ 1)(view_0, rays(view), view_2),
+walked ⌊ 400,
+
+; ## The normal
+; Where a ray lands, ∇ of the scene's distance points straight away from the surface: its normal. No scene says what its normals are.
+
+; Where each ray stays, and the normal there – its three numbers shown as red, green and blue:
+normal: { scene | { p | unit(∇(scene)(p)) } },
+places: view_0 + (unsqueeze(walked, -1) * rays(view)),
+normals: (normal(scene) ⍤ 1)(places),
+normals + 1 ÷ 2,
+
+; ## A light
+; A light answers a place with three things: the way to it, how far it is, and its color there. The sun is the same way from everywhere, too far to reach, and white. A bulb hangs at a point: its light thins with the square of the distance, and is as bright as the sun `reach` mm from it.
+
+; From the top of the big ball: the way to the sun, and a warm bulb's color there:
+sun: { toward | { p | (unit(toward), 1e9, [1, 1, 1]) } },
+bulb: { at, reach, color | { p |
+  far: norm(at - p),
+  (at - p ÷ far, far, (reach ÷ far)^2 * color)
+} },
+noon: sun([-0.5, -0.6, 0.8]),
+day: (noon,),
+lamp: bulb([60, -25, 22], 40, [1, 0.7, 0.4]),
+(noon([0, 0, 40])_0, lamp([0, 0, 40])_2),
+
+; ## The shadow
+; The same distances say how much of a light reaches a place. `lit` walks from the place toward the light, 24 steps, each as long as the scene is far, between 1 and 20 mm; it stands `off` the place, a millimetre along the normal and `far` toward the light. What stands in the way shadows the place wholly. What passes `d` near the way, `far` along it, leaves `8*d ÷ far` of the light – a soft edge – and nothing past the light counts. The walk keeps two numbers, how far it has come and the least it saw: the first goes on, the second keeps the less.
+
+; The sun's light on each place, and the bulb's:
+lit: { scene, source | { p, n |
+  l: source(p),
+  toward: l_0,
+  reach: l_1,
+  step: { s |
+    far: s_0,
+    off: n + far*toward,
+    d: scene(p + off),
+    share: where(far < reach, 8*d ÷ far, 1),
+    where([1, 0], s + clamp(d, 1, 20), s ⌊ share)
+  },
+  (step ⍣ 24)([1, 1])_1 ⌈ 0 * l_2
+} },
+(lit(scene, noon) ⍤ 1)(places, normals),
+
+(lit(scene, lamp) ⍤ 1)(places, normals),
+
+; ## The sky
+; The sky lights a place from everywhere above it, less where things stand close. `open` asks five points along the normal, `k` mm out: on open ground the scene is `k` far from each, and each point it is nearer to is `crowded`, and dims the sky.
+
+; The sky's share of each place:
+open: { scene | { p, n |
+  k: 2 * (1 ... 5),
+  crowded: k - scene(p + (k ⊗(*) n)) ⌈ 0 ÷ k,
+  Π(1 - (crowded * 0.6))
+} },
+(open(scene) ⍤ 1)(places, normals),
+
+; ## What it is made of
+; What the place a ray finds is made of is five numbers: its color, how much it shines, and how much of a mirror it is. Three ways to make a color into such a thing:
+
+; Glossy orange, in five numbers:
+matte: { color | color ++ [0, 0] },
+glossy: { color | color ++ [0.35, 0] },
+metal: { color | color ++ [0.8, 0.6] },
+stone: glossy([0.3, 0.3, 0.32]),
+plain: { p |
+  where(ground(p) < (big(p) ⌊ small(p)), stone,
+  where(big(p) < small(p), glossy(orange), glossy(blue)))
+},
+glossy(orange),
+
+; ## What a ray brings back
+; `see` is one ray's whole story. It walks `t` mm and stays at `q`, a distance `d` short of the surface: `p` is the surface's place nearest to it, `n` the normal there, and `m` what `made` says it is made of. Its `own` color is lit three ways. Each light gives what `reaches` the place, the more the more squarely it falls on it – `direct` – and a `shine`, narrow, where the light mirrors into the eye. The `sky` gives a third as much, and a little comes from everywhere, so no shadow is black. With its `glow` the ray brings how much of the picture behind it it hides – all where it `landed`, and less as that is far away, at 900 mm a third – then the place, its normal, and how much of a mirror it is.
+
+; What the ray through the picture's middle brings back, a row each: its glow, how much of each color it hides, the place, the normal, the mirror:
+see: { scene, lights, made | { from, ray, zoom |
+  t: march(scene)(from, ray, zoom),
+  q: from + t*ray,
+  d: scene(q),
+  n: normal(scene)(q),
+  p: q - (d*n),
+  m: made(p),
+  own: light(m ↑ 3) * (1 - m_4),
+  sky: dot(n, up) + 1 ÷ 2 * open(scene)(p, n),
+  both: lights ' { source |
+    reaches: lit(scene, source)(p, n),
+    toward: source(p)_0,
+    direct: dot(n, toward) ⌈ 0 * reaches,
+    shine: (dot(n, unit(toward - ray)) ⌈ 0)^60 * reaches,
+    stack((direct, shine))
+  } ⌿ +,
+  glow: own * (both_0 + 0.35*sky + 0.03) + (m_3 * both_1),
+  landed: d ≤ (t ÷ zoom),
+  seen: landed * exp(-((t ÷ 900)^2)),
+  stack((glow * seen, [1, 1, 1] * seen, p, n, [1, 1, 1] * m_4))
+} },
+see(scene, day, plain)(view_0, aim(view)([160, 130]), view_2),
+
+; ## Stretched
+; The rays see a small picture, a unit of the camera's a ray. `stretch` makes `n` rows of the rows of `x`: a new row's middle lies at `u` among the old rows, between row `i` and the `next`, and it is their mix – so a denser display asks for no more rays.
+
+; Two rows stretched to four:
+stretch: { x, n |
+  last: (#x) - 1,
+  u: 0 ..< n + 0.5 ÷ n * (#x) - 0.5 ⌈ 0 ⌊ last,
+  i: floor(u),
+  row: x_(i),
+  next: x_(i + 1 ⌊ last),
+  next - row (* ⍤ [-1, 0]) (u - i) + row
+},
+stretch([0, 8], 4),
+
+; ## The shot
+; `shot` is a step from picture to picture. `⍤ 1` runs a look – `see`, made for a scene – on every ray of the camera's picture at once, and keeps its first two rows. What the rays saw is stretched down the picture, then along each of its rows, and laid over what the picture held.
+
+; The two balls on the ground:
+shot: { look, view | { picture |
+  from: view_0,
+  zoom: view_2,
+  saw: ({ ray | look(from, ray, zoom) ↑ 2 } ⍤ 1)(rays(view)),
+  tall: stretch(saw, shape(picture)_0),
+  wide: ({ row | stretch(row, shape(picture)_1) } ⍤ -1)(tall),
+  layer: unstack(wide, -2),
+  glow: layer_0,
+  hides: layer_1,
+  picture * (1 - hides) + glow
+} },
+canvas(320, 260) . shot(see(scene, day, plain), view),
+
+; ## Two lights
+; Lights are a list, and a place adds up what each one gives it.
+
+; The sun, and the bulb beside the small ball:
+canvas(320, 260) . shot(see(scene, day ++ (lamp,), plain), view),
+
+; ## A mirror
+; A mirror shows what a ray would see that leaves the place the way a ball would bounce off it: the ray's way, turned about the normal. `mirrored` makes a look of a look: it asks once more from where the first ray landed, and adds what comes `back`, as much as the place is a mirror. A ray that then lands on nothing brings the color of the sky. One bounce: a mirror seen in a mirror mirrors nothing.
+
+; The big ball in metal, on a floor of tiles:
+heaven: [0.45, 0.6, 0.85],
+mirrored: { look | { from, ray, zoom |
+  first: look(from, ray, zoom),
+  p: first_2,
+  n: first_3,
+  away: ray - (2 * dot(ray, n) * n),
+  second: look(p + n, away, zoom),
+  back: second_0 + (1 - second_1 * light(heaven)),
+  first + ([1, 0, 0, 0, 0] ⊗(*) (first_4 * first_1 * back))
+} },
+tiles: { p |
+  dark: floor(p_0 ÷ 16) + floor(p_1 ÷ 16) % 2,
+  where(dark, stone, matte(ink))
+},
+polished: { p |
+  where(ground(p) < (big(p) ⌊ small(p)), tiles(p),
+  where(big(p) < small(p), metal([0.9, 0.9, 0.9]), glossy(blue)))
+},
+canvas(320, 260) . shot(mirrored(see(scene, day, polished)), view),

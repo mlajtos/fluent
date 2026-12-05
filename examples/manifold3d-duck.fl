@@ -1,0 +1,276 @@
+; # 🦆 A duck that floats level, once ∇ hollows it
+
+; Printed solid, a plastic duck sinks: the plastic is a quarter heavier than water. Printed hollow, it floats, but its head pulls its beak under, and it rolls onto its side. To float level, at a waterline you choose, three things must hold – so eight bubbles inside it learn where to be, and how big.
+
+; ## Borrowed words
+; The solids of [Solids as values](?example=manifold3d), as far as this page needs them: a solid is a function from a point to the distance to its surface, in millimetres, and `z` is up.
+ball: { r | { p | norm(p, -1) - r } },
+; all of space on the side n points to
+half: { n | { p | p @ -n } },
+shift: { v | { s | { p | s(p - v) } } },
+grow: { r | { s | { p | s(p) - r } } },
+; each vector at length 1
+unit: { v | v ÷ (norm(v, -1, 1) ⌈ 1e-9) },
+; a vector square to each pair of vectors
+cross: { a, b |
+  roll(a, -1, -1) * roll(b, 1, -1)
+  - (roll(a, 1, -1) * roll(b, -1, -1))
+},
+outside: { a | { p | -a(p) } },
+(∪): { a, b | { p | a(p) ⌊ b(p) } },
+(∩): { a, b | outside(outside(a) ∪ outside(b)) },
+(∖): { a, b | a ∩ outside(b) },
+fuse: { r | { a, b | { p |
+  x: a(p),
+  y: b(p),
+  h: r - abs(x - y) ⌈ 0,
+  x ⌊ y - (h^2 ÷ 4*r)
+} } },
+plan: [[1, 0], [0, 1], [0, 0]],
+up: [0, 0, 1],
+; a place on the cut, (x, z), in space
+rise: [[1, 0, 0], [0, 0, 1]],
+; from a to b, as thick at each end as ra and rb say
+limb: { a, b, ra, rb |
+  ; the step from a to b, and 1 over its length squared
+  s: b - a,
+  k: 1 ÷ Σ(s^2, -1),
+  { p |
+    ; how far along the step the nearest point to p lies, and how far that is
+    v: p - a,
+    t: clamp(Σ(v * s, -1) * k, 0, 1),
+    reach: norm(v - (unsqueeze(t, -1) * s), -1),
+    reach - (ra + (t * (rb - ra)))
+  }
+},
+; s ∖ (s . grow(-wall) ∩ inside), with s measured once
+hollow: { wall, inside | { s | { p |
+  d: s(p),
+  d ⌈ -(d + wall ⌈ inside(p))
+} } },
+
+; A camera, and `shot`, a step from picture to picture that walks a ray through each unit of it – the words of [Rays](?example=rays):
+; all below z = 0
+ground: outside(half(up)),
+gray: [0.3, 0.3, 0.32],
+; a camera: where it stands, its axes – across, down and away – its zoom, and its picture's size
+camera: { from, to, zoom, size |
+  away: unit(to - from),
+  across: unit(cross(away, up)),
+  down: cross(away, across),
+  (from, stack((across, down, away)), zoom, size)
+},
+; where a point of space shows on the picture
+project: { view |
+  from: view_0,
+  frame: view_1,
+  zoom: view_2,
+  middle: view_3÷2,
+  { p |
+    q: p - from @ transpose(frame),
+    q ↑ 2 ÷ q_2 * zoom + middle
+  } ⍤ 1
+},
+; the ray that leaves the camera through a spot of the picture
+aim: { view |
+  frame: view_1,
+  zoom: view_2,
+  middle: view_3÷2,
+  { spot | unit(spot - middle ++ [zoom] @ frame) } ⍤ 1
+},
+; a ray through the middle of each unit of the picture
+rays: { view |
+  size: view_3,
+  middles: stack(meshgrid(0 ..< size_0 + 0.5, 0 ..< size_1 + 0.5), -1),
+  aim(view)(middles)
+},
+; how far a ray goes before it lands: 56 steps, each as long as the scene is far
+march: { scene | { from, ray, zoom |
+  step: { t |
+    d: scene(from + t*ray),
+    far: d > (t ÷ zoom),
+    far * d + t ⌊ 2000
+  },
+  (step ⍣ 56)(0)
+} },
+; the surface's normal
+normal: { scene | { p | unit(∇(scene)(p)) } },
+; a light answers a place with the way to it, how far it is, and its color there
+sun: { toward | { p | (unit(toward), 1e9, [1, 1, 1]) } },
+noon: sun([-0.5, -0.6, 0.8]),
+day: (noon,),
+; how much of a light reaches a place: 24 steps toward it, and the least they saw of it
+lit: { scene, source | { p, n |
+  l: source(p),
+  toward: l_0,
+  reach: l_1,
+  step: { s |
+    far: s_0,
+    off: n + far*toward,
+    d: scene(p + off),
+    share: where(far < reach, 8*d ÷ far, 1),
+    where([1, 0], s + clamp(d, 1, 20), s ⌊ share)
+  },
+  (step ⍣ 24)([1, 1])_1 ⌈ 0 * l_2
+} },
+; the sky's share of a place: five points along the normal, each dimmer as the scene crowds it
+open: { scene | { p, n |
+  k: 2 * (1 ... 5),
+  crowded: k - scene(p + (k ⊗(*) n)) ⌈ 0 ÷ k,
+  Π(1 - (crowded * 0.6))
+} },
+; what a place is made of: its color, how much it shines, how much of a mirror it is
+glossy: { color | color ++ [0.35, 0] },
+; what one ray brings back: its glow, how much it hides, the place, its normal, the mirror
+see: { scene, lights, made | { from, ray, zoom |
+  t: march(scene)(from, ray, zoom),
+  q: from + t*ray,
+  d: scene(q),
+  n: normal(scene)(q),
+  p: q - (d*n),
+  m: made(p),
+  own: light(m ↑ 3) * (1 - m_4),
+  sky: dot(n, up) + 1 ÷ 2 * open(scene)(p, n),
+  both: lights ' { source |
+    reaches: lit(scene, source)(p, n),
+    toward: source(p)_0,
+    direct: dot(n, toward) ⌈ 0 * reaches,
+    shine: (dot(n, unit(toward - ray)) ⌈ 0)^60 * reaches,
+    stack((direct, shine))
+  } ⌿ +,
+  glow: own * (both_0 + 0.35*sky + 0.03) + (m_3 * both_1),
+  landed: d ≤ (t ÷ zoom),
+  seen: landed * exp(-((t ÷ 900)^2)),
+  stack((glow * seen, [1, 1, 1] * seen, p, n, [1, 1, 1] * m_4))
+} },
+; the rows of x stretched to n of them
+stretch: { x, n |
+  last: (#x) - 1,
+  u: 0 ..< n + 0.5 ÷ n * (#x) - 0.5 ⌈ 0 ⌊ last,
+  i: floor(u),
+  row: x_(i),
+  next: x_(i + 1 ⌊ last),
+  next - row (* ⍤ [-1, 0]) (u - i) + row
+},
+; a step from picture to picture: what every ray saw, stretched onto the pixels
+shot: { look, view | { picture |
+  from: view_0,
+  zoom: view_2,
+  saw: ({ ray | look(from, ray, zoom) ↑ 2 } ⍤ 1)(rays(view)),
+  tall: stretch(saw, shape(picture)_0),
+  wide: ({ row | stretch(row, shape(picture)_1) } ⍤ -1)(tall),
+  layer: unstack(wide, -2),
+  glow: layer_0,
+  hides: layer_1,
+  picture * (1 - hides) + glow
+} },
+
+; A room cut into cells `h` mm a side, and how much of a solid each cell holds:
+; the middles of a room's cells: n of them along each axis
+cells: { room, h |
+  n: round(room @ [-1, 1] ÷ h),
+  along: { i | 0 ..< n_i + 0.5 * h + room_i_0 },
+  stack(meshgrid(along(0), along(1), along(2)), -1)
+},
+; the mm³ of a solid in a cell whose middle is d from its surface
+filled: { d, h | clamp(0.5 - (d ÷ h), 0, 1) * h^3 },
+; each cell's mm³ of the solid
+matter: { s, room, h | filled(s(cells(room, h)), h) },
+
+; ## The duck
+; A body, a tail, a head and a beak, fused. The head is where its handle puts it. The bubbles are balls with their middles on the cut, `[x, z, radius]` each, and what they share with the duck's inside – whatever lies `wall` mm deep – is left empty.
+skin: { head |
+  h: head_0 @ rise,
+  limb([-12, 0, 14], [10, 0, 14], 13, 14)
+    fuse(6) limb([-14, 0, 16], [-27, 0, 25], 9, 3)
+    fuse(5) (ball(9) . shift(h))
+    fuse(2) limb(h + [7, 0, -1], h + [16, 0, -3], 3.5, 2)
+},
+bubbles: { b | { p |
+  ; the point beside every bubble's middle, and each bubble's radius
+  v: unsqueeze(p, -2) - (b @ [[1, 0, 0], [0, 0, 1], [0, 0, 0]]),
+  min(norm(v, -1) - (b @ [0, 0, 1]), -1)
+} },
+wall: 1.2,
+duck: { head, b | skin(head) . hollow(wall, bubbles(b)) },
+
+; ## What floating asks
+; Water lifts a duck by the weight of the water it pushes aside, at the middle of that water. So `water` measures the part of the skin below the waterline, `deep` mm up: its volume, its middle, and the patch of water the duck stands in – the patch's area, and how far it spreads to the sides, which is what rights a duck that rolls. `plastic` measures the duck itself: its volume and its centre of mass.
+room: [[-32, 36], [-17, 17], [0, 46]],
+at: cells(room, 1) ⍴ [-1, 3],
+deep: 17,
+water: { s |
+  wet: s ∩ (half(-up) . shift([0, 0, deep])),
+  band: s
+    ∩ (half(-up) . shift([0, 0, deep + 0.5]))
+    ∩ (half(up) . shift([0, 0, deep - 0.5])),
+  u: matter(wet, room, 1) ⍴ [-1, 1],
+  patch: matter(band, room, 1) ⍴ [-1, 1],
+  (Σ(u), Σ(u * at, 0) ÷ Σ(u), Σ(patch), Σ(at * at @ [[0], [1], [0]] * patch))
+},
+plastic: { s |
+  m: matter(s, room, 1) ⍴ [-1, 1],
+  (Σ(m), Σ(m * at, 0) ÷ Σ(m))
+},
+
+; Three lengths, in millimetres, say how the duck would float. `sinks`: how much deeper than the waterline it would sit – its weight, less the water's, over the patch. `ahead`: how far its centre of mass is ahead of the water's middle, which tips its beak down. `rolls`: how far its centre of mass is above the point the water rights it about, and 1 mm more to be safe – above zero, it rolls over.
+afloat: { s, w |
+  m: plastic(s),
+  (1.24 * m_0 - w_0 ÷ w_2, m_1_0 - w_1_0, m_1_2 - w_1_2 - (w_3 ÷ w_0) + 1 ⌈ 0, m_1)
+},
+
+; The duck cut open down its middle, in the water: what lies under the waterline is tinted blue, and the pale band along its bottom is plastic the bubbles left. The line joins the middle of the water it pushes aside to its centre of mass: **red** while the duck would sink, tip or roll, **green** when it floats level. Drag the **light** handle to move its head, let go, and ∇ moves and blows the bubbles until it floats again.
+W: 360, H: 280,
+view: camera([8, -150, 34], [2, 0, 17], 560, [W, H]),
+; the handle: the head's middle, (x, z)
+head: $[[14, 34]],
+seeds: [[-10, 17, 8], [0, 17, 8], [9, 17, 8], [-4, 22, 6], [5, 22, 6], [-18, 19, 4], [14, 34, 6], [11, 26, 4]],
+bubble: $(seeds),
+spots: { l | project(view)(l @ rise) },
+cream: [1, 0.9, 0.7],
+pool: ground . shift([0, 0, -12]),
+look: { l |
+  shown: duck(l, bubble) ∩ half([0, 1, 0]),
+  w: water(skin(l)),
+  f: afloat(duck(l, bubble), w),
+  tint: where(abs(f_0) + abs(f_1) + f_2 < 0.2, green, red),
+  canvas(W, H)
+    . shot(see(shown ∪ pool, day, { p |
+      dry: where(pool(p) < shown(p), gray, where(abs(p @ [0, 1, 0]) < 0.1, cream, yellow)),
+      glossy(where(p @ up < deep, dry * 0.45 + (blue * 0.55), dry))
+    }), view)
+    . draw(line(project(view)([[-40, 0, deep], [44, 0, deep]])), blue, 1)
+    . draw(line(project(view)(stack((w_1, f_3)))), tint, 2)
+    . draw(dots(project(view)(w_1 ⍴ [1, 3])), blue, 7)
+    . draw(dots(project(view)(f_3 ⍴ [1, 3])), tint, 7)
+    . paint(dots(spots(l)), stroke(ink, 7) above stroke([0.09, 0.09, 0.09], 11))
+},
+drag(head, spots, vary . constrain({ s | clamp(s, [8, 28], [20, 36]) }), look),
+
+; ## What must hold
+; All three lengths should be zero, and `off` is the sum of their squares. Each step moves every bubble's place and radius a little down the slope of `off` – less and less as it nears zero – and never out of the duck. It also lets a little air out of every bubble, so one the duck does not need shrinks to nothing. When the head moves, the bubbles start over from their seeds.
+
+; The duck's weight in grams of PLA; how much deeper than the waterline it would sit, how far its centre of mass is ahead of the water's middle, and how far above the point it would roll about, in millimetres:
+off: { b |
+  f: afloat(duck(head, b), water(skin(head))),
+  f_0^2 + (f_1^2) + (f_2^2)
+},
+train: { b |
+  e: 0.25 ⌊ (√off(b) ÷ 4),
+  slope: clamp(∇(off)(b) * 20, -e, e),
+  clamp(b - slope - [0, 0, 0.003], [-28, 3, 0], [26, 42, 13])
+},
+; where the head was at the last step
+tuned: $(head),
+step: {
+  bubble:= where(min(head = tuned), train(bubble), seeds),
+  tuned:= head
+},
+step ⟳ Time()*60,
+now: ${ afloat(duck(head, bubble), water(skin(head))) },
+Grid(2)(
+  Text("weight"), ${ plastic(duck(head, bubble))_0 * 1.24÷1000 },
+  Text("sits deeper by"), ${ now_0 },
+  Text("centre of mass ahead by"), ${ now_1 },
+  Text("too high to stay upright by"), ${ now_2 },
+),

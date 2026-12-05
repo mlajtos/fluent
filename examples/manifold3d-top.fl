@@ -1,0 +1,267 @@
+; # 🌀 A top that would wobble, until ∇ hollows it
+
+; A top spins on its tip for as long as two things hold. Its centre of mass sits on its axis, or it swings around it. And the axis is one the top turns about freely: a lump high on one side pulls outward as it goes round, and tips the top over. This top has such a lump. Printed solid it wobbles and falls – so six bubbles inside it learn where to be, and how big.
+
+; ## Borrowed words
+; The solids of [Solids as values](?example=manifold3d), as far as this page needs them: a solid is a function from a point to the distance to its surface, in millimetres, and `z` is up.
+ball: { r | { p | norm(p, -1) - r } },
+; all of space on the side n points to
+half: { n | { p | p @ -n } },
+shift: { v | { s | { p | s(p - v) } } },
+grow: { r | { s | { p | s(p) - r } } },
+; each vector at length 1
+unit: { v | v ÷ (norm(v, -1, 1) ⌈ 1e-9) },
+; a vector square to each pair of vectors
+cross: { a, b |
+  roll(a, -1, -1) * roll(b, 1, -1)
+  - (roll(a, 1, -1) * roll(b, -1, -1))
+},
+outside: { a | { p | -a(p) } },
+(∪): { a, b | { p | a(p) ⌊ b(p) } },
+(∩): { a, b | outside(outside(a) ∪ outside(b)) },
+(∖): { a, b | a ∩ outside(b) },
+fuse: { r | { a, b | { p |
+  x: a(p),
+  y: b(p),
+  h: r - abs(x - y) ⌈ 0,
+  x ⌊ y - (h^2 ÷ 4*r)
+} } },
+plan: [[1, 0], [0, 1], [0, 0]],
+up: [0, 0, 1],
+revolve: { profile | { p |
+  out: norm(p @ plan, -1),
+  profile(stack((out, p @ up), -1))
+} },
+; a place on the cut, (x, z), in space
+rise: [[1, 0, 0], [0, 0, 1]],
+; from a to b, as thick at each end as ra and rb say
+limb: { a, b, ra, rb |
+  ; the step from a to b, and 1 over its length squared
+  s: b - a,
+  k: 1 ÷ Σ(s^2, -1),
+  { p |
+    ; how far along the step the nearest point to p lies, and how far that is
+    v: p - a,
+    t: clamp(Σ(v * s, -1) * k, 0, 1),
+    reach: norm(v - (unsqueeze(t, -1) * s), -1),
+    reach - (ra + (t * (rb - ra)))
+  }
+},
+; s ∖ (s . grow(-wall) ∩ inside), with s measured once
+hollow: { wall, inside | { s | { p |
+  d: s(p),
+  d ⌈ -(d + wall ⌈ inside(p))
+} } },
+
+; A camera, and `shot`, a step from picture to picture that walks a ray through each unit of it – the words of [Rays](?example=rays):
+; all below z = 0
+ground: outside(half(up)),
+gray: [0.3, 0.3, 0.32],
+; a camera: where it stands, its axes – across, down and away – its zoom, and its picture's size
+camera: { from, to, zoom, size |
+  away: unit(to - from),
+  across: unit(cross(away, up)),
+  down: cross(away, across),
+  (from, stack((across, down, away)), zoom, size)
+},
+; where a point of space shows on the picture
+project: { view |
+  from: view_0,
+  frame: view_1,
+  zoom: view_2,
+  middle: view_3÷2,
+  { p |
+    q: p - from @ transpose(frame),
+    q ↑ 2 ÷ q_2 * zoom + middle
+  } ⍤ 1
+},
+; the ray that leaves the camera through a spot of the picture
+aim: { view |
+  frame: view_1,
+  zoom: view_2,
+  middle: view_3÷2,
+  { spot | unit(spot - middle ++ [zoom] @ frame) } ⍤ 1
+},
+; a ray through the middle of each unit of the picture
+rays: { view |
+  size: view_3,
+  middles: stack(meshgrid(0 ..< size_0 + 0.5, 0 ..< size_1 + 0.5), -1),
+  aim(view)(middles)
+},
+; how far a ray goes before it lands: 56 steps, each as long as the scene is far
+march: { scene | { from, ray, zoom |
+  step: { t |
+    d: scene(from + t*ray),
+    far: d > (t ÷ zoom),
+    far * d + t ⌊ 2000
+  },
+  (step ⍣ 56)(0)
+} },
+; the surface's normal
+normal: { scene | { p | unit(∇(scene)(p)) } },
+; a light answers a place with the way to it, how far it is, and its color there
+sun: { toward | { p | (unit(toward), 1e9, [1, 1, 1]) } },
+noon: sun([-0.5, -0.6, 0.8]),
+day: (noon,),
+; how much of a light reaches a place: 24 steps toward it, and the least they saw of it
+lit: { scene, source | { p, n |
+  l: source(p),
+  toward: l_0,
+  reach: l_1,
+  step: { s |
+    far: s_0,
+    off: n + far*toward,
+    d: scene(p + off),
+    share: where(far < reach, 8*d ÷ far, 1),
+    where([1, 0], s + clamp(d, 1, 20), s ⌊ share)
+  },
+  (step ⍣ 24)([1, 1])_1 ⌈ 0 * l_2
+} },
+; the sky's share of a place: five points along the normal, each dimmer as the scene crowds it
+open: { scene | { p, n |
+  k: 2 * (1 ... 5),
+  crowded: k - scene(p + (k ⊗(*) n)) ⌈ 0 ÷ k,
+  Π(1 - (crowded * 0.6))
+} },
+; what a place is made of: its color, how much it shines, how much of a mirror it is
+glossy: { color | color ++ [0.35, 0] },
+; what one ray brings back: its glow, how much it hides, the place, its normal, the mirror
+see: { scene, lights, made | { from, ray, zoom |
+  t: march(scene)(from, ray, zoom),
+  q: from + t*ray,
+  d: scene(q),
+  n: normal(scene)(q),
+  p: q - (d*n),
+  m: made(p),
+  own: light(m ↑ 3) * (1 - m_4),
+  sky: dot(n, up) + 1 ÷ 2 * open(scene)(p, n),
+  both: lights ' { source |
+    reaches: lit(scene, source)(p, n),
+    toward: source(p)_0,
+    direct: dot(n, toward) ⌈ 0 * reaches,
+    shine: (dot(n, unit(toward - ray)) ⌈ 0)^60 * reaches,
+    stack((direct, shine))
+  } ⌿ +,
+  glow: own * (both_0 + 0.35*sky + 0.03) + (m_3 * both_1),
+  landed: d ≤ (t ÷ zoom),
+  seen: landed * exp(-((t ÷ 900)^2)),
+  stack((glow * seen, [1, 1, 1] * seen, p, n, [1, 1, 1] * m_4))
+} },
+; the rows of x stretched to n of them
+stretch: { x, n |
+  last: (#x) - 1,
+  u: 0 ..< n + 0.5 ÷ n * (#x) - 0.5 ⌈ 0 ⌊ last,
+  i: floor(u),
+  row: x_(i),
+  next: x_(i + 1 ⌊ last),
+  next - row (* ⍤ [-1, 0]) (u - i) + row
+},
+; a step from picture to picture: what every ray saw, stretched onto the pixels
+shot: { look, view | { picture |
+  from: view_0,
+  zoom: view_2,
+  saw: ({ ray | look(from, ray, zoom) ↑ 2 } ⍤ 1)(rays(view)),
+  tall: stretch(saw, shape(picture)_0),
+  wide: ({ row | stretch(row, shape(picture)_1) } ⍤ -1)(tall),
+  layer: unstack(wide, -2),
+  glow: layer_0,
+  hides: layer_1,
+  picture * (1 - hides) + glow
+} },
+
+; A room cut into cells `h` mm a side, and how much of a solid each cell holds:
+; the middles of a room's cells: n of them along each axis
+cells: { room, h |
+  n: round(room @ [-1, 1] ÷ h),
+  along: { i | 0 ..< n_i + 0.5 * h + room_i_0 },
+  stack(meshgrid(along(0), along(1), along(2)), -1)
+},
+; the mm³ of a solid in a cell whose middle is d from its surface
+filled: { d, h | clamp(0.5 - (d ÷ h), 0, 1) * h^3 },
+; each cell's mm³ of the solid
+matter: { s, room, h | filled(s(cells(room, h)), h) },
+
+; ## The top
+; Its outline, to one side of its axis, lies under one line, inside its rim, and over another. Turned around the axis it is the body; a small ball is its tip, a rod its stem, and a ball fused to its side the lump. The bubbles are balls with their middles on the cut, `[x, z, radius]` each, and what they share with the top's inside – whatever lies `wall` mm deep – is left empty.
+outline: half(unit([-11.5, -12.5])) . shift([15, 8.5])
+  ∩ (half([-1, 0]) . shift([15, 0]))
+  ∩ half(unit([-7, 15])),
+plain: revolve(outline)
+  ∪ (ball(1.2) . shift([0, 0, 1.2]))
+  ∪ limb([0, 0, 18], [0, 0, 40], 2.4, 2.4)
+  ∩ (half(-up) . shift([0, 0, 30])),
+shell: { lump | plain fuse(3) (ball(5) . shift(lump_0 @ rise)) },
+bubbles: { b | { p |
+  ; the point beside every bubble's middle, and each bubble's radius
+  v: unsqueeze(p, -2) - (b @ [[1, 0, 0], [0, 0, 1], [0, 0, 0]]),
+  min(norm(v, -1) - (b @ [0, 0, 1]), -1)
+} },
+wall: 1.2,
+top: { lump, b | shell(lump) . hollow(wall, bubbles(b)) },
+
+; ## What a top needs
+; `spin` weighs a solid cell by cell: its volume, its centre of mass, and how its mass is spread around that centre – for each pair of directions, the sum of every cell's mass times its two distances along them. The spread says which way the top would rather turn: `lean` is the angle, in the cut, between the axis it was made around and the nearest axis it turns about freely.
+room: [[-17, 21], [-17, 17], [0, 31]],
+spin: { s |
+  m: matter(s, room, 1) ⍴ [-1, 1],
+  at: cells(room, 1) ⍴ [-1, 3],
+  c: Σ(m * at, 0) ÷ Σ(m),
+  q: at - c,
+  (Σ(m), c, transpose(q * m) @ q)
+},
+lean: { spread | atan2(2 * spread_0_2, spread_0_0 - spread_2_2) ÷ 2 },
+
+; The top cut open down its middle. The thin line is the axis it was made around. The thick one, through its centre of mass, is the axis it would spin about: **red** while the two differ, **green** when they are one. Drag the **light** handle to move the lump, let go, and ∇ moves and blows the bubbles until the top spins again.
+W: 340, H: 280,
+view: camera([14, -125, 52], [2, 0, 14.5], 800, [W, H]),
+; the handle: the lump's middle, (x, z)
+lump: $[[12, 12]],
+seeds: [[6, 7, 1], [-6, 7, 1], [9, 9, 1], [-9, 9, 1], [3, 12, 1], [-3, 12, 1]],
+bubble: $(seeds),
+spots: { l | project(view)(l @ rise) },
+cream: [1, 0.9, 0.7],
+look: { l |
+  shown: top(l, bubble) ∩ half([0, 1, 0]),
+  m: spin(top(l, bubble)),
+  c: m_1,
+  a: lean(m_2),
+  tint: where(abs(c_0) + abs(15 * a) < 0.1, green, red),
+  along: [0, 0, 1] * cos(a) - ([1, 0, 0] * sin(a)),
+  canvas(W, H)
+    . shot(see(shown ∪ ground, day, { p |
+      glossy(where(ground(p) < shown(p), gray, where(abs(p @ [0, 1, 0]) < 0.1, cream, blue)))
+    }), view)
+    . draw(line(project(view)([[0, 0, 0], [0, 0, 36]])), ink, 1)
+    . draw(line(project(view)(stack((c - (9 * along), c + (26 * along))))), tint, 2)
+    . draw(dots(project(view)(c ⍴ [1, 3])), tint, 7)
+    . paint(dots(spots(l)), stroke(ink, 7) above stroke([0.09, 0.09, 0.09], 11))
+},
+drag(lump, spots, vary . constrain({ s | clamp(s, [8, 6], [15, 15]) }), look),
+
+; ## What must hold
+; Two numbers should be zero: how far the centre of mass is from the axis, and how far the top's rim would swing out of level, both in millimetres. `off` is the sum of their squares. Each step moves every bubble's place and radius a little down the slope of `off` – less and less as it nears zero – and never out of the top. It also lets a little air out of every bubble, so one the balance does not need shrinks to nothing. When the lump moves, the bubbles start over from their seeds.
+
+; The top's weight in grams of PLA; its centre of mass off the axis, in millimetres; the lean of the axis it would spin about, in degrees; and how much harder it is to turn about that axis than to tip over – above `1`, it spins steadily:
+off: { b |
+  m: spin(top(lump, b)),
+  m_1_0^2 + ((15 * lean(m_2))^2)
+},
+train: { b |
+  e: 0.25 ⌊ (√off(b) ÷ 4),
+  slope: clamp(∇(off)(b) * 20, -e, e),
+  clamp(b - slope - [0, 0, 0.003], [-12, 3, 0], [16, 16, 6])
+},
+; where the lump was at the last step
+tuned: $(lump),
+step: {
+  bubble:= where(min(lump = tuned), train(bubble), seeds),
+  tuned:= lump
+},
+step ⟳ Time()*60,
+now: ${ spin(top(lump, bubble)) },
+Grid(2)(
+  Text("weight"), ${ now_0 * 1.24÷1000 },
+  Text("off the axis"), ${ now_1_0 },
+  Text("leans"), ${ lean(now_2) * 180÷π },
+  Text("turning ÷ tipping"), ${ now_2_0_0 + now_2_1_1 ÷ (now_2_1_1 + now_2_2_2) },
+),

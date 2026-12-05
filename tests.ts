@@ -2760,6 +2760,21 @@ describe("gallery examples smoke suite", () => {
       expect(hear((i) => Math.sin(2 * Math.PI * 440 * i / 48000))).toEqual(["A", 4, 439])
     } finally { extendEnvironment({ Microphone: microphone! }) }
   })
+  // Fluent has no modules, so a page that shoots a scene carries the ray tracer's words. They
+  // are rays.fl's, letter for letter: a change to one is a change to all of them
+  test("a page that shoots a scene carries the words of Rays as Rays has them", () => {
+    const words = (src: string) => new Map([...src.matchAll(/^(\w+): .*(?:\n[ }].*)*/gm)].map((m) => [m[1]!, m[0]]))
+    const rays = words(EXAMPLES.rays!)
+    for (const page of ["manifold3d", "manifold3d-top", "manifold3d-duck"] as const) {
+      const own = words(EXAMPLES[page]!)
+      for (const name of ["camera", "project", "aim", "rays", "march", "normal", "sun", "noon", "day", "lit", "open", "glossy", "see", "stretch", "shot"]) {
+        expect(rays.get(name)).toBeDefined()
+        expect([page, own.get(name)]).toEqual([page, rays.get(name)])
+      }
+    }
+    // the flange is steel: the solids page carries the mirror's words too
+    for (const name of ["metal", "heaven", "mirrored"]) expect(words(EXAMPLES.manifold3d!).get(name)).toEqual(rays.get(name))
+  })
 })
 
 describe("String is the inverse of CodeEvaluate", () => {
@@ -2991,9 +3006,12 @@ describe("every name in shipped Fluent source resolves", () => {
     // takes the first k numbers, a word up to its i-th letter and the last two of a list –
     // in its chapters, and again on its one page; the gallery's list reads a title's "# ",
     // Advent of Code's first day the three longest runs, and split its pieces but the last
-    // and the last
-    const book = ["2 ⌊ length(r)", "i", "k", "k", "k", "k"]
-    expect(counts.sort()).toEqual(["#b", "arrow", "dots", "Σ(k)", "argmax((more ++ [0]) = 0)", "argmax((more ++ [0]) = 0)", "n", "30", "300", "300", "300", "300", "2", "-3", "-3", "#at", "-1", ...book, ...book].sort())
+    // and the last; the solids' mesh keeps as many edges as the
+    // surface parts, and writes the first of its triangles; Rays, and its copy in the three
+    // solids pages: `project` keeps a point's first two numbers, across and down, `see` the
+    // color of what a place is made of, and `shot` the first two rows a look brings back
+    const book = ["2 ⌊ length(r)", "i", "k", "k", "k", "k"], day1 = ["-3", "-3"], project = ["2", "2", "2", "2", "3", "3", "3", "3", "2", "2", "2", "2"]
+    expect(counts.sort()).toEqual(["Σ(parted)", "1", "#b", "arrow", "dots", "Σ(k)", "argmax((more ++ [0]) = 0)", "argmax((more ++ [0]) = 0)", "n", "30", "300", "300", "300", "300", "2", "#at", "-1", ...day1, ...book, ...book, ...project].sort())
   })
 
   test("the README's names at a glance are each one function", async () => {

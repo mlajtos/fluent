@@ -38,6 +38,10 @@ import xdrag_tiles from "./examples/drag-tiles.fl" with { type: "text" }
 import xdrag_curve from "./examples/drag-curve.fl" with { type: "text" }
 import xdrag_face from "./examples/drag-face.fl" with { type: "text" }
 import xdrag_beads from "./examples/drag-beads.fl" with { type: "text" }
+import xmanifold3d from "./examples/manifold3d.fl" with { type: "text" }
+import xmanifold3d_top from "./examples/manifold3d-top.fl" with { type: "text" }
+import xmanifold3d_duck from "./examples/manifold3d-duck.fl" with { type: "text" }
+import xrays from "./examples/rays.fl" with { type: "text" }
 import xloss_landscape from "./examples/loss-landscape.fl" with { type: "text" }
 import xdescent_path from "./examples/descent-path.fl" with { type: "text" }
 import xgeometric_median from "./examples/geometric-median.fl" with { type: "text" }
@@ -106,6 +110,10 @@ export const EXAMPLES = {
   "drag-curve": example(xdrag_curve),
   "drag-face": example(xdrag_face),
   "drag-beads": example(xdrag_beads),
+  "manifold3d": example(xmanifold3d),
+  "manifold3d-top": example(xmanifold3d_top),
+  "manifold3d-duck": example(xmanifold3d_duck),
+  rays: example(xrays),
   "loss-landscape": example(xloss_landscape),
   "descent-path": example(xdescent_path),
   "geometric-median": example(xgeometric_median),
