@@ -551,7 +551,7 @@ argmin: TensorArgMin: doc({ x, k | argmax(-x, k) }, "argmin(x, axis?)", "The ind
 𝕍: variance: TensorVariance: doc({ x, k, keep | d: x - μ(x, k, 1), μ(d × d, k, keep) }, "𝕍(x, axis?)", "Mean squared deviation from the mean, `μ((x - μx)²)`, over one axis or the whole tensor.", "variance([1, 2, 3]) ≈ 0.6667"),
 σ: std: TensorStandardDeviation: doc({ x, k, keep | √variance(x, k, keep) }, "σ(x, axis?)", "Standard deviation, `√variance` – how far `x` spreads around its mean, over one axis or the whole tensor.", "σ([2, 4, 4, 4, 5, 5, 7, 9]) = 2"),
 norm: TensorL2Norm: doc({ x, k, keep | √Σ(x × x, k, keep) }, "norm(x, axis?)", "Euclidean (L2) norm, `√(Σ x²)` – the length of `x` as a vector, or of each vector along an axis.", "norm([3, 4]) = 5"),
-normalize: TensorNormalize: doc({ x | x ÷ norm(x) }, "normalize(x)", "`x` scaled to unit length, `x ÷ norm(x)` – same direction, length `1`.", "normalize([3, 4]) = [0.6, 0.8]"),
+normalize: TensorNormalize: doc({ x, k | x ÷ norm(x, k, 1) }, "normalize(x, axis?)", "`x` scaled to unit length, `x ÷ norm(x)` – same direction, length `1` – or each vector along an axis.", "normalize([3, 4]) = [0.6, 0.8]"),
 
 ; Variables
 (~): var: doc(TensorVariable, "~init", "Make a trainable variable: `∇` and the optimizers move it, unless they are given the cells to move. Write it with `←`; optimise with `adam` / `adamw` / `sgd` / `adagrad`. For numbers the loss reads but nothing trains, use `$`.", "θ: ~[0, 0]"),

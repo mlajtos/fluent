@@ -1764,6 +1764,11 @@ describe("choosing: a candidate answers or declines", () => {
     // pieces longer than one place, and a piece ∇ does not follow between them
     expect(value("∇({ p | Σ(max(concat((p, [[5], [-9]], p * -1), -1), -1)) })([[1, -2], [-3, 4]])")).toEqual([[0, 0], [0, 1]])
   })
+  test("normalize takes an axis, as norm does: each vector along it at length 1", () => {
+    expect(value("normalize([[3, 4], [0, 2]], -1)")).toEqual([[0.6000000238418579, 0.800000011920929], [0, 1]])
+    expect(value("normalize([[3, 4], [0, 2]], 0)")).toEqual([[1, 0.8944271802902222], [0, 0.4472135901451111]])
+    expect(value("norm(normalize([[3, 4], [0, 2]]))")).toBeCloseTo(1, 6)
+  })
 })
 
 // a block drops every value but its last, so an Error before the last would be lost
