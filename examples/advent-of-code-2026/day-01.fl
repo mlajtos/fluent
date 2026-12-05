@@ -56,7 +56,7 @@ three: runs
 three reduce *,
 
 ; ## In one line
-; The whole in one line, a glyph wherever a word has one – `execute` is `⍎`, `take` is `↑`, `each` is `'` and `reduce` is `⌿`:
-"[" ++ StringReplace(input, "\n", ",") ++ "]" . ⍎ . sort chunk = sort # ↑ -3 ' (_ ⟜ 0) ⌿ *,
+; The whole in one line, a glyph wherever a word has one – `execute` is `⍎`, `take` is `↑`, `each` is `'` and `reduce` is `⌿`. The input is read the shorter way here: `. trim` drops the line break a pasted list ends with, `split "\n"` cuts it into lines, `' ⍎` reads each line as a number, and `. stack` puts the numbers in one vector:
+input . trim split "\n" ' ⍎ . stack . sort chunk = sort # ↑ -3 ' (_ ⟜ 0) ⌿ *,
 
 ; Back to [all the days](?example=advent-of-code-2026).

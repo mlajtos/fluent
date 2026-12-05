@@ -1,0 +1,103 @@
+; # AoC, day 3: Foggy Forest
+
+; [The puzzle](https://adventofcode.com/2026/day/3): the Elves need to know whether a forest grew by itself or was planted, and planted trees stand in regular patterns. Their map marks a tree with `#` and bare ground with `.`. The puzzle asks:
+
+; > Analyze your map of all the trees in the area. How many squares does the map contain?
+
+; A square counts when a tree stands at each of its four corners and its sides run along the map's rows and columns. The puzzle's example map stands below; paste your own over it, and the page gives your answer.
+input: "#.#.#
+.....
+#.#.#
+.....
+#.#.#",
+
+; ## The trees
+; `trim` takes off a line break left at the end of a pasted map, and `split "\n"` cuts the map into its lines. The lines are all of one length, so `= "#"` takes them as one table of characters and compares each with `#`: 1 where a tree stands, 0 on bare ground.
+trees: { map |
+  map
+    . trim
+    split "\n"
+    = "#"
+},
+trees(input),
+
+; ## A tree below a tree
+; Two corners of a square stand in one column, as far apart as the square is wide. `t ↓ d` is the table without its first `d` rows, and `t ↓ -d` without its last `d`; laid one over the other and multiplied, they give 1 where a tree has another tree `d` rows below it. For `d` = 2:
+below: { t, d | t ↓ -d * (t ↓ d) },
+below(trees(input), 2),
+
+; ## Squares of one size
+; The other two corners stand the same way, `d` columns further on. `transpose` turns the table so that its columns are rows, and `below` looks for the pairs once more: what is left is 1 for each square of side `d` – four of side 2 here.
+squares: { t, d | below(transpose(below(t, d)), d) },
+squares(trees(input), 2),
+
+; ## Every size
+; A square's side is 1 at least, and at most one less than the map is tall – `#t` counts the table's rows. How many squares there are of each side, the first bar for side 1:
+counts: { t | 1 ..< #t each { d | Σ(squares(t, d)) } },
+counts(trees(input)),
+
+; ## The answer
+; The squares of every size added up – the puzzle's 5 for its example:
+count: { map | counts(trees(map)) reduce + },
+count(input),
+
+; ## The puzzle's examples
+; The puzzle draws ten small maps: four with one square, four with two, one with 5 and a full one with 30.
+examples: (
+"#...#
+.....
+.....
+.....
+#...#",
+".#..#
+.....
+.....
+.#..#
+.....",
+".....
+.....
+.##..
+.##..
+.....",
+"#.###
+.##.#
+##.##
+.#.#.
+.##.#",
+"#..#
+.##.
+.##.
+#..#",
+"#...#
+.....
+..#.#
+.....
+#.#.#",
+"#...#..
+.......
+..#...#
+.......
+#...#..
+.......
+..#...#",
+".##..
+.##.#
+.....
+#.##.
+..##.",
+"#.#.#
+.....
+#.#.#
+.....
+#.#.#",
+"#####
+#####
+#####
+#####
+#####"
+),
+
+; The same steps on each, a bar a map:
+examples each count . stack,
+
+; Back to [all the days](?example=advent-of-code-2026).

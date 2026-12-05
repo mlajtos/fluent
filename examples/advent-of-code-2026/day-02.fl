@@ -58,7 +58,7 @@ stops("obbvb") chunk <,
 byLaps: { program |
   s: stops(program),
   laps: s chunk <,
-  (#laps) - 1 * 6 + (s_(-1)) - 1
+  #laps - 1 * 6 + s_(-1) - 1
 },
 byLaps(input),
 

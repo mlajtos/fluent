@@ -3006,12 +3006,12 @@ describe("every name in shipped Fluent source resolves", () => {
     // takes the first k numbers, a word up to its i-th letter and the last two of a list –
     // in its chapters, and again on its one page; the gallery's list reads a title's "# ",
     // Advent of Code's first day the three longest runs, and split its pieces but the last
-    // and the last; the solids' mesh keeps as many edges as the
+    // and the last, and its fifth a label's first character; the solids' mesh keeps as many edges as the
     // surface parts, and writes the first of its triangles; Rays, and its copy in the three
     // solids pages: `project` keeps a point's first two numbers, across and down, `see` the
     // color of what a place is made of, and `shot` the first two rows a look brings back
     const book = ["2 ⌊ length(r)", "i", "k", "k", "k", "k"], day1 = ["-3", "-3"], project = ["2", "2", "2", "2", "3", "3", "3", "3", "2", "2", "2", "2"]
-    expect(counts.sort()).toEqual(["Σ(parted)", "1", "#b", "arrow", "dots", "Σ(k)", "argmax((more ++ [0]) = 0)", "argmax((more ++ [0]) = 0)", "n", "30", "300", "300", "300", "300", "2", "#at", "-1", ...day1, ...book, ...book, ...project].sort())
+    expect(counts.sort()).toEqual(["Σ(parted)", "1", "1", "#b", "arrow", "dots", "Σ(k)", "argmax((more ++ [0]) = 0)", "argmax((more ++ [0]) = 0)", "n", "30", "300", "300", "300", "300", "2", "#at", "-1", ...day1, ...book, ...book, ...project].sort())
   })
 
   test("the README's names at a glance are each one function", async () => {

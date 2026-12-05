@@ -1,0 +1,79 @@
+; # AoC, day 5: Rhythmic Factory
+
+; [The puzzle](https://adventofcode.com/2026/day/5): a fancy microwave shows `0`, and each of its buttons changes the number on its screen in a way of its own. The Elves want every number they can reach with at most three presses. The puzzle asks:
+
+; > Considering just the buttons on the Elves' fancy microwave, what is the sum of every number reachable in at most three button presses?
+
+; A number reached in several ways counts once. The puzzle's example buttons stand below; paste your own over them, and the page gives your answer.
+input: "[9] [*9] [/2] [1->9] [oct] [bksp]",
+
+; ## Whole division
+; Two of the buttons divide and round down. `whole` is that division, with half a unit added first: a graphics card's division may come out a hair under a whole number, and rounded down that would be one too few.
+whole: { x, a | floor(x + 0.5 ÷ a) },
+whole([118, 16, 21], 7),
+
+; ## Octal
+; `[oct]` shows the number's octal digits. Digit `k` of a number is the number divided by the `k`-th power of 8, and what is left of that over 8; `@ tens` reads the digits as a decimal number. All of it on many numbers at once – 123 becomes 173, as in the puzzle, and 173 becomes 255:
+eights: [1, 8, 64, 512, 4096, 32768, 262144, 2097152],
+tens: [1, 10, 100, 1000, 10000, 100000, 1000000, 10000000],
+oct: { x | x (⊗ whole) eights % 8 @ tens },
+oct([123, 173, 9]),
+
+; ## A button
+; A button is a function: it takes all the numbers the screen could show and gives what each becomes. `what` is its label without the brackets, and `cond` picks the function by it. `[9]` writes its digits after the number – the number times 10 for each digit, plus 9, which from 0 is 9 itself. `[*9]` and `[/2]` multiply and divide by the number after their sign, and `[bksp]` drops the last digit, a whole division by 10. `[1->9]` goes through text: the numbers written out, every `1` in the writing replaced by `9`, and the writing read back by `execute`.
+
+; What each of the puzzle's buttons makes of 0, 26 and 101, a row a button:
+button: { label |
+  what: label drop 1 drop -1,
+  lead: what take 1,
+  pair: what split "->",
+  cond(
+    guard(what ≡ "oct", { oct }),
+    guard(what ≡ "bksp", { { x | whole(x, 10) } }),
+    guard(#pair = 2, { { x | StringReplace(format(x), pair_0, pair_1) . execute } }),
+    guard(lead ≡ "*", {
+      k: execute(what drop 1),
+      { x | x * k }
+    }),
+    guard(lead ≡ "/", {
+      k: execute(what drop 1),
+      { x | whole(x, k) }
+    }),
+    {
+      k: execute(what),
+      { x | x * (10 ^ #what) + k }
+    }
+  )
+},
+buttons: input
+  . trim
+  split " "
+  each button,
+buttons each { b | b([0, 26, 101]) } . stack,
+
+; ## One press
+; A press is every button on every number, and the numbers themselves stay – at most three presses, not three exactly. `reduce ++` joins what the buttons gave. Sorted, equal numbers stand side by side: `chunk =` cuts them into runs, and the first of each run is each number once.
+press: { x |
+  buttons
+    each { b | b(x) }
+    reduce ++
+    ++ x
+    . sort
+    chunk =
+    each (_ ⟜ 0)
+    . stack
+},
+once: press([0]),
+once,
+
+; ## Three presses
+; The same again, and again – the puzzle's list of 22 numbers, from 0 to 999:
+twice: press(once),
+thrice: press(twice),
+thrice,
+
+; ## The answer
+; The numbers added up – the puzzle's 4268 for its example. Fluent's numbers are 32-bit, exact for whole numbers up to 16 777 216: buttons that reach past that give an answer that may be off in its last digits.
+thrice reduce +,
+
+; Back to [all the days](?example=advent-of-code-2026).

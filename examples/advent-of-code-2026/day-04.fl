@@ -1,0 +1,62 @@
+; # AoC, day 4: Perilous Pier
+
+; [The puzzle](https://adventofcode.com/2026/day/4): the barcodes on the shipping containers are damaged and have to be printed again. A barcode is a row of colours – `r`, `o`, `y`, `g`, `b` and `v` – with a `?` wherever the colour can no longer be read. The printer is given a list of colours and repeats it until the barcode is full, and it charges for each colour of the list. The puzzle asks:
+
+; > Figure out the fewest number of instructions required to reprint each barcode in the list. What is the total number of required instructions?
+
+; A place with a `?` may be printed in any colour. The puzzle's example list stands below; paste your own over it, and the page gives your answer.
+input: "rgbrgbrgbr
+?rv
+o??v???y
+??bg?v??
+??b?????
+???",
+
+; ## Colours as numbers
+; A colour is its place among the six, red 1 to violet 6, and a `?` is 0. The puzzle's third barcode:
+colours: { code | code (⊗ =) "roygbv" @ (1 ..< 7) },
+colours("o??v???y"),
+
+; ## Places that clash
+; A list of `p` colours prints the same colour `p` places apart, and `2 * p`, and so on. So two places that hold different colours cannot be that far apart. A table with a row and a column for each place: 1 where both colours can be read and they differ.
+clash: { c | c (⊗ ≠) c * (c (⊗ *) c > 0) },
+clash(colours("o??v???y")),
+
+; ## How far apart
+; What matters of two clashing places is how far apart they stand. `at` numbers the places, `far` is the distance between each two, and `scatterAdd` counts the clashes at each distance. The orange, the violet and the yellow stand 3, 4 and 7 places apart:
+bad: { code |
+  c: colours(code),
+  at: 0 ..< #c,
+  far: abs(at (⊗ -) at),
+  scatterAdd(flat(far), flat(clash(c)), #c) > 0
+},
+bad("o??v???y"),
+
+; ## The lists that fit
+; A list of `p` colours fits unless `p` divides one of those distances. A table with a row for each length and a column for each distance says where it does; times the distances that clash, a length is left with how many of them it divides, and it fits with none. Lists of 5, 6 and 8 colours fit here, and one of 7 does not – the first place and the last would be one colour:
+fits: { code |
+  b: bad(code),
+  lengths: 1 ... #b,
+  gaps: 0 ..< #b,
+  lengths (⊗ { p, d | d % p = 0 }) gaps @ b = 0
+},
+fits("o??v???y"),
+
+; ## The shortest
+; `argmax` gives the place of the first 1, and the lengths start at 1:
+fewest: { code | argmax(fits(code)) + 1 },
+fewest("o??v???y"),
+
+; ## Every barcode
+; `trim` takes off a line break left at the end of a pasted list, and `split "\n"` cuts it into barcodes. The shortest list for each, a bar a barcode – the puzzle's 3, 2, 5, 4, 1 and 1:
+shortest: input
+  . trim
+  split "\n"
+  each fewest
+  . stack,
+
+; ## The answer
+; The bars added up – the puzzle's 16 for its example:
+shortest reduce +,
+
+; Back to [all the days](?example=advent-of-code-2026).
