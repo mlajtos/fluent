@@ -589,6 +589,19 @@ describe("tensors", () => {
     expect(run("[[1, 2], [3, 4]] (+ ⍤ [1, 0]) [10, 20, 30]")).toBeInstanceOf(Error)   // frames [2] and [3]
     expect(run("(Σ ⍤ [2, 1, 0])([[1, 2], [3, 4]])")).toBeInstanceOf(Error)
   })
+  test("rank ⍤ gives f every argument it is given, at one rank or a rank each", () => {
+    const f = "f: { a, v, s | a + (Σ(v) * s) },"
+    expect(value(`${f} (f ⍤ [0, 1, 0])([1, 2], [[1, 2], [3, 4]], 10)`)).toEqual([31, 72])
+    expect(value(`${f} (f ⍤ 1)([1, 2], [[1, 2], [3, 4]], 10)`)).toEqual([[31, 32], [71, 72]])
+    // a walk from one place along each ray: the place and the zoom are whole cells
+    const walk = "walk: { from, ray, zoom | ({ t | t + norm(from + (t * ray)) ÷ zoom } ⍣ 3)(0) }, rays: [[1, 0, 0], [0, 2, 0]],"
+    expect(value(`${walk} (walk ⍤ 1)([3, 4, 0], rays, 5)`)).toEqual(value(`${walk} ({ ray | walk([3, 4, 0], ray, 5) } ⍤ 1)(rays)`))
+    // cell by cell too, for an f that reads its cells' numbers
+    expect(value("({ a, b, c | cond(guard(a > 0, { b + c }), { b - c }) } ⍤ 0)([1, -1], [10, 20], 5)")).toEqual([15, 15])
+    expect(value(`${f} ∇({ v | Σ((f ⍤ [0, 1, 0])([1, 2], v, 10)) })([[1, 2], [3, 4]])`)).toEqual([[10, 10], [10, 10]])
+    expect((run(`${f} (f ⍤ [0, 1])([1, 2], [[1, 2], [3, 4]], 10)`) as Error).message).toBe("`(f ⍤ k)`: 2 ranks for 3 arguments – k is one rank, or a rank for each argument")
+    expect(run(`${f} (f ⍤ 0)([1, 2], [1, 2, 3], [1, 2])`)).toBeInstanceOf(Error)   // frames [2], [3] and [2]
+  })
   test("rank ⍤'s two frames agree as they do under +", () => {
     expect(run("[[1,2,3],[4,5,6]] (+ ⍤ 0) [[10,20],[30,40],[50,60]]")).toBeInstanceOf(Error)   // [2 3] vs [3 2]
     expect(run("[1,2,3,4,5,6] (+ ⍤ 0) [[10,20],[30,40],[50,60]]")).toBeInstanceOf(Error)

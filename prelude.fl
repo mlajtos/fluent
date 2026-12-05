@@ -365,7 +365,7 @@ moveaxis: TensorMoveAxis: doc({ x, from, to |
     f(a ⍴ concat((slice(sa, [0], [split]), fill([extra], 1), cellA)), b)
   }
 }, "a (⊗ f) b  |  a table(f) b", "Table: apply `f` between every cell of `a` and every cell of `b`.", "0..<3 (⊗ ×) 0..<3 = [[0, 0, 0], [0, 1, 2], [0, 2, 4]]"),
-(⍤): rank: doc(TensorRank, "(f ⍤ k)", "Rank: apply `f` to each rank-`k` cell, mapping over the leading frame – one function, every rank. Negative `k` fixes the frame rank instead. `k` may be two ranks, the left argument's and the right's: `a (@ ⍤ [2, 1]) vs` is the matrix `a` times each vector of `vs`; one argument takes the right rank. Two frames agree as they do under `+`. `f` runs once, and the frame comes free; an `f` that branches on its cell's numbers runs cell by cell. Iverson's rank conjunction.", "(Σ ⍤ 1)([[1, 2, 3], [4, 5, 6]]) = [6, 15]"),
+(⍤): rank: doc(TensorRank, "(f ⍤ k)", "Rank: apply `f` to each rank-`k` cell, mapping over the leading frame – one function, every rank. Negative `k` fixes the frame rank instead. `f` takes as many arguments as it is given, and `k` may be a rank for each: `a (@ ⍤ [2, 1]) vs` is the matrix `a` times each vector of `vs`; one argument takes the right rank of two. The frames agree as they do under `+`. `f` runs once, and the frame comes free; an `f` that branches on its cell's numbers runs cell by cell. Iverson's rank conjunction.", "(Σ ⍤ 1)([[1, 2, 3], [4, 5, 6]]) = [6, 15]"),
 (∙): inner: TensorInner: doc({ g, f | { a, b |
   sa: shape(a), sb: shape(b), ra: #sa, rb: #sb,
   cond(
