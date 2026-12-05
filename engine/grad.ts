@@ -57,7 +57,10 @@ const along = (v: UOp, ax: number, idx: UOp, memo: Map<string, UOp>): UOp => {
   else if (v.op === "IOTA") out = fit(idx);
   else if (v.op === "REDUCE" && g.keepdims && free(g.axis) && v.src[0]!.shape[g.axis]! <= 4) out = reduceAxis(along(v.src[0]!, ax, idx, memo), lead + g.axis, true, g.op);
   else if (v.op === "SLICE" && g.axis === r + ax) out = along(v.src[0]!, ax, add(idx, konst(g.start)), memo);
-  else if ((v.op === "SLICE" || v.op === "PAD") && free(g.axis)) { const t = along(v.src[0]!, ax, idx, memo); out = v.op === "SLICE" ? slice(t, lead + g.axis, g.start, g.len) : pad(t, lead + g.axis, g.before, g.after); }
+  else if (v.op === "PAD" && g.axis === r + ax) {
+    // zeros around a single place on the winner's own axis – a piece of a stack: the winner reads it there, and 0 elsewhere
+    if (v.src[0]!.shape[g.axis] === 1) out = where(fit(math("eq", idx, konst(g.before))), fit(v.src[0]!), zeros(R));
+  } else if ((v.op === "SLICE" || v.op === "PAD") && free(g.axis)) { const t = along(v.src[0]!, ax, idx, memo); out = v.op === "SLICE" ? slice(t, lead + g.axis, g.start, g.len) : pad(t, lead + g.axis, g.before, g.after); }
   else if (v.op === "PERMUTE") {
     const p = v.arg as number[], front = Array.from({ length: lead }, (_, i) => i);
     const ix = permute(idx, [...front, ...p.map((_, j) => p.indexOf(j) + lead)]);   // idx in the source's axis order

@@ -1743,6 +1743,14 @@ describe("choosing: a candidate answers or declines", () => {
     expect(value("∇(∇({ x | cond(guard(x > 0, { x^3 }), { x }) }))(2)")).toBe(12)
     expect(value("θ: ~([5]), r: { x | cond(guard(x > 0, { x }), { 0 × x }) }, opt: sgd(0.1), opt({ Σ(r(θ)^2) }), θ")).toEqual([4])
   })
+  test("∇ of a maximum over an axis a stack made is its winner's slope", () => {
+    expect(value("∇({ p | max(stack((p, p * 2), -1), -1) })([1, 2])")).toEqual([2, 2])
+    expect(value("∇({ p | max(stack((p, p * 2), -1), -1) })([-1, 2])")).toEqual([1, 2])
+    expect(value("∇({ p | min(stack((p, p * 2, p * 3), 0), 0) })([1, -2])")).toEqual([1, 3])
+    expect(value("∇({ p | max(stack((p, 0 * p + 1.5), -1), -1) })([1, 2])")).toEqual([0, 1])
+    // pieces longer than one place, and a piece ∇ does not follow between them
+    expect(value("∇({ p | Σ(max(concat((p, [[5], [-9]], p * -1), -1), -1)) })([[1, -2], [-3, 4]])")).toEqual([[0, 0], [0, 1]])
+  })
 })
 
 // a block drops every value but its last, so an Error before the last would be lost
