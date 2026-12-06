@@ -54,7 +54,7 @@ total,
 Grid(3)(shown(`6 ∥ 3`), shown(`0.25 ≻ [0, 8]`), shown(`7 mod 3`)),
 
 ; ## Names and constants
-; Short names for mathematics in a small scope – `x`, `θ`, `i` – and words for the things a whole program talks about: `curve`, `losses`. Never reuse a built-in name for something else. Write the signs a keyboard has: `*` to multiply, `@` for the matrix product, `'` for each, `:=` to write a cell. Write a constant as what it means, `2*π` and not 6.28. Fluent has no `τ` or `e`: an unknown name is a symbol, and it fails only when arithmetic reaches it.
+; Short names for mathematics in a small scope – `x`, `θ`, `i` – and words for the things a whole program talks about: `curve`, `losses`. Never reuse a built-in name for something else. Write the signs a keyboard has: `*` to multiply, `@` for the matrix product, `'` for each, `:=` to write a cell. Write a constant as what it means, `2*π` and not 6.28. Fluent has no `τ` or `e`: a name nothing is bound to is an Error.
 Grid(2)(shown(`2*π`), shown(`(1, 2, 3) ' { k | k * 2 }`)),
 
 ; ## Layout

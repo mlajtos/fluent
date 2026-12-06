@@ -6,7 +6,12 @@
 ; A colon with nothing to bind gives the name as text.
 
 ; A name, a list of names, and a name compared with a text and with another name:
-(:foo, (:x, :y), :foo ≡ "foo", :foo ≡ :bar),
+(
+  :foo,
+  (:x, :y),
+  :foo ≡ "foo",
+  :foo ≡ :bar,
+),
 
 ; ## Read by a name
 ; A name reads the element bound to it. A word can hold a name, and a list of names reads a smaller list.
@@ -14,7 +19,11 @@
 ; A point's `y`, the same through `key`, and its `z` and `x`:
 point: (x: 3, y: 4, z: 5),
 key: :y,
-(point_(:y), point_key, point_(:z, :x)),
+(
+  point_(:y),
+  point_key,
+  point_(:z, :x),
+),
 
 ; ## A name made
 ; A name is text, so it can be joined from parts.
@@ -27,9 +36,16 @@ row: (col1: 10, col2: 20),
 ; A list from each name to the one after it is a machine that turns: a state is a name, and a step reads the list.
 
 ; The light after stop, and after four turns:
-turn: (stop: :go, go: :wait, wait: :stop),
+turn: (
+  stop: :go,
+  go: :wait,
+  wait: :stop,
+),
 next: { s | turn_s },
-(next(:stop), (next ⍣ 4)(:stop)),
+(
+  next(:stop),
+  (next ⍣ 4)(:stop),
+),
 
 ; A lamp that remembers:
 lamp: $(:stop),
@@ -43,25 +59,28 @@ Button("turn", { lamp := turn_lamp }),
 
 ; The areas of a circle, a plate, and a circle misspelt:
 areas: (
-    circle: { r | π * r^2 },
-    plate: { a | a^2 },
+  circle: { r | π * r^2 },
+  plate: { a | a^2 },
 ),
 
 area: { thing |
-    (k, s): thing,
-    areas_k s
+  (k, s): thing,
+  areas_k s
 },
 
 (
-    (:circle, 2),
-    (:plate, 3),
-    (:cirle, 1)
+  (:circle, 2),
+  (:plate, 3),
+  (:cirle, 1),
 ) ' area,
 
 ; A word read by its name stands between its arguments as any word does.
 
 ; Two and three under the word that `chosen` names:
-ops: (plus: +, times: *),
+ops: (
+  plus: +,
+  times: *,
+),
 chosen: :times,
 2 ops_chosen 3,
 
@@ -69,9 +88,15 @@ chosen: :times,
 ; A table is a list of columns under their names.
 
 ; All the legs, and the pets from the fewest legs:
-zoo: (pet: ("ant", "bee", "cat"), legs: [6, 6, 4]),
+zoo: (
+  pet: ("ant", "bee", "cat"),
+  legs: [6, 6, 4],
+),
 order: ⍋(zoo_(:legs)),
-(Σ(zoo_(:legs)), zoo_(:pet)_order),
+(
+  Σ(zoo_(:legs)),
+  zoo_(:pet)_order,
+),
 
 ; ## Names asked for, and given again
 ; A verb that changes the elements of a list leaves each name on its element. Two words cross between names and data: `ListNames` gives a list's names, and `ListNamed` puts names on a list.
@@ -80,7 +105,10 @@ order: ⍋(zoo_(:legs)),
 zoo ' { column | column_order },
 
 ; The zoo's names, and two numbers given names:
-(ListNames(zoo), ListNamed((1, 2), (:a, :b))),
+(
+  ListNames(zoo),
+  ListNamed((1, 2), (:a, :b)),
+),
 
 ; The words Rays gives:
 ListNames(import("https://mlajtos.github.io/fluent/examples/rays.fluent")),
