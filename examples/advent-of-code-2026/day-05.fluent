@@ -14,8 +14,8 @@ whole([118, 16, 21], 7),
 
 ; ## Octal
 ; `[oct]` shows the number's octal digits. Digit `k` of a number is the number divided by the `k`-th power of 8, and what is left of that over 8; `@ tens` reads the digits as a decimal number. All of it on many numbers at once – 123 becomes 173, as in the puzzle, and 173 becomes 255:
-eights: [1, 8, 64, 512, 4096, 32768, 262144, 2097152],
-tens: [1, 10, 100, 1000, 10000, 100000, 1000000, 10000000],
+eights: 8 ^ ...7,
+tens: 10 ^ ...7,
 oct: { x | x (⊗ whole) eights % 8 @ tens },
 oct([123, 173, 9]),
 
