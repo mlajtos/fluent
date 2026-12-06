@@ -54,7 +54,7 @@ ListNames(point) ' { n | n ++ " is " ++ format(point_n) },
 ; ## Names on the page
 ; A button's label is text, so a name is its own label, and the cell it writes holds a name.
 
-; The words to choose from – the chosen one as it is, each of the others on a button:
+; The words to choose from, each on a button – the chosen one with a tick:
 ops: (
   plus: +,
   times: *,
@@ -62,10 +62,8 @@ ops: (
 ),
 chosen: $(:times),
 ListNames(ops) ' { n |
-  cond(
-    guard(chosen ≡ n, { n }),
-    Button(n, { chosen := n }),
-  )
+  tick: ("", "✅ ")_(chosen ≡ n),
+  Button(tick ++ n, { chosen := n })
 },
 
 ; Two and three under the word chosen:
