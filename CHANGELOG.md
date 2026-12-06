@@ -20,6 +20,7 @@
 - `⍤` takes two ranks, the left argument's and the right's, as J does: `a (@ ⍤ [2, 1]) vs` is the matrix a times each vector of vs. One argument takes the right rank.
 - A count below 0 in a path steps backwards through the inverse: `(f ⍣ (-3 ... 3))(x)`.
 - The slope of `x ^ 0` is 0 at x = 0 too: a polynomial written with powers has a slope there.
+- The slope of a product holds where a factor is 0, and so does its second slope: `∇({ x | Π(x) })([2, 0, 3])` is [0, 6, 0], where it was [0, 0, 0].
 - `StringReplace(s, part, by)` writes every part of s as by.
 - `table` is a name of `⊗`: `a table(f) b`.
 

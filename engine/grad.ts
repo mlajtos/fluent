@@ -6,7 +6,7 @@
 // gather⟷scatter, where-routes. One seeded multi-target driver serves vjp, grad, gradAll.
 
 import type { UOp, Fold } from "./ir.ts";
-import { node, konst, buffer, iota, add, mul, recip, sqrt, log, where, broadcastTo, reduceAxis, reshape, permute, slice, pad, math, strides, sameShape, toposort } from "./ir.ts";
+import { node, konst, buffer, iota, add, mul, cmplt, recip, sqrt, log, where, broadcastTo, reduceAxis, reshape, permute, slice, pad, math, strides, sameShape, toposort } from "./ir.ts";
 
 const zeros = (s: readonly number[]): UOp => (s.length ? broadcastTo(konst(0), s) : konst(0));
 const scale = (coef: UOp, d: UOp | null): UOp | null => d && mul(coef, d);
@@ -103,8 +103,20 @@ export const JVP: Partial<Record<UOp["op"], Jvp>> = {
     if (!a) return null;
     const g = u.arg as { axis: number; keepdims: boolean; op: string };
     if (g.op === "ADD") return node("REDUCE", [a], u.arg, u.shape);            // Σ is linear
-    if (g.op === "MUL") {                                                      // d Πx = Π·Σ(dx ÷ x)
-      return mul(u, reduceAxis(mul(a, recip(u.src[0]!)), g.axis, g.keepdims));
+    if (g.op === "MUL") {
+      // d Πx = Σ dxᵢ·(the product of the others): of those before xᵢ times those after it,
+      // each a running product made in log₂ n doublings. Nothing is divided, so a 0 among
+      // them is no special case, and the rule holds for a derivative of any order
+      const x = u.src[0]!, ax = g.axis, n = x.shape[ax]!;
+      if (n <= 1) return reduceAxis(a, ax, g.keepdims);
+      const i = reshape(iota(n), x.shape.map((_, d) => (d === ax ? n : 1)));
+      let before = x, after = x;
+      for (let d = 1; d < n; d *= 2) {
+        before = where(cmplt(i, konst(d)), before, mul(pad(slice(before, ax, 0, n - d), ax, d, 0), before));
+        after = where(cmplt(i, konst(n - d)), mul(after, pad(slice(after, ax, d, n - d), ax, 0, d)), after);
+      }
+      const others = mul(where(cmplt(i, konst(1)), konst(1), pad(slice(before, ax, 0, n - 1), ax, 1, 0)), where(cmplt(i, konst(n - 1)), pad(slice(after, ax, 1, n - 1), ax, 0, 1), konst(1)));
+      return reduceAxis(mul(a, others), ax, g.keepdims);
     }
     if (g.op === "ARGMAX") return null;                                       // an index: flat almost everywhere
     // a maximum's tangent is its winner's: ARGMAX finds the winner the way a maximum is found,

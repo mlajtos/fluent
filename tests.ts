@@ -1155,6 +1155,20 @@ describe("differentiation and optimization", () => {
   test("higher-order gradient", () => {
     expect(value("∇(∇({ x | x^3 }))(2)")).toBe(12)
   })
+  test("a product's slope holds where a factor is 0", () => {
+    // each slope is the product of the other factors: with one 0 only the 0's own is left
+    expect(value("∇({ x | Π(x) })([2, 5, 3])")).toEqual([15, 6, 10])
+    expect(value("∇({ x | Π(x) })([2, 0, 3])")).toEqual([0, 6, 0])
+    expect(value("∇({ x | Π(x) })([0, 0, 3])")).toEqual([0, 0, 0])
+    expect(value("∇({ x | Σ(Π(x, 1)) })([[2, 0, 3], [1, 2, 3]])")).toEqual([[0, 6, 0], [6, 3, 2]])
+    expect(value("∇({ x | Π(x) })([4])")).toEqual([1])
+  })
+  test("a product's second slope holds where a factor is 0", () => {
+    // of three factors, the slope of the sum of the first slopes is the sum of the two others
+    expect(value("∇({ x | Σ(∇({ y | Π(y) })(x)) })([2, 5, 3])")).toEqual([8, 5, 7])
+    expect(value("∇({ x | Σ(∇({ y | Π(y) })(x)) })([2, 0, 3])")).toEqual([3, 5, 2])
+    expect(value("∇({ x | Σ(∇({ y | Π(y) })(x)) })([0, 0, 3])")).toEqual([3, 3, 0])
+  })
   test("a higher derivative holds where a cotangent is exactly 0", () => {
     // the 0 × ∞ guard keeps the product's derivative, so an outer ∇ still sees it at 0
     expect(value("(∇(∇{ x | x × sin(x) }))(0)")).toBe(2)
