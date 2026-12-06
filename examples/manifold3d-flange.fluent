@@ -1,0 +1,66 @@
+; # 🔩 A flange out of five numbers – drag one, and it is another part
+
+; A part made of words keeps the numbers it was made from. Change one, and the part is made again: this flange is a plate, a hub, a bore and a ring of bolt holes, and each of them is a number to drag.
+
+; ## Taken words
+; The solids are the words of [Solids as values](?example=manifold3d); the camera, the light and `shot` are the words of [Rays](?example=rays). Each is taken from its page:
+(
+  :rod, :shift, :scale, "∪", "∖", :copies, :section, :plan, :ground,
+  :volume,
+): import("https://mlajtos.github.io/fluent/examples/manifold3d.fluent"),
+(
+  :camera, :day, :glossy, :metal, :see, :shot, :mirrored,
+): import("https://mlajtos.github.io/fluent/examples/rays.fluent"),
+gray: [0.3, 0.3, 0.32],
+
+; ## The flange
+; A plate 8 mm thick and a hub on it, bored through, and one bolt hole asked for `n` times around. The lengths are radii and heights, in millimetres.
+
+; A flange of six bolts, cut 4 mm over the ground and seen from above:
+flange: { n, far, wide, tall, bore |
+  plate: rod(wide, 8) . shift([0, 0, 4]),
+  hub: rod(13, tall) . shift([0, 0, tall÷2]),
+  hole: rod(3.5, 30) . shift([far, 0, 0]),
+  plate ∪ hub ∖ rod(bore, 80) ∖ (hole . copies(n))
+},
+canvas(220, 150) . paint(
+  section(flange(6, 23, 32, 28, 8), [0, 0, 4], transpose(plan)) . scale(2) . shift([110, 75]),
+  solid(orange)
+),
+
+; ## Its numbers
+; How many bolts hold it, how far from the middle they sit, how wide the plate is, how tall the hub, and how wide the bore. `now` is the flange of the numbers as they stand.
+
+; Drag any of them, and the flange – on a floor, in steel, which is part mirror – is made again:
+bolts: $6,
+far: $23,
+wide: $32,
+tall: $28,
+bore: $8,
+now: { flange(bolts, far, wide, tall, bore) },
+W: 340, H: 280,
+view: camera([70, -110, 95], [0, 0, 11], 640, [W, H]),
+Grid([2, 5])(
+  Text("**bolts**"), Scrubber(bolts, 1, [3, 12]),
+  Text("**bolt circle**"), Scrubber(far, 0.5, [16, 36]),
+  Text("**plate**"), Scrubber(wide, 0.5, [24, 40]),
+  Text("**hub**"), Scrubber(tall, 0.5, [8, 40]),
+  Text("**bore**"), Scrubber(bore, 0.5, [2, 11]),
+),
+
+${
+  part: now(),
+  canvas(W, H) . shot(
+    mirrored(see(part ∪ ground, day, { p |
+      where(ground(p) < part(p), glossy(gray), metal([0.75, 0.78, 0.8]))
+    })),
+    view
+  )
+},
+
+; ## Weighed
+; A room around the flange is cut into cells 2 mm a side, and each holds as much of the part as lies in it. Steel weighs 7.85 g a cm³.
+
+; The flange's weight, in grams:
+room: [[-42, 42], [-42, 42], [0, 42]],
+${ volume(now(), room, 2) * 7.85÷1000 },

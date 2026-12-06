@@ -1,0 +1,51 @@
+; # 🎥 Around a thing – drag the picture, and the camera walks
+
+; A picture of a solid depends on where the camera stands. Here that is two angles – how far around the thing, and how high over the ground – and a drag anywhere on the picture turns them.
+
+; ## Taken words
+; The solids are the words of [Solids as values](?example=manifold3d); the camera, the light and `shot` are the words of [Rays](?example=rays). Each is taken from its page:
+(
+  :ball, :box, :rod, :ring, :shift, :turn, "∪", "∩", "∖", :ground,
+): import("https://mlajtos.github.io/fluent/examples/manifold3d.fluent"),
+(
+  :camera, :day, :glossy, :see, :shot,
+): import("https://mlajtos.github.io/fluent/examples/rays.fluent"),
+gray: [0.3, 0.3, 0.32],
+
+; ## The thing
+; A box rounded by a ball and drilled through along all three axes, a pearl in its middle, and a ring lying around it. `made` says what a place of it is made of: the piece it lies on gives it its color.
+
+; How far the thing is from a point 100 mm over the ground:
+stood: shift([0, 0, 19]),
+drill: rod(11, 60),
+block: box([38, 38, 38]) ∩ ball(25)
+  ∖ drill
+  ∖ (drill . turn([1, 0, 0], π÷2))
+  ∖ (drill . turn([0, 1, 0], π÷2))
+  . stood,
+pearl: ball(8) . stood,
+hoop: ring(38, 3) . shift([0, 0, 3]),
+thing: block ∪ pearl ∪ hoop,
+made: { p |
+  glossy(
+    where(ground(p) < thing(p), gray,
+    where(hoop(p) < 0.5, blue,
+    where(pearl(p) < 0.5, green, orange)))
+  )
+},
+thing([0, 0, 100]),
+
+; ## Around it
+; The camera stands 230 mm from the thing's middle, `gaze_0` radians around it and `gaze_1` over the ground. `drag` moves a spot of a state: here the state is the two angles, and its one spot is the angles themselves, 100 units a radian – a spot that lies nowhere on the picture, so its radius is wider than the picture, and a press anywhere takes it.
+
+; Press the picture and drag: to the side to walk around the thing, up and down to see it from lower or higher.
+W: 340, H: 280,
+gaze: $[-1.1, 0.5],
+view: { g |
+  way: [cos(g_0) * cos(g_1), sin(g_0) * cos(g_1), sin(g_1)],
+  camera(way * 230 + [0, 0, 19], [0, 0, 19], 640, [W, H])
+},
+; a drag to the right walks to the left, and a drag down climbs
+spots: { g | g * [-100, 100] ⍴ [1, 2] },
+look: { g | canvas(W, H) . shot(see(thing ∪ ground, day, made), view(g)) },
+drag(gaze, spots, vary . constrain({ g | clamp(g, [-100, 0.35], [100, 1.45]) }), look, 1000),

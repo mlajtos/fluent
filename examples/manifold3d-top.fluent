@@ -2,74 +2,16 @@
 
 ; A top spins on its tip for as long as two things hold. Its centre of mass sits on its axis, or it swings around it. And the axis is one the top turns about freely: a lump high on one side pulls outward as it goes round, and tips the top over. This top has such a lump. Printed solid it wobbles and falls – so six bubbles inside it learn where to be, and how big.
 
-; ## Borrowed words
-; The solids of [Solids as values](?example=manifold3d), as far as this page needs them: a solid is a function from a point to the distance to its surface, in millimetres, and `z` is up.
-ball: { r | { p | norm(p, -1) - r } },
-; all of space on the side n points to
-half: { n | { p | p @ -n } },
-shift: { v | { s | { p | s(p - v) } } },
-grow: { r | { s | { p | s(p) - r } } },
-; each vector at length 1
-unit: { v | v ÷ (norm(v, -1, 1) ⌈ 1e-9) },
-; a vector square to each pair of vectors
-cross: { a, b |
-  roll(a, -1, -1) * roll(b, 1, -1)
-  - (roll(a, 1, -1) * roll(b, -1, -1))
-},
-outside: { a | { p | -a(p) } },
-(∪): { a, b | { p | a(p) ⌊ b(p) } },
-(∩): { a, b | outside(outside(a) ∪ outside(b)) },
-(∖): { a, b | a ∩ outside(b) },
-fuse: { r | { a, b | { p |
-  x: a(p),
-  y: b(p),
-  h: r - abs(x - y) ⌈ 0,
-  x ⌊ y - (h^2 ÷ 4*r)
-} } },
-plan: [[1, 0], [0, 1], [0, 0]],
-up: [0, 0, 1],
-revolve: { profile | { p |
-  out: norm(p @ plan, -1),
-  profile(stack((out, p @ up), -1))
-} },
-; a place on the cut, (x, z), in space
-rise: [[1, 0, 0], [0, 0, 1]],
-; from a to b, as thick at each end as ra and rb say
-limb: { a, b, ra, rb |
-  ; the step from a to b, and 1 over its length squared
-  s: b - a,
-  k: 1 ÷ Σ(s^2, -1),
-  { p |
-    ; how far along the step the nearest point to p lies, and how far that is
-    v: p - a,
-    t: clamp(Σ(v * s, -1) * k, 0, 1),
-    reach: norm(v - (unsqueeze(t, -1) * s), -1),
-    reach - (ra + (t * (rb - ra)))
-  }
-},
-; s ∖ (s . grow(-wall) ∩ inside), with s measured once
-hollow: { wall, inside | { s | { p |
-  d: s(p),
-  d ⌈ -(d + wall ⌈ inside(p))
-} } },
-
-; A camera, the daylight, and `shot`, a step from picture to picture that walks a ray through each unit of it, are the words of [Rays](?example=rays), taken from its page:
-(:camera, :project, :day, :glossy, :see, :shot): import("https://mlajtos.github.io/fluent/examples/rays.fluent"),
-; all below z = 0
-ground: outside(half(up)),
+; ## Taken words
+; A solid is a function from a point to the distance to its surface, in millimetres, and `z` is up. The solids, and the cells that weigh them, are the words of [Solids as values](?example=manifold3d); the camera, the daylight and `shot` are the words of [Rays](?example=rays). Each is taken from its page:
+(
+  :ball, :half, :shift, "∪", "∩", :fuse, :revolve, :limb, :rise, :hollow,
+  :ground, :cells, :matter,
+): import("https://mlajtos.github.io/fluent/examples/manifold3d.fluent"),
+(
+  :up, :unit, :camera, :project, :day, :glossy, :see, :shot,
+): import("https://mlajtos.github.io/fluent/examples/rays.fluent"),
 gray: [0.3, 0.3, 0.32],
-
-; A room cut into cells `h` mm a side, and how much of a solid each cell holds:
-; the middles of a room's cells: n of them along each axis
-cells: { room, h |
-  n: round(room @ [-1, 1] ÷ h),
-  along: { i | 0 ..< n_i + 0.5 * h + room_i_0 },
-  stack(meshgrid(along(0), along(1), along(2)), -1)
-},
-; the mm³ of a solid in a cell whose middle is d from its surface
-filled: { d, h | clamp(0.5 - (d ÷ h), 0, 1) * h^3 },
-; each cell's mm³ of the solid
-matter: { s, room, h | filled(s(cells(room, h)), h) },
 
 ; ## The top
 ; Its outline, to one side of its axis, lies under one line, inside its rim, and over another. Turned around the axis it is the body; a small ball is its tip, a rod its stem, and a ball fused to its side the lump. The bubbles are balls with their middles on the cut, `[x, z, radius]` each, and what they share with the top's inside – whatever lies `wall` mm deep – is left empty.

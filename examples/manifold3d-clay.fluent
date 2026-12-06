@@ -1,0 +1,54 @@
+; # 🫳 Clay – drag three lumps together, and they are one
+
+; `fuse(r)` joins two solids with a fillet: where their surfaces come within `r` of each other, the joint swells past the nearer one. Far apart, three balls are three balls. Brought together they melt into one lump – and `r` is how soft the clay is.
+
+; ## Taken words
+; The solids are the words of [Solids as values](?example=manifold3d); the camera, the light and `shot` are the words of [Rays](?example=rays). Each is taken from its page:
+(
+  :ball, :shift, :fuse, "∪", :sliced, :ground,
+): import("https://mlajtos.github.io/fluent/examples/manifold3d.fluent"),
+(
+  :camera, :project, :day, :glossy, :see, :shot,
+): import("https://mlajtos.github.io/fluent/examples/rays.fluent"),
+gray: [0.3, 0.3, 0.32],
+
+; ## The lumps
+; Three balls lying on the ground, each at its `(x, y)` and as high as it is big, fused one after another, `soft` mm wide.
+
+; Three lumps in a row, cut down their middles: fused 1 mm wide, and 12:
+sizes: [15, 12, 9],
+; where the lumps lie, from their (x, y)
+lain: { c | concat((c, sizes ⍴ [3, 1]), -1) },
+clay: { c, soft |
+  at: lain(c),
+  ball(15) . shift(at_0)
+    fuse(soft) (ball(12) . shift(at_1))
+    fuse(soft) (ball(9) . shift(at_2))
+},
+row: [[-24, 0], [2, 0], [21, 0]],
+canvas(360, 80)
+  . sliced(clay(row, 1), [95, 70])
+  . sliced(clay(row, 12), [275, 70]),
+
+; ## Soft
+; How soft the clay is – a number to drag:
+soft: $8,
+Grid([1, 6])(Text("**soft**"), Scrubber(soft, 0.5, [0.5, 24])),
+
+; ## In hand
+; A lump's handle is where the camera sees its middle. `vary` asks ∇ how the handle moves with the lump's `x` and `y`, and changes them until it is under the pointer.
+
+; Drag a **light** handle to move its lump:
+W: 360, H: 280,
+view: camera([0, -170, 130], [0, 0, 8], 600, [W, H]),
+lumps: $[[-26, 6], [-2, -6], [27, 12]],
+spots: { c | project(view)(lain(c)) },
+look: { c |
+  lump: clay(c, soft),
+  canvas(W, H)
+    . shot(see(lump ∪ ground, day, { p |
+      glossy(where(ground(p) < lump(p), gray, orange))
+    }), view)
+    . paint(dots(spots(c)), stroke(ink, 7) above stroke([0.09, 0.09, 0.09], 11))
+},
+drag(lumps, spots, vary . constrain({ c | clamp(c, -50, 50) }), look),

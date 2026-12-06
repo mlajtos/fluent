@@ -1,0 +1,47 @@
+; # 💡 A lamp among columns – drag it, and every shadow turns
+
+; A light is a function: asked from a place, it gives the way to it, how far it is, and its color there. A bulb hangs at a point – so where it hangs is numbers a hand can change, and every shadow in the picture follows them.
+
+; ## Taken words
+; The solids are the words of [Solids as values](?example=manifold3d); the camera, the light and `shot` are the words of [Rays](?example=rays). Each is taken from its page:
+(
+  :rod, :shift, :scale, "∪", :copies, :section, :plan, :ground,
+): import("https://mlajtos.github.io/fluent/examples/manifold3d.fluent"),
+(
+  :camera, :project, :bulb, :matte, :glossy, :see, :shot,
+): import("https://mlajtos.github.io/fluent/examples/rays.fluent"),
+gray: [0.45, 0.45, 0.48],
+
+; ## The hall
+; One column, 56 mm tall and 40 mm from the middle, asked for eight times around.
+
+; The columns cut 10 mm over the ground, seen from above:
+column: rod(5, 56) . shift([40, 0, 28]),
+columns: column . copies(8),
+hall: columns ∪ ground,
+canvas(220, 220) . paint(
+  section(columns, [0, 0, 10], transpose(plan)) . scale(2) . shift([110, 110]),
+  solid(orange)
+),
+
+; ## The lamp
+; The lamp hangs 26 mm over the ground, at `(x, y)`. It is as bright as the sun 55 mm away, and four times as bright at half of that. Its handle is where the camera sees it: `vary` asks ∇ how the handle moves with `x` and `y`, and changes them until it is under the pointer.
+
+; Drag the **warm** handle among the columns:
+W: 360, H: 300,
+view: camera([0, -190, 170], [0, 0, 16], 560, [W, H]),
+lamp: $[[14, -8]],
+; where the lamp hangs, from its (x, y)
+hung: { l | l_0 ++ [26] },
+spots: { l | project(view)(hung(l)) ⍴ [1, 2] },
+warm: [1, 0.78, 0.5],
+cream: [1, 0.9, 0.7],
+look: { l |
+  glow: bulb(hung(l), 55, warm),
+  canvas(W, H)
+    . shot(see(hall, (glow,), { p |
+      where(ground(p) < columns(p), matte(gray), glossy(cream))
+    }), view)
+    . paint(dots(spots(l)), stroke(warm, 7) above stroke([0.09, 0.09, 0.09], 11))
+},
+drag(lamp, spots, vary . constrain({ l | clamp(l, -70, 70) }), look),

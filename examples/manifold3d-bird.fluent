@@ -1,0 +1,99 @@
+; # 🦢 A bird that should fall, until ∇ fills it
+
+; A figure for a 3D printer: a bird that leans too far to stand. Printed solid, its weight falls in front of its foot, and it tips over. So only its shell is printed whole, and how much of its inside is filled, slice by slice, is what learns.
+
+; ## Taken words
+; A solid is a function from a point to the distance to its surface, in millimetres, and `z` is up. The solids, and the cells that weigh them, are the words of [Solids as values](?example=manifold3d); the camera, the daylight and `shot` are the words of [Rays](?example=rays). Each is taken from its page:
+(
+  :ball, :half, :shift, :scale, "∪", "∩", :fuse, :limb, :tube, :rise,
+  :hollow, :plan, :section, :ground, :cells, :filled, :volume, :balance, :pla,
+): import("https://mlajtos.github.io/fluent/examples/manifold3d.fluent"),
+(
+  :up, :unit, :camera, :project, :day, :glossy, :see, :shot,
+): import("https://mlajtos.github.io/fluent/examples/rays.fluent"),
+gray: [0.3, 0.3, 0.32],
+
+; ## The bird
+; The bird's spine is a curve from its foot, bent toward three handles. Its neck is a tube along the spine, thick at the foot; a ball is its head and a short limb its beak, all fused, and the ground cuts its foot flat.
+
+; Only its shell, `wall` mm thick, is printed whole, and its inside in slices 6 mm thick from tail to beak: `infill` is each slice's share, from `0`, empty, to `1`, full – a printer fills at any density between. Those shares are all that learns. The loss is how far the bird's centre of mass is, over the ground, from the middle of its foot; each step moves every share a little down its slope, and never past `0` or `1`.
+
+; The bird cut open down its middle, hollow where a slice is under half full. It starts solid, and falling. Drag a **light** handle to bend its neck: the line drops from its centre of mass, **green** while that is over its foot, **red** when the bird would tip over. Let go, and ∇ refills it until it stands – if any filling can do that.
+skin: { h |
+  ; the spine, 13 points from the foot, and the neck along it
+  c: bezier(concat(([[0, 16]], h)), 12) @ rise,
+  thick: 5 + (15 * exp(-((0 ... 12 ÷ 3.6)^2))),
+  neck: tube(c, thick),
+  ; the head at the spine's end, and the beak the way the spine goes on
+  tip: c_12,
+  ahead: unit(c_12 - c_11),
+  head: ball(15) . shift(tip),
+  beak: limb(tip + 12*ahead, tip + 30*ahead, 5, 1),
+  neck fuse(8) head fuse(3) beak
+},
+body: { h | skin(h) ∩ half(up) },
+wall: 2.4,
+room: [[-75, 125], [-24, 24], [0, 150]],
+; a share for each slice of the room, from x = -75 on
+infill: $(fill([34], 1)),
+share: { r | { p |
+  ; each slice counts as much as the point is near its middle,
+  ; so the share changes evenly from one slice to the next
+  u: p @ [1, 0, 0] + 75 ÷ 6 - 0.5 ⌈ 0 ⌊ 33,
+  Σ(1 - abs(unsqueeze(u, -1) - (0 ..< 34)) ⌈ 0 * r, -1)
+} },
+bird: { h, r | body(h) . hollow(wall, { p | share(r)(p) - 0.5 * 6 }) },
+; each cell's mm³ of the bird: its shell, and its inside by the slice's share
+mass: { h, r |
+  at: cells(room, 3),
+  d: body(h)(at),
+  core: filled(d + wall, 3),
+  filled(d, 3) - (core * (1 - share(r)(at)))
+},
+W: 360, H: 300,
+view: camera([40, -320, 110], [32, 0, 62], 620, [W, H]),
+; the handles, (x, z)
+spine: $[[5, 55], [10, 100], [55, 85]],
+spots: { h | project(view)(h @ rise) },
+cream: [1, 0.9, 0.7],
+look: { h |
+  shown: bird(h, infill) ∩ half([0, 1, 0]),
+  ; the centre of mass, and the point of the ground under it
+  c: balance(mass(h, infill), room, 3),
+  below: c * [1, 1, 0],
+  tint: where(skin(h)(below) < 0, green, red),
+  plumb: project(view)(stack((c, below))),
+  canvas(W, H)
+    . shot(see(shown ∪ ground, day, { p |
+      glossy(where(ground(p) < shown(p), gray, where(abs(p @ [0, 1, 0]) < 0.1, cream, orange)))
+    }), view)
+    . draw(line(plumb), tint, 2)
+    . draw(dots(plumb), tint, 7)
+    . paint(dots(spots(h)), stroke(ink, 7) above stroke([0.09, 0.09, 0.09], 11))
+},
+drag(spine, spots, vary . constrain({ s | clamp(s, [-35, 30], [85, 120]) }), look),
+
+; The bird's weight in grams, printed solid and as it is filled, and how far its centre of mass is from the middle of its foot, in millimetres:
+off: { r |
+  c: balance(mass(spine, r), room, 3),
+  c_0^2 + c_1^2
+},
+{ infill:= clamp(infill - clamp(∇(off)(infill) ÷ 50, -0.04, 0.04), 0, 1) } ⟳ Time()*60,
+Grid(2)(
+  Text("solid"), ${ volume(body(spine), room, 3) * pla },
+  Text("as it is filled"), ${ Σ(mass(spine, infill)) * pla },
+  Text("off the middle"), ${ √(off(infill)) },
+),
+
+; ## Layer by layer
+; A printer builds the bird from the ground up, and each of its layers is a cut. Drag the height to see the one it lays there: the shell's ring, and the full slices inside it.
+z: $12,
+Grid([1, 6])(Text("**height**"), Scrubber(z, 0.5, [0, 140])),
+
+${
+  canvas(W, 110) . paint(
+    section(bird(spine, infill), up * z, transpose(plan)) . scale(2) . shift([120, 55]),
+    solid(orange)
+  )
+},
+
