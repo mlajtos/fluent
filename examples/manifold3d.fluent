@@ -102,7 +102,7 @@ canvas(360, 100)
 ; A camera stands at `from` and looks at `to`; a millimetre `d` mm away shows `zoom ÷ d` units long. A ray leaves the camera through each unit of its picture and walks as far as the solid's distance lets it. Where it lands, ∇ of the distance is the surface's normal – no solid says what its normals are – and the same distances light the place: how much of each light reaches it, and how much of the sky. `see` makes such a look of a scene, its lights, and what each place is made of: a `glossy` color, or `metal`, which is part mirror – and `mirrored` adds to a look what its mirrors show. `shot`, a step from picture to picture, lays what the look sees over a picture. These are the words of [Rays](?example=rays), which tells them one at a time, each with a picture of what it finds; this page takes them from that one.
 
 ; The part on the ground:
-(camera, project, normal, day, glossy, see, shot, metal, mirrored): import("https://mlajtos.github.io/fluent/examples/rays.fluent"),
+(:camera, :project, :normal, :day, :glossy, :see, :shot, :metal, :mirrored): import("https://mlajtos.github.io/fluent/examples/rays.fluent"),
 ; all below z = 0
 ground: outside(half(up)),
 gray: [0.3, 0.3, 0.32],

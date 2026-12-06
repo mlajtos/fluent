@@ -57,7 +57,7 @@ test("a program imports a file of the site by its address, and has the words it 
   // the address is the deployed site's; the worker reads the file from the site it runs on
   const read: string[] = []
   page.on("request", (request) => { if (request.url().endsWith(".fluent")) { read.push(new URL(request.url()).pathname) } })
-  await open(page, `(unit, cross): import("https://mlajtos.github.io/fluent/examples/rays.fluent"),\nΣ(unit([3, 0, 4]) * 5 + cross([1, 0, 0], [0, 1, 0]))`)
+  await open(page, `(:unit, :cross): import("https://mlajtos.github.io/fluent/examples/rays.fluent"),\nΣ(unit([3, 0, 4]) * 5 + cross([1, 0, 0], [0, 1, 0]))`)
   await expect(panel(page)).toHaveText("8")
   expect(read).toEqual(["/examples/rays.fluent"])
 })

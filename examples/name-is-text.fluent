@@ -1,0 +1,83 @@
+; # 🔤 A name is text – what that buys
+
+; In [records](?example=records) `:x` is the text "x". A name could be a kind of its own instead – an atom, with one word that makes a name of a text and one that makes a text of a name, written wherever the two meet. This page is the places they meet, with nothing written there.
+
+; ## Names that arrive as text
+; A table pasted from a sheet is text, and so is its first row.
+
+; A sheet, cut into rows, and the first of them:
+sheet: "city,people;Lagos,21;Cairo,15",
+rows: sheet StringSplit ";" ' { r | StringSplit(r, ",") },
+rows_0,
+
+; The other rows under the names of the first:
+towns: rows drop 1 ' { r | ListNamed(r, rows_0) },
+towns,
+
+; Every city:
+towns ' { r | r_(:city) },
+
+; ## Names made from parts
+; Two weights a layer, two layers. Their names follow a pattern, and a pattern is text joined.
+
+; The weights, and those of the second layer:
+weights: (Wpp1: 1, Wnp1: 2, Wpp2: 3, Wnp2: 4),
+layer: { k | weights_((:Wpp, :Wnp) ' { kind | kind ++ format(k) }) },
+layer(2),
+
+; ## Names that are not words
+; A legend says "held out". As text it is a name like any other.
+
+; Two losses under the names a plot shows, and one of them read:
+losses: ListNamed((0.5, 0.75), ("train", "held out")),
+(losses, losses_("held out")),
+
+; ## A list that says itself
+; A name joins a sentence as it is.
+
+; The point, a line an element:
+point: (x: 3, y: 4),
+ListNames(point) ' { n | n ++ " is " ++ format(point_n) },
+
+; ## Names on the page
+; A button's label is text, so a name is its own label, and the cell it writes holds a name.
+
+; The words to choose from – the chosen one as it is, each of the others on a button:
+ops: (plus: +, times: *, minus: -),
+chosen: $(:times),
+ListNames(ops) ' { n | cond(guard(chosen ≡ n, { n }), Button(n, { chosen := n })) },
+
+; Two and three under the word chosen:
+2 ops_chosen 3,
+
+; A list keeps the cells it holds, so each name can have a cell of its own, and a button made from the name writes it.
+
+; Two counters and what they come to:
+counter: (a: $(0), b: $(0)),
+(counter, counter reduce +),
+
+; A button a counter:
+ListNames(counter) ' { n | Button("Increase " ++ n, { counter_n := (counter_n + 1) }) },
+
+; ## Names changed
+; Two lists with the same names join under names that say whose they are.
+
+; A start and an end as one list:
+side: { p, whose | ListNamed(ListValues(p), ListNames(p) ' { n | whose ++ " " ++ n }) },
+side((x: 0, y: 0), :from) ++ side((x: 3, y: 4), :to),
+
+; ## What it costs
+; A name is not one thing. It has a length and letters:
+(#(:abc), (:abc)_0),
+
+; And `=` compares it letter by letter, as it does any text, so two names of different lengths do not compare with `=`:
+:crimson = :black,
+
+; `≡` is the word that asks whether two names are the same:
+(:crimson ≡ :black, :crimson ≡ :crimson),
+
+; ## The name of a name
+; `:` asks for a name, and of a text it gives that text – so a name made from parts is written the same way.
+
+; A name asked for twice, and one made from parts:
+(:(:abc), :"held out", :("col" ++ format(2))),

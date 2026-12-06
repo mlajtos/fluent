@@ -1,0 +1,157 @@
+; # 🗂 Records – lists with names
+
+; A `( … )` list keeps the names its elements were bound to, and that makes `(x: 3, y: 4)` a record. These are its rules, one at a time, each as it runs.
+
+; ## A list keeps its names
+; A binding inside `( … )` is local to the list, and the list keeps the name each element was bound to.
+
+; A point:
+point: (x: 3, y: 4),
+point,
+
+; It is a list as any other: its elements are counted, and each has a place.
+
+; How many elements the point has, and its first:
+(#point, point_0),
+
+; ## A name is a value
+; `:x` is the name x, and a name is a text. A name reads the element bound to it, and a word can hold a name.
+
+; A name, and whether it is the text "x":
+(:x, :x ≡ "x"),
+
+; The point's `y`, read by the name and by a word that holds the name:
+key: :y,
+(point_(:y), point_key),
+
+; A list of names reads a smaller list, in that order:
+point_(:y, :x),
+
+; A name the list lacks is an Error that says what it has:
+point_(:z),
+
+; The name `y` lives in the list. Outside it `y` is a word nothing is bound to, and reading such a word is an Error:
+point_y,
+
+; ## An entry reads the ones before it
+; The parenthesis is a scope, so a later element reads an earlier one.
+
+; A room and its area:
+room: (wide: 4, tall: 3, area: wide * tall),
+room,
+
+; One name twice in a list is an Error:
+(wide: 4, wide: 5),
+
+; ## Taken apart
+; A pattern of words takes a list by place, and every element gets a word. A pattern of names takes it by name – in any order, and only the names asked for.
+
+; Two numbers taken by place, and their difference:
+(first, second): (10, 20),
+first - second,
+
+; The room's area and its width, taken by name:
+(:area, :wide): room,
+(area, wide),
+
+; The pattern says which of the two it is, never the list. Words on a list that has names are an Error that says how to take it:
+(high, across): room,
+
+; An element gets another word by being read:
+high: room_(:tall),
+high,
+
+; A list in a cell is taken apart as it is now, and each word follows its element from then on.
+
+; A spot in a cell, and its two numbers added:
+spot: $((east: 3, south: 4)),
+(:east, :south): spot,
+east + south,
+
+; A button that moves the spot south:
+Button("south", { spot := (spot ++ (south: spot_(:south) + 10)) }),
+
+; ## The names go where the elements go
+; A verb that moves or changes the elements of a list leaves each name on its element.
+
+; The room with every number doubled, the room turned around, and its first two elements:
+(room ' { v | v * 2 }, reverse(room), room take 2),
+
+; ## Joined
+; `++` joins two lists, and a name they share is one element: it stays in its place and takes the later value. A new name goes to the end.
+
+; The point moved to another `y` and given a `z`:
+point ++ (y: 40, z: 5),
+
+; `put` changes one element. It takes the element's name or its place, as `_` does, and the name can come from a word. The list has to have the element.
+
+; The point with the element `key` names set to zero, and with its first set to 30:
+(point put (key, 0), point put (0, 30)),
+
+; A name the point lacks is an Error, where `++` would add it:
+point put (:z, 5),
+
+; ## The same
+; `≡` compares the names along with the values.
+
+; The point against two bare numbers, against itself written again, and against itself turned around:
+(point ≡ (3, 4), point ≡ (x: 3, y: 4), point ≡ (y: 4, x: 3)),
+
+; ## Handed to a function
+; A call that names its arguments hands the function one list, and the function takes it apart by name.
+
+; A pet given its name and its breed, in either order:
+pet: { given | (:name, :breed): given, breed ++ " named " ++ name },
+(pet(name: "Rex", breed: "Setter"), pet(breed: "Poodle", name: "Bo")),
+
+; `ListUpdate` changes the elements a list has and adds none. Over a list of defaults it fills in what a call left out.
+
+; A pet with a name, and one with nothing said:
+shelter: { given | (:name, :breed): (name: "?", breed: "mutt") ListUpdate given, breed ++ " named " ++ name },
+(shelter(name: "Rex"), shelter(())),
+
+; A name the function does not know is an Error:
+shelter(nmae: "Rex"),
+
+; A call names every argument or none:
+pet("Rex", breed: "Setter"),
+
+; The values a function works on stand before it, and the named list after it.
+
+; A line in crimson, and one as the defaults say:
+trace: { xs, how | (:hue, :thick): (hue: :black, thick: 1) ListUpdate how, (xs, hue, thick) },
+([1, 2] trace (hue: :crimson), [1, 2] trace ()),
+
+; ## Names from data
+; Three more words cross between names and data: `ListNames` gives a list's names, `ListValues` its elements without them, and `ListNamed` puts names on a list.
+
+; The room's names, its values, and three numbers given names:
+(ListNames(room), ListValues(room), ListNamed((1, 2, 3), (:a, :b, :c))),
+
+; Rows written bare and named once make a table:
+cities: (("Lagos", 21), ("Cairo", 15)) ' { r | ListNamed(r, (:city, :people)) },
+cities,
+
+; Every city's name:
+cities ' { c | c_(:city) },
+
+; A name is a text, so it can be made from parts.
+
+; The first and the second column, each under a name made from its number:
+row: (col1: 10, col2: 20),
+(1, 2) ' { i | row_(:col ++ format(i)) },
+
+; ## A module is such a list
+; A list of functions under names is a module, and taking it apart by name brings its words into a page.
+
+; A module written here, and one of its words used:
+tools: (double: { v | v * 2 }, halve: { v | v ÷ 2 }),
+(:double,): tools,
+double(21),
+
+; A file ends in `export(a, b)`, which is `(a: a, b: b)`, and `import` gives that list.
+
+; A word of Rays used, and how many words Rays gives:
+rays: import("https://mlajtos.github.io/fluent/examples/rays.fluent"),
+(:unit,): rays,
+(unit([3, 0, 4]), #rays),

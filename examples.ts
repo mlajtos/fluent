@@ -42,6 +42,9 @@ import xmanifold3d from "./examples/manifold3d.fluent" with { type: "text" }
 import xmanifold3d_top from "./examples/manifold3d-top.fluent" with { type: "text" }
 import xmanifold3d_duck from "./examples/manifold3d-duck.fluent" with { type: "text" }
 import xrays from "./examples/rays.fluent" with { type: "text" }
+import xrecords from "./examples/records.fluent" with { type: "text" }
+import xnames from "./examples/names.fluent" with { type: "text" }
+import xnameistext from "./examples/name-is-text.fluent" with { type: "text" }
 import xloss_landscape from "./examples/loss-landscape.fluent" with { type: "text" }
 import xdescent_path from "./examples/descent-path.fluent" with { type: "text" }
 import xgeometric_median from "./examples/geometric-median.fluent" with { type: "text" }
@@ -114,6 +117,9 @@ export const EXAMPLES = {
   "manifold3d-top": example(xmanifold3d_top),
   "manifold3d-duck": example(xmanifold3d_duck),
   rays: example(xrays),
+  records: example(xrecords),
+  names: example(xnames),
+  "name-is-text": example(xnameistext),
   "loss-landscape": example(xloss_landscape),
   "descent-path": example(xdescent_path),
   "geometric-median": example(xgeometric_median),

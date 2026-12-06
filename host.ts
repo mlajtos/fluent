@@ -5,7 +5,7 @@
 // back through ids.
 
 import {
-  CodeParse, getParseErrors, evaluateProgram, evaluateCells, setFiles, forgetModules, treeOf as parsedOnce, Module, CodeEvaluate, createScope, DefaultEnvironment,
+  CodeParse, getParseErrors, evaluateProgram, evaluateCells, setFiles, forgetModules, treeOf as parsedOnce, listNames, CodeEvaluate, createScope, DefaultEnvironment,
   extendEnvironment, setCodeNodePrinter, beginGeneration, registerDisposable,
   getAsSyncList, getMeta, setMeta, getOrigin, SignalCreate, SignalUpdate, StringLiteral,
   Signal, computed, signal, onWrite, awaiting, occurrence, keepingFrom, density,
@@ -407,8 +407,13 @@ const describeBare = (value: unknown, depth: number): Desc => {
   if (depth > 64) { return { k: "other", v: "…" } }
   if (value === null || value === undefined) { return { k: "null" } }
   if (typeof value === "string" || value instanceof String) { return { k: "string", v: String(value) } }
-  if (Array.isArray(value)) { return { k: "list", items: value.map(inner) } }
+  if (Array.isArray(value)) {
+    // a list whose elements all have names is drawn as a record
+    const names = listNames.get(value)
+    return names?.every((n) => n !== undefined) ? { k: "record", entries: value.map((v, i) => [names[i]!, inner(v)]) } : { k: "list", items: value.map(inner) }
+  }
   if (typeof value === "function") { return describeFunction(value) }
+  if (typeof value === "symbol") { return { k: "other", v: ":" + (Symbol.keyFor(value) ?? value.description ?? "") } }
   if (typeof value !== "object") { return { k: "other", v: String(value) } }
   if (value instanceof Signal) { return describeLive(value) }
   if (isTensor(value)) { return describeTensor(value) }
@@ -419,8 +424,6 @@ const describeBare = (value: unknown, depth: number): Desc => {
   }
   if (value instanceof Callback) { return describeCallback(value.fn) }
   if (value instanceof CodeTree) { return describeTree(value.node) }
-  // a module is drawn as the export that made it: the names of its words
-  if (value instanceof Module) { return { k: "other", v: String(value) } }
   if (value instanceof Numbers) {
     if (!isTensor(value.value)) { return inner(value.value) }
     const id = ++nextId

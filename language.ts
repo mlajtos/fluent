@@ -157,6 +157,12 @@ const shiftOrigins = (node: any, startLine: number, startColumn: number, documen
 }
 
 const toAST = (node: any, action: any): any => node.toAST(action.args.mapping)
+// the name an element of a ( … ) list binds, a: 23 – the name the element then has
+const nameBound = (node: SyntaxTreeNode): string | undefined => {
+  if (node.type !== "Operation" || node.content.operator.type !== "Symbol" || node.content.operator.content.value !== ":") { return undefined }
+  const [name, value] = node.content.args.content.value
+  return value && name?.type === "Symbol" ? name.content.value : undefined
+}
 const leaf = (type: string, value: unknown, action: any): SyntaxTreeNode =>
   ({ type, content: { value }, origin: originOf(action) }) as SyntaxTreeNode
 // An infix application; its operator keeps its own node – a Symbol, a Lambda, any atom.
@@ -182,6 +188,7 @@ const syntaxTreeMapping: ActionDict<SyntaxTreeNode> = {
   Expr_prefix(operator, _, operand) { return apply.call(this, operator, operand) },
   Operand_prefix: apply,
   List_multi(_, exprs, __, ___) { return leaf("List", toAST(exprs, this), this) },
+  NestedExpr(_, expr, __) { const inner: SyntaxTreeNode = toAST(expr, this); return nameBound(inner) ? leaf("List", [inner], this) : inner },
   List_empty(_, __) { return leaf("List", [], this) },
   Symbol(value) { return leaf("Symbol", value.sourceString, this) },
   Number(value) { return leaf("Number", +value.sourceString, this) },
@@ -266,7 +273,7 @@ const getParseErrors = (program: string): ParseError[] => {
 
 // MARK: Evaluate
 
-type Value = engine.Tensor | FluentVariable | Function | Signal<Value> | Error | Module | string | String | symbol | null | Value[]
+type Value = engine.Tensor | FluentVariable | Function | Signal<Value> | Error | string | String | symbol | null | Value[]
 type CurrentScope = Record<string, Value>
 
 // What a function says about itself: its card, and how it takes its arguments
@@ -312,6 +319,14 @@ const getOrigin = (value: unknown): Origin | undefined => !isObject(value) ? und
 // a quoted program's tree, by the value its literal gave – whatever the host draws it as
 const quoted = new WeakMap<object, SyntaxTreeNode>()
 const quoteOf = (value: unknown): SyntaxTreeNode | undefined => isObject(value) ? quoted.get(value) : undefined
+// the names of a list's elements, for a list that has any: (a: 1, 2) is ["a", undefined]
+const listNames = new WeakMap<Value[], (string | undefined)[]>()
+// a verb that moves a list's elements moves their names with them
+const carried = (from: Value[], out: Value[], move: (names: (string | undefined)[]) => (string | undefined)[]): Value[] => {
+  const names = listNames.get(from)
+  if (names) { listNames.set(out, move(names)) }
+  return out
+}
 const located = <T,>(value: T, node: { origin: Origin }): T => { setOrigin(value, node.origin); return value }
 
 // A throw as an Error value. An engine error names the site of the op it is about – an op
@@ -366,7 +381,11 @@ function evaluateSyntaxTreeNode(node: SyntaxTreeNode, env: CurrentScope): Value 
       // KNOWN WART: a lone (a: 2) is grouping, not a list, so its binding is not local;
       // the intended fix is the unit axiom (x) ≡ x – a singleton scopes, then demotes.
       const local = Object.create(env) as CurrentScope
-      return located(node.content.value.map((e) => evaluateSyntaxTreeNode(e, local)), node)
+      const list = node.content.value.map((e) => evaluateSyntaxTreeNode(e, local)), names = node.content.value.map(nameBound)
+      if (names.some((n) => n !== undefined)) { listNames.set(list, names) }
+      const twice = names.find((n, i) => n !== undefined && names.indexOf(n) < i)
+      if (twice !== undefined) { return located(new Error(`\`${twice}\` is bound twice in one list`), node) }
+      return located(list, node)
     }
     case "Lambda": {
       const params = node.content.args.map((arg) => (arg as { content: { value: string } }).content.value)
@@ -405,10 +424,17 @@ const namesOf = (node: SyntaxTreeNode): string[] | null =>
 const operation = (node: SyntaxTreeNode & { type: "Operation" }, fn: Value, env: CurrentScope): Value => {
   const { synthetic, value: argNodes } = node.content.args.content
   const argsEnv = (synthetic || !argNodes.some((a) => a.type === "Operation") ? env : Object.create(env)) as CurrentScope
+  // arguments that bind are one list that keeps the names, as ( … ) is
+  if (!synthetic && argNodes.some((a) => nameBound(a) !== undefined)) {
+    if (argNodes.some((a) => nameBound(a) === undefined)) { return new Error("a call names every argument or none – hand the named ones over as a list, f(x, (a: 1))") }
+    const list = argNodes.map((a) => evaluateSyntaxTreeNode(a, argsEnv))
+    listNames.set(list, argNodes.map(nameBound))
+    return safeApply(fn, [list], env, node)
+  }
   const args = argNodes.map((arg, i) =>
     placeAt(fn, i) !== "name" ? evaluateSyntaxTreeNode(arg, argsEnv)
       : arg.type === "Symbol" ? Symbol.for(arg.content.value)
-        : namesOf(arg)?.map((name) => Symbol.for(name)) ?? evaluateSyntaxTreeNode(arg, argsEnv))
+        : bare(namesOf(arg)?.map((name) => Symbol.for(name))) ?? evaluateSyntaxTreeNode(arg, argsEnv))
   return safeApply(fn, args, env, node)
 }
 
@@ -483,14 +509,10 @@ engine.Tensor.prototype.toString = function () {
   return hint === "number" && this.ndim === 0 ? this.item() : this.toString()
 }
 
-// A name looked up in the scope chain – `in`, so a name bound to ◌ is null. An unbound
-// name is its symbol, a value until arithmetic reaches it. A name bound to an unbound
-// name's symbol looks that name up in turn.
-const resolve = (name: string, env: CurrentScope): Value => {
-  const v = name in env ? env[name] ?? null : Symbol.for(name)
-  const next = typeof v === "symbol" ? Symbol.keyFor(v) : undefined
-  return next !== undefined && next !== name ? resolve(next, env) : v
-}
+// A name looked up in the scope chain – `in`, so a name bound to ◌ is null. A name nothing
+// is bound to is an Error.
+const resolve = (name: string, env: CurrentScope): Value =>
+  name in env ? env[name] ?? null : new Error(unknownName(Symbol.for(name)))
 
 // MARK: Values
 // A tensor is an engine value: an immutable graph node, computed when something reads it,
@@ -1188,7 +1210,7 @@ const Density = () => densityShown
 
 // A signal holds data: a tensor stored in it – or in a list in it – is settled into a
 // leaf, so a value written back every tick (⟳ with ←) never drags the previous ticks along
-const heldValue = (v: Value): Value => Array.isArray(v) ? v.map(heldValue) : isTensor(v) ? engine.settle(v) : v
+const heldValue = (v: Value): Value => Array.isArray(v) ? carried(v, v.map(heldValue), (names) => names) : isTensor(v) ? engine.settle(v) : v
 
 // Making a cell reads what it is given: its first value is the value now
 const SignalCreate = (<T,>(initial: T) => signal(heldValue(sampled(initial as Value)))) as typeof signal
@@ -1231,39 +1253,61 @@ const writeCells = (places: Value[], given: Value[]): Value => {
 // $v: a signal holding v, or a computed signal of a thunk
 const Reactive = (a: Value) => isFn(a) ? SignalComputed(a as () => Value) : SignalCreate(a)
 
-// A module is what a file gives another: the words it exported, by name. ModuleExport(a, b)
-// makes it of names bound above it, once a file; `(a, b): module` binds its words of those
-// names, in any order, and a name it lacks is an Error that lists what it has.
-class Module {
-  constructor(readonly words: Record<string, Value>) { }
-  toString() { return `ModuleExport(${Object.keys(this.words).join(", ")})` }
-}
-const exported = new WeakMap<CurrentScope, Module>()
+// What a file gives another is a list of the words it exported, each under its name.
+// ModuleExport(a, b) is (a: a, b: b) of names bound above it, once a file. A pattern takes a
+// list apart: `(:a, :b): list` binds the elements of those names, in any order – a name the
+// list lacks is an Error that lists what it has – and `(a, b): list` its elements in order.
+const exported = new WeakMap<CurrentScope, Value[]>()
+// the lists of names written bare, (a, b), which take by place where (:a, :b) takes by name
+const bareNames = new WeakSet<object>()
+const bare = (names: symbol[] | undefined) => { if (names) { bareNames.add(names) } return names }
 const ModuleExport = function (this: CurrentScope, ...names: Value[]) {
   if (exported.has(this)) { return new Error("ModuleExport: a file exports once – name all its words in the one call") }
-  const words: Record<string, Value> = Object.create(null)
+  const keys: string[] = []
   for (const name of names) {
-    const key = typeof name === "symbol" ? Symbol.keyFor(name) ?? "" : ""
+    const key = typeof name === "symbol" ? Symbol.keyFor(name) ?? "" : isText(name) ? String(name) : ""
     if (!key) { return new Error(`\`ModuleExport(a, b)\` takes the names of words bound above it, got ${describeArg(name)}`) }
     if (!Object.hasOwn(this, key)) { return new Error(`ModuleExport: \`${key}\` is not a name this file binds above`) }
-    words[key] = this[key]!
+    keys.push(key)
   }
-  const module = new Module(words)
-  exported.set(this, module)
-  return module
+  const words = keys.map((key) => this[key]!)
+  listNames.set(words, keys)
+  exported.set(this, words)
+  return words
 }
 setMeta(ModuleExport, { places: "name" })
 const wordsOf = function (this: CurrentScope, names: symbol[], made: Value) {
+  const keys = names.map((name) => Symbol.keyFor(name) ?? "")
   if (made instanceof Error) {
-    for (const name of names) { bind(this, Symbol.keyFor(name) ?? "", made) }
+    for (const key of keys) { bind(this, key, made) }
     return made
   }
-  if (!(made instanceof Module)) { return new Error(`\`(a, b): module\` binds a module's words of those names – what ModuleImport gives – got ${describeArg(made)}`) }
+  // a live list is taken apart as it is now, and each word follows its element
+  const live = made instanceof Signal, now = live ? settled(made) : made
+  if (!Array.isArray(now)) { return new Error(`\`(a, b): list\` binds a list's elements, got ${describeArg(now)}`) }
+  const has = listNames.get(now)
+  const element = (at: number, key: string): Value => {
+    if (!live) { return now[at]! }
+    const which = bareNames.has(names) ? engine.tensor(at) : new String(key)
+    return computed(() => outcome(ListGather, [sampled(made), which], this))
+  }
+  if (bareNames.has(names) && has) {
+    // the pattern's own words when the list has them all, else the names the list has; an operator's name is a text
+    const held = has.filter((n) => n !== undefined) as string[], asked = keys.every((k) => held.includes(k)) ? keys : held
+    const written = asked.map((k) => /^[\p{L}_][\p{L}\p{N}_]*$/u.test(k) ? ":" + k : JSON.stringify(k)).join(", ")
+    return new Error(`\`(${keys.join(", ")}): list\` takes by place, and this list has names – take it by name, \`(${written}${asked.length === 1 ? "," : ""}): list\``)
+  }
+  if (!bareNames.has(names) && !has) { return new Error(`\`(${keys.map((k) => ":" + k).join(", ")}): list\` takes by name, and the list's elements have none`) }
+  if (!has) {
+    if (now.length !== keys.length) { return new Error(`\`(${keys.join(", ")}): list\` names ${keys.length}, and the list holds ${now.length}`) }
+    keys.forEach((key, i) => bind(this, key, element(i, key)))
+    return made
+  }
   let missing: Error | null = null
-  for (const name of names) {
-    const key = Symbol.keyFor(name) ?? "", has = Object.hasOwn(made.words, key)
-    const value = has ? made.words[key]! : new Error(`the module has no \`${key}\` – it has ${Object.keys(made.words).join(", ")}`)
-    if (!has) { missing ??= value as Error }
+  for (const key of keys) {
+    const at = has.indexOf(key)
+    const value = at >= 0 ? element(at, key) : new Error(`the list has no \`${key}\` – it has ${has.filter((n) => n !== undefined).join(", ")}`)
+    if (at < 0) { missing ??= value as Error }
     bind(this, key, value)
   }
   return missing ?? made
@@ -1313,7 +1357,13 @@ const ModuleImport = (address: Value) => {
 // value as it is – a cell stays the cell. A binding is the scope's own, even over a name
 // the environment reads through a getter (Tour).
 const SymbolAssign = function (this: CurrentScope, name: Value, made: Value) {
+  // :foo, with nothing to bind, is the name itself
+  if (arguments.length < 2 && typeof name === "symbol") { return new String(Symbol.keyFor(name) ?? "") }
+  // the name of a name is that name: :"x" and :(:x) are "x"
+  if (arguments.length < 2 && isText(name)) { return name }
   if (Array.isArray(name) && name.every((n) => typeof n === "symbol")) { return wordsOf.call(this, name as unknown as symbol[], made) }
+  // a list of names in the name place takes by name
+  if (Array.isArray(name) && name.length > 0 && name.every(isText)) { return wordsOf.call(this, name.map((n) => Symbol.for(String(n))), made) }
   if (typeof name !== "symbol") { return new Error(`\`name: value\` binds a name, got ${describeArg(name)}`) }
   const key = Symbol.keyFor(name) ?? name.description ?? "", value = kept(this, key, made)
   bind(this, key, value)
@@ -1437,7 +1487,7 @@ const ListMap = function (this: CurrentScope, a: Value, map: Value) {
   const fn = asMap(map)
   if (!isFn(fn)) { return new Error("'ListMap': 'fn' must be a function") }
   if (!Array.isArray(a)) { return new Error("'ListMap': 'a' must be a list") }
-  return a.map((v, i) => safeApply(fn, [v, engine.tensor(i)], this))
+  return carried(a, a.map((v, i) => safeApply(fn, [v, engine.tensor(i)], this)), (names) => names)
 }
 // a list is a structure: List makes one of what it is given, a cell as the cell
 setMeta(List, { places: "cell" })
@@ -1451,10 +1501,9 @@ const describeArg = (v: Value): string =>
     : v instanceof Error ? "an Error"
     : v instanceof FluentVariable ? "a trainable variable"
     : v instanceof Signal ? "a live value"
-    : Array.isArray(v) ? `a ( … ) list of ${v.length}`
+    : Array.isArray(v) ? listNames.has(v) ? `a ( … ) list of ${listNames.get(v)!.map((n) => n ?? "·").join(", ")}` : `a ( … ) list of ${v.length}`
     : isText(v) ? "a string"
     : isFn(v) ? "a function"
-    : v instanceof Module ? "a module"
     : isTensor(v) ? numbers(v.shape)
     : "a value"
 const numbers = (shape: readonly number[]): string =>
@@ -1957,7 +2006,32 @@ const pick = (items: Value[], b: Value, kind: string, join: (picked: Value[]) =>
   }
   return multi ? join(picked) : picked[0]!
 }
-const ListGather = (a: Value, b: Value) => Array.isArray(a) ? pick(a, b, "list", (xs) => xs) : decline("a list", a)
+// a list's names, ◌ where an element has none, and a list under the names given
+const ListNames = (a: Value) => Array.isArray(a) ? (listNames.get(a) ?? a.map(() => undefined)).map((n) => n === undefined ? null : new String(n)) : decline("a list", a)
+const ListNamed = (a: Value, names: Value): Value => {
+  if (!Array.isArray(a)) { return decline("a list", a) }
+  if (!Array.isArray(names) || names.length !== a.length) { return new Error(`ListNamed: a name an element – the list holds ${a.length}, got ${describeArg(names)}`) }
+  const out = [...a]
+  listNames.set(out, names.map((n) => isText(n) ? String(n) : undefined))
+  return out
+}
+const ListGather = (a: Value, b: Value): Value => {
+  if (!Array.isArray(a)) { return decline("a list", a) }
+  // a list of names gives the elements of those names, under those names
+  if (Array.isArray(b) && b.length > 0 && b.every(isText)) {
+    const got = b.map((n) => ListGather(a, n)), bad = got.find((v) => v instanceof Error)
+    return bad ?? ListNamed(got, b)
+  }
+  if (!isText(b)) {
+    // the elements picked keep their names
+    const out = pick(a, b, "list", (xs) => xs), has = listNames.get(a)
+    const names = has && !(out instanceof Error) ? pick(has as Value[], b, "list", (xs) => xs) : undefined
+    if (Array.isArray(names) && names.some((n) => n !== undefined)) { listNames.set(out as Value[], names as (string | undefined)[]) }
+    return out
+  }
+  const key = String(b), has = listNames.get(a) ?? [], at = has.indexOf(key)
+  return at >= 0 ? a[at]! : new Error(`the list has no \`${key}\` – it has ${has.filter((n) => n !== undefined).join(", ") || "no names"}`)
+}
 const StringGather = (a: Value, b: Value) => isText(a) ? pick(chars(a), b, "string", (cs) => cs.join("")) : decline("a string", a)
 // one item, at one index
 const oneIndex = (i: Value): Value => {
@@ -1973,8 +2047,28 @@ const StringGet = (a: Value, i: Value) => isText(a) ? StringGather(a, oneIndex(i
 const TensorTake = (a: Value, n: Value) => isTensorish(a) ? rowsFrom(a, n, true) : decline("numbers", a)
 const TensorDrop = (a: Value, n: Value) => isTensorish(a) ? rowsFrom(a, n, false) : decline("numbers", a)
 const rowsFrom = (a: Value, n: Value, take: boolean) => { const x = rowsOf(a); return x.slice(span(x.shape[0]!, n, take)) }
-const ListTake = (a: Value, n: Value) => Array.isArray(a) ? cut(a, n, true) : decline("a list", a)
-const ListDrop = (a: Value, n: Value) => Array.isArray(a) ? cut(a, n, false) : decline("a list", a)
+const ListTake = (a: Value, n: Value) => Array.isArray(a) ? carried(a, cut(a, n, true), (names) => cut(names, n, true)) : decline("a list", a)
+const ListDrop = (a: Value, n: Value) => Array.isArray(a) ? carried(a, cut(a, n, false), (names) => cut(names, n, false)) : decline("a list", a)
+// a list with some of its elements changed – every element of `changes` has a name the list has
+const ListUpdate = (a: Value, changes: Value): Value => {
+  if (!Array.isArray(a)) { return decline("a list", a) }
+  if (!Array.isArray(changes)) { return new Error(`ListUpdate: the changes are a list of name: value, got ${describeArg(changes)}`) }
+  const has = listNames.get(a) ?? [], names = listNames.get(changes) ?? changes.map(() => undefined), out = [...a]
+  for (const [i, name] of names.entries()) {
+    const at = name === undefined ? -1 : has.indexOf(name)
+    if (at < 0) { return new Error(name === undefined ? "ListUpdate: a change has no name" : `the list has no \`${name}\` – it has ${has.filter((n) => n !== undefined).join(", ") || "no names"}`) }
+    out[at] = changes[i]!
+  }
+  listNames.set(out, has)
+  return out
+}
+// 1 when two lists give the same names to the same places
+const ListNamesMatch = (a: Value, b: Value) => {
+  const na = listNames.get(a as Value[]), nb = listNames.get(b as Value[])
+  return bit(na === nb || (Array.isArray(a) && a.every((_, i) => na?.[i] === nb?.[i])))
+}
+// the list without its names
+const ListValues = (a: Value) => Array.isArray(a) ? [...a] : decline("a list", a)
 const StringTake = (a: Value, n: Value) => isText(a) ? cut(chars(a), n, true).join("") : decline("a string", a)
 const StringDrop = (a: Value, n: Value) => isText(a) ? cut(chars(a), n, false).join("") : decline("a string", a)
 
@@ -2004,7 +2098,7 @@ const StringCut = (a: Value, lengths: Value) => {
 }
 
 // TensorReverse is the prelude's, along any axes
-const ListReverse = (a: Value) => Array.isArray(a) ? [...a].reverse() : decline("a list", a)
+const ListReverse = (a: Value) => Array.isArray(a) ? carried(a, [...a].reverse(), (names) => [...names].reverse()) : decline("a list", a)
 const StringReverse = (a: Value) => isText(a) ? chars(a).reverse().join("") : decline("a string", a)
 
 // where part first starts in s, in characters – s's length, one past its end, when it
@@ -2037,7 +2131,21 @@ const joined = (args: Value[]): Value[] => args.length === 1 && Array.isArray(ar
 const ListConcat = (...args: Value[]) => {
   const xs = joined(args), bad = xs.findIndex((a) => !Array.isArray(a))
   if (bad === 0) { return decline("a list", xs[0]!) }
-  return bad < 0 ? ([] as Value[]).concat(...xs) : new Error(`'ListConcat': expected lists, got ${describeArg(xs[bad]!)}`)
+  if (bad >= 0) { return new Error(`'ListConcat': expected lists, got ${describeArg(xs[bad]!)}`) }
+  // a join of lists with names is one list – a name met again takes the later value in the earlier place
+  if (xs.some((x) => listNames.has(x as Value[]))) {
+    const out: Value[] = [], names: (string | undefined)[] = []
+    for (const x of xs as Value[][]) {
+      const has = listNames.get(x)
+      x.forEach((v, i) => {
+        const at = has?.[i] === undefined ? -1 : names.indexOf(has[i])
+        if (at >= 0) { out[at] = v } else { out.push(v); names.push(has?.[i]) }
+      })
+    }
+    listNames.set(out, names)
+    return out
+  }
+  return ([] as Value[]).concat(...xs)
 }
 // text joined end to end, a value after the first that isn't text as the source that
 // reproduces it; ◌, an Error or an unknown name is not text
@@ -2192,7 +2300,7 @@ const DefaultEnvironment: Record<string, Value> = Object.assign(Object.create(nu
   TensorWhere, TensorSlice, TensorVariable, TensorRandomUniform, TensorMemoryOf,
   List, ListMap, StringLiteral, StringToCodes, CodesToString,
   TensorLength, ListLength, StringLength, TensorGet, ListGet, StringGet, TensorGather, ListGather, StringGather,
-  TensorTake, ListTake, StringTake, TensorDrop, ListDrop, StringDrop, TensorCut, ListCut, StringCut, ListReverse, StringReverse, StringFind, StringSplit, TensorConcat, ListConcat,
+  TensorTake, ListTake, StringTake, TensorDrop, ListDrop, StringDrop, TensorCut, ListCut, StringCut, ListReverse, ListNames, ListNamed, ListNamesMatch, ListValues, ListUpdate, StringReverse, StringFind, StringSplit, TensorConcat, ListConcat,
   StringConcat, TensorReduce, ListReduce, StringReduce, TensorFold, ListScan, StringScan, TensorOnly,
   Storage, Density,
 })
@@ -2245,7 +2353,7 @@ const createScope = (): CurrentScope => {
 export {
   engine, FluentVariable, isTensor, TensorScalarLive,
   CodeParse, getParseErrors,
-  evaluateSyntaxTreeNode, evaluateProgram, evaluateCells, setFiles, forgetModules, treeOf, Module, CodeEvaluate, getAsSyncList, getMeta, setMeta, getOrigin,
+  evaluateSyntaxTreeNode, evaluateProgram, evaluateCells, setFiles, forgetModules, treeOf, listNames, CodeEvaluate, getAsSyncList, getMeta, setMeta, getOrigin,
   evaluateGeneration, beginGeneration, flushRetirements, registerDisposable, nextFrame, stepsWaiting, asError,
   NoMatch, StringLiteral,
   DefaultEnvironment, extendEnvironment, setCodeNodePrinter, PRELUDE, createScope,

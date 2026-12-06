@@ -1082,9 +1082,7 @@ describe("language fixes", () => {
     expect((first as Error).message).toContain("unknown name: oops")
     expect(message("((⍨ +) ⍣ 1)(oops)")).toContain("unknown name: oops")
   })
-  test("call arguments read the bindings made among them, in reading order", () => {
-    expect(value("a: 1, f: { x, y | y }, f(a: 2, a)")).toBe(2)
-    expect(value("a: 1, f: { x, y | x }, f(a, a: 2)")).toBe(1)
+  test("a tensor's brackets read the bindings made among them, in reading order", () => {
     expect(value("a: 1, [a, a: 2]")).toEqual([1, 2])
   })
   test("NaN is false for a number and for a tensor of one number alike", () => {
@@ -1665,25 +1663,111 @@ describe("apply and evaluate", () => {
 })
 
 // A file gives another file what it exported, and nothing else: its words, by name
+describe("records: a ( … ) list keeps its elements' names", () => {
+  const says = (source: string) => (run(source) as Error).message
+  test("a list keeps the names its elements were bound to, and is a list as any other", () => {
+    expect(value("point: (x: 3, y: 4), ListNames(point) ≡ (\"x\", \"y\")")).toBe(1)
+    expect(value("point: (x: 3, y: 4), #point")).toBe(2)
+    expect(value("point: (x: 3, y: 4), point_0 + point_(-1)")).toBe(7)
+    // a later element reads an earlier one, and one name twice is an Error
+    expect(value("(wide: 4, tall: 3, area: wide * tall)_2")).toBe(12)
+    expect(says("(wide: 4, wide: 5)")).toBe("`wide` is bound twice in one list")
+    // one binding in a parenthesis is a list of one
+    expect(value("(a: 23) ≡ (a: 23,)")).toBe(1)
+    expect(value("(23)")).toBe(23)
+  })
+  test(":x is the name x, a text, and a text asked for its name is itself", () => {
+    expect(value(":foo ≡ \"foo\"")).toBe(1)
+    expect(value("(:(:abc), :\"held out\", :(\"col\" ++ format(2))) ≡ (\"abc\", \"held out\", \"col2\")")).toBe(1)
+    expect(value("#(:abc)")).toBe(3)
+  })
+  test("_ reads by name: one element, or a smaller list that keeps the names", () => {
+    expect(value("point: (x: 3, y: 4), key: :y, point_(:y) + point_key")).toBe(8)
+    expect(value("point: (x: 3, y: 4), point_(:y, :x) ≡ (y: 4, x: 3)")).toBe(1)
+    expect(value("point: (x: 3, y: 4), point_(1, 0) ≡ (y: 4, x: 3)")).toBe(1)
+    expect(value("row: (col1: 10, col2: 20), stack((1, 2) ' { i | row_(:col ++ format(i)) })")).toEqual([10, 20])
+    expect(says("point: (x: 3, y: 4), point_(:z)")).toBe("the list has no `z` – it has x, y")
+    // a name lives in its list: outside it the word is bound to nothing
+    expect(says("point: (x: 3, y: 4), point_y")).toBe("unknown name: y")
+  })
+  test("the pattern chooses: words take by place, names take by name", () => {
+    expect(value("(first, second): (10, 20), first - second")).toBe(-10)
+    expect(value("room: (wide: 4, tall: 3, area: 12), (:area, :wide): room, area - wide")).toBe(8)
+    expect(says("room: (wide: 4, tall: 3), (high, across): room")).toBe("`(high, across): list` takes by place, and this list has names – take it by name, `(:wide, :tall): list`")
+    expect(says("(:a, :b): (1, 2)")).toBe("`(:a, :b): list` takes by name, and the list's elements have none")
+    expect(says("room: (wide: 4, tall: 3), (:deep,): room")).toBe("the list has no `deep` – it has wide, tall")
+    expect(says("(a, b): (1, 2, 3)")).toBe("`(a, b): list` names 2, and the list holds 3")
+    expect(says("(a, b): 5")).toBe("`(a, b): list` binds a list's elements, got a number")
+  })
+  test("a list in a cell is taken apart as it is now, and each word follows its element", () => {
+    expect(value("spot: $((east: 3, south: 4)), (:east, :south): spot, spot := (spot ++ (south: 14)), east + south")).toBe(17)
+    expect(value("pair: $((3, 4)), (east, south): pair, pair := (30, 4), east + south")).toBe(34)
+    // a list put into a cell keeps its names
+    expect(value("cell: $((a: 0, b: 0)), cell := (cell put (:a, 5)), cell ≡ (a: 5, b: 0)")).toBe(1)
+  })
+  test("the names go where the elements go", () => {
+    expect(value("room: (wide: 4, tall: 3), (room ' { v | v * 2 }) ≡ (wide: 8, tall: 6)")).toBe(1)
+    expect(value("room: (wide: 4, tall: 3), reverse(room) ≡ (tall: 3, wide: 4)")).toBe(1)
+    expect(value("room: (wide: 4, tall: 3, area: 12), (room take 2) ≡ (wide: 4, tall: 3)")).toBe(1)
+    expect(value("room: (wide: 4, tall: 3, area: 12), (room drop 1) ≡ (tall: 3, area: 12)")).toBe(1)
+    expect(value("ListValues((x: 3, y: 4)) ≡ (3, 4)")).toBe(1)
+    expect(value("ListNamed((1, 2), (:a, :b)) ≡ (a: 1, b: 2)")).toBe(1)
+  })
+  test("++ joins by name – the later value in the earlier place, a new name at the end – and ≡ sees names and their order", () => {
+    expect(value("((x: 3, y: 4) ++ (y: 40, z: 5)) ≡ (x: 3, y: 40, z: 5)")).toBe(1)
+    expect(value("#((x: 3, y: 4) ++ (5, 6))")).toBe(4)
+    expect(value("(x: 3, y: 4) ≡ (x: 3, y: 4)")).toBe(1)
+    expect(value("(x: 3, y: 4) ≡ (3, 4)")).toBe(0)
+    expect(value("(x: 3, y: 4) ≡ (y: 4, x: 3)")).toBe(0)
+  })
+  test("put changes one element the list has, by its name or its place", () => {
+    expect(value("((x: 3, y: 4) put (:y, 40)) ≡ (x: 3, y: 40)")).toBe(1)
+    expect(value("((3, 4) put (0, 30)) ≡ (30, 4)")).toBe(1)
+    expect(value("((3, 4) put (-1, 30)) ≡ (3, 30)")).toBe(1)
+    expect(says("(x: 3, y: 4) put (:z, 5)")).toBe("the list has no `z` – it has x, y")
+    expect(says("(3, 4) put (2, 5)")).toBe("index 2 is out of bounds for a list of length 2")
+  })
+  test("ListUpdate changes the elements a list has and adds none", () => {
+    expect(value("((name: \"?\", breed: \"mutt\") ListUpdate (name: \"Rex\")) ≡ (name: \"Rex\", breed: \"mutt\")")).toBe(1)
+    expect(value("((name: \"?\", breed: \"mutt\") ListUpdate ()) ≡ (name: \"?\", breed: \"mutt\")")).toBe(1)
+    expect(says("(name: \"?\", breed: \"mutt\") ListUpdate (nmae: \"Rex\")")).toBe("the list has no `nmae` – it has name, breed")
+  })
+  test("a call that names its arguments hands the function one list, and names all of them or none", () => {
+    expect(value("f: { given | given_(:b) - given_(:a) }, f(a: 2, b: 5)")).toBe(3)
+    expect(value("f: { given | given }, f(a: 2, b: a * 10) ≡ (a: 2, b: 20)")).toBe(1)
+    expect(value("pet: { given | (:name, :breed): given, breed ++ \" named \" ++ name }, pet(breed: \"Poodle\", name: \"Bo\") ≡ \"Poodle named Bo\"")).toBe(1)
+    expect(says("a: 1, f: { x, y | y }, f(a: 2, a)")).toBe("a call names every argument or none – hand the named ones over as a list, f(x, (a: 1))")
+    // the values a function works on stand before it, the named list after it
+    expect(value("f: { xs, how | how_(:hue) + Σ(xs) }, [1, 2] f (hue: 3)")).toBe(6)
+  })
+  test("a list of functions under names is a module, and a word read by its name is called as any word", () => {
+    expect(value("tools: (double: { v | v * 2 }, halve: { v | v ÷ 2 }), (:double,): tools, double(21)")).toBe(42)
+    expect(value("ops: (plus: +, times: *), chosen: :times, 2 ops_chosen 3")).toBe(6)
+    expect(value("turn: (stop: :go, go: :wait, wait: :stop), ((({ s | turn_s }) ⍣ 4)(:stop)) ≡ :go")).toBe(1)
+  })
+})
+
 describe("modules: a file gives the words it exports", () => {
   const at = (name: string) => `${SITE}tests/${name}.fluent`
   const give = (name: string, text: string) => { giveFile(at(name), text); forgetModules() }
   afterAll(forgetModules)
-  test("(a, b): import(address) binds the module's words of those names, in any order", () => {
+  test("(:a, :b): import(address) binds the module's words of those names, in any order", () => {
     give("stats", "mean: { x | Σ(x) ÷ length(x) }, spread: { x | max(x) - min(x) }, helper: 5, export(mean, spread)")
-    expect(value(`(spread, mean): import("${at("stats")}"), stack((mean([1, 2, 6]), spread([1, 2, 6])))`)).toEqual([3, 5])
-    expect(value(`(mean,): ModuleImport("${at("stats")}"), mean([2, 4])`)).toBe(3)
-    // the module is a value: bound under a name, and read later
-    expect(value(`m: import("${at("stats")}"), (mean,): m, mean([2, 4])`)).toBe(3)
-    expect(String(run(`import("${at("stats")}")`))).toBe("ModuleExport(mean, spread)")
+    expect(value(`(:spread, :mean): import("${at("stats")}"), stack((mean([1, 2, 6]), spread([1, 2, 6])))`)).toEqual([3, 5])
+    expect(value(`(:mean,): ModuleImport("${at("stats")}"), mean([2, 4])`)).toBe(3)
+    // the module is a list that keeps its words' names: bound under a name, read later, and read as any list is
+    expect(value(`m: import("${at("stats")}"), (:mean,): m, mean([2, 4])`)).toBe(3)
+    expect(value(`m: import("${at("stats")}"), ListNames(m) ≡ (:mean, :spread)`)).toBe(1)
+    expect(value(`m: import("${at("stats")}"), (m_(:spread))([1, 2, 6])`)).toBe(5)
     // a name the file bound and did not export stays the file's
-    expect((run(`(helper, mean): import("${at("stats")}"), helper`) as Error).message).toBe("the module has no `helper` – it has mean, spread")
-    expect(value(`(helper, mean): import("${at("stats")}"), mean([2, 4])`)).toBe(3)
+    expect((run(`(:helper, :mean): import("${at("stats")}")`) as Error).message).toBe("the list has no `helper` – it has mean, spread")
+    // words alone take by place, and a module's words have names: the Error says how to take them
+    expect((run(`(spread, mean): import("${at("stats")}")`) as Error).message).toBe("`(spread, mean): list` takes by place, and this list has names – take it by name, `(:spread, :mean): list`")
   })
   test("a file runs in a scope of its own: it reads nothing of the program that imports it", () => {
     give("apart", "leak: { x | x + outside }, own: 2, export(leak, own)")
-    expect((run(`outside: 1, (leak,): import("${at("apart")}"), leak(1)`) as Error).message).toContain("unknown name: outside")
-    expect(value(`own: 7, (leak,): import("${at("apart")}"), own`)).toBe(7)
+    expect((run(`outside: 1, (:leak,): import("${at("apart")}"), leak(1)`) as Error).message).toContain("unknown name: outside")
+    expect(value(`own: 7, (:leak,): import("${at("apart")}"), own`)).toBe(7)
   })
   test("there is one way out of a file, export, once, of names it bound", () => {
     give("silent", "a: 1, a + 1")
@@ -1691,8 +1775,6 @@ describe("modules: a file gives the words it exports", () => {
     expect((run("a: 1, export(a), export(a)") as Error).message).toContain("a file exports once")
     expect((run("a: 1, export(a, b)") as Error).message).toBe("ModuleExport: `b` is not a name this file binds above")
     expect((run("export(1 + 2)") as Error).message).toContain("takes the names of words bound above it")
-    // a ( … ) list of names takes words from a module, and from nothing else
-    expect((run("(a, b): (1, 2)") as Error).message).toContain("binds a module's words of those names")
   })
   test("a file is named by its whole address, read before the run", () => {
     expect((run('import("rays.fluent")') as Error).message).toContain("a file is named by its whole address")
@@ -1701,25 +1783,25 @@ describe("modules: a file gives the words it exports", () => {
     give("broken", "a: (1, export(a)")
     expect((run(`import("${at("broken")}")`) as Error).message).toContain(`${at("broken")} does not parse`)
     // the words of a file that failed are its Error
-    expect((run(`(a,): import("${at("broken")}"), a`) as Error).message).toContain("does not parse")
-    give("self", `(me,): import("${at("self")}"), me: 1, export(me)`)
-    expect(value(`(me,): import("${at("self")}"), me`)).toBe(1)
-    expect((run(`(a,): import("${at("self")}"), a`) as Error).message).toContain("has no `a`")
+    expect((run(`(:a,): import("${at("broken")}"), a`) as Error).message).toContain("does not parse")
+    give("self", `(:me,): import("${at("self")}"), me: 1, export(me)`)
+    expect(value(`(:me,): import("${at("self")}"), me`)).toBe(1)
+    expect((run(`(:a,): import("${at("self")}")`) as Error).message).toContain("has no `a`")
   })
   test("a file runs once: every import of it has the same module, cells and all, until the files are forgotten", () => {
     give("state", "n: $0, r: rand([2]), export(n, r)")
-    expect(value(`(n,): import("${at("state")}"), n := 5, n`)).toBe(5)
-    expect(value(`(n,): import("${at("state")}"), n`)).toBe(5)
+    expect(value(`(:n,): import("${at("state")}"), n := 5, n`)).toBe(5)
+    expect(value(`(:n,): import("${at("state")}"), n`)).toBe(5)
     // what a file draws is drawn under its address: the same whatever the importing program drew
-    const r = value(`(r,): import("${at("state")}"), r`)
-    expect(value(`x: rand([2]), y: rand([2]), (r,): import("${at("state")}"), r`)).toEqual(r)
+    const r = value(`(:r,): import("${at("state")}"), r`)
+    expect(value(`x: rand([2]), y: rand([2]), (:r,): import("${at("state")}"), r`)).toEqual(r)
     expect(value(`x: rand([2]), x`)).not.toEqual(r)
     forgetModules()
-    expect(value(`(n,): import("${at("state")}"), n`)).toBe(0)
-    expect(value(`(r,): import("${at("state")}"), r`)).toEqual(r)
+    expect(value(`(:n,): import("${at("state")}"), n`)).toBe(0)
+    expect(value(`(:r,): import("${at("state")}"), r`)).toEqual(r)
   })
   test("Rays' words reach a page that imports them", () => {
-    expect(value(`(unit, cross): import("${SITE}examples/rays.fluent"), stack((unit([3, 0, 4]), cross([1, 0, 0], [0, 1, 0])))`))
+    expect(value(`(:unit, :cross): import("${SITE}examples/rays.fluent"), stack((unit([3, 0, 4]), cross([1, 0, 0], [0, 1, 0])))`))
       .toEqual([[0.6000000238418579, 0, 0.800000011920929], [0, 0, 1]])
   })
 })
@@ -1728,15 +1810,16 @@ describe("errors", () => {
   test("parse errors evaluate to Error values", () => {
     expect(run("} {")).toBeInstanceOf(Error)
   })
-  test("unresolved symbols stay symbolic", () => {
-    expect(typeof run("certainlyNotDefined")).toBe("symbol")
+  test("a word nothing is bound to is an Error, and a name is written :foo", () => {
+    expect((run("certainlyNotDefined") as Error).message).toBe("unknown name: certainlyNotDefined")
+    // a word bound to a name does not look that name up in turn
+    expect((run("a: b, b: 3, a") as Error).message).toBe("unknown name: b")
+    expect(value("b: 3, a: :b, a ≡ \"b\"")).toBe(1)
   })
   test("names colliding with Object.prototype don't resolve to JS builtins", () => {
     // a scope doesn't reach Object.prototype: `constructor(5)` is not Object(5)
-    expect(typeof run("constructor")).toBe("symbol")
-    expect(typeof run("toString")).toBe("symbol")
-    expect(typeof run("valueOf")).toBe("symbol")
-    expect(run("constructor(5)")).toBeInstanceOf(Error)
+    for (const name of ["constructor", "toString", "valueOf"]) { expect((run(name) as Error).message).toBe(`unknown name: ${name}`) }
+    expect((run("constructor(5)") as Error).message).toBe("unknown name: constructor")
   })
   test("bindings inside ( … ) and [ … ] are local; reads still inherit", () => {
     // the inner a:2 is scoped to the parens/brackets, so the outer a survives
@@ -3075,9 +3158,10 @@ describe("every name in shipped Fluent source resolves", () => {
     // and the last, and its fifth a label's first character; the solids' mesh keeps as many
     // edges as the surface parts, and writes the first of its triangles; in Rays `project`
     // keeps a point's first two numbers, across and down, `see` the color of what a place is
-    // made of, and `shot` the first two rows a look brings back
-    const book = ["2 ⌊ length(r)", "i", "k", "k", "k", "k"], day1 = ["-3", "-3"], project = ["2", "3", "2"]
-    expect(counts.sort()).toEqual(["Σ(parted)", "1", "1", "#b", "arrow", "dots", "Σ(k)", "argmax((more ++ [0]) = 0)", "argmax((more ++ [0]) = 0)", "n", "30", "300", "300", "300", "300", "2", "#at", "-1", ...day1, ...book, ...book, ...project].sort())
+    // made of, and `shot` the first two rows a look brings back; Records takes a room's
+    // first two elements
+    const book = ["2 ⌊ length(r)", "i", "k", "k", "k", "k"], day1 = ["-3", "-3"], project = ["2", "3", "2"], records = ["2"]
+    expect(counts.sort()).toEqual(["Σ(parted)", "1", "1", "#b", "arrow", "dots", "Σ(k)", "argmax((more ++ [0]) = 0)", "argmax((more ++ [0]) = 0)", "n", "30", "300", "300", "300", "300", "2", "#at", "-1", ...day1, ...book, ...book, ...project, ...records].sort())
   })
 
   test("the README's names at a glance are each one function", async () => {
@@ -3251,7 +3335,7 @@ describe("error messages carry context", () => {
     // an array applied is its linear map: one that doesn't fit says what it takes
     expect(chain("x: [1, 2, 3], x[0]")).toEqual([{ message: "a list of 3 numbers, applied, takes lists of 3 numbers – got a list of 1 number", user: true, line: 1 }])
     // an Error in call position is that Error, not "'Error: …' is not a function"
-    expect(chain("(double ⍣ 5)(1)").map((l) => l.message)).toEqual(["`(f ⍣ n)`: `f` must be a function, got the unknown name double"])
+    expect(chain("(double ⍣ 5)(1)").map((l) => l.message)).toEqual(["unknown name: double"])
     expect(chain("x: [1, 2], W: ~[3, 4], loss: Σ(x × W), opt: adam(0.1), opt(loss)")[0]!.message).toContain("write it in braces")
     // a cell applied is its value applied
     expect(chain("x: $(1), x(1, 2)")[0]!.message).toBe("a number is not a function")
@@ -3543,7 +3627,7 @@ describe("the evaluation host", () => {
 
   test("the files a program imports are read before it runs, and the files those import, each once", async () => {
     const web: Record<string, string> = {
-      "https://files.test/a.fluent": `(two,): import("https://files.test/b.fluent"), four: two * 2, export(four)`,
+      "https://files.test/a.fluent": `(:two,): import("https://files.test/b.fluent"), four: two * 2, export(four)`,
       "https://files.test/b.fluent": "two: 2, export(two)",
     }
     const real = globalThis.fetch, asked: string[] = []
@@ -3552,15 +3636,15 @@ describe("the evaluation host", () => {
       return web[String(url)] === undefined ? new Response("", { status: 404 }) : new Response(web[String(url)])
     }) as typeof fetch
     try {
-      expect(numberIn(await evaluate(`(four,): import("https://files.test/a.fluent"), four + 1`))).toBe(5)
+      expect(numberIn(await evaluate(`(:four,): import("https://files.test/a.fluent"), four + 1`))).toBe(5)
       expect(asked).toEqual(["https://files.test/a.fluent", "https://files.test/b.fluent"])
-      expect(numberIn(await evaluate(`(four,): import("https://files.test/a.fluent"), four + 2`))).toBe(6)
+      expect(numberIn(await evaluate(`(:four,): import("https://files.test/a.fluent"), four + 2`))).toBe(6)
       expect(asked.length).toBe(2)
       // a file that is not there is an Error that names it, and the next run asks again
-      const missing = await evaluate(`(x,): import("https://files.test/none.fluent"), x`)
+      const missing = await evaluate(`(:x,): import("https://files.test/none.fluent"), x`)
       expect(missing.chain[0].message).toBe("ModuleImport: https://files.test/none.fluent could not be read – 404 https://files.test/none.fluent")
       web["https://files.test/none.fluent"] = "x: 3, export(x)"
-      expect(numberIn(await evaluate(`(x,): import("https://files.test/none.fluent"), x + 1`))).toBe(4)
+      expect(numberIn(await evaluate(`(:x,): import("https://files.test/none.fluent"), x + 1`))).toBe(4)
     } finally { globalThis.fetch = real }
   })
   test("an edit runs with the files the program had, and a program opened runs them afresh", async () => {
@@ -3571,7 +3655,7 @@ describe("the evaluation host", () => {
       return until(() => inbox.slice(start).flatMap((m) => m.t === "lives" ? [descOf(m, 0)] : []).find((d) => d?.k === "list"), "the cells' values")
     }
     const count = (d: any) => numberIn(d.items.at(-1).now ?? d.items.at(-1))
-    const first = `(n,): import("${SITE}tests/count.fluent")`
+    const first = `(:n,): import("${SITE}tests/count.fluent")`
     expect(count(await cells(101, first, "n := 5", "n"))).toBe(5)
     expect(count(await cells(101, first, "n"))).toBe(5)
     expect(count(await cells(102, first, "n"))).toBe(0)

@@ -32,20 +32,18 @@ camera: { from, to, zoom, size |
   away: unit(to - from),
   across: unit(cross(away, up)),
   down: cross(away, across),
-  (from, stack((across, down, away)), zoom, size)
+  (from: from, frame: stack((across, down, away)), zoom: zoom, size: size)
 },
 view: camera([95, -150, 80], [10, -6, 14], 620, [320, 260]),
-(view_0, view_1),
+(view_"from", view_"frame"),
 
 ; ## Onto the picture
 ; `project` says where a point of space shows on the picture. Measured along the camera's axes, the point lies so far across, down and away; for each millimetre away, across and down are `zoom` units from the picture's `middle`, where what the camera looks at shows.
 
 ; Where the big ball's middle shows:
 project: { view |
-  from: view_0,
-  frame: view_1,
-  zoom: view_2,
-  middle: view_3÷2,
+  (:from, :frame, :zoom, :size): view,
+  middle: size÷2,
   { p |
     q: p - from @ transpose(frame),
     q ↑ 2 ÷ q_2 * zoom + middle
@@ -58,13 +56,12 @@ project(view)([0, 0, 20]),
 
 ; The ray through the picture's top left corner, and the shape of the picture's rays – 260 rows of 320, three numbers each:
 aim: { view |
-  frame: view_1,
-  zoom: view_2,
-  middle: view_3÷2,
+  (:frame, :zoom, :size): view,
+  middle: size÷2,
   { spot | unit(spot - middle ++ [zoom] @ frame) } ⍤ 1
 },
 rays: { view |
-  size: view_3,
+  (:size,): view,
   middles: stack(meshgrid(0 ..< size_0 + 0.5, 0 ..< size_1 + 0.5), -1),
   aim(view)(middles)
 },
@@ -82,7 +79,7 @@ march: { scene | { from, ray, zoom |
   },
   (step ⍣ 56)(0)
 } },
-walked: (march(scene) ⍤ 1)(view_0, rays(view), view_2),
+walked: (march(scene) ⍤ 1)(view_"from", rays(view), view_"zoom"),
 walked ⌊ 400,
 
 ; ## The normal
@@ -90,7 +87,7 @@ walked ⌊ 400,
 
 ; Where each ray stays, and the normal there – its three numbers shown as red, green and blue:
 normal: { scene | { p | unit(∇(scene)(p)) } },
-places: view_0 + (unsqueeze(walked, -1) * rays(view)),
+places: view_"from" + (unsqueeze(walked, -1) * rays(view)),
 normals: (normal(scene) ⍤ 1)(places),
 normals + 1 ÷ 2,
 
@@ -98,15 +95,15 @@ normals + 1 ÷ 2,
 ; A light answers a place with three things: the way to it, how far it is, and its color there. The sun is the same way from everywhere, too far to reach, and white. A bulb hangs at a point: its light thins with the square of the distance, and is as bright as the sun `reach` mm from it.
 
 ; From the top of the big ball: the way to the sun, and a warm bulb's color there:
-sun: { toward | { p | (unit(toward), 1e9, [1, 1, 1]) } },
+sun: { toward | { p | (toward: unit(toward), far: 1e9, color: [1, 1, 1]) } },
 bulb: { at, reach, color | { p |
   far: norm(at - p),
-  (at - p ÷ far, far, (reach ÷ far)^2 * color)
+  (toward: at - p ÷ far, far: far, color: (reach ÷ far)^2 * color)
 } },
 noon: sun([-0.5, -0.6, 0.8]),
 day: (noon,),
 lamp: bulb([60, -25, 22], 40, [1, 0.7, 0.4]),
-(noon([0, 0, 40])_0, lamp([0, 0, 40])_2),
+(noon([0, 0, 40])_"toward", lamp([0, 0, 40])_"color"),
 
 ; ## The shadow
 ; The same distances say how much of a light reaches a place. `lit` walks from the place toward the light, 24 steps, each as long as the scene is far, between 1 and 20 mm; it stands `off` the place, a millimetre along the normal and `far` toward the light. What stands in the way shadows the place wholly. What passes `d` near the way, `far` along it, leaves `8*d ÷ far` of the light – a soft edge – and nothing past the light counts. The walk keeps two numbers, how far it has come and the least it saw: the first goes on, the second keeps the less.
@@ -114,8 +111,8 @@ lamp: bulb([60, -25, 22], 40, [1, 0.7, 0.4]),
 ; The sun's light on each place, and the bulb's:
 lit: { scene, source | { p, n |
   l: source(p),
-  toward: l_0,
-  reach: l_1,
+  toward: l_"toward",
+  reach: l_"far",
   step: { s |
     far: s_0,
     off: n + far*toward,
@@ -123,7 +120,7 @@ lit: { scene, source | { p, n |
     share: where(far < reach, 8*d ÷ far, 1),
     where([1, 0], s + clamp(d, 1, 20), s ⌊ share)
   },
-  (step ⍣ 24)([1, 1])_1 ⌈ 0 * l_2
+  (step ⍣ 24)([1, 1])_1 ⌈ 0 * l_"color"
 } },
 (lit(scene, noon) ⍤ 1)(places, normals),
 
@@ -169,7 +166,7 @@ see: { scene, lights, made | { from, ray, zoom |
   sky: dot(n, up) + 1 ÷ 2 * open(scene)(p, n),
   both: lights ' { source |
     reaches: lit(scene, source)(p, n),
-    toward: source(p)_0,
+    toward: source(p)_"toward",
     direct: dot(n, toward) ⌈ 0 * reaches,
     shine: (dot(n, unit(toward - ray)) ⌈ 0)^60 * reaches,
     stack((direct, shine))
@@ -179,7 +176,7 @@ see: { scene, lights, made | { from, ray, zoom |
   seen: landed * exp(-((t ÷ 900)^2)),
   stack((glow * seen, [1, 1, 1] * seen, p, n, [1, 1, 1] * m_4))
 } },
-see(scene, day, plain)(view_0, aim(view)([160, 130]), view_2),
+see(scene, day, plain)(view_"from", aim(view)([160, 130]), view_"zoom"),
 
 ; ## Stretched
 ; The rays see a small picture, a unit of the camera's a ray. `stretch` makes `n` rows of the rows of `x`: a new row's middle lies at `u` among the old rows, between row `i` and the `next`, and it is their mix – so a denser display asks for no more rays.
@@ -200,8 +197,7 @@ stretch([0, 8], 4),
 
 ; The two balls on the ground:
 shot: { look, view | { picture |
-  from: view_0,
-  zoom: view_2,
+  (:from, :zoom): view,
   saw: ({ ray | look(from, ray, zoom) ↑ 2 } ⍤ 1)(rays(view)),
   tall: stretch(saw, shape(picture)_0),
   wide: ({ row | stretch(row, shape(picture)_1) } ⍤ -1)(tall),

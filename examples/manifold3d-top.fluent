@@ -54,7 +54,7 @@ hollow: { wall, inside | { s | { p |
 } } },
 
 ; A camera, the daylight, and `shot`, a step from picture to picture that walks a ray through each unit of it, are the words of [Rays](?example=rays), taken from its page:
-(camera, project, day, glossy, see, shot): import("https://mlajtos.github.io/fluent/examples/rays.fluent"),
+(:camera, :project, :day, :glossy, :see, :shot): import("https://mlajtos.github.io/fluent/examples/rays.fluent"),
 ; all below z = 0
 ground: outside(half(up)),
 gray: [0.3, 0.3, 0.32],

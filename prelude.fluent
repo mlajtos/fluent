@@ -3,7 +3,7 @@
 SymbolAssign(:, doc(SymbolAssign, "name: value", "Bind a name in the current scope. Glued to its left operand, `:` takes everything to its right – `a: 1 + 2` binds `3`.", "a: 1 + 2, a × 10 = 30")),
 (←): (:=): SignalWrite: TensorAssign: doc(SignalUpdate, "cell← value  |  θ:= value", "Write a value into a cell – `$` or `~` – and everything that reads it follows; `←` and `:=` are the same write. A variable takes numbers. A list of cells takes a list of as many values, every one read before any is written: `(a, b) ← (b, a)` swaps. A live value that holds cells writes the cells it holds now. Chains like any spaced operator: parenthesize compound values, `s ← (a + b)`.", "a: $1, b: $2, (a, b) ← (b, a), b:= b + 5, [a, b] = [2, 6]"),
 export: ModuleExport: doc(ModuleExport, "export(a, b)", "What this file gives a file that imports it: a module of the words `a` and `b`, names bound above. A file exports once, and one that exports nothing gives nothing.", "double: { x | x × 2 }, export(double)"),
-import: ModuleImport: doc(ModuleImport, "(a, b): import(address)", "The module a Fluent file exports. The file is named by its whole address, written out; it runs once, in a scope of its own under the Prelude. `(a, b): import(…)` binds the module's words of those names, in any order.", "(unit,): import(\"https://mlajtos.github.io/fluent/examples/rays.fluent\"), unit([3, 0, 4]) = [0.6, 0, 0.8]"),
+import: ModuleImport: doc(ModuleImport, "(:a, :b): import(address)", "The module a Fluent file exports: a list of its words under their names. The file is named by its whole address, written out; it runs once, in a scope of its own under the Prelude. `(:a, :b): import(…)` binds the module's words of those names, in any order.", "(:unit,): import(\"https://mlajtos.github.io/fluent/examples/rays.fluent\"), unit([3, 0, 4]) = [0.6, 0, 0.8]"),
 
 ; Minus – a negative number, -1, is - applied to 1, so - is bound before any line reads one
 neg: TensorNegate: doc({ x | 0 - x }, "neg(x)", "Negate each element.", "neg([1, -2]) = [-1, 2]"),
@@ -179,7 +179,7 @@ under: FunctionUnder: doc(⍨ around, "x (f under g) y", "APL's Under, in APL's 
       cond(guard((#sa) ≠ (#sb), { 0 }), guard(Σ(sa ≠ sb) > 0, { 0 }), { Σ(¬(a=b ∨ (abs(a - b) ≤ (2^(-20) × (abs(a) ⌈ abs(b)))))) = 0 })
     }),
     guard(isList(a) ∧ isList(b), {
-      cond(guard((#a) ≠ (#b), { 0 }), { ListMap(a, { v, i | match(v, b_i) }) reduce ∧ })
+      cond(guard((#a) ≠ (#b), { 0 }), guard(ListNamesMatch(a, b) = 0, { 0 }), { ListMap(a, { v, i | match(v, b_i) }) reduce ∧ })
     }),
     guard(isString(a) ∧ isString(b), { cond(guard((#a) ≠ (#b), { 0 }), { Σ(a ≠ b) = 0 }) }),
     { identical(a, b) }
@@ -418,6 +418,12 @@ ListTake: doc(ListTake, "ListTake(list, n)", "The first `n` elements; with a neg
 ListDrop: doc(ListDrop, "ListDrop(list, n)", "All but the first `n` elements; with a negative `n`, all but the last `n`.", "ListDrop((7, 8, 9), 1) = (8, 9)"),
 ListCut: doc(ListCut, "ListCut(list, lengths)", "The elements in pieces of the lengths given, a list each.", "ListCut((7, 8, 9), [2, 1]) = ((7, 8), (9,))"),
 ListReverse: doc(ListReverse, "ListReverse(list)", "The list back to front.", "ListReverse((1, 2, 3)) = (3, 2, 1)"),
+put: ListPut: doc({ a, change |
+  (k, v): change,
+  a_k,
+  at: cond(guard(isString(k), { -1 }), guard(k < 0, { k + (#a) }), { k }),
+  cond(guard(isString(k), { ListUpdate(a, ListNamed((v,), (k,))) }), { ListMap(a, { x, i | cond(guard(i = at, { v }), { x }) }) })
+}, "list put (key, value)", "The list with one element changed: `key` is its name or its place, as in `list_key`, and the list has to have it.", "(x: 3, y: 4) put (:y, 40) ≡ (x: 3, y: 40), (3, 4) put (0, 30) ≡ (30, 4)"),
 ListConcat: doc(ListConcat, "ListConcat(a, b, …)  |  ListConcat(lists)", "Lists joined end to end; one list of lists joins the lists in it.", "ListConcat((1, 2), (3, 4)) = (1, 2, 3, 4)"),
 ListReduce: doc(ListReduce, "ListReduce(list, f, init?)", "Fold a list left to right: start at `init` – or at the first element – then `f(acc, element)` across the list.", "ListReduce((1, 2, 3), { a, b | a + b }, 0) = 6"),
 ListScan: doc(ListScan, "ListScan(list, f, init?)", "Like `ListReduce`, but keep every step – the running fold, starting from `init`, or from the first element.", "ListScan((1, 2, 3), +, 0) = (0, 1, 3, 6)"),
