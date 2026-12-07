@@ -1,0 +1,83 @@
+; # 🔮 Glass: a ray bent
+
+; A library for clear things. A solid of [Solids as values](?example=manifold3d) is made of glass by saying how much slower light goes in it. A ray bends where it goes in and where it comes out, the way ∇ of the solid says, and a look of [Rays](?example=rays) sees on from there. Where a ray comes out is a function of the solid's shape, so ∇ grinds a lens. Its last line gives these words to other pages.
+
+; ## Taken words
+; The solids are the words of [Solids as values](?example=manifold3d); the walk, the normal, the camera and `shot` are the words of [Rays](?example=rays). Each is taken from its page:
+(
+  :ball, :shift, "∪", :outside, :ground,
+): import("https://mlajtos.github.io/fluent/examples/manifold3d.fluent"),
+(
+  :unit, :march, :normal, :camera, :noon, :matte, :glossy, :see, :shot, :heaven,
+): import("https://mlajtos.github.io/fluent/examples/rays.fluent"),
+gray: [0.45, 0.45, 0.48],
+
+; ## Bent
+; Light goes slower in glass than in air – 1.5 times slower in window glass – and a ray that changes its speed changes its way. `n` is the surface's normal, toward where the ray comes from, and `ratio` the speed after over the speed before. `inward` is how much of the ray goes into the surface, and the rest of it goes `across`. The ray keeps `ratio` of what goes across – Snell's law – and what it has `kept` for the way in is the rest of a length of 1. A ray that would keep less than nothing does not get through: it goes `back` as from a mirror.
+
+; A ray falling on glass at 45°, bent toward the normal; and one that meets the surface at 45° from inside, which stays in:
+bend: { ray, n, ratio |
+  inward: dot(ray, n),
+  across: ray - (inward * n),
+  kept: 1 - (ratio^2 * (1 - inward^2)),
+  bent: ratio * across - (√(kept ⌈ 0) * n),
+  back: ray - (2 * inward * n),
+  where(kept > 0, bent, back)
+},
+(
+  bend(unit([1, 0, -1]), [0, 0, 1], 1 ÷ 1.5),
+  bend(unit([1, 0, 1]), [0, 0, -1], 1.5),
+),
+
+; ## Through a solid
+; `lands` walks a ray to a solid and gives the place on its surface and the normal there. A ray lands on the glass at `p`, bends, and goes on `inside`. The outside of the glass turned inside out is a solid too: a walk in it, begun a millimetre under the surface, lands where the ray comes out, at `q`, with a normal that points back into the glass. There it bends again. `crossing` gives three rows: where the ray goes in, where it comes out, and which way it goes from there.
+
+; A ray through a ball of 30 mm, 15 mm off its middle – it leaves bent toward the middle's line:
+lands: { s | { from, ray, zoom |
+  t: march(s)(from, ray, zoom),
+  q: from + t*ray,
+  n: normal(s)(q),
+  stack((q - (s(q) * n), n))
+} },
+crossing: { glass, index | { from, ray, zoom |
+  front: lands(glass)(from, ray, zoom),
+  p: front_0,
+  inside: bend(ray, front_1, 1 ÷ index),
+  rear: lands(outside(glass))(p - front_1, inside, zoom),
+  stack((p, rear_0, bend(inside, rear_1, index)))
+} },
+bead: ball(30) . shift([0, 0, 30]),
+crossing(bead, 1.5)([0, -200, 45], [0, 1, 0], 5000),
+
+; ## Seen through
+; `glazed` makes a look of a look, as `mirrored` does: glass stands before what the look sees. A ray that meets the glass before anything else crosses it, and the look asks again from where it comes out; a ray that then lands on nothing brings the color of the sky. Glass mirrors a little too, more the flatter a ray meets it – at the `rim` of a ball almost all – and here it mirrors the sky. Glass throws no shadow.
+
+; A glass ball on a round rug of tiles, before two balls:
+glazed: { look, glass, index | { from, ray, zoom |
+  bare: look(from, ray, zoom),
+  t: march(glass)(from, ray, zoom),
+  hit: glass(from + t*ray) ≤ (t ÷ zoom) * (t < norm(bare_2 - from)),
+  way: crossing(glass, index)(from, ray, zoom),
+  beyond: look(way_1 + way_2, way_2, zoom),
+  behind: beyond_0 + (1 - beyond_1 * light(heaven)),
+  n: normal(glass)(way_0),
+  rim: (1 + dot(ray, n) ⌈ 0)^5 * 0.96 + 0.04,
+  clear: rim * light(heaven) + (1 - rim * behind),
+  where(hit, stack((clear, [1, 1, 1], way_0, n, [0, 0, 0])), bare)
+} },
+things: ball(18) . shift([-40, 60, 18]) ∪ (ball(12) . shift([30, 50, 12])),
+tiles: { p |
+  dark: floor(p_0 ÷ 16) + floor(p_1 ÷ 16) % 2,
+  where(dark * (norm(p) < 170), glossy(gray), matte(ink))
+},
+made: { p |
+  where(ground(p) < things(p), tiles(p),
+  where(p_0 < 0, glossy(orange), glossy(blue)))
+},
+view: camera([40, -250, 120], [0, 15, 24], 290, [160, 120]),
+plain: see(things ∪ ground, (noon,), made),
+canvas(320, 240) . shot(glazed(plain, bead, 1.5), view),
+
+; ## For other pages
+; What this page gives a page that imports it. The bead, the tiles and the picture above stay here.
+export(bend, lands, crossing, glazed),

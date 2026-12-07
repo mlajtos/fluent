@@ -1,49 +1,181 @@
-; # 🧵 Differentiable cloth – a mass-spring sheet hangs from two corners and swings when you drag one
+; # 🧵 Differentiable cloth
 
-; A sheet of 6 × 6 nodes, with a spring on every edge and across every diagonal, so that it cannot fold flat. Nothing here is a simulation of forces: springs, gravity and the two pins add up to one energy, and ∇ descends it. The descent has momentum, so the node positions roll down the energy like a heavy ball – the sheet sways before it comes to rest.
+; A cloth of 6 × 6 knots hangs from two of its corners, and a ball rolls to and fro beneath it. Nothing here is a simulation of forces: the threads, the weight, the two hands and the ball add up to one energy, and ∇ says which way is down it. A knot goes on as it went, and gives way to that slope – so the cloth swings, and is pushed aside each time the ball comes.
 
-; Drag either **corner** – the sheet swings and settles:
-nx: 6, ny: 6,
-xs: linspace([-0.45, 0.45], nx),
-ys: linspace([-0.4, 0.4], ny), ; row 0 is the top edge (+y is downward on screen)
-θ: ~stack(meshgrid(xs, ys), 2), ; node positions [ny, nx, 2] – the only trainable thing
-pinL: $[-0.55, -0.4], ; the top-left corner, orange
-pinR: $[0.55, -0.4], ; the top-right corner, cyan
-view: [[-1, 1], [-1, 1]],
-S: 480, ; the picture is S × S units, the view's -1 … 1 across it
-mesh: ${ ; every spring across and down a lit thread, every node a bead
-  P: θ + 1 * S÷2,
-  a: concat((slice(P, [0, 0], [ny, nx - 1]) ⍴ [-1, 2], slice(P, [0, 0], [ny - 1, nx]) ⍴ [-1, 2])),
-  b: concat((slice(P, [0, 1], [ny, nx - 1]) ⍴ [-1, 2], slice(P, [1, 0], [ny - 1, nx]) ⍴ [-1, 2])),
-  canvas(S, S)
-    . paint(segments(a, b), stroke([1, 0.72, 0.45], 2) above halo([0.85, 0.35, 0.1] * 0.45, 7))
-    . draw(dots(P ⍴ [-1, 2]), [1, 0.93, 0.8], 6)
+; ## Taken words
+; The camera, its rays and the sun are the words of [Rays](?example=rays). Each is taken from its page:
+(
+  :up, :unit, :cross, :camera, :project, :aim, :noon, :shot,
+): import("https://mlajtos.github.io/fluent/examples/rays.fluent"),
+gray: [0.45, 0.45, 0.48],
+cream: [1, 0.9, 0.7],
+
+; ## The cloth
+; A knot is a place in space, in mm. The cloth is 6 rows of 6 knots, 30 mm apart. It starts level, 200 mm up, with its first row at the back. What changes is `θ`: where each knot is, and its way – how far it goes in a tick.
+
+; The first row of knots, as it is now:
+n: 6,
+rest: 30,
+last: n - 1,
+across: 0 ..< n - (last ÷ 2) * rest,
+laid: stack(meshgrid(across, 0 ..< n * rest), 2) @ [[1, 0, 0], [0, -1, 0]] + [0, 0, 200],
+θ: $(stack((laid, 0 * laid))),
+θ_0_0,
+
+; ## The eye
+; The camera stands in front of the cloth and above it, and its picture is 480 by 360 units, a ray a unit. A handle is a spot of the picture. The two start where the camera sees the corners of the first row.
+
+; Where the two handles start:
+W: 480,
+H: 360,
+view: camera([-150, -420, 230], [0, -30, 108], 645, [W, H]),
+west: $(project(view)(laid_0_0)),
+east: $(project(view)(laid_0_last)),
+(
+  west,
+  east,
+),
+
+; ## Triangles
+; Four knots bound a mesh of the cloth, and a mesh is two triangles: one at its first knot, one at the knot across. `corners` takes a grid of knots apart into the three corners of every triangle – 25 of the first kind, then 25 of the second.
+
+; The corners of the cloth as it was laid: three, of 50 triangles, three numbers each:
+corners: { grid |
+  a: slice(grid, [0, 0], [last, last]),
+  b: slice(grid, [0, 1], [last, last]),
+  c: slice(grid, [1, 0], [last, last]),
+  d: slice(grid, [1, 1], [last, last]),
+  stack((stack((a, d)), stack((b, c)), stack((c, b)))) ⍴ [3, -1, 3]
 },
-Layers(mesh, Point2D(pinL, view, "orange"), Point2D(pinR, view, "cyan")),
+shape(corners(laid)),
 
-; Every spring adds the square of how far it is from its rest length. Every node adds its height, which is gravity. The two top corners add the square of their distance from the dots, forty times over, so they follow them. The descent takes 240 steps a second; its momentum is the sheet's inertia, and what the momentum loses each step is its friction.
+; ## A triangle's measure
+; Any way through space is so much of one way, so much of a second and so much of a third: three numbers. `gauge` gives the rows that find them – three ways, undone.
 
-; The energy of the sheet as it hangs now:
-restH: 0.9 ÷ (nx - 1), ; horizontal spring rest length
-restV: 0.8 ÷ (ny - 1), ; vertical rest length
-restD: √(restH^2 + restV^2), ; shear-diagonal rest length
-rest: [restH, restV, restD, restD] ⍴ [4, 1, 1], ; one per neighbour, ready to broadcast
-grav: 0.06,
-pinW: 40,
-z: fill([ny, nx], 1), ; broadcaster / node weights
-inCol: 0..<nx < (nx - 1) ⍴ [1, nx], ; drop the last column
-inRow: 0..<ny < (ny - 1) ⍴ [ny, 1], ; drop the last row
-inColL: 0..<nx > 0 ⍴ [1, nx], ; drop the first column – mask off roll's wrap-around
-𝓛: {
-  D: roll(θ, -1, 0), ; the row below
-  nbr: stack((roll(θ, -1, 1), D, roll(D, -1, 1), roll(D, 1, 1)), 0), ; four neighbours → ↓ ↘ ↙ [4, ny, nx, 2]
-  keep: stack((inCol * z, inRow * z, inRow * inCol, inRow * inColL), 0), ; which of those neighbours are real edges
-  stretch: norm(nbr - θ, 3) - rest, ; how far each spring is from its rest length
-  springs: Σ(keep * stretch^2), ; every spring, all four families at once
-  gravity: grav * Σ(θ * [0, -1]), ; every node pulled down (screen +y)
-  pins: Σ((θ_0_0 - pinL)^2) + Σ((θ_0_(nx - 1) - pinR)^2), ; the two top corners follow the dots
-  springs + gravity + pinW*pins
+; Take a triangle's two sides from its first corner, and the way from the eye to that corner. Measured so, a ray from the eye is three numbers, and where it crosses the triangle's plane the third has grown to 1. So the first two, divided by the third, say where it crosses: how far along each side. The ray meets the triangle when neither is less than 0 and they add up to 1 at most. Before the division the third number is 1 over the mm to the crossing, so the greatest belongs to the nearest triangle.
+
+; A ray aimed at the middle of the first triangle crosses it a third along each side:
+gauge: { x, y, z |
+  rows: stack((cross(y, z), cross(z, x), cross(x, y))),
+  d: unsqueeze(Σ(x * rows_0, -1), -1),
+  rows ÷ (d + (d = 0))
 },
-opt: sgd(0.02, 0.975), ; momentum is the sheet's inertia, 1 - 0.975 its friction
-{ opt(𝓛) } ⟳ Time()*240, ; 240 steps a second
-${ 𝓛() }
+first: permute(corners(laid), [1, 0, 2])_0,
+aimed: unit(Σ(first, 0) ÷ 3 - view_"from"),
+m: gauge(first_1 - first_0, first_2 - first_0, first_0 - view_"from") @ aimed,
+m ÷ m_2,
+
+; ## The ball and the ground
+; Under the cloth is a ball, and both stand on the ground. The ball rolls, so its `middle` is a cell; it starts at `home`. A ray meets the ball where it is a radius from its middle, the nearer of two such places; and it meets the ground if it goes down. Each gives how far that is, or a thousand km for a ray that misses.
+
+; From the eye: how far the ball is now, and the ground straight below:
+home: [0, -30, 45],
+middle: $(home),
+radius: 45,
+orb: { from, ray |
+  to: from - middle,
+  b: Σ(to * ray),
+  chord: b^2 - (Σ(to^2) - radius^2),
+  t: -b - √(chord ⌈ 0),
+  where((chord > 0) * (t > 0.01), t, 1e9)
+},
+plane: { from, ray | where(ray_2 < 0, -from_2 ÷ ray_2, 1e9) },
+(
+  orb(view_"from", unit(home - view_"from")),
+  plane(view_"from", -up),
+),
+
+; ## What a ray brings back
+; A knot leans the way the cloth faces there: square to how the knots change along its row and along its column. Across a triangle the lean is a mix of its three corners', so a fold shows round.
+
+; A ray is measured by all 50 triangles at once. `met` is how near each one it crosses is, `hit` the nearest of them, and `kind` what the ray found first: the cloth, the ball or the ground. Each of the two is a proposition that picks – what is not meant counts 0 times. A place is `lit` when nothing stands between it and the sun; there the triangles measure with the sun's way for their third, and a place behind one is in its shadow. The cloth is lit from either side, the ball shines, and the sky lights what faces up.
+
+; Drag either **handle** – the cloth swings, and the ball pushes it aside as it comes:
+along: { grid | drop(grid, 1) ++ drop(grid, last) - (drop(grid, -last) ++ drop(grid, -1)) },
+turned: { grid | permute(grid, [1, 0, 2]) },
+leans: { knots | unit(cross(turned(along(turned(knots))), along(knots))) },
+faces: 0 ..< (2 * last * last),
+mesh: faces % (last * last),
+dark: floor(mesh ÷ last) + (mesh % last) % 2,
+look: { knots |
+  c: corners(knots),
+  a: c_0,
+  ab: c_1 - a,
+  ac: c_2 - a,
+  bent: permute(corners(leans(knots)), [0, 2, 1]),
+  sunward: noon(up)_"toward",
+  beam: gauge(ab, ac, -sunward),
+  { from, ray, zoom |
+    m: Σ(gauge(ab, ac, a - from) * ray, -1),
+    met: (m_0 ≥ 0) * (m_1 ≥ 0) * (m_0 + m_1 ≤ m_2) * m_2,
+    hit: argmax(met) = faces,
+    k: m @ hit,
+    ts: stack((1 ÷ (max(met) ⌈ 1e-9), orb(from, ray), plane(from, ray))),
+    t: min(ts),
+    kind: argmin(ts) = [0, 1, 2],
+    p: from + (t * ray),
+    lean: unit(stack((k_2 - k_0 - k_1, k_0, k_1)) @ Σ(hit * bent, -1)),
+    out: kind @ stack((lean * -sign(Σ(lean * ray)), unit(p - middle), up)),
+    own: light(kind @ stack((where(Σ(hit * dark), orange, cream), blue, gray))),
+    s: Σ(beam * (p - a), -1),
+    behind: max((s_0 ≥ 0) * (s_1 ≥ 0) * (s_0 + s_1 ≤ 1) * (s_2 > 0.01)),
+    lit: 1 - (behind ⌈ (orb(p, sunward) < 1e8)),
+    direct: where(kind_0, abs(Σ(out * sunward)), Σ(out * sunward) ⌈ 0) * lit,
+    shine: (Σ(out * unit(sunward - ray)) ⌈ 0)^60 * lit * kind_1,
+    sky: Σ(out * up) + 1 ÷ 2,
+    glow: own * (direct + (0.35 * sky) + 0.03) + (0.35 * shine),
+    seen: (t < 1e8) * exp(-((t ÷ 900)^2)),
+    stack((glow * seen, [1, 1, 1] * seen))
+  }
+},
+picture: ${ canvas(W, H) . shot(look(θ_0), view) },
+frame: [[0, W], [0, H]],
+Layers(picture, Point2D(west, frame, "orange"), Point2D(east, frame, "cyan")),
+
+; ## The energy
+; A hand holds a corner where the ray through its handle crosses the plane `y = 0`, in which the first row starts.
+
+; Each knot is tied to four others: the next along its row, the one below, and the two below it aslant. `beside` is those four for every knot at once, and `real` says which of them the cloth has – the last column has no next, the last row nothing below. A thread adds the square of how far it is from its length. A knot adds its height, which is its weight. The two corners add the square of how far they are from their hands. And a knot nearer to the ball or the ground than it is `thick` adds the square of how deep it has gone: the two are known by their distance alone.
+
+; The energy of the cloth as it hangs now:
+hand: { spot |
+  (:from,): view,
+  ray: aim(view)(spot),
+  from - (from_1 ÷ ray_1 * ray)
+},
+(col, row): meshgrid(0 ..< n, 0 ..< n),
+real: stack((
+  col < last,
+  row < last,
+  row < last * (col < last),
+  row < last * (col > 0),
+)),
+long: [1, 1, √2, √2] * rest ⍴ [4, 1, 1],
+thick: 5,
+room: { p | norm(p - middle, -1) - radius ⌊ (p @ up) },
+energy: { knots |
+  below: roll(knots, -1, 0),
+  beside: stack((roll(knots, -1, 1), below, roll(below, -1, 1), roll(below, 1, 1))),
+  strung: Σ(real * (norm(beside - knots, -1) - long ^ 2)),
+  weight: Σ(knots @ up),
+  held: Σ((knots_0_0 - hand(west))^2) + Σ((knots_0_last - hand(east))^2),
+  pressed: Σ((thick - room(knots) ⌈ 0)^2),
+  60000 * strung + (9810 * weight) + (100000 * (held + pressed))
+},
+${ energy(θ_0) },
+
+; ## The descent
+; A tick is a 960th of a second. In a tick a knot's way loses a little to friction, and gains a tick squared of the energy's slope, downhill. So the energy is in the units of a falling thing: a knot's height counts 9810 times, the mm a second squared that the earth pulls with. Then the knot goes its way.
+
+; The tick is this short for the threads' sake. A stiff thread pulls a knot back hard, and in a long tick the knot would land farther past its place than it was short of it – farther each time, until the cloth flew apart. So a frame of the display is 16 ticks, one after another in a single `⍣`, 60 times a second.
+
+; The ball rolls to and fro, 50 mm either way of its home, once in 4 seconds. Frame `k` is `k ÷ 60` seconds in, and that says where the ball is.
+tick: 1 ÷ 960,
+step: { s |
+  way: 0.994 * s_1 - (tick^2 * ∇(energy)(s_0)),
+  stack((s_0 + way, way))
+},
+{ k |
+  middle:= sin(k ÷ 60 * π ÷ 2) * [0, 50, 0] + home,
+  θ:= (step ⍣ 16)(θ)
+} ⟳ Time()*60,

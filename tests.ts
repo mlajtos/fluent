@@ -2733,7 +2733,7 @@ describe("gallery examples smoke suite", () => {
         clock.value = engine.scalar(0)
         return [name, rate]
       })
-      expect(rates).toEqual([["differentiable-reach", 60], ["differentiable-aim", 60], ["gradient-paint", 120], ["geometric-median", 60], ["differentiable-cloth", 240], ["caustics", 60], ["differentiable-bezier", 60]])
+      expect(rates).toEqual([["differentiable-reach", 60], ["differentiable-aim", 60], ["gradient-paint", 120], ["geometric-median", 60], ["differentiable-cloth", 60], ["caustics", 60], ["differentiable-bezier", 60]])
     } finally {
       extendEnvironment({ FunctionIterate: stepLater, Time: time } as Record<string, Value>)
       flushRetirements()
@@ -2756,22 +2756,54 @@ describe("gallery examples smoke suite", () => {
     }
   })
 
-  test("the cloth swings like a mass on springs: its far corner lags, overshoots, then comes to rest within a second", () => {
+  test("the cloth swings like a mass on threads: its far corner hears of a pull a frame late, overshoots, then comes to rest within two seconds", () => {
     steps.length = 0
     const scope = scopeOf(EXAMPLES["differentiable-cloth"])
-    const step = steps[0]!, rate = 240
-    const corner = () => ((scope.θ as FluentVariable).value.js() as number[][][]).at(-1)![0]!
-    for (let i = 0; i < 4 * rate; i++) { step(engine.scalar(i)) }
-    const from = corner()[0]!
-    ;(scope.pinL as Signal).value = engine.tensor([-0.85, -0.25])
-    const xs: number[] = []
-    for (let i = 0; i < 2 * rate; i++) { step(engine.scalar(i)); xs.push(corner()[0]!) }
-    const to = xs.at(-1)!, travel = to - from
-    // a tenth of a second on, it has gone less than half the way; it swings past where it
-    // comes to rest, and is within 5% of the way there after a second
-    expect((xs[rate / 10]! - from) / travel).toBeLessThan(0.5)
-    expect(Math.max(...xs.map((x) => (x - to) / travel))).toBeGreaterThan(0.1)
-    expect(Math.max(...xs.slice(rate * 1.2).map((x) => Math.abs(x - to) / Math.abs(travel)))).toBeLessThan(0.05)
+    // a step is a frame of 16 ticks; θ holds the knots, then their way. A frame's number says
+    // where the ball is, and at frame 0 it is at home: stepped so, the ball stands still
+    const frame = steps[0]!, step = () => frame(engine.scalar(0)), rate = 60
+    const corner = () => (((scope.θ as Signal).value as engine.Tensor).js() as number[][][][])[0]!.at(-1)![0]!
+    for (let i = 0; i < 4 * rate; i++) { step() }
+    const from = corner()
+    // the corner above it, taken 60 units of the picture to the left and 20 down
+    const spot = ((scope.west as Signal).value as engine.Tensor).js() as number[]
+    ;(scope.west as Signal).value = engine.tensor([spot[0]! - 60, spot[1]! + 20])
+    const places: number[][] = []
+    for (let i = 0; i < 3 * rate; i++) { step(); places.push(corner()) }
+    // how much of its way the corner has gone: 0 where it hung, 1 where it comes to rest
+    const to = places.at(-1)!, way = to.map((x, k) => x - from[k]!), length = Math.hypot(...way)
+    const gone = places.map((p) => p.reduce((s, x, k) => s + (x - from[k]!) * way[k]!, 0) / length ** 2)
+    // a frame on, the pull has not reached it; it swings past where it comes to rest, and
+    // is within 5% of the way there after two seconds
+    expect(length).toBeGreaterThan(10)
+    expect(Math.abs(gone[0]!)).toBeLessThan(0.1)
+    expect(Math.max(...gone)).toBeGreaterThan(1.1)
+    expect(Math.max(...gone.slice(rate * 2).map((g) => Math.abs(g - 1)))).toBeLessThan(0.05)
+    flushRetirements()
+  }, 60_000)
+
+  test("the cloth's ball rolls to and fro, 50 mm either way of its home in 4 seconds, and the cloth it comes to is pushed back and let go again", () => {
+    steps.length = 0
+    const scope = scopeOf(EXAMPLES["differentiable-cloth"])
+    const step = steps[0]!, rate = 60
+    const middle = () => ((scope.middle as Signal).value as engine.Tensor).js() as number[]
+    const knots = () => (((scope.θ as Signal).value as engine.Tensor).js() as number[][][][])[0]!
+    // how far back the last row of knots is, and how far the deepest knot is inside the ball
+    const back = () => knots().at(-1)!.reduce((s, p) => s + p[1]!, 0) / 6
+    const inside = () => Math.max(...knots().flat().map((p) => 45 - Math.hypot(...p.map((x, k) => x - middle()[k]!))))
+    const balls: number[][] = [], rows: number[] = []
+    let deepest = -Infinity
+    for (let i = 0; i < 12 * rate; i++) { step(engine.scalar(i)); balls.push(middle()); rows.push(back()); deepest = Math.max(deepest, inside()) }
+    // a second in the ball is farthest back, three seconds in farthest forward, and after four at home
+    expect(balls[rate]!.map((x) => Math.round(x * 100) / 100)).toEqual([0, 20, 45])
+    expect(balls[3 * rate]!.map((x) => Math.round(x * 100) / 100)).toEqual([0, -80, 45])
+    expect(balls[4 * rate]!.map((x) => Math.round(x * 100) / 100)).toEqual([0, -30, 45])
+    // in the third swing the cloth hangs behind the ball: pushed 50 mm back when the ball is
+    // farthest back, and hanging straight down from the hands when it is farthest forward
+    expect(rows[9 * rate]!).toBeGreaterThan(45)
+    expect(Math.abs(rows[11 * rate]!)).toBeLessThan(3)
+    // and no knot is ever inside the ball
+    expect(deepest).toBeLessThan(0)
     flushRetirements()
   }, 60_000)
 
@@ -3159,9 +3191,9 @@ describe("every name in shipped Fluent source resolves", () => {
     // edges as the surface parts, and writes the first of its triangles; in Rays `project`
     // keeps a point's first two numbers, across and down, `see` the color of what a place is
     // made of, and `shot` the first two rows a look brings back; Records takes a room's
-    // first two elements
-    const book = ["2 ⌊ length(r)", "i", "k", "k", "k", "k"], day1 = ["-3", "-3"], project = ["2", "3", "2"], records = ["2"]
-    expect(counts.sort()).toEqual(["Σ(parted)", "1", "1", "#b", "arrow", "dots", "Σ(k)", "argmax((more ++ [0]) = 0)", "argmax((more ++ [0]) = 0)", "n", "30", "300", "300", "300", "300", "2", "#at", "-1", ...day1, ...book, ...book, ...project, ...records].sort())
+    // first two elements; Motion and its throw take the three balls a flight starts from
+    const book = ["2 ⌊ length(r)", "i", "k", "k", "k", "k"], day1 = ["-3", "-3"], project = ["2", "3", "2"], records = ["2"], flights = ["3", "3"]
+    expect(counts.sort()).toEqual(["Σ(parted)", "1", "1", "#b", "arrow", "dots", "Σ(k)", "argmax((more ++ [0]) = 0)", "argmax((more ++ [0]) = 0)", "n", "30", "300", "300", "300", "300", "2", "#at", "-1", ...day1, ...book, ...book, ...project, ...records, ...flights].sort())
   })
 
   test("the README's names at a glance are each one function", async () => {

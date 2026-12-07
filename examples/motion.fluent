@@ -1,0 +1,103 @@
+; # 🏀 Motion: flight and hop
+
+; A library for a ball that flies and bounces. It flies until it meets a solid of [Solids as values](?example=manifold3d), and leaves it the way ∇ of that solid says. Time is not cut into steps: a flight is one curve and a meeting one moment of it. So where a ball lands is a function of how it was thrown, and ∇ of it says how to throw. Lengths are millimetres, times seconds. Its last line gives these words to other pages.
+
+; ## Taken words
+; The solids are the words of [Solids as values](?example=manifold3d); the normal, the camera and `shot` are the words of [Rays](?example=rays). Each is taken from its page:
+(
+  :box, :shift, "∪", :ground,
+): import("https://mlajtos.github.io/fluent/examples/manifold3d.fluent"),
+(
+  :normal, :camera, :noon, :matte, :glossy, :see, :shot,
+): import("https://mlajtos.github.io/fluent/examples/rays.fluent"),
+gray: [0.45, 0.45, 0.48],
+cream: [1, 0.9, 0.7],
+
+; ## A flight
+; Thrown from `p` at the speed `v`, a ball has gone `t` times `v` after `t` seconds, and gravity has pulled it `t^2 ÷ 2` times `gravity` down. Many moments get a place each.
+
+; A ball thrown level 100 mm up, a metre a second: where it is at the throw, and a tenth of a second on:
+gravity: [0, 0, -9810],
+flight: { p, v | { t | p + (t ⊗(*) v) + (t^2 ÷ 2 ⊗(*) gravity) } },
+flight([0, 0, 100], [1000, 0, 0])([0, 0.1]),
+
+; ## A meeting
+; From a place, a solid says how far its surface is, and a ball of radius `r` is `r` nearer. A ball `far` from the solid cannot touch it sooner than `far ÷ speed` from now. So time goes on by that much with nothing missed, 48 times over, and stays where the ball touches. A step is a twentieth of a second at most, and a falling ball gains less than 500 mm a second in one. The first step starts a millisecond on, when a ball that has just bounced has left what it bounced off.
+
+; Those steps find the moment. One step of Newton's from it – the moment taken as a plain number – makes it exact, and makes its ∇ the slope of the meeting itself: how the moment the ball touches moves with the throw, whatever steps found it.
+
+; When a ball of 10 mm dropped from 100 mm meets the ground, beside what the fall of 90 mm takes by the book:
+meets: { scene, r | { p, v |
+  far: { t | scene(flight(p, v)(t)) - r },
+  step: { t |
+    speed: norm(v + t*gravity) + 500,
+    far(t) ÷ speed ⌊ 0.05 + t
+  },
+  found: detach((step ⍣ 48)(0.001)),
+  found - (far(found) ÷ ∇(far)(found))
+} },
+(
+  meets(ground, 10)([0, 0, 100], [1000, 0, 0]),
+  √(2 * 90 ÷ 9810),
+),
+
+; ## A hop
+; A ball is two rows: where it is, and how fast it goes. A hop takes it to its next meeting, at `q` with the speed `w`. There the solid's normal `n` – ∇ of the solid – says which way is off it. `inward` is how fast the ball goes into the surface, and it leaves at `spring` times that: all of it at 1, none at 0. What it had along the surface it keeps.
+
+; A ball thrown at a wall over the ground, after its first hop:
+hop: { scene, r, spring | { now |
+  p: now_0,
+  v: now_1,
+  t: meets(scene, r)(p, v),
+  q: flight(p, v)(t),
+  w: v + t*gravity,
+  n: normal(scene)(q),
+  inward: dot(w, n),
+  stack((q, w - (1 + spring * inward * n)))
+} },
+wall: box([20, 300, 200]) . shift([150, 0, 100]),
+world: ground ∪ wall,
+bounce: hop(world, 10, 0.8),
+start: [[-170, 0, 90], [1300, 0, 300]],
+bounce(start),
+
+; ## Hop after hop
+; A hop makes a ball of a ball, so `⍣` does it over. Asked for the hops `0 ... 3`, it gives the ball at the throw and at each of its three meetings.
+
+; Off the ground, off the wall, and on the ground again – a row each, where the ball is and then how fast it goes:
+flown: (bounce ⍣ (0 ... 3))(start),
+flown ⍴ [4, 6],
+
+; ## A trail
+; Between two meetings the ball is in flight. `trail` gives `n` places of it from now to its next meeting, as far apart in time. `strobe` is the solid of a ball at each of many places – what a camera keeps of a flight when a lamp flashes in the dark.
+
+; Three flights, eight flashes each:
+trail: { scene, r | { now, n |
+  t: meets(scene, r)(now_0, now_1),
+  flight(now_0, now_1)(0 ..< n ÷ n * t)
+} },
+strobe: { points, r | { p | min(norm(p - points, -1)) - r } ⍤ 1 },
+flashes: (trail(world, 10) ⍤ [2, 0])(flown ↑ 3, 8) ⍴ [24, 3],
+balls: strobe(flashes, 10),
+view: camera([-30, -470, 210], [-15, 0, 45], 195, [160, 100]),
+made: { p |
+  where(balls(p) < world(p), glossy(orange),
+  where(ground(p) < wall(p), matte(gray), glossy(cream)))
+},
+canvas(320, 200) . shot(see(world ∪ balls, (noon,), made), view),
+
+; ## ∇ of a landing
+; Where the ball meets the ground the second time is a function of the speed it was thrown at – through two flights, a floor and a wall. ∇ of that function is how the landing moves with the throw.
+
+; How far along the floor the landing moves for each mm a second more of the throw – along the room, across it, and up – by ∇; and for the first and the last of them, by throwing twice:
+landing: { v | (bounce ⍣ 3)(stack((start_0, v)))_0 },
+along: { v | landing(v)_0 },
+(
+  ∇(along)(start_1),
+  along(start_1 + [1, 0, 0]) - along(start_1 - [1, 0, 0]) ÷ 2,
+  along(start_1 + [0, 0, 1]) - along(start_1 - [0, 0, 1]) ÷ 2,
+),
+
+; ## For other pages
+; What this page gives a page that imports it. The wall, the throw and the picture above stay here.
+export(gravity, flight, meets, hop, trail, strobe),

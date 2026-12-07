@@ -1,0 +1,65 @@
+; # 🕯 Where does the lamp hang?
+
+; A photograph is 1280 colors. Over the scene hangs a lamp, and the photograph is all that is known of where. A second lamp is carried by ∇ alone – of how far its picture is from the photograph – until the two pictures agree.
+
+; ## Taken words
+; A sight and how far apart two are, are the words of [Sight](?example=sight); the solids are the words of [Solids as values](?example=manifold3d); the camera, the bulb and `see` are the words of [Rays](?example=rays). Each is taken from its page:
+(
+  :sight, :large, :apart,
+): import("https://mlajtos.github.io/fluent/examples/sight.fluent"),
+(
+  :ball, :box, :rod, :shift, "∪", :ground,
+): import("https://mlajtos.github.io/fluent/examples/manifold3d.fluent"),
+(
+  :camera, :project, :bulb, :matte, :glossy, :see,
+): import("https://mlajtos.github.io/fluent/examples/rays.fluent"),
+gray: [0.45, 0.45, 0.48],
+warm: [1, 0.78, 0.5],
+
+; ## The scene
+; A ball, a rod and a box on the ground, and a small camera: 40 rays across, 32 down. The lamp hangs 90 mm over the ground, at `(x, y)`.
+
+; What the camera sees with the lamp at `(40, -40)`, shown eight times as large:
+things: ball(20) . shift([-30, 10, 20])
+  ∪ (rod(7, 50) . shift([35, 20, 25]))
+  ∪ (box([24, 24, 24]) . shift([10, -35, 12])),
+made: { p | where(ground(p) < things(p), matte(gray), glossy(orange)) },
+small: camera([0, -190, 170], [0, 0, 16], 70, [40, 32]),
+seen: { l |
+  lamp: bulb(l ++ [90], 80, warm),
+  sight(see(things ∪ ground, (lamp,), made), small)
+},
+large(seen([40, -40]), 8),
+
+; ## The photograph
+; The handle lies on the ground under the lamp. Drag it, and the photograph is taken again.
+
+; Drag the **warm** handle:
+truth: $[[40, -40]],
+; where the camera sees the ground under a lamp
+beneath: { l | project(small)(l ++ [0]) * 8 ⍴ [1, 2] },
+drag(truth, { t | beneath(t_0) }, vary . constrain({ t | clamp(t, -70, 70) }), { t |
+  large(seen(t_0), 8)
+    . paint(dots(beneath(t_0)), stroke(warm, 7) above stroke([0.09, 0.09, 0.09], 11))
+}),
+
+; ## The guess
+; `guess` is where a second lamp hangs. It starts over the middle and knows nothing of the first: the loss is how far apart its picture and the photograph are, and sixty times a second ∇ of it – through every ray's walk, its shadow and its light – says which way to carry the lamp.
+
+; The picture of the guess, and its lamp's handle in **white**:
+guess: ~[0, 0],
+photo: ${ seen(truth_0) },
+𝓛: { apart(seen(guess), photo) },
+opt: adam(1.5),
+{ opt(𝓛) } ⟳ Time()*60,
+${
+  large(seen(guess), 8)
+    . paint(dots(beneath(guess)), stroke([1, 1, 1], 7) above stroke([0.09, 0.09, 0.09], 11))
+},
+
+; Where the lamp hangs, where ∇ has carried the guess, and how far apart the two pictures are:
+Grid(2)(
+  Text("the lamp"), ${ truth_0 },
+  Text("the guess"), guess,
+  Text("apart"), ${ 𝓛() },
+),

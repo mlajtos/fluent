@@ -1,0 +1,53 @@
+; # 🎾 A throw found by ∇
+
+; A ball is thrown at a wall. It hops off the floor, off the wall, and comes down. Where it comes down is a function of the throw – so the landing can be taken in hand, and the throw is whatever lands there.
+
+; ## Taken words
+; A flight, a hop and the strobe are the words of [Motion](?example=motion); the solids are the words of [Solids as values](?example=manifold3d); the camera, the sun and `shot` are the words of [Rays](?example=rays). Each is taken from its page:
+(
+  :hop, :trail, :strobe,
+): import("https://mlajtos.github.io/fluent/examples/motion.fluent"),
+(
+  :box, :shift, "∪", :ground,
+): import("https://mlajtos.github.io/fluent/examples/manifold3d.fluent"),
+(
+  :camera, :project, :noon, :matte, :glossy, :see, :shot,
+): import("https://mlajtos.github.io/fluent/examples/rays.fluent"),
+gray: [0.45, 0.45, 0.48],
+cream: [1, 0.9, 0.7],
+
+; ## The room
+; A floor, and a wall. The ball is 10 mm, and leaves what it meets with 0.8 of the speed it came into it. It is thrown from the `hand`, 90 mm over the floor and 310 mm from the wall.
+
+; The ball at the throw and at its three meetings, a row each – where it is, and then how fast it goes:
+wall: box([20, 420, 200]) . shift([150, 0, 100]),
+room: ground ∪ wall,
+bounce: hop(room, 10, 0.8),
+hand: [-170, 70, 90],
+flown: { v | (bounce ⍣ (0 ... 3))(stack((hand, v))) },
+flown([1250, -330, 300]) ⍴ [4, 6],
+
+; ## The landing
+; The third meeting is the landing: on the floor again, after the wall. Its handle is where the camera sees it. `vary` asks ∇ how the handle moves with the three numbers of the throw – through three flights, the floor and the wall – and changes them as little as it can to bring the handle under the pointer. The picture is what a camera keeps of the flights when a lamp flashes eight times in each, and once more at the landing.
+
+; Drag the **white** handle over the floor:
+W: 480,
+H: 300,
+view: camera([-110, -450, 260], [-10, -10, 40], 270, [W ÷ 2, H ÷ 2]),
+thrown: $[1250, -330, 300],
+landing: { v | flown(v)_3_0 },
+spots: { v | project(view)(landing(v)) * 2 ⍴ [1, 2] },
+look: { v |
+  flashes: (trail(room, 10) ⍤ [2, 0])(flown(v) ↑ 3, 8) ⍴ [24, 3],
+  balls: strobe(flashes ++ (landing(v) ⍴ [1, 3]), 10),
+  canvas(W, H)
+    . shot(see(room ∪ balls, (noon,), { p |
+      where(balls(p) < room(p), glossy(orange),
+      where(ground(p) < wall(p), matte(gray), glossy(cream)))
+    }), view)
+    . paint(dots(spots(v)), stroke([1, 1, 1], 7) above stroke([0.09, 0.09, 0.09], 11))
+},
+drag(thrown, spots, vary, look),
+
+; The throw that lands there, in mm a second – along the room, across it, and up:
+thrown,

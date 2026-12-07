@@ -1,0 +1,66 @@
+; # 👁 Sight: pictures as numbers
+
+; A library for reading a picture back. A look of [Rays](?example=rays) is a function of everything in its scene – where a lamp hangs, how wide a ball is, what a thing is made of – and so is the picture a camera takes with it. Two pictures are some distance apart, and ∇ of that distance says how to change the scene to make one of them the other. Its last line gives these words to other pages.
+
+; ## Taken words
+; The solids are the words of [Solids as values](?example=manifold3d); the camera, the bulb and `see` are the words of [Rays](?example=rays). Each is taken from its page:
+(
+  :ball, :rod, :shift, "∪", :ground,
+): import("https://mlajtos.github.io/fluent/examples/manifold3d.fluent"),
+(
+  :camera, :rays, :bulb, :matte, :glossy, :see, :stretch,
+): import("https://mlajtos.github.io/fluent/examples/rays.fluent"),
+gray: [0.45, 0.45, 0.48],
+
+; ## A picture as numbers
+; `sight` runs a look on every ray of a camera and keeps what each brings back: its glow, three numbers. Nothing is stretched and nothing is laid over a canvas – a camera of 40 by 32 rays gives 32 rows of 40 colors.
+
+; The shape of what a small camera sees of a ball and a rod under a bulb:
+sight: { look, view |
+  (:from, :zoom): view,
+  ({ ray | look(from, ray, zoom)_0 } ⍤ 1)(rays(view))
+},
+things: ball(20) . shift([-30, 10, 20]) ∪ (rod(7, 50) . shift([35, 20, 25])),
+made: { p | where(ground(p) < things(p), matte(gray), glossy(orange)) },
+small: camera([0, -190, 170], [0, 0, 16], 70, [40, 32]),
+seen: { at |
+  lamp: bulb(at, 80, [1, 0.8, 0.5]),
+  sight(see(things ∪ ground, (lamp,), made), small)
+},
+shape(seen([40, -40, 90])),
+
+; ## Shown large
+; A picture of few rays is small. `large` stretches it `k` times, down and then along each row, by the `stretch` of Rays.
+
+; The same sight, eight times as large:
+large: { picture, k |
+  tall: stretch(picture, k * #picture),
+  ({ row | stretch(row, k * #row) } ⍤ -1)(tall)
+},
+large(seen([40, -40, 90]), 8),
+
+; ## Apart
+; Near a lamp a place is many times brighter than anywhere else, and such a place would count for the whole picture. `tone` squeezes light the way an eye does: little light stays as it is, and no amount of it reaches 1. Two pictures are `apart` by the mean square of what their tones differ by.
+
+; How far the sight is from itself, and from the sight with the lamp across the room:
+tone: { x | x ÷ (1 + x) },
+apart: { a, b | mean((tone(a) - tone(b))^2) },
+want: seen([40, -40, 90]),
+(
+  apart(want, want),
+  apart(seen([-40, 40, 90]), want),
+),
+
+; ## ∇ of a picture
+; How far a sight is from the wanted one is one number, and it is a function of where the lamp hangs – through every ray's walk, its shadow and its light. ∇ of it is three numbers: which way to carry the lamp.
+
+; The slope of the distance by the lamp's place, by ∇; and for its first number, by shooting twice:
+miss: { at | apart(seen(at), want) },
+(
+  ∇(miss)([-40, 40, 90]),
+  miss([-39, 40, 90]) - miss([-41, 40, 90]) ÷ 2,
+),
+
+; ## For other pages
+; What this page gives a page that imports it. The ball, the rod and their lamp stay here.
+export(sight, large, tone, apart),

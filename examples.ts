@@ -47,6 +47,12 @@ import xmanifold3d_lamp from "./examples/manifold3d-lamp.fluent" with { type: "t
 import xmanifold3d_clay from "./examples/manifold3d-clay.fluent" with { type: "text" }
 import xmanifold3d_flange from "./examples/manifold3d-flange.fluent" with { type: "text" }
 import xrays from "./examples/rays.fluent" with { type: "text" }
+import xglass from "./examples/glass.fluent" with { type: "text" }
+import xglass_lens from "./examples/glass-lens.fluent" with { type: "text" }
+import xsight from "./examples/sight.fluent" with { type: "text" }
+import xsight_lamp from "./examples/sight-lamp.fluent" with { type: "text" }
+import xmotion from "./examples/motion.fluent" with { type: "text" }
+import xmotion_throw from "./examples/motion-throw.fluent" with { type: "text" }
 import xrecords from "./examples/records.fluent" with { type: "text" }
 import xnames from "./examples/names.fluent" with { type: "text" }
 import xnameistext from "./examples/name-is-text.fluent" with { type: "text" }
@@ -127,6 +133,12 @@ export const EXAMPLES = {
   "manifold3d-clay": example(xmanifold3d_clay),
   "manifold3d-flange": example(xmanifold3d_flange),
   rays: example(xrays),
+  glass: example(xglass),
+  "glass-lens": example(xglass_lens),
+  sight: example(xsight),
+  "sight-lamp": example(xsight_lamp),
+  motion: example(xmotion),
+  "motion-throw": example(xmotion_throw),
   records: example(xrecords),
   names: example(xnames),
   "name-is-text": example(xnameistext),

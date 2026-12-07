@@ -1,0 +1,82 @@
+; # 🔍 A lens ground by ∇
+
+; A lens gathers rays that come side by side into one place: its focus. Where that is follows from how its two faces curve – and that is a function with ∇. So the focus can be taken in hand, and the faces are whatever gathers the light there.
+
+; ## Taken words
+; A ray's crossing and `glazed` are the words of [Glass](?example=glass); the solids are the words of [Solids as values](?example=manifold3d); the camera, the sun and `shot` are the words of [Rays](?example=rays). Each is taken from its page:
+(
+  :crossing, :glazed,
+): import("https://mlajtos.github.io/fluent/examples/glass.fluent"),
+(
+  :ball, :shift, :scale, :turn, "∩", :section, :ground,
+): import("https://mlajtos.github.io/fluent/examples/manifold3d.fluent"),
+(
+  :camera, :noon, :matte, :see, :shot,
+): import("https://mlajtos.github.io/fluent/examples/rays.fluent"),
+gray: [0.45, 0.45, 0.48],
+cream: [1, 0.9, 0.7],
+
+; ## The lens
+; A lens is what two balls share. Each face is a part of one of them, and the faces stand 12 mm apart at the middle: `curve` is the two radii, the front face's and the back's. Light comes along `y`.
+
+; A lens with both faces of 60 mm, cut down its middle and drawn 4 units a millimetre:
+lens: { curve |
+  front: ball(curve_0) . shift([0, 1, 0] * (curve_0 - 6)),
+  back: ball(curve_1) . shift([0, -1, 0] * (curve_1 - 6)),
+  front ∩ back
+},
+; seen from the side: y to the right, z up
+side: [[0, 1, 0], [0, 0, -1]],
+canvas(160, 240) . paint(
+  section(lens([60, 60]), [0, 0, 0], side) . scale(4) . shift([80, 120]),
+  solid(blue)
+),
+
+; ## The bench
+; Nine rays come side by side, 4 mm apart. Each crosses the lens: `ways` gives where it goes in, where it comes out, and which way it goes on. The `focus` is where the ray 8 mm off the middle crosses the middle's line.
+
+; How far behind a lens of 60 and 60 mm its focus is, in mm:
+heights: (-4 ... 4) * 4,
+starts: [0, -90, 0] + (heights ⊗(*) [0, 0, 1]),
+ways: { curve | (crossing(lens(curve), 1.5) ⍤ 1)(starts, [0, 1, 0], 5000) },
+focus: { curve |
+  way: crossing(lens(curve), 1.5)([0, -90, 8], [0, 1, 0], 5000),
+  way_1_1 - (way_1_2 ÷ way_2_2 * way_2_1)
+},
+focus([60, 60]),
+
+; ## The focus in hand
+; The handle is the focus. `vary` asks ∇ how it moves with the two radii – through the walk to the glass, both bends and the walk inside – and changes them as little as it can to bring it under the pointer. A focus near the lens takes faces that bulge; one far away, faces almost flat. The rays far from the middle cross sooner than those near it: a ball's face is not the shape that gathers all of them.
+
+; Drag the **white** handle along the line:
+W: 560,
+H: 240,
+drawn: { p | p @ [[0, 0], [2, 0], [0, -2]] + [180, 120] },
+curve: $[60, 60],
+spots: { c | drawn([0, 1, 0] * focus(c)) ⍴ [1, 2] },
+look: { c |
+  (p, q, out): unstack(ways(c), 1),
+  far: q + (out * 150),
+  canvas(W, H)
+    . draw(line([[0, 120], [W, 120]]), gray, 1)
+    . paint(section(lens(c), [0, 0, 0], side) . scale(2) . shift([180, 120]), solid(blue))
+    . draw(segments(drawn(starts ++ p ++ q), drawn(p ++ q ++ far)), orange, 1.5)
+    . paint(dots(spots(c)), stroke([1, 1, 1], 7) above stroke([0.09, 0.09, 0.09], 11))
+},
+drag(curve, spots, vary . constrain({ c | clamp(c, 28, 400) }), look),
+
+; The radii of its faces now, in mm:
+curve,
+
+; ## Through it
+; The same lens lies flat, 45 mm over a floor of tiles 8 mm wide, and a camera looks down through it. Let the handle go, and the picture is shot again.
+
+; Tiles under the lens:
+tiles: { p |
+  dark: floor(p_0 ÷ 8) + floor(p_1 ÷ 8) % 2,
+  where(dark, matte(gray), matte(cream))
+},
+overhead: camera([0, -70, 230], [0, 0, 0], 480, [320, 240]),
+held: { c | lens(c) . turn([1, 0, 0], π ÷ 2) . shift([0, 0, 45]) },
+plain: see(ground, (noon,), tiles),
+${ canvas(320, 240) . shot(glazed(plain, held(curve), 1.5), overhead) },
