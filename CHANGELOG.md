@@ -40,6 +40,11 @@
 - A cell is parsed once for its text: an edit parses the cells it changed. In the one-file book parsing took about a second of every run.
 - A picture off the screen is not drawn, so Safari scrolls a page of many pictures without compositing each one, and the page no longer jumps after an evaluation in Chrome.
 
+### Engine
+
+- On the GPU, a loop inside a loop no longer fails with `unbound leaf`. A loop that a second loop starts from, or closes over, runs before the second one's first step, so its result is not given back with that step while the step around both still reads it. And a value an inner step computed on the device and gave back is computed again where it is read next. It showed where `⍣` ran inside `⍣` under ∇ – `vary` over three hops of a ball; on the CPU the same program ran.
+- A count loop over a state small enough for the host runs its steps after the first as one order of nodes, each computed again from the step before: no graph is built for a step, nor cut, nor sorted. The host computes a node in a plain loop an op, and a view by its strides. The cloth's 16 ticks a frame take 4.8 ms where they took 10.4, with the same numbers bit for bit, and its picture is shown 34 times a second where it was 20.
+
 ## 2026-11-27 – A program reads as a document, and a course is written in it
 
 From 2026-11-06 to 2026-11-27. The commit messages say each change in detail; this is the map.

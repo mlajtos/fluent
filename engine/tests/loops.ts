@@ -3,7 +3,8 @@
 // runs – an inner loop too, inside each step of an outer one. Runs in headless Chrome:
 //   bun engine/tests/run.ts engine/tests/loops.ts
 
-import { init, engineGpu, loop, overFrame, tensor, scalar, add, subtract, multiply, maximum, less, min, full, deviceBytes, type Tensor } from "../tensor.ts";
+import { init, engineGpu, loop, overFrame, tensor, scalar, add, subtract, multiply, maximum, less, min, max, arange, full, deviceBytes, type Tensor } from "../tensor.ts";
+import { made } from "../ir.ts";
 
 export default async function (): Promise<{ fails: number }> {
   let fails = 0;
@@ -43,6 +44,31 @@ export default async function (): Promise<{ fails: number }> {
   check("an inner loop's states go back with each outer step", nested.held <= 4.5 * state, mb(nested.held));
   check("the inner loop runs in every outer step", nested.v[n - 1] === 150);
 
+  // Two loops in one step of a third, the first read twice: by the second – which closes over
+  // a value made of it, or starts from it – and by the step around them both. Whichever of the
+  // two the step's graph reaches first, the first loop's result is the step's to give back.
+  // `ease` goes halfway to `to` until it is there: x → about 2x + 3 a step, four steps to 45
+  const ease = (to: Tensor, from: Tensor) => loop([from], 10000, true, ([t]) => { const z = add(multiply(t!, 0.5), multiply(to, 0.5)); return [z, min(less(subtract(to, z), 1e-3))]; })![0]!;
+  const twice = (second: (x: Tensor, a: Tensor) => Tensor, sum: (a: Tensor, b: Tensor) => Tensor) => async () => {
+    try {
+      return (await loop([full([n], 0)], 100, true, ([x]) => { const a = ease(add(x!, 1), multiply(x!, 0)), z = sum(a, second(x!, a)); return [z, min(less(40, z))]; })![0]!.read())[n - 1]!;
+    } catch (e) { return String(e); }
+  };
+  const near45 = (v: number | string) => typeof v === "number" && Math.abs(v - 45) < 0.1;
+  for (const [how, second] of [["closes over a value made of", (x: Tensor, a: Tensor) => ease(add(a, 1), multiply(x, 0))], ["starts from", (x: Tensor, a: Tensor) => ease(add(x, 2), a)]] as const) {
+    for (const [order, sum] of [["after", (a: Tensor, b: Tensor) => add(a, b)], ["before", (a: Tensor, b: Tensor) => add(b, a)]] as const) {
+      const v = await twice(second, sum)();
+      check(`a loop that ${how} another's result, read ${order} it by the step around both`, near45(v), String(v));
+    }
+  }
+  // A value every run of an inner loop reads, made on the device in one of them: a number of
+  // a long range, scaled – work past what the host computes. The outer step that ran the
+  // loop gives the number's buffer back, and the next run makes it again. 150 steps of the
+  // inner loop's one more
+  const one = add(max(multiply(arange(0, n), 1)), 1 - (n - 1)), more = (x: Tensor) => loop([multiply(x, 1)], 10000, true, ([y]) => { const z = add(y!, one); return [z, min(less(add(x, 2.5), z))]; })![0]!;
+  const again = await (async () => { try { return (await loop([full([n], 0)], 10000, true, ([x]) => { const z = more(x!); return [z, min(less(149.5, z))]; })![0]!.read())[n - 1]!; } catch (e) { return String(e); } })();
+  check("a value an inner loop made on the device is made again by its next run", again === 150, String(again));
+
   // A loop on a cell over a frame: each pixel of a Mandelbrot runs until it escapes, a lane
   // each – a small frame on the host, a large one on the device – against the same steps in
   // f32 here. Its state is each lane's step count.
@@ -69,5 +95,18 @@ export default async function (): Promise<{ fails: number }> {
     check(`each lane stops at its own step, ${w} × ${h} on the ${where}`, where === "host" ? off === 0 : off <= want.length / 1000,
       `${off} of ${want.length} lanes off by float rounding; ${steps} lane-steps where every lane runs ${masked}`);
   }
+  // A count loop over a state small enough for the host: its steps after the first are one
+  // order of nodes, computed again on what the step before gave, and no graph is built for a
+  // step. A row that decays and takes a share of a number, the number – half of itself and a
+  // hundredth of the row's greatest – and a row that adds a value the step closes over: 400
+  // steps end where stepping by hand ends, bit for bit
+  const row = tensor([1, 2, 3, 4]), share = tensor([0.5, -0.25, 0.125, 1]);
+  const small = ([r, s, c]: Tensor[]) => [add(multiply(r!, 0.9), multiply(share, s!)), add(multiply(s!, 0.5), multiply(max(r!), 0.01)), add(c!, share)];
+  let hand = [row, scalar(1), row];
+  for (let i = 0; i < 400; i++) hand = small(hand);
+  const before = made(), turned = loop([row, scalar(1), row], 400, false, small)!, nodes = made() - before;
+  const same = (await Promise.all(turned.map(async (t, j) => (await t.read()).join() === (await hand[j]!.read()).join()))).every(Boolean);
+  check("400 small steps on the host end where stepping by hand ends", same, `${(await turned[0]!.read()).join(", ")}; ${(await turned[1]!.read()).join()}; ${(await turned[2]!.read()).join(", ")}`);
+  check("and build no graph for a step", nodes < 400, `${nodes} nodes made`);
   return { fails };
 }

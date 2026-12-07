@@ -38,7 +38,16 @@ export const cellMatmul = (A: UOp, B: UOp): UOp => {
 const cpu = new CPU();
 let gpu: GPU | null = null;
 const SMALL = 1 << 16;
-const leafOf = new WeakMap<UOp, UOp>();
+// The leaf a computed node stands on. A leaf whose device buffer was given back stands for
+// nothing: a node that outlives it – a value every step of a loop reads, computed in one of
+// them – has no leaf from then on, and is computed again where it is read next.
+const leaves = new WeakMap<UOp, UOp>();
+const gone = (l: UOp): boolean => { const s = stored(l); return s.op === "BUFFER" && !onDevice.has(ir.bufName(s)); };
+const leafOf = {
+  get(u: UOp): UOp | undefined { const l = leaves.get(u); if (!l || l === u || !gone(l)) return l; leaves.delete(u); return undefined; },
+  has(u: UOp): boolean { return leafOf.get(u) !== undefined; },
+  set(u: UOp, l: UOp): void { leaves.set(u, l); },
+};
 const hostData = new WeakMap<UOp, Float32Array>();
 // the device buffers values stand on, by leaf name; their bytes, and the most there were
 // since the last ask (deviceBytes)
@@ -325,22 +334,36 @@ const blockFixed = (outs: readonly UOp[], carries: readonly UOp[], bound: Map<UO
 };
 // A count loop's steps after the first are one plan, run on the states the step before gave:
 // the device is told all of them in one call, and the host builds no graph for a step, nor
-// looks its plan up. undefined when a step is not one plan on the device: it runs a loop of
-// its own, is small enough for the host, or keeps a value for later.
-const turns = (roots: readonly UOp[], state: readonly UOp[], n: number): UOp[] | undefined => {
-  if (!gpu || n < 2 || roots.some((r) => r.op === "DETACH")) return undefined;
-  const names = state.map((l) => { const s = stored(l); return s.op === "BUFFER" ? ir.bufName(s) : ""; });
-  if (names.some((x) => !onDevice.has(x)) || new Set(names).size < names.length) return undefined;
+// looks its plan up. A step small enough for the host is one order of nodes instead, each
+// computed again from the step before. undefined when a step is neither: it runs a loop of
+// its own, keeps a value for later, or reads a state the loop did not make on the device.
+const turns = (roots: readonly UOp[], state: readonly UOp[], n: number, own: boolean): UOp[] | undefined => {
+  if (n < 2 || roots.some((r) => r.op === "DETACH")) return undefined;
   if (ir.toposort(roots, toLeaves).some((x) => x.op === "LOOP" && !leafOf.has(x))) return undefined;
   const c = cut([...roots]);
-  if (c.hostOnly || c.kept.length) return undefined;
+  if (c.kept.length) return undefined;
+  if (c.hostOnly) {
+    const at = new Map(state.map((l, j) => [leaf(l) ?? l, j] as const)), order = ir.toposort(c.roots), vals = new Map<number, Float32Array>();
+    if (at.size < state.length) return undefined;
+    let now = state.map((l) => heldData(l)!);
+    for (let i = 0; i < n; i++) {
+      for (const u of order) { const j = at.get(u); vals.set(u.id, j !== undefined ? now[j]! : isData(u) ? constData(u) : evaluate(u, u.src.map((x) => vals.get(x.id)!))); }
+      now = c.roots.map((r) => vals.get(r.id)!);
+    }
+    return now.map((d, j) => held(d, roots[j]!.shape));
+  }
+  const names = state.map((l) => { const s = stored(l); return s.op === "BUFFER" ? ir.bufName(s) : ""; });
+  if (!gpu || !own || names.some((x) => !onDevice.has(x)) || new Set(names).size < names.length) return undefined;
   return gpu.computeSync(c.roots, (name) => onDevice.get(name), { names, n }).map((b, j) => standing(b, roots[j]!.shape));
 };
 function runLoop(u: UOp): void {
   const { body, n, out } = u.arg as ir.LoopArg, k = body.carries.length, until = body.outs.length > k;
   let last = ran.get(body);
-  if (!last || last.src.some((s, i) => s !== u.src[i])) {
+  if (!last || last.src.some((s, i) => s !== u.src[i]) || last.state.some(gone)) {
     const lanes = until ? body.outs[k]!.shape : [], { carries, outs } = lanes.length ? laned(body) : body, K = carries.length;
+    // A loop that this one starts from, or closes over, is read by the step around this one
+    // too: it runs before the first step, so it is that step's to give back, not this one's
+    compute(ir.toposort(u.src, toLeaves).filter((x) => x.op === "LOOP"));
     // the first step computes what the body closes over too, once, and any start not
     // computed yet; a literal start is held as data
     const frontier = u.src.slice(k), bound = new Map(body.frontier.map((p, m) => [p, frontier[m]!] as const)), owned = new Set<UOp>(), kept: UOp[] = [];
@@ -351,7 +374,7 @@ function runLoop(u: UOp): void {
       carries.forEach((c, j) => bound.set(c, state[j]!));
       const roots = substitute(outs, bound), made = new Set<UOp>();
       // a state the loop made is read by nothing but the step
-      const rest = i === 1 && !until && state.every((l) => owned.has(l)) ? turns(roots, state, n - 1) : undefined;
+      const rest = i === 1 && !until ? turns(roots, state, n - 1, state.every((l) => owned.has(l))) : undefined;
       if (rest) {
         for (const l of owned) give(l);
         owned.clear();
@@ -419,56 +442,69 @@ function foldable(root: UOp): boolean {
   }
   return root.foldable!;
 }
+// One node's numbers from its sources': a loop an op, an element at a time. A view walks its
+// source by strides, as an odometer does, and divides nothing; its map over the source's
+// numbers stays with the node, for a loop's step asks for it at every turn.
+const mapOf = new WeakMap<UOp, ir.ViewMap>();
 function evaluate(u: UOp, ins: Float32Array[]): Float32Array {
-  const n = ir.numel(u.shape), out = new Float32Array(n), [a, b, c] = ins;
-  const map = (f: (i: number) => number) => { for (let i = 0; i < n; i++) out[i] = f(i); return out; };
+  if (u.op === "CONSTANT") return u.arg as Float32Array;
+  const n = ir.numel(u.shape), out = new Float32Array(n), a = ins[0]!, b = ins[1]!, c = ins[2]!;
   switch (u.op) {
-    case "CONSTANT": return u.arg as Float32Array;
-    case "IOTA": return map((i) => i);
-    case "RANDOM": return map((i) => ir.hashUniform(a![0]!, i));
-    case "ADD": return map((i) => a![i]! + b![i]!);
-    case "MULTIPLY": return map((i) => a![i]! * b![i]!);
-    case "RECIPROCAL": return map((i) => 1 / a![i]!);
-    case "EXP": return map((i) => Math.exp(a![i]!));
-    case "LOG": return map((i) => Math.log(a![i]!));
-    case "SQRT": return map((i) => Math.sqrt(a![i]!));
-    case "LESS_THAN": return map((i) => (a![i]! < b![i]! ? 1 : 0));
-    case "WHERE": return map((i) => (a![i]! !== 0 ? b![i]! : c![i]!));
-    case "DETACH": case "RESHAPE": return a!;
-    case "MATH": { const f = ir.MATHS[(u.arg as { fn: string }).fn]!.js; return map((i) => (b ? f(a![i]!, b[i]!) : f(a![i]!))); }
+    case "IOTA": for (let i = 0; i < n; i++) out[i] = i; return out;
+    case "RANDOM": for (let i = 0; i < n; i++) out[i] = ir.hashUniform(a[0]!, i); return out;
+    case "ADD": for (let i = 0; i < n; i++) out[i] = a[i]! + b[i]!; return out;
+    case "MULTIPLY": for (let i = 0; i < n; i++) out[i] = a[i]! * b[i]!; return out;
+    case "RECIPROCAL": for (let i = 0; i < n; i++) out[i] = 1 / a[i]!; return out;
+    case "EXP": for (let i = 0; i < n; i++) out[i] = Math.exp(a[i]!); return out;
+    case "LOG": for (let i = 0; i < n; i++) out[i] = Math.log(a[i]!); return out;
+    case "SQRT": for (let i = 0; i < n; i++) out[i] = Math.sqrt(a[i]!); return out;
+    case "LESS_THAN": for (let i = 0; i < n; i++) out[i] = a[i]! < b[i]! ? 1 : 0; return out;
+    case "WHERE": for (let i = 0; i < n; i++) out[i] = a[i]! !== 0 ? b[i]! : c[i]!; return out;
+    case "DETACH": case "RESHAPE": return a;
+    case "MATH": {
+      const f = ir.MATHS[(u.arg as { fn: string }).fn]!.js;
+      if (b) for (let i = 0; i < n; i++) out[i] = f(a[i]!, b[i]!); else for (let i = 0; i < n; i++) out[i] = f(a[i]!);
+      return out;
+    }
     case "BROADCAST": case "PERMUTE": case "SLICE": case "WINDOW": {
-      const m = ir.viewMap(ir.node(u.op, [ir.data(a!, u.src[0]!.shape)], u.arg, u.shape)), os = ir.strides(u.shape);
-      return map((i) => { let off = m.offset; for (let d = 0; d < os.length; d++) off += Math.floor(i / os[d]!) % u.shape[d]! * m.strides[d]!; return a![off]!; });
+      let m = mapOf.get(u);
+      if (!m) mapOf.set(u, m = ir.viewMap(ir.node(u.op, [ir.buffer("", u.src[0]!.shape)], u.arg, u.shape)));
+      const s = u.shape, st = m.strides, at = s.map(() => 0);
+      for (let i = 0, off = m.offset; i < n; i++) {
+        out[i] = a[off]!;
+        for (let d = s.length - 1; d >= 0; d--) { off += st[d]!; if (++at[d]! < s[d]!) break; off -= st[d]! * s[d]!; at[d] = 0; }
+      }
+      return out;
     }
     case "PAD": {
-      const { axis, before } = u.arg as { axis: number; before: number }, os = ir.strides(u.shape), ss = ir.strides(u.src[0]!.shape), len = u.src[0]!.shape[axis]!;
-      return map((i) => {
-        let off = 0;
-        for (let d = 0; d < os.length; d++) { const k = Math.floor(i / os[d]!) % u.shape[d]! - (d === axis ? before : 0); if (k < 0 || (d === axis && k >= len)) return 0; off += k * ss[d]!; }
-        return a![off]!;
-      });
+      // each block of the source lands whole, `before` blocks into its place
+      const { axis, before } = u.arg as { axis: number; before: number }, inner = ir.numel(u.shape.slice(axis + 1)), len = u.src[0]!.shape[axis]! * inner, room = u.shape[axis]! * inner;
+      for (let o = 0; o * room < n; o++) out.set(a.subarray(o * len, (o + 1) * len), o * room + before * inner);
+      return out;
     }
     case "REDUCE": {
-      const { axis, op } = u.arg as { axis: number; op: ir.Fold }, s = u.src[0]!.shape, st = ir.strides(s), len = s[axis]!;
-      const outer = ir.numel(s.slice(0, axis)), inner = ir.numel(s.slice(axis + 1));
-      for (let o = 0; o < outer; o++) for (let j = 0; j < inner; j++) {
-        let acc = op === "MAX" ? -Infinity : op === "MUL" ? 1 : 0, m = -Infinity;
+      const { axis, op } = u.arg as { axis: number; op: ir.Fold }, s = u.src[0]!.shape, len = s[axis]!, inner = ir.numel(s.slice(axis + 1));
+      const where = op === "ARGMAX", most = op === "MAX", product = op === "MUL";
+      for (let i = 0; i < n; i++) {
+        const from = (i - i % inner) * len + i % inner;
+        let acc = most ? -Infinity : product ? 1 : 0, m = -Infinity;
         for (let k = 0; k < len; k++) {
-          const v = a![o * len * inner + k * st[axis]! + j]!;
-          if (op === "ARGMAX") { if (v > m || (v !== v && m === m)) { m = v; acc = k; } }
-          else acc = op === "MAX" ? Math.max(acc, v) : Math.fround(op === "MUL" ? acc * v : acc + v);
+          const v = a[from + k * inner]!;
+          if (where) { if (v > m || (v !== v && m === m)) { m = v; acc = k; } }
+          else acc = most ? Math.max(acc, v) : Math.fround(product ? acc * v : acc + v);
         }
-        out[o * inner + j] = acc;
+        out[i] = acc;
       }
       return out;
     }
     case "GATHER": {
-      const ix = u.src[1]!.shape, B = ix.length - 1, k = ix[B]!, n = u.src[0]!.shape[B]!, R = ir.numel(u.shape.slice(B + 1));
-      return map((i) => { const j = Math.floor(i / R); return a![(Math.floor(j / k) * n + Math.trunc(b![j]!)) * R + (i % R)] ?? NaN; });
+      const ix = u.src[1]!.shape, B = ix.length - 1, k = ix[B]!, size = u.src[0]!.shape[B]!, R = ir.numel(u.shape.slice(B + 1));
+      for (let i = 0; i < n; i++) { const j = Math.floor(i / R); out[i] = a[(Math.floor(j / k) * size + Math.trunc(b[j]!)) * R + (i % R)] ?? NaN; }
+      return out;
     }
     case "SCATTER_ADD": {
-      const ix = u.src[0]!.shape, B = ix.length - 1, k = ix[B]!, n = (u.arg as { size: number }).size, R = ir.numel(u.shape.slice(B + 1));
-      for (let r = 0; r < a!.length; r++) for (let j = 0; j < R; j++) { const at = (Math.floor(r / k) * n + Math.trunc(a![r]!)) * R + j; out[at] = out[at]! + b![r * R + j]!; }
+      const ix = u.src[0]!.shape, B = ix.length - 1, k = ix[B]!, size = (u.arg as { size: number }).size, R = ir.numel(u.shape.slice(B + 1));
+      for (let r = 0; r < a.length; r++) for (let j = 0; j < R; j++) { const at = (Math.floor(r / k) * size + Math.trunc(a[r]!)) * R + j; out[at] = out[at]! + b[r * R + j]!; }
       return out;
     }
   }
