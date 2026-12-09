@@ -1,0 +1,60 @@
+; # 🪞 A picture that settles
+
+; A ray goes through the middle of its unit of the picture, so a unit shows one place of the scene: a tile's edge is a stair, and so is every outline once more in a mirror. Here the camera looks a hair aside each frame, less than a unit, and the picture is the mean of the frames so far. A frame costs what it did; the picture is done when nothing moves for half a second.
+
+; ## Taken words
+; The camera, the light and `shot` are the words of [Rays](?example=rays):
+(
+  :up, :camera, :day, :matte, :glossy, :metal, :see, :mirrored, :shot,
+): import("https://mlajtos.github.io/fluent/examples/rays.fluent"),
+
+; ## The scene
+; The two balls of Rays, the big one in metal, on a floor of tiles.
+big: { p | norm(p - [0, 0, 20], -1) - 20 },
+small: { p | norm(p - [26, -14, 8], -1) - 8 },
+ground: { p | p @ up },
+scene: { p | big(p) ⌊ small(p) ⌊ ground(p) },
+tiles: { p |
+  dark: floor(p_0 ÷ 16) + floor(p_1 ÷ 16) % 2,
+  where(dark, glossy([0.3, 0.3, 0.32]), matte(ink))
+},
+polished: { p |
+  where(ground(p) < (big(p) ⌊ small(p)), tiles(p),
+  where(big(p) < small(p), metal([0.9, 0.9, 0.9]), glossy(blue)))
+},
+W: 320, H: 260,
+view: camera([95, -150, 80], [10, -6, 14], 620, [W, H]),
+look: mirrored(see(scene, day, polished)),
+
+; ## A hair aside
+; `aside` is a camera turned a little: what it looked at shows `shift` units from the middle of its picture, and so does everything else. With a shift under one unit each ray goes through another spot of its own unit.
+
+; `moved` is the shift of frame `k`: none for the first, and each next one far from those before it.
+
+; The shifts of the first four frames:
+aside: { view, shift |
+  (:from, :frame, :zoom, :size): view,
+  camera(from, shift @ (frame ↑ 2) ÷ zoom + frame_2 + from, zoom, size)
+},
+moved: { k | k ⊗(*) [0.7548776662, 0.569840291] + 0.5 % 1 - 0.5 },
+moved(0 ..< 4),
+
+; ## The mean
+; `settled` holds the mean of `n` frames. Each frame of the display, while there are fewer than 32, one more frame is shot, and the mean moves a share of the way to it: all the way for the first, half way for the second, a third for the third.
+frame: { k | canvas(W, H) . shot(look, aside(view, moved(k))) },
+settled: $(canvas(W, H)),
+n: $0,
+{
+  cond(guard(n < 32, {
+    settled:= frame(n) - settled ÷ (n + 1) + settled,
+    n:= n + 1
+  }), { 0 })
+} ⟳ Time()*60,
+
+; One frame – the picture as Rays shows it:
+frame(0),
+
+; The mean of the frames so far. Start it again to watch it settle:
+settled,
+
+Grid([1, 1, 4])(Button("again", { n:= 0 }), Text("frames"), n),

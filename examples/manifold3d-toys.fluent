@@ -1,0 +1,160 @@
+; # 🧸 Toys on a floor
+
+; Make a toy, press it, carry it. A scene is a function, and what stands in it is numbers: a row for each toy. A button adds a row. A press sends one ray into the scene to ask which toy lies under the pointer, and a drag moves that row. A drag that starts on the floor turns the camera. Once nothing moves, the picture settles: its stairs go.
+
+; ## Taken words
+; The solids are the words of [Solids as values](?example=manifold3d); the camera, the walk, the light and `shot` are the words of [Rays](?example=rays). Each is taken from its page:
+(
+  :ball, :box, :rod, :shift, "∪", :ground,
+): import("https://mlajtos.github.io/fluent/examples/manifold3d.fluent"),
+(
+  :camera, :aim, :march, :day, :glossy, :see, :shot,
+): import("https://mlajtos.github.io/fluent/examples/rays.fluent"),
+gray: [0.3, 0.3, 0.32],
+cream: [1, 0.9, 0.7],
+
+; ## The toys
+; A toy is three numbers: its kind – 0 a ball, 1 a box, 2 a rod – and where it stands on the floor, `x` and `y`. Each kind is a solid standing at the middle of the floor, and `placed` moves it to its toy's place.
+
+; How far the first toy's surface is from a point 50 mm over the middle of the floor:
+toys: $[[0, -32, 6], [1, 14, -14], [2, 34, 30]],
+kinds: (
+  ball(13) . shift([0, 0, 13]),
+  box([22, 22, 22]) . shift([0, 0, 11]),
+  rod(7, 36) . shift([0, 0, 18]),
+),
+placed: { toy | kinds_(toy_0) . shift(toy_[1, 2] ++ [0]) },
+placed(toys_0)([0, 0, 50]),
+
+; ## Together
+; From a point, `gaps` is how far every toy is, a number a toy, and `all` the nearest of them: the toys as one solid.
+
+; How far each toy is from that point, and how far the nearest:
+gaps: { rows | { p | stack(unstack(rows) ' { toy | placed(toy)(p) }, -1) } },
+all: { rows | { p | min(gaps(rows)(p), -1) } },
+(gaps(toys)([0, 0, 50]), all(toys)([0, 0, 50])),
+
+; ## The camera
+; The camera looks at a point a little over the middle of the floor, from 244 mm away. `standing` is the camera for two angles, in radians: how far around the floor it has gone, and how high over the floor it stands. `home` is where it starts.
+
+; Where the camera stands at first, and where after a quarter turn:
+W: 360, H: 280,
+standing: { angles |
+  way: [sin(angles_0) * cos(angles_1), -cos(angles_0) * cos(angles_1), sin(angles_1)],
+  camera(way * 244 + [0, 0, 10], [0, 0, 10], 560, [W, H])
+},
+home: standing([0, 0.61]),
+(home_"from", standing([π ÷ 2, 0.61])_"from"),
+
+; ## Which one
+; A press is a spot of the camera's picture, and the ray through that spot walks until it lands. The toy nearest to where it landed is the one `found` – none, -1, when the floor is nearer still.
+
+; The toy under a spot where the box is seen, and under the picture's top left corner:
+found: { rows, spot, lens |
+  from: lens_"from",
+  ray: aim(lens)(spot),
+  p: from + (march(all(rows) ∪ ground)(from, ray, lens_"zoom") * ray),
+  gap: gaps(rows)(p),
+  where(min(gap) < ground(p), argmin(gap), -1)
+},
+(found(toys, [214, 157], home), found(toys, [0, 0], home)),
+
+; ## On the floor
+; A toy in hand slides over the floor. The ray through a spot is as high as the camera where it starts and loses `ray_2` of height a millimetre, so `onFloor` is where it comes down to 0.
+
+; Where the ray through the picture's middle meets the floor:
+onFloor: { spot, lens |
+  from: lens_"from",
+  ray: aim(lens)(spot),
+  from - (from_2 ÷ ray_2 * ray) ↑ 2
+},
+onFloor([180, 140], home),
+
+; ## In hand
+; A press on the floor finds no toy, and the hand turns the camera: `turned` is the `turn` it had and a hundredth of a radian more for each unit the pointer has gone since the press' `start` – around as it goes across, higher as it comes down, between 0.15 and 1.4. `view` is the camera there.
+
+; A press on a toy chooses it, and remembers its `grip`: how far the toy stands from where the pointer's ray meets the floor. While the button is held, the chosen toy stands that far from wherever the ray meets the floor now – `shown` – and letting go keeps it there. `n` counts the frames the picture is made of: whatever changes the scene starts it at 0 again.
+pointer: $[0, 0],
+chosen: $(-1),
+held: $0,
+grip: $[0, 0],
+start: $[0, 0],
+turn: $[0, 0.61],
+n: $0,
+turned: ${
+  cond(guard(held * (chosen < 0), {
+    now: pointer - start * [-0.01, 0.01] + turn,
+    stack((now_0, now_1 ⌈ 0.15 ⌊ 1.4))
+  }), { turn })
+},
+view: ${ standing(turned) },
+press: {
+  start:= pointer,
+  chosen:= found(toys, pointer, view),
+  grip:= toys_(chosen ⌈ 0) ↓ 1 - onFloor(pointer, view),
+  held:= 1,
+  n:= 0
+},
+shown: ${
+  cond(guard(held * (chosen ≥ 0), {
+    by: onFloor(pointer, view) + grip - (toys_chosen ↓ 1),
+    toys + (0 ..< #toys = chosen ⊗(*) ([0] ++ by))
+  }), { toys })
+},
+release: {
+  toys:= shown,
+  turn:= turned,
+  held:= 0,
+  n:= 0
+},
+
+; ## A new toy
+; A new toy stands where there is most room. The floor has 20 `places`, five across and four deep; `room` measures each place from every toy, and gives the one whose nearest toy is farthest. `make` adds a row there, and the new toy is the chosen one.
+
+; Where a fourth toy would stand:
+places: stack(meshgrid(-2 ... 2 * 26, -1 ... 2 * 24 - 18), -1) ⍴ [-1, 2],
+room: { rows |
+  stands: rows @ [[0, 0], [1, 0], [0, 1]],
+  places_(argmax(min(norm(unsqueeze(places, 1) - stands, -1), -1)))
+},
+make: { kind |
+  toys:= toys ++ ([kind] ++ room(toys) ⍴ [1, 3]),
+  chosen:= #toys - 1,
+  n:= 0
+},
+room(toys),
+
+; ## The picture
+; A place is made of what is nearest to it: the floor, or a toy in the color of its kind – and the chosen toy is cream. `look` is the picture a camera sees of some toys.
+hues: stack((blue, orange, green)),
+look: { rows, pick, lens |
+  coat: where(unsqueeze(0 ..< #rows = pick, -1), cream, hues_(unstack(rows, -1)_0)),
+  canvas(W, H) . shot(see(all(rows) ∪ ground, day, { p |
+    gap: gaps(rows)(p),
+    glossy(where(ground(p) < min(gap), gray, coat_(argmin(gap))))
+  }), lens)
+},
+
+; ## Settled
+; A ray goes through the middle of its unit of the picture, so an outline is a stair. Each frame of the display the camera looks a hair `aside`, less than a unit of its picture – `moved` says how far, and the first frame not at all – and what is shown is `settled`: the mean of `n` frames. While the button is held `n` stays 0, so each frame is the picture as it is; once the hand lets go the frames add up, 32 of them in half a second. [A picture that settles](?example=rays-settled) shows these words at work.
+aside: { lens, shift |
+  (:from, :frame, :zoom, :size): lens,
+  camera(from, shift @ (frame ↑ 2) ÷ zoom + frame_2 + from, zoom, size)
+},
+moved: { k | k ⊗(*) [0.7548776662, 0.569840291] + 0.5 % 1 - 0.5 },
+settled: $(canvas(W, H)),
+{
+  cond(guard(n < 32, {
+    settled:= look(shown, chosen, aside(view, moved(n))) - settled ÷ (n + 1) + settled,
+    n:= 1 - held * (n + 1)
+  }), { 0 })
+} ⟳ Time()*60,
+
+; Make a toy. Press one to choose it, and drag it over the floor. Drag the floor to turn the camera:
+Grid(3)(
+  Button("a ball", { make(0) }),
+  Button("a box", { make(1) }),
+  Button("a rod", { make(2) }),
+),
+
+Layers(settled, Pointer(pointer, [[0, W], [0, H]], press, release)),

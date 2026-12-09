@@ -254,7 +254,7 @@ canvas(320, 260) . shot(see(scene, day, plain), view),
 canvas(320, 260) . shot(see(scene, day ++ (lamp,), plain), view),
 
 ; ## A mirror
-; A mirror shows what a ray would see that leaves the place the way a ball would bounce off it: the ray's way, turned about the normal. `mirrored` makes a look of a look: it asks once more from where the first ray landed, and adds what comes `back`, as much as the place is a mirror. A ray that then lands on nothing brings the color of the sky. One bounce: a mirror seen in a mirror mirrors nothing.
+; A mirror shows what a ray would see that leaves the place the way a ball would bounce off it: the ray's way, turned about the normal. `mirrored` makes a look of a look: it asks once more from where the first ray landed, and adds what comes `back`, as much as the place is a mirror. A ray that then lands on nothing brings the color of the sky. One bounce: a mirror seen in a mirror mirrors nothing. In [A picture that settles](?example=rays-settled) the stairs of this picture go: the camera looks a hair aside each frame, and the mean of the frames is shown.
 
 ; The big ball in metal, on a floor of tiles:
 heaven: [0.45, 0.6, 0.85],

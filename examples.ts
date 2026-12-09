@@ -43,6 +43,8 @@ import xmanifold3d_top from "./examples/manifold3d-top.fluent" with { type: "tex
 import xmanifold3d_bird from "./examples/manifold3d-bird.fluent" with { type: "text" }
 import xmanifold3d_duck from "./examples/manifold3d-duck.fluent" with { type: "text" }
 import xmanifold3d_orbit from "./examples/manifold3d-orbit.fluent" with { type: "text" }
+import xmanifold3d_toys from "./examples/manifold3d-toys.fluent" with { type: "text" }
+import xrays_settled from "./examples/rays-settled.fluent" with { type: "text" }
 import xmanifold3d_lamp from "./examples/manifold3d-lamp.fluent" with { type: "text" }
 import xmanifold3d_clay from "./examples/manifold3d-clay.fluent" with { type: "text" }
 import xmanifold3d_flange from "./examples/manifold3d-flange.fluent" with { type: "text" }
@@ -129,6 +131,8 @@ export const EXAMPLES = {
   "manifold3d-top": example(xmanifold3d_top),
   "manifold3d-duck": example(xmanifold3d_duck),
   "manifold3d-orbit": example(xmanifold3d_orbit),
+  "manifold3d-toys": example(xmanifold3d_toys),
+  "rays-settled": example(xrays_settled),
   "manifold3d-lamp": example(xmanifold3d_lamp),
   "manifold3d-clay": example(xmanifold3d_clay),
   "manifold3d-flange": example(xmanifold3d_flange),

@@ -280,7 +280,7 @@ Text("```\n" ++ stl("part", net ↑ 1) ++ "```"),
 ; A solid is made of numbers, and ∇ reaches them through every word above. Three figures that would fail as they are printed, until ∇ finds what to leave empty: [a bird](?example=manifold3d-bird) that leans too far stands, [a top](?example=manifold3d-top) that would wobble spins, and [a duck](?example=manifold3d-duck) floats level.
 
 ; ## Moved by hand
-; A picture is shot again whenever a number it reads changes: [walk around a thing](?example=manifold3d-orbit), [carry a lamp](?example=manifold3d-lamp) among columns, [press clay](?example=manifold3d-clay) together, and [make a flange](?example=manifold3d-flange) out of five numbers.
+; A picture is shot again whenever a number it reads changes: [walk around a thing](?example=manifold3d-orbit), [carry a lamp](?example=manifold3d-lamp) among columns, [press clay](?example=manifold3d-clay) together, [make a flange](?example=manifold3d-flange) out of five numbers, and [play with toys](?example=manifold3d-toys) on a floor.
 
 ; ## For other pages
 ; What this page gives a page that imports it: the words that make, place, weigh and print a solid. The part, the flange and the pictures above stay here.
