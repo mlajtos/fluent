@@ -17,8 +17,10 @@ const MAX_BINDINGS = 10, MAX_GROUPS = 65535;
 // The shader compiler may regroup float sums – Metal's fast math does, in Chrome – which
 // undoes a sum written to cancel exactly, as softmax's gradient is. Each sum passes through
 // an integer OR with a zero the compiler can't prove is zero, so it is added as written, as
-// the CPU adds it.
-const WGSL_ORDERED = "fn ordered(x: f32) -> f32 { return bitcast<f32>(bitcast<u32>(x) | select(0u, 1u, arrayLength(&o) == 0u)); }";
+// the CPU adds it. It also drops a 0 it can see from a sum, and −0 + 0 is 0, not −0: the 0 a
+// sum is written with – x + 0, where a sum's loop starts – is zerof(), which it can't see.
+const WGSL_ORDERED = `fn ordered(x: f32) -> f32 { return bitcast<f32>(bitcast<u32>(x) | select(0u, 1u, arrayLength(&o) == 0u)); }
+fn zerof() -> f32 { return f32(select(0u, 1u, arrayLength(&o) == 0u)); }`;
 // WGSL rejects NaN and ±∞ from constant expressions, and the shader compiler may fold a
 // −0.0 literal to 0.0; these build them at runtime. WGSL's max may drop a NaN, and its max
 // of 0 and −0 is either: maxf keeps the NaN and takes 0 over −0, as Math.max does on the
@@ -41,7 +43,7 @@ const wgslF32 = (v: number): string => {
 const fn1 = (f: string) => (r: (i: number) => string) => `${f}(${r(0)})`;
 // a reduction's start and its step, per op
 const REDUCE: Record<string, { start: string; step: (a: string, b: string) => string }> = {
-  ADD: { start: "0.0", step: (a, b) => `ordered(${a} + ${b})` }, MUL: { start: "1.0", step: (a, b) => `${a} * ${b}` }, MAX: { start: "-inff()", step: (a, b) => `maxf(${a}, ${b})` },
+  ADD: { start: "zerof()", step: (a, b) => `ordered(${a} + ${b})` }, MUL: { start: "1.0", step: (a, b) => `${a} * ${b}` }, MAX: { start: "-inff()", step: (a, b) => `maxf(${a}, ${b})` },
 };
 // A kernel's numbers are not its text: a value constant but 0 and 1, the constant term of
 // an index – where a row read at its step starts – and how many threads compute are read
@@ -72,7 +74,7 @@ const WGSL: Syntax = {
     CONSTANT: (_, u) => param((u.arg as Float32Array)[0]!),
     IDIV: infix("/"), IIDX: fn1("u32"),
     IVAL: (r, u) => (u.src[0]!.op === "ICONST" ? param(u32Of(u.src[0]!)) : `f32(${r(0)})`),
-    ADD: (r) => `ordered(${r(0)} + ${r(1)})`, MULTIPLY: infix("*"), RECIPROCAL: (r) => `(1.0 / ${r(0)})`, EXP: fn1("exp"), LOG: fn1("log"), SQRT: fn1("sqrt"),
+    ADD: (r, u) => { const t = (i: number) => (u.src[i]!.op === "CONSTANT" && Object.is((u.src[i]!.arg as Float32Array)[0], 0) ? "zerof()" : r(i)); return `ordered(${t(0)} + ${t(1)})`; }, MULTIPLY: infix("*"), RECIPROCAL: (r) => `(1.0 / ${r(0)})`, EXP: fn1("exp"), LOG: fn1("log"), SQRT: fn1("sqrt"),
     LESS_THAN: (r) => `select(0.0, 1.0, ${r(0)} < ${r(1)})`,
     WHERE: (r) => `select(${r(2)}, ${r(1)}, ${r(0)} != 0.0)`,
     // a template may spell an operand more than once – pow's does five times – so an

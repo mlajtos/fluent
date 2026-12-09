@@ -43,6 +43,7 @@
 
 ### Engine
 
+- On the GPU `-0 + 0` is 0, as on the CPU, and so is a sum of -0s: Metal's compiler dropped a 0 it could see from a sum, and gave -0.
 - On the GPU, a loop inside a loop no longer fails with `unbound leaf`. A loop that a second loop starts from, or closes over, runs before the second one's first step, so its result is not given back with that step while the step around both still reads it. And a value an inner step computed on the device and gave back is computed again where it is read next. It showed where `⍣` ran inside `⍣` under ∇ – `vary` over three hops of a ball; on the CPU the same program ran.
 - A count loop over a state small enough for the host runs its steps after the first as one order of nodes, each computed again from the step before: no graph is built for a step, nor cut, nor sorted. The host computes a node in a plain loop an op, and a view by its strides. The cloth's 16 ticks a frame take 4.8 ms where they took 10.4, with the same numbers bit for bit, and its picture is shown 34 times a second where it was 20.
 

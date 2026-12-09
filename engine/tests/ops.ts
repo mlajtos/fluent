@@ -181,5 +181,14 @@ export default async function (): Promise<{ fails: number }> {
     }
   }
 
+  // ── −0 + 0 is 0 on both backends, and so is a sum of −0s ──────────────────────────────
+  {
+    const same = (a: ArrayLike<number>, b: ArrayLike<number>) => a.length === b.length && Array.from(a).every((x, i) => Object.is(x, b[i]));
+    const x = buffer("x", [4]), m = buffer("m", [2, 6]);
+    const zeros = new Map([["x", T(Float32Array.from([-0, 0, 1, -2]), [4])], ["m", T(Float32Array.from([-0, -0, -0, -0, -0, -0, 1, 2, 3, 4, 5, 6]), [2, 6])]]);
+    const l = await both(add(x, konst(0)), zeros), r = await both(add(konst(0), x), zeros), s = await both(reduceAxis(m, 1, false, "ADD"), zeros);
+    check("−0 + 0 = 0 + −0 = 0 (cpu, gpu)", [l.a, l.b, r.a, r.b].every((d) => same(d, [0, 0, 1, -2])));
+    check("a sum of −0s is 0 (cpu, gpu)", same(s.a, [0, 21]) && same(s.b, [0, 21]));
+  }
   return { fails };
 }
