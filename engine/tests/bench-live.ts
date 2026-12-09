@@ -5,7 +5,7 @@
 // the GPU's time. QUERY="?frames=60&only=drawing" for another count, or one program;
 // &profiles=n frames timed on the GPU, &kernels each kernel's time, &wgsl their code.
 //   bun engine/tests/run.ts engine/tests/bench-live.ts
-import { startHost } from "../../host.ts";
+import { startHost, giveFile, SITE } from "../../host.ts";
 import { EXAMPLES } from "../../examples.ts";
 import { engineGpu, init } from "../tensor.ts";
 import type { Profiled } from "../gpu.ts";
@@ -17,7 +17,13 @@ const PROGRAMS: Record<string, string> = {
   "softmax of a live value": "t: Time(), x: sin(t + 0..<4096 ÷ 100), softmax(x)",
   // each training step counted
   dreamer: (EXAMPLES as Record<string, string>).dreamer!.replace("opt(loss),", "opt(loss), BenchStep(),"),
+  // a picture of rays every frame: the page stops at 32 frames, the bench never
+  toys: (EXAMPLES as Record<string, string>)["manifold3d-toys"]!.replace("guard(n < 32,", "guard(n < 1e9,"),
+  "8 toys": (EXAMPLES as Record<string, string>)["manifold3d-toys"]!.replace("guard(n < 32,", "guard(n < 1e9,")
+    .replace("[2, 34, 30]]", "[2, 34, 30], [0, -52, -42], [1, 52, -42], [2, 0, 54], [0, 52, 6], [1, -26, 30]]"),
 };
+// the pages a program imports, by their address
+for (const name of ["rays", "manifold3d"]) giveFile(`${SITE}examples/${name}.fluent`, (EXAMPLES as Record<string, string>)[name]!);
 
 // the first control a description holds, by the id of the live value it writes
 const controlIn = (d: any): number | undefined => {

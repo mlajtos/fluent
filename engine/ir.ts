@@ -154,6 +154,10 @@ export const MATHS: Record<string, MathRow> = {
   mul0: { arity: 2, js: (a, b) => (a === 0 || (b === 0 && Math.abs(a) === Infinity) ? 0 : a * b), wgsl: (a, b) => `select(${a} * ${b}, 0.0, ${a} == 0.0 || (${b} == 0.0 && (bitcast<u32>(${a}) & 0x7fffffffu) == 0x7f800000u))` },
   // equal, and never for NaN – spelled out, as WGSL may assume a float is never NaN
   eq: { arity: 2, js: (a, b) => (a === b ? 1 : 0), wgsl: (a, b) => `select(0.0, 1.0, ${a} == ${b} && (bitcast<u32>(${a}) & 0x7fffffffu) <= 0x7f800000u)` },
+  // a maximum's loop, one step of it: the NaN kept and 0 over −0 on both backends, so a
+  // maximum taken piece by piece is the one its loop takes. The schedule writes it (opt.ts);
+  // ∇ never meets it
+  max: { arity: 2, js: Math.max, wgsl: (a, b) => `maxf(${a}, ${b})` },
   // WGSL pow is exp2(y·log2 x): undefined for x < 0 and for 0^0 — spell out what Math.pow does
   pow: { arity: 2, js: Math.pow, wgsl: (a, b) => `select(select(select(pow(abs(${a}), ${b}), -pow(abs(${a}), ${b}), ${a} < 0.0 && fract(${b} * 0.5) != 0.0), nanf(), ${a} < 0.0 && ${b} != trunc(${b})), 1.0, ${b} == 0.0)` },
 };

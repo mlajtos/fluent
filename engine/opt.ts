@@ -10,7 +10,7 @@
 import type { UOp, Op, Fold } from "./ir.ts";
 import {
   node, konst, buffer, numel, strides, sameShape, permute, reshape, broadcastTo, slice, toposort, viewMap, bcIndex,
-  range, iconst, iadd, imul, idiv, imod, load, acc, iidx, ival, fused, kInputs, rebuild, at, siteLabel,
+  range, iconst, iadd, imul, idiv, imod, load, acc, iidx, ival, fused, kInputs, rebuild, at, siteLabel, pad, math, reduceAxis, add, mul, cmplt, where as pick,
 } from "./ir.ts";
 import { graphRewriteMany, type Rule } from "./rewrite.ts";
 
@@ -19,6 +19,7 @@ const scalarOf = (u: UOp): number | null =>
   u.op === "CONSTANT" && u.shape.length === 0 ? (u.arg as Float32Array)[0]! : u.op === "BROADCAST" ? scalarOf(u.src[0]!) : null;
 const is = (u: UOp, v: number): boolean => Object.is(scalarOf(u), v);
 const UNROLL = 4;
+const plusZero = (u: UOp): boolean => u.op === "ADD" && (is(u.src[0]!, 0) || is(u.src[1]!, 0));
 const SIMPLIFY: Rule[] = [
   // a reduction over nothing is where its loop starts – 0 for a sum, 1 for a product, -∞
   // for a maximum, 0 for its winner – and a value with no elements needs no kernel: a
@@ -35,6 +36,9 @@ const SIMPLIFY: Rule[] = [
   // x + −0 is x for every x; x + 0 is not where x is −0
   (u) => (u.op === "ADD" && is(u.src[0]!, -0) ? u.src[1]! : null),
   (u) => (u.op === "ADD" && is(u.src[1]!, -0) ? u.src[0]! : null),
+  // x + 0 is x where x is no −0: 0 itself, and a sum with 0 in it
+  (u) => (u.op === "ADD" && is(u.src[0]!, 0) && (is(u.src[1]!, 0) || plusZero(u.src[1]!)) ? u.src[1]! : null),
+  (u) => (u.op === "ADD" && is(u.src[1]!, 0) && plusZero(u.src[0]!) ? u.src[0]! : null),
   (u) => ((u.op === "ADD" || u.op === "MULTIPLY") && u.src[0]!.op === "CONSTANT" && u.src[1]!.op === "CONSTANT" && !u.shape.length
     ? konst(u.op === "ADD" ? (u.src[0]!.arg as Float32Array)[0]! + (u.src[1]!.arg as Float32Array)[0]! : (u.src[0]!.arg as Float32Array)[0]! * (u.src[1]!.arg as Float32Array)[0]!) : null),
   (u) => (u.op === "LESS_THAN" && !u.shape.length && scalarOf(u.src[0]!) !== null && scalarOf(u.src[1]!) !== null ? konst(scalarOf(u.src[0]!)! < scalarOf(u.src[1]!)! ? 1 : 0) : null),
@@ -53,7 +57,7 @@ const SIMPLIFY: Rule[] = [
   },
   // a sum or product of UNROLL terms at most – a point's coordinates, a color's channels – is
   // its terms, in the loop's order: straight-line code, which the schedule prices as the map
-  // it is. A maximum and its winner keep their loops: no elementwise op is maxf
+  // it is. A maximum and its winner keep their loops
   (u) => {
     const g = u.arg as { axis: number; keepdims: boolean; op: Fold }, x = u.src[0]!;
     if (u.op !== "REDUCE" || (g.op !== "ADD" && g.op !== "MUL") || x.shape[g.axis]! > UNROLL) return null;
@@ -61,7 +65,113 @@ const SIMPLIFY: Rule[] = [
     for (let k = 0; k < x.shape[g.axis]!; k++) t = node(g.op === "ADD" ? "ADD" : "MULTIPLY", [t, slice(x, g.axis, k, 1)], null, t.shape);
     return g.keepdims ? t : reshape(t, u.shape);
   },
+  // the maximum of one number is that number: the loop's one step is maxf(−∞, x)
+  (u) => {
+    const g = u.arg as { axis: number; keepdims: boolean; op: Fold }, x = u.src[0]!;
+    return u.op === "REDUCE" && g.op === "MAX" && x.shape[g.axis] === 1 ? (g.keepdims ? x : reshape(x, u.shape)) : null;
+  },
+  // a part of a join that lies between its pieces' edges is read from the pieces
+  (u) => {
+    if (u.op !== "SLICE") return null;
+    const g = u.arg as { axis: number; start: number; len: number }, x = u.src[0]!, e = edgesOf(x, g.axis);
+    return e.length && !e.some((c) => c > g.start && c < g.start + g.len) ? between(x, g.axis, g.start, g.len, new Map()) : null;
+  },
+  // a reduction over a join reduces its pieces and joins what they gave, in the loop's order.
+  // As one loop each step would compute every piece, all but one of them a zero of its pad:
+  // n pieces, n² values. A maximum is the same in any grouping; a sum or a product keeps its
+  // loop's order only while every piece after the first is one term
+  // A maximum's winner is the first piece that beats the pieces before it, as its loop takes
+  // a number: one that is greater, or the first NaN – and within a long piece that piece's
+  // own winner, counted from where the piece starts
+  (u) => {
+    if (u.op !== "REDUCE") return null;
+    const g = u.arg as { axis: number; keepdims: boolean; op: Fold }, x = u.src[0]!, n = x.shape[g.axis]!;
+    const at = [0, ...edgesOf(x, g.axis).filter((c) => c > 0 && c < n), n], winner = g.op === "ARGMAX", fold = winner ? "MAX" : g.op;
+    if (at.length < 3 || (fold !== "MAX" && at.some((c, i) => i > 1 && c - at[i - 1]! > 1))) return null;
+    const memo = new Map<string, UOp>(), long = (i: number) => at[i + 1]! - at[i]! > 1, part = (i: number): UOp => between(x, g.axis, at[i]!, at[i + 1]! - at[i]!, memo);
+    const piece = (i: number): UOp => (i > 0 && !long(i) ? part(i) : reduceAxis(part(i), g.axis, true, fold));
+    const own = (i: number): UOp => reduceAxis(part(i), g.axis, true, "ARGMAX"), place = (i: number): UOp => (!long(i) ? konst(at[i]!) : i ? add(own(i), konst(at[i]!)) : own(i));
+    let t = piece(0), w = broadcastTo(place(0), t.shape);
+    for (let i = 1; i < at.length - 1; i++) {
+      const p = piece(i);
+      if (winner) { const nan = (v: UOp) => math("isnan", v), beats = pick(cmplt(t, p), konst(1), mul(nan(p), add(konst(1), mul(nan(t), konst(-1))))); w = pick(beats, place(i), w); }
+      t = fold === "MAX" ? math("max", t, p) : node(fold === "ADD" ? "ADD" : "MULTIPLY", [t, p], null, t.shape);
+    }
+    const out = winner ? w : t;
+    return g.keepdims ? out : reshape(out, u.shape);
+  },
 ];
+
+// ---- a join, read piece by piece --------------------------------------------------
+// A join is a sum of pads, each piece with zeros around it (tensor.ts::join). Along the
+// joined axis, a value made of joins by maps and views changes its formula only where a
+// pad's piece starts or ends: `edgesOf` lists those places. Between two of them every pad is
+// all piece or all zeros, so `between` is the same maps over the pieces themselves – a
+// constant 0 where a pad has its zeros – and no pad along that axis is left in it.
+type Along = { u: UOp; axis: number };
+// the sources that carry u's axis, each with the axis it is there: a map's and a pad's
+// sources, and the source of a view that keeps the axis whole – a broadcast that does not
+// stretch it, a permute, a slice along another axis, a reshape that only adds or drops axes
+// of length 1
+const down = (u: UOp, axis: number): Along[] => {
+  if (u.op === "PAD" || (ELEM.has(u.op) && u.src.every((s) => sameShape(s.shape, u.shape)))) return u.src.map((s) => ({ u: s, axis }));
+  const s = u.src[0]!, keeps = (a: number): Along[] => (a >= 0 && s.shape[a] === u.shape[axis] && s.shape[a] !== 1 ? [{ u: s, axis: a }] : []);
+  if (u.op === "BROADCAST") return keeps(axis - (u.shape.length - s.shape.length));
+  if (u.op === "PERMUTE") return keeps((u.arg as number[])[axis]!);
+  if (u.op === "SLICE") return (u.arg as { axis: number }).axis === axis ? [] : keeps(axis);
+  if (u.op !== "RESHAPE") return [];
+  const long = (sh: readonly number[]) => sh.flatMap((d, i) => (d === 1 ? [] : [i])), a = long(u.shape), b = long(s.shape);
+  return a.length === b.length && a.every((i, k) => u.shape[i] === s.shape[b[k]!]) ? keeps(b[a.indexOf(axis)] ?? -1) : [];
+};
+// sources first, on a stack of its own: a chain of joins runs thousands of nodes deep
+function sourcesFirst<K>(root: K, done: (k: K) => boolean, needs: (k: K) => K[], make: (k: K) => void): void {
+  const todo = [root];
+  while (todo.length) {
+    const k = todo[todo.length - 1]!;
+    if (done(k)) { todo.pop(); continue; }
+    const first = needs(k).filter((n) => !done(n));
+    if (first.length) todo.push(...first); else { make(k); todo.pop(); }
+  }
+}
+const EDGES = new WeakMap<UOp, (readonly number[])[]>();                       // a node's edges, by axis
+const NO_EDGES: readonly number[] = [];
+const edgesOf = (u: UOp, axis: number): readonly number[] => {
+  const got = (k: Along) => EDGES.get(k.u)?.[k.axis];
+  sourcesFirst<Along>({ u, axis }, (k) => got(k) !== undefined, (k) => down(k.u, k.axis), (k) => {
+    const below = down(k.u, k.axis).map((d) => got(d)!), g = k.u.arg as { axis: number; before: number };
+    const all = k.u.op === "PAD" && g.axis === k.axis ? [g.before, g.before + k.u.src[0]!.shape[k.axis]!, ...below[0]!.map((e) => e + g.before)] : below.flat();
+    const byAxis = EDGES.get(k.u) ?? [];
+    byAxis[k.axis] = all.length ? [...new Set(all)].sort((a, b) => a - b) : NO_EDGES;
+    EDGES.set(k.u, byAxis);
+  });
+  return got({ u, axis })!;
+};
+// u from `start` for `len` along `axis`, where no edge of u lies inside that stretch
+const between = (u: UOp, axis: number, start: number, len: number, memo: Map<string, UOp>): UOp => {
+  type Part = Along & { start: number; len: number };
+  const key = (k: Part) => `${k.u.id} ${k.axis} ${k.start} ${k.len}`, got = (k: Part) => memo.get(key(k));
+  const whole = (k: Part) => (k.start === 0 && k.len === k.u.shape[k.axis]) || !edgesOf(k.u, k.axis).length;
+  // a pad along the axis: where in its piece the stretch lies, or null in its zeros
+  const piece = (k: Part): Part | null => {
+    const g = k.u.arg as { axis: number; before: number }, s = k.u.src[0]!, at = k.start - g.before;
+    return at >= 0 && at + k.len <= s.shape[k.axis]! ? { u: s, axis: k.axis, start: at, len: k.len } : null;
+  };
+  const own = (k: Part) => k.u.op === "PAD" && (k.u.arg as { axis: number }).axis === k.axis;
+  const needs = (k: Part): Part[] => (whole(k) ? [] : own(k) ? [piece(k)].filter((p) => p !== null) : down(k.u, k.axis).map((d) => ({ ...d, start: k.start, len: k.len })));
+  sourcesFirst<Part>({ u, axis, start, len }, (k) => got(k) !== undefined, needs, (k) => {
+    const v = k.u, g = v.arg as { axis: number; before: number; after: number }, shape = v.shape.map((d, i) => (i === k.axis ? k.len : d)), from = needs(k).map((p) => got(p)!);
+    memo.set(key(k),
+      whole(k) ? (k.len === v.shape[k.axis] ? v : slice(v, k.axis, k.start, k.len))
+      : own(k) ? from[0] ?? broadcastTo(konst(0), shape)
+      : v.op === "PAD" ? pad(from[0]!, g.axis, g.before, g.after)
+      : v.op === "BROADCAST" ? broadcastTo(from[0]!, shape)
+      : v.op === "RESHAPE" ? reshape(from[0]!, shape)
+      : v.op === "PERMUTE" ? permute(from[0]!, v.arg as number[])
+      : v.op === "SLICE" ? slice(from[0]!, g.axis, (v.arg as { start: number }).start, (v.arg as { len: number }).len)
+      : node(v.op, from, v.arg, shape));
+  });
+  return got({ u, axis, start, len })!;
+};
 export const simplifyMany = (roots: UOp[]): UOp[] => graphRewriteMany(roots, SIMPLIFY);
 
 // The memory a plan computes into, all of it, is refused past a budget: a broadcast one
