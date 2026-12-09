@@ -355,6 +355,15 @@ const blockFixed = (outs: readonly UOp[], carries: readonly UOp[], bound: Map<UO
     for (const x of nodes) { const len = Math.max(ir.numel(x.shape), 1); bound.set(x, ir.reshape(ir.slice(b, 0, at, len), x.shape)); at += len; }
   } finally { steps.pop(); kept.push(...made); }
 };
+// A step that gives back the state it was given, bit for bit, gives it at every step after:
+// a count loop is done there. The host sees it where it holds the state; on the device a
+// step that is a map of its state stops number by number, in its thread (gpu.ts).
+const sameBits = (a: Float32Array, b: Float32Array): boolean => {
+  if (a.length !== b.length) return false;
+  const x = new Uint32Array(a.buffer, a.byteOffset, a.length), y = new Uint32Array(b.buffer, b.byteOffset, b.length);
+  for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return false;
+  return true;
+};
 // A count loop's steps after the first are one plan, run on the states the step before gave:
 // the device is told all of them in one call, and the host builds no graph for a step, nor
 // looks its plan up. A step small enough for the host is one order of nodes instead, each
@@ -371,7 +380,9 @@ const turns = (roots: readonly UOp[], state: readonly UOp[], n: number, own: boo
     let now = state.map((l) => heldData(l)!);
     for (let i = 0; i < n; i++) {
       for (const u of order) { const j = at.get(u); vals.set(u.id, j !== undefined ? now[j]! : isData(u) ? constData(u) : evaluate(u, u.src.map((x) => vals.get(x.id)!))); }
-      now = c.roots.map((r) => vals.get(r.id)!);
+      const next = c.roots.map((r) => vals.get(r.id)!), settled = next.every((d, j) => sameBits(d, now[j]!));
+      now = next;
+      if (settled) break;
     }
     return now.map((d, j) => held(d, roots[j]!.shape));
   }
@@ -410,10 +421,11 @@ function runLoop(u: UOp): void {
       if (!i) body.frontier.forEach((p, m) => { const l = leaf(frontier[m]!)!; bound.set(p, l); if (made.delete(l)) kept.push(l); });
       if (!i && (until || n > 1)) blockFixed(outs, carries, bound, kept);
       const next = roots.slice(0, K).map((r) => leaf(r)!);
+      const settled = !until && next.every((l, j) => { const a = heldData(l), b = heldData(state[j]!); return a !== undefined && b !== undefined && sameBits(a, b); });
       for (const l of [...owned, ...made]) if (!next.includes(l)) { owned.delete(l); give(l); }
       for (const l of next) if (made.has(l)) owned.add(l);
       state = next;
-      if (done) break;
+      if (done || settled) break;
     }
     compute(state);
     for (const l of [...owned, ...kept]) steps.at(-1)?.add(l);

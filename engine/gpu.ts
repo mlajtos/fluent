@@ -3,7 +3,7 @@
 // decided in the IR — cpu.ts walks the same nodes. Every value is f32.
 
 import type { UOp, Syntax, Site } from "./ir.ts";
-import { siteLabel, node, numel, kInputs, bufName, toposort, MATHS, WGSL_HASH_UNIFORM, range, iconst, iadd, imul, idiv, imod, load, rebuild, nest, planUses, render, bind, infix, INDEX_SYNTAX } from "./ir.ts";
+import { siteLabel, node, numel, sameShape, kInputs, bufName, toposort, MATHS, WGSL_HASH_UNIFORM, range, iconst, iadd, imul, idiv, imod, load, rebuild, nest, planUses, render, bind, infix, INDEX_SYNTAX } from "./ir.ts";
 import { optimizeMany, COST, planner, checkMemory, rangesIn, accCost, MEMORY_BUDGET } from "./opt.ts";
 
 // Dispatches per queue.submit. Submitting each kernel alone costs ~15× in dispatch
@@ -123,6 +123,36 @@ ${c.scopes[0]!.join("\n")}
   };
 }
 
+// A loop's step that makes each number of its state from that number alone takes its turns
+// in the thread: the thread reads its number once, steps it `turns` times and writes it
+// once. A step that gives back the bits it was given would give them every turn after, so
+// the thread stops there: a ray that has landed walks no more. `turnWord` is where among
+// the kernel's parameters the count of turns stands.
+function printTurns(u: UOp, nIn: number, slot: number, turns: number): Printed {
+  const n = Math.max(numel(u.shape), 1);
+  const WG = n >= 256 ? 256 : 64;
+  const groups = Math.ceil(n / WG), GX = Math.min(groups, 32768), ny = Math.ceil(groups / GX);
+  const c = nest(WGSL, new Map([[u.src[0]!.id, "i"]]));
+  for (const v of toposort(u.src[1]!)) if (v.op === "LOAD" && (v.arg as { slot: number }).slot === slot) c.bound.set(v.id, "was");
+  planUses(u.src[1]!, c);
+  const body = render(u.src[1]!, c), bound = `let i = ${ny > 1 ? `g.y * ${GX * WG}u + g.x` : "g.x"}; if (i >= ${u32(n)}) { return; }`, turnWord = params!.length;
+  return {
+    wgsl: `${binds(nIn)}
+@compute @workgroup_size(${WG})
+fn main(@builtin(global_invocation_id) g: vec3<u32>) {
+  ${bound}
+  var was = a${slot}[i];
+  for (var turn = 0u; turn < ${slotOf(turns)}; turn = turn + 1u) {
+${c.scopes[0]!.join("\n")}
+    let now = ${body};
+    if (bitcast<u32>(now) == bitcast<u32>(was)) { break; }
+    was = now;
+  }
+  o[i] = was;
+}`, dispatch: ny > 1 ? [GX, ny] : [groups], turnWord,
+  };
+}
+
 // ── tiling as a schedule rule: match the LOOP NEST, never a name. A tiled matmul is a
 // schedule for `for i,j: out[i,j] = Σₖ f(a[…], b[…])`, visible in the IR as an ADD-ACC whose
 // body is a sum of terms, each an elementwise function of two reads: a product, or ∇'s
@@ -133,7 +163,7 @@ ${c.scopes[0]!.join("\n")}
 const VALUE = new Set<UOp["op"]>(["CONSTANT", "ADD", "MULTIPLY", "RECIPROCAL", "EXP", "LOG", "SQRT", "LESS_THAN", "WHERE", "MATH"]);
 const idxKey = (v: UOp): string => `${v.op}${v.op === "RANGE" ? v.id : v.op === "ICONST" ? v.arg : ""}(${v.src.map(idxKey)})`;
 // a kernel's text and grid; a split one adds the partials' shape and the kernel combining them
-interface Printed { wgsl: string; dispatch: number[]; pShape?: number[]; wgsl2?: string; dispatch2?: number[] }
+interface Printed { wgsl: string; dispatch: number[]; pShape?: number[]; wgsl2?: string; dispatch2?: number[]; turnWord?: number }
 // K-groups fill an idle machine: `units` workgroups (tiles, or outputs) too few for it each
 // split their K-loop of `steps` steps into G groups, until G·units reaches COST.fill or a
 // group would run fewer than COST.groupSteps steps. Each group writes its partial, and a
@@ -324,14 +354,28 @@ export function lowerMany(roots: UOp[]): UOp[] {
   for (const u of toposort(plan, (u) => (u.op === "FUSED" ? kInputs(u) : []))) done.set(u.id, u.op === "FUSED" ? lower(u, kInputs(u).map((x) => done.get(x.id)!)) : u);
   return plan.map((r) => done.get(r.id)!);
 }
-function lower(u: UOp, ins: UOp[]): UOp {
+// A loop's step, each root the next value of the leaf state[j], lowered to take `turns`
+// turns in one run – or null, when some root is not one kernel over leaves that reads, of
+// the state, only its own number where it writes: then a turn is a run.
+export function lowerTurns(roots: UOp[], state: readonly UOp[], turns: number): UOp[] | null {
+  const plan = optimizeMany(roots), names = state.map(bufName), slots: number[] = [];
+  const own = plan.every((r, j) => {
+    if (r.op !== "FUSED" || plan.indexOf(r) !== j || !sameShape(r.shape, state[j]!.shape)) return false;
+    const ins = kInputs(r), read = ins.flatMap((x, i) => (x.op === "BUFFER" && names.includes(bufName(x)) ? [i] : []));
+    if (ins.some((x) => x.op !== "BUFFER" && x.op !== "CONSTANT") || read.length !== 1 || bufName(ins[read[0]!]!) !== names[j]) return false;
+    slots.push(read[0]!);
+    return toposort(r.src[1]!).every((v) => v.op !== "LOAD" || (v.arg as { slot: number }).slot !== read[0] || v.src[0] === r.src[0]);
+  });
+  return own ? plan.map((r, j) => lower(r, [...kInputs(r)], { slot: slots[j]!, turns })) : null;
+}
+function lower(u: UOp, ins: UOp[], turning?: { slot: number; turns: number }): UOp {
   if (ins.length + 1 > MAX_BINDINGS) throw new Error(`gpu: kernel needs ${ins.length + 1} bindings — over the ${MAX_BINDINGS} storage buffers per stage (shape [${u.shape}])`);
   // `work` counts the loop steps a kernel runs, for the profile's FLOP rate; `words` are
   // its parameters, declared after its output
   const kernel = (src: readonly UOp[], wgsl: string, dispatch: number[], shape: readonly number[], work: number, words: number[] = []): UOp => {
     if (dispatch.some((d) => d > MAX_GROUPS)) throw new Error(`gpu: dispatch [${dispatch}] is over ${MAX_GROUPS} workgroups on an axis (shape [${u.shape}])`);
     const declared = words.length ? `@group(0) @binding(${src.length + 1}) var<uniform> P: array<vec4<u32>, ${Math.ceil(words.length / 4)}>;\n` : "";
-    return node("KERNEL", src, { wgsl: withHelpers(declared + wgsl), dispatch, work, params: words.length ? Uint32Array.from(words) : undefined }, shape, u.site);
+    return node("KERNEL", src, { wgsl: withHelpers(declared + wgsl), dispatch, work, params: words.length ? Uint32Array.from(words) : undefined, turnWord: k.turnWord }, shape, u.site);
   };
   // each schedule prints with its own parameters: one that declines keeps none
   let words: number[] = [];
@@ -339,7 +383,8 @@ function lower(u: UOp, ins: UOp[]): UOp {
     params = [];
     try { const k = print(); words = params; return k; } finally { params = null; }
   };
-  const k = printed(() => tileNest(u, ins.length)) ?? printed(() => coopReduce(u, ins.length)) ?? printed(() => printFused(u, ins.length))!, work = numel(u.shape) * accCost(u.src[1]!);
+  const k = turning ? printed(() => printTurns(u, ins.length, turning.slot, turning.turns))!
+    : printed(() => tileNest(u, ins.length)) ?? printed(() => coopReduce(u, ins.length)) ?? printed(() => printFused(u, ins.length))!, work = numel(u.shape) * accCost(u.src[1]!);
   // a split: the partials' kernel, then the kernel combining them
   return k.wgsl2 ? kernel([kernel(ins, k.wgsl, k.dispatch, k.pShape!, work, words)], k.wgsl2, k.dispatch2!, u.shape, numel(k.pShape!)) : kernel(ins, k.wgsl, k.dispatch, u.shape, work, words);
 }
@@ -414,8 +459,13 @@ export class GPU {
   // A plan is its kernels in waves (a wave reads only earlier waves, so it runs as one pass)
   // and its leaves. A pipeline lives while some plan runs its text.
   #pipes = new Map<string, { pipe: GPUComputePipeline; plans: number }>();
-  #plan = planner((roots) => {
-    const lowered = lowerMany(roots), waves: UOp[][] = [], wave = new Map<number, number>(), leaves: UOp[] = [];
+  #plan = planner((roots, slots, way) => {
+    // a loop's turns, `way` their count and the slots of its state: a step that takes its
+    // turns in the thread runs COST.perThread of them a run, and what is left in the last
+    const [n = 0, ...at] = way ? way.split(" ").map(Number) : [], per = Math.min(n, COST.perThread);
+    const inThread = n > 1 && at.every((i) => i >= 0) ? lowerTurns(roots, at.map((i) => slots[i]!), per) : null;
+    const runs = inThread ? Math.ceil(n / per) : 0, last = n - per * (runs - 1), lastSlots = new Map<number, { offset: number; size: number }>();
+    const lowered = inThread ?? lowerMany(roots), waves: UOp[][] = [], wave = new Map<number, number>(), leaves: UOp[] = [];
     checkMemory(lowered, "KERNEL");
     for (const u of toposort(lowered)) {
       if (u.op === "BUFFER" || u.op === "CONSTANT") { leaves.push(u); continue; }
@@ -433,16 +483,22 @@ export class GPU {
     // the kernels' parameters, each in a slot of one uniform buffer, written once: a plan's
     // numbers are part of its structure. A slot starts on 256 bytes, the alignment every
     // device allows
-    const slots = new Map<number, { offset: number; size: number }>(), align = 256;
+    const kslots = new Map<number, { offset: number; size: number }>(), align = 256;
     let end = 0;
+    const room = (words: Uint32Array) => { const slot = { offset: end, size: Math.ceil(words.length / 4) * 16 }; end += Math.ceil(words.length * 4 / align) * align; return slot; };
     for (const k of waves.flat()) {
-      const words = (k.arg as { params?: Uint32Array }).params;
-      if (words) { slots.set(k.id, { offset: end, size: Math.ceil(words.length / 4) * 16 }); end += Math.ceil(words.length * 4 / align) * align; }
+      const a = k.arg as { params?: Uint32Array; turnWord?: number };
+      if (a.params) kslots.set(k.id, room(a.params));
+      if (a.params && a.turnWord !== undefined && last !== per) lastSlots.set(k.id, room(a.params));
     }
     let uniform: GPUBuffer | null = null;
     if (end) {
       const all = new Uint32Array(end / 4);
-      for (const k of waves.flat()) { const s = slots.get(k.id); if (s) all.set((k.arg as { params: Uint32Array }).params, s.offset / 4); }
+      for (const k of waves.flat()) {
+        const a = k.arg as { params: Uint32Array; turnWord?: number }, s = kslots.get(k.id), l = lastSlots.get(k.id);
+        if (s) all.set(a.params, s.offset / 4);
+        if (l) { all.set(a.params, l.offset / 4); all[l.offset / 4 + a.turnWord!] = last; }
+      }
       uniform = this.#dev.createBuffer({ size: end, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
       this.#dev.queue.writeBuffer(uniform, 0, all);
     }
@@ -452,7 +508,7 @@ export class GPU {
     waves.forEach((ks, w) => { for (const k of ks) for (const s of k.src) if (s.op === "KERNEL") lastRead.set(s.id, w); });
     const frees: number[][] = waves.map(() => []);
     for (const [id, w] of lastRead) if (!returned.has(id)) frees[w]!.push(id);
-    return { lowered, waves, leaves, codes, uniform, slots, frees };
+    return { lowered, waves, leaves, codes, uniform, slots: kslots, frees, runs, lastSlots };
   }, (plan) => { for (const code of plan.codes) if (--this.#pipes.get(code)!.plans === 0) this.#pipes.delete(code); plan.uniform?.destroy(); });
 
   // Buffers are recycled by size: a fresh buffer is zero-cleared by the browser before its
@@ -527,7 +583,8 @@ export class GPU {
   // which each run after the first reads from the run before it. Two sets of results take
   // turns, and the call returns the last.
   computeSync(roots: UOp[], resolve: (name: string) => GPUBuffer | undefined, turns: { names: readonly string[]; n: number } = { names: [], n: 1 }): GPUBuffer[] {
-    const { plan, bind } = this.#plan(roots), dev = this.#dev;
+    const { plan, bind } = this.#plan(roots, turns.names.length ? (leaves) => `${turns.n} ${turns.names.map((name) => leaves.findIndex((l) => l.op === "BUFFER" && bufName(l) === name)).join(" ")}` : undefined), dev = this.#dev;
+    const runs = plan.runs || turns.n;
     dev.pushErrorScope("validation");
     // a result read no more waits in `free` for a later kernel of its size; the pool gets the
     // call's buffers back once its work is submitted
@@ -557,9 +614,9 @@ export class GPU {
     const encoding = () => (enc ??= dev.createCommandEncoder());
     const flush = () => { if (enc) dev.queue.submit([enc.finish()]); enc = null; dispatched = 0; };
     // a query set times 2,048 passes at most: the first of a long loop's
-    const timed = this.profile && this.#timestamps && kernels.length ? { qs: dev.createQuerySet({ type: "timestamp", count: Math.min(4096, 2 * kernels.length * turns.n) }), labels: [] as string[], kernels: [] as UOp[] } : null;
+    const timed = this.profile && this.#timestamps && kernels.length ? { qs: dev.createQuerySet({ type: "timestamp", count: Math.min(4096, 2 * kernels.length * runs) }), labels: [] as string[], kernels: [] as UOp[] } : null;
     let result: GPUBuffer[] = [];
-    for (let run = 0; run < turns.n; run++) {
+    for (let run = 0; run < runs; run++) {
       // the roots' buffers outlive the call: every root has one of its own, and a root that is
       // a leaf (the graph simplified to its input), or a second root equal to the first, is
       // copied into it
@@ -573,7 +630,7 @@ export class GPU {
           if (timed && j) { p.end(); p = encoding().beginComputePass(tw(j)); }
           const a = u.arg as { wgsl: string; dispatch: number[] }, pipe = this.#pipes.get(a.wgsl)!.pipe;
           const entries: GPUBindGroupEntry[] = [...u.src, u].map((x, i) => ({ binding: i, resource: { buffer: bufOf(x) } }));
-          const slot = plan.slots.get(u.id);
+          const slot = (run === runs - 1 ? plan.lastSlots.get(u.id) : undefined) ?? plan.slots.get(u.id);
           if (slot) entries.push({ binding: u.src.length + 1, resource: { buffer: plan.uniform!, offset: slot.offset, size: slot.size } });
           p.setPipeline(pipe); p.setBindGroup(0, dev.createBindGroup({ layout: pipe.getBindGroupLayout(0), entries }));
           p.dispatchWorkgroups(a.dispatch[0]!, a.dispatch[1] ?? 1, a.dispatch[2] ?? 1); dispatched++;

@@ -671,20 +671,22 @@ const MAX_PLANS = 8192;
 let built = 0, finished = 0;
 export const plansBuilt = (): number => built;
 export const runFinished = (): void => { finished++; };
-export function planner<P>(build: (roots: UOp[]) => P, drop: (plan: P) => void = () => {}): (roots: UOp[]) => { plan: P; bind: Map<number, UOp> } {
+// `way` says how the graph is to run, from its leaves – a loop's turns name the leaves that
+// are its state – and is part of the plan's identity; `build` gets it with the slots.
+export function planner<P>(build: (roots: UOp[], slots: UOp[], way: string) => P, drop: (plan: P) => void = () => {}): (roots: UOp[], way?: (leaves: UOp[]) => string) => { plan: P; bind: Map<number, UOp> } {
   const plans = new Map<string, { plan: P; slots: UOp[]; run: number }>();
   let swept = finished;
-  return (roots) => {
+  return (roots, way) => {
     if (swept !== finished) {
       swept = finished;
       for (const [k, p] of plans) if (p.run < finished - 1) { plans.delete(k); drop(p.plan); }
     }
-    const { key, leaves } = canonical(roots);
+    const { key: structure, leaves } = canonical(roots), how = way?.(leaves) ?? "", key = how ? `${structure}|${how}` : structure;
     let hit = plans.get(key);
     if (hit) plans.delete(key);                                                // most recently used last
     else {
       const p = placeholders(roots, leaves);
-      hit = { plan: build(p.roots), slots: p.slots, run: finished };
+      hit = { plan: build(p.roots, p.slots, how), slots: p.slots, run: finished };
       built++;
       if (plans.size >= MAX_PLANS) { const [k, old] = plans.entries().next().value!; plans.delete(k); drop(old.plan); }
     }

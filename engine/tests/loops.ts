@@ -3,7 +3,7 @@
 // runs – an inner loop too, inside each step of an outer one. Runs in headless Chrome:
 //   bun engine/tests/run.ts engine/tests/loops.ts
 
-import { init, engineGpu, loop, overFrame, tensor, scalar, add, subtract, multiply, maximum, less, min, max, arange, full, deviceBytes, type Tensor } from "../tensor.ts";
+import { init, engineGpu, loop, overFrame, tensor, scalar, add, subtract, multiply, maximum, minimum, less, min, max, arange, full, deviceBytes, type Tensor } from "../tensor.ts";
 import { made } from "../ir.ts";
 
 export default async function (): Promise<{ fails: number }> {
@@ -108,5 +108,33 @@ export default async function (): Promise<{ fails: number }> {
   const same = (await Promise.all(turned.map(async (t, j) => (await t.read()).join() === (await hand[j]!.read()).join()))).every(Boolean);
   check("400 small steps on the host end where stepping by hand ends", same, `${(await turned[0]!.read()).join(", ")}; ${(await turned[1]!.read()).join()}; ${(await turned[2]!.read()).join(", ")}`);
   check("and build no graph for a step", nodes < 400, `${nodes} nodes made`);
+  // A step that makes each number of its state from that number alone takes its turns in the
+  // thread, 64 a run, and a number the step gives back as it was is stepped no more. Each
+  // place climbs by 1 to a height of its own, 0 to 99: 150 steps are three runs, the last of
+  // 21 turns, and end at the heights; 70 steps end at 70 where the height is more
+  {
+    const heights = tensor(Float32Array.from({ length: n }, (_, i) => i % 100)), queue = engineGpu()?.device.queue, submit = queue?.submit;
+    for (const steps of [150, 70]) {
+      let submits = 0;
+      if (queue) queue.submit = function (...xs: Parameters<GPUQueue["submit"]>) { submits++; return submit!.apply(this, xs); };
+      const got = await loop([full([n], 0)], steps, false, ([x]) => [minimum(add(x!, 1), heights)])![0]!.read();
+      if (queue) queue.submit = submit!;
+      const off = Array.from(got).filter((v, i) => v !== Math.min(steps, i % 100)).length;
+      check(`${steps} steps of a climb to a height a place end at the heights`, off === 0, `${off} places off`);
+      if (queue) check("and go to the device as a run for 64 turns: the first step, the runs, the read", submits <= 3, `${submits} submits`);
+    }
+    // a step that never gives back what it got takes every turn: x → 0.9 x + a number a place, 100 steps
+    const f = Math.fround, start = Float32Array.from({ length: n }, (_, i) => (i % 13) - 6), pull = Float32Array.from({ length: n }, (_, i) => (i % 7) * 0.25);
+    const got = await loop([tensor(start)], 100, false, ([x]) => [add(multiply(x!, 0.9), tensor(pull))])![0]!.read();
+    const want = Float32Array.from(start, (x0, i) => { let x = x0; for (let k = 0; k < 100; k++) x = f(f(x * f(0.9)) + pull[i]!); return x; });
+    const worst = Array.from(got).reduce((m, v, i) => Math.max(m, Math.abs(v - want[i]!)), 0);
+    check("100 steps of a map that never settles end where stepping by hand ends", worst < 1e-5, `worst ${worst.toExponential(1)}`);
+    // a state of NaN is given back as NaN, and a place of it holds no thread
+    const nan = await loop([full([n], NaN)], 150, false, ([x]) => [add(x!, 1)])![0]!.read();
+    check("a state of NaN stays NaN", Number.isNaN(nan[0]) && Number.isNaN(nan[n - 1]));
+    // on the host too: a small state that stops changing ends its loop
+    const small = await loop([tensor([0, 0, 0, 0])], 100000, false, ([x]) => [minimum(add(x!, 1), tensor([3, 1, 4, 1]))])![0]!.read();
+    check("a small state that settles ends its loop on the host", small.join() === "3,1,4,1", small.join());
+  }
   return { fails };
 }
