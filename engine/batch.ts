@@ -10,10 +10,10 @@
 import type { UOp } from "./ir.ts";
 import * as ir from "./ir.ts";
 
-// the graph over the frame, and the loops it reads – not those inside another loop's body
-export const batch = (root: UOp, cells: ReadonlyMap<UOp, UOp>, F: readonly number[]): { root: UOp; loops: UOp[] } => {
-  const { roots: [r], loops } = frame([root], new Map(cells), F);
-  return { root: r!, loops: [...loops.values()].flat() };
+// the graphs over the frame, and the loops they read – not those inside another loop's body
+export const batch = (roots: readonly UOp[], cells: ReadonlyMap<UOp, UOp>, F: readonly number[]): { roots: UOp[]; loops: UOp[] } => {
+  const framed = frame(roots, new Map(cells), F);
+  return { roots: framed.roots, loops: [...framed.loops.values()].flat() };
 };
 
 // `memo` holds the nodes framed already; `loops`, the loops framed, by the body their states share

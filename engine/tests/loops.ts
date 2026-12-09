@@ -87,7 +87,7 @@ export default async function (): Promise<{ fails: number }> {
       let x = 0, y = 0, k = 0;
       for (;;) { const nx = f(f(f(x * x) - f(y * y)) + cr), ny = f(f(f(x * 2) * y) + ci); x = nx; y = ny; k++; if (4 < f(f(x * x) + f(y * y)) || k > N - 0.5) return k; }
     });
-    return { counts, want };
+    return { counts: counts as Tensor, want };
   };
   for (const [w, h, where] of [[12, 8, "host"], [256, 128, "device"]] as const) {
     const { counts, want } = escape(w, h), got = await counts.read(), off = want.filter((s, i) => got[i] !== s).length;

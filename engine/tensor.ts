@@ -96,7 +96,8 @@ function cut(roots: UOp[]): { roots: UOp[]; hostOnly: boolean; kept: UOp[] } {
   return { roots: [...roots, ...more].map((r) => memo.get(r.id)!), hostOnly: hostOnly && work <= SMALL, kept: more };
 }
 // A placeholder holds no numbers: a read of one, on either device, throws and marks the
-// trace it stands in for – ⍤ then runs f cell by cell (overFrame), ⍣ step by step (loop)
+// trace it stands in for – ⍤ then runs f cell by cell (overFrame), ⍣ step by step (loop).
+// A function that read none did to its placeholder what it does to every cell, or step.
 type Trace = { read: boolean };
 const placeholderOf = new WeakMap<UOp, Trace>();
 let tracing = 0;
@@ -159,10 +160,28 @@ const hostWork = (root: UOp): number => {
 export function hostValue(a: Tensor): Float32Array | undefined {
   const known = dataOf(a.node);
   if (known || leafOf.has(a.node)) return known;
-  readCells([a.node]);
+  // what a placeholder reaches has no numbers yet, on either device
+  if (tracesIn([a.node]).length) return undefined;
   if (gpu && hostWork(a.node) > SMALL) return undefined;
   compute([a.node]);
   return dataOf(a.node);
+}
+// A check of a value's numbers – an index within its bounds – is made where the numbers are:
+// now, when they are on the host or cheap to compute there; never for a value still on the
+// GPU, which is trusted data. What ⍤'s cells reach has its numbers once the frame is there,
+// so its check waits for that, and is made on every cell's at once (overFrame). What a
+// loop's state reaches has them a step at a time: that is a read, and the loop runs step by
+// step, each step checking its own.
+type Check = { node: UOp; test: (data: Float32Array) => Error | undefined };
+export function check(a: Tensor, test: Check["test"]): Error | undefined {
+  const ts = tracesIn([a.node]), cell = traces.findLast((t) => ts.includes(t));
+  if (ts.some((t) => !traces.includes(t as CellTrace))) {
+    for (const t of ts) if (!traces.includes(t as CellTrace)) t.read = true;
+    throw new Error("a traced function reads the numbers of its argument");
+  }
+  if (cell) { cell.checks.push({ node: a.node, test }); return undefined; }
+  const data = hostValue(a);
+  return data && test(data);
 }
 // a value the GPU computed, read back once and kept on the host beside its leaf
 const deviceBuffer = (n: UOp): GPUBuffer => onDevice.get(ir.bufName(stored(leafOf.get(n) ?? n)))!;
@@ -240,12 +259,16 @@ const follows = (nodes: readonly UOp[]): boolean => {
 // the next state – and, for a loop until, the verdict: one number, which holds when it is
 // nonzero and not NaN. A loop runs where it is built, unless a trace holds what it reads.
 // undefined when f reads the state's numbers or gives other shapes, or when ∇ follows the
-// loop, which needs its steps: the caller runs it step by step.
-export function loop(xs: readonly Tensor[], n: number, until: boolean, f: (xs: Tensor[]) => Tensor[] | undefined): Tensor[] | undefined {
+// loop, which needs its steps: the caller runs it step by step. An Error f gives without
+// reading the state is what every step gives, and the loop's answer.
+export function loop(xs: readonly Tensor[], n: number, until: boolean, f: (xs: Tensor[]) => Tensor[] | undefined): Tensor[] | undefined;
+export function loop(xs: readonly Tensor[], n: number, until: boolean, f: (xs: Tensor[]) => Tensor[] | Error | undefined): Tensor[] | Error | undefined;
+export function loop(xs: readonly Tensor[], n: number, until: boolean, f: (xs: Tensor[]) => Tensor[] | Error | undefined): Tensor[] | Error | undefined {
   const t: Trace = { read: false }, carries = xs.map((x) => placeholder(t, "%carry", x.node.shape)), k = xs.length;
-  let out: Tensor[] | undefined;
+  let out: Tensor[] | Error | undefined;
   tracing++;
   try { out = f(carries.map((c) => new Tensor(c))); } finally { tracing--; }
+  if (out instanceof Error) return t.read ? undefined : out;
   if (t.read || !out || out.length !== k + (until ? 1 : 0) || out.slice(0, k).some((o, j) => !ir.sameShape(o.node.shape, xs[j]!.node.shape))) return undefined;
   const outs = out.map((o) => o.node);
   if (until) outs[k] = reshape(truthy(oneNumber(out[k]!, "⍣")), []).node;
@@ -807,7 +830,7 @@ export function bitonic(x: UOp, R: number, n: number, desc: boolean): UOp {
 const scalarRank = (x: UOp) => (x.shape.length ? x : ir.reshape(x, [1]));
 export function argsort(a: Like, descending = false): Tensor {
   const x = scalarRank(nodeOf(a)), n = x.shape.at(-1)!, R = ir.numel(x.shape.slice(0, -1));
-  const host = tracesIn([x]).length ? undefined : hostValue(new Tensor(x));
+  const host = hostValue(new Tensor(x));
   if (host) return new Tensor(ir.data(order(host, R, n, descending), x.shape));
   return new Tensor(ir.reshape(bitonic(ir.reshape(x, [R, n]), R, n, descending), x.shape));
 }
@@ -885,19 +908,24 @@ export const uniform = (seed: number, shape: readonly number[]): Tensor =>
 // f runs once, on placeholders shaped like one cell, and batch gives the graph it built
 // the frame F: xs are [...F, ...cell]. A placeholder holds no numbers, so a read of one – f
 // branching on its cell's values – throws, and the call gives undefined: the caller runs f
-// cell by cell. Traces nest, the outermost first.
-type CellTrace = Trace & { F: readonly number[]; cells: Map<UOp, UOp> };
+// cell by cell. An f that read none gives every cell what it gave the placeholders: a
+// tensor comes back over the frame, anything else as it is. The checks that waited for the
+// frame are made on it, and the first that fails is the answer. Traces nest, the outermost
+// first.
+type CellTrace = Trace & { F: readonly number[]; cells: Map<UOp, UOp>; checks: Check[] };
 const traces: CellTrace[] = [];
 const cellOf = (t: CellTrace, u: UOp): UOp => { const p = placeholder(t, "%cell", u.shape.slice(t.F.length)); t.cells.set(p, u); return p; };
-export function overFrame(F: readonly number[], xs: readonly Tensor[], f: (cells: Tensor[]) => unknown): Tensor | undefined {
-  const t: CellTrace = { read: false, F, cells: new Map() };
+export function overFrame<R>(F: readonly number[], xs: readonly Tensor[], f: (cells: Tensor[]) => R): Tensor | R | Error | undefined {
+  const t: CellTrace = { read: false, F, cells: new Map(), checks: [] };
   traces.push(t); tracing++;
-  let out: unknown;
+  let out: R;
   try { out = f(xs.map((x) => new Tensor(cellOf(t, x.node)))); } finally { traces.pop(); tracing--; }
-  if (!(out instanceof Tensor) || t.read) return undefined;
-  const { root, loops } = batch(out.node, t.cells, F);
+  if (t.read) return undefined;
+  if (!(out instanceof Tensor)) return out;
+  const { roots: [root, ...waited], loops } = batch([out.node, ...t.checks.map((c) => c.node)], t.cells, F);
   if (loops.length) runWhereBuilt(loops);
-  return new Tensor(root);
+  for (const [i, c] of t.checks.entries()) { const failed = check(new Tensor(waited[i]!), c.test); if (failed) return failed; }
+  return new Tensor(root!);
 }
 // ── ∇: the engine's transpose ∘ linearize on the graph a function builds ─────────
 // The derivative is with respect to a traced argument – this use of the value, never a

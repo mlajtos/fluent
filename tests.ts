@@ -639,9 +639,38 @@ describe("tensors", () => {
     // the trace, then each of the two cells
     expect(counted("({ x | cond(guard(Σ(spy(x)) > 0, { x }), { -x }) } ⍤ 1)([[1, 2], [-3, -4]])"))
       .toEqual({ value: [[1, 2], [3, 4]], calls: 3 })
-    // a bounds check reads the index: one out of range is the loop's Error
-    expect((run("({ v | v_(v_0) } ⍤ 1)([[1, 2, 3], [7, 5, 6]])") as Error).message).toBe("index 7 is out of bounds for an axis of length 3")
     expect(value("c: $0, ({ v | c← c + 1, Σ(v) } ⍤ 1)([[1, 2], [3, 4], [5, 6]]), c")).toBe(3)
+    // and no further than the first cell that fails
+    expect(value("c: $0, ({ v | c← c + 1, v_(v_0) } ⍤ 1)([[1, 2, 3], [7, 5, 6], [0, 0, 0]]), c")).toBe(2)
+  })
+  test("rank ⍤: what f does to a cell with no numbers, it does to every cell", () => {
+    // a misspelt name in a picture's look ran once for every ray before it gave its Error
+    expect(counted("({ v | spy(v) + nope } ⍤ 1)(fill([1000, 2], 1))").calls).toBe(1)
+    expect((run("({ v | Σ(v) + nope } ⍤ 1)(fill([1000, 2], 1))") as Error).message).toContain("nope")
+    // a list is stacked, as [ … ] stacks one
+    expect(counted("({ v | (Σ(spy(v)), max(v)) } ⍤ 1)([[1, 2], [3, 4]])")).toEqual({ value: [[3, 2], [7, 4]], calls: 1 })
+    // what is no numbers is every cell's
+    expect(counted("({ v | spy(v), \"a\" } ⍤ 1)(fill([1000, 2], 1))").calls).toBe(1)
+  })
+  test("rank ⍤: a bounds check waits for the frame, and is made on every cell's index at once", () => {
+    expect(counted("({ v | spy(v)_argmax(v) } ⍤ 1)([[1, 9, 3], [7, 2, 1]])")).toEqual({ value: [9, 7], calls: 1 })
+    expect(counted("({ v | [10, 20, 30]_argmin(spy(v)) } ⍤ 1)([[1, 9, 3], [7, 2, 1]])")).toEqual({ value: [10, 30], calls: 1 })
+    expect((run("({ v | v_(v_0) } ⍤ 1)([[1, 2, 3], [7, 5, 6]])") as Error).message).toBe("index 7 is out of bounds for an axis of length 3")
+    expect((run("({ v | oneHot(v_0, 3) } ⍤ 1)([[1, 2, 3], [7, 5, 6]])") as Error).message).toBe("oneHot: class 7 is out of bounds for a depth of 3")
+    // through two frames, and through a loop's steps inside one
+    expect(counted("({ m | ({ v | spy(v)_argmax(v) } ⍤ 1)(m) } ⍤ 2)([[[1, 9], [7, 2]], [[4, 3], [5, 6]]])")).toEqual({ value: [[9, 7], [4, 6]], calls: 1 })
+    expect((run("({ m | ({ v | v_(v_0) } ⍤ 1)(m) } ⍤ 2)([[[1, 0], [0, 2]], [[0, 3], [5, 6]]])") as Error).message).toBe("index 5 is out of bounds for an axis of length 2")
+    expect(counted("({ v | ({ i | spy(v)_i } ⍣ 2)(0) } ⍤ 1)([[1, 2, 0], [2, 0, 1]])")).toEqual({ value: [2, 1], calls: 3 })
+    expect((run("({ v | ({ i | v_i } ⍣ 3)(0) } ⍤ 1)([[1, 2, 0], [2, 0, 9]])") as Error).message).toBe("index 9 is out of bounds for an axis of length 3")
+    // ∇ goes through the pick
+    expect(value("∇({ m | Σ(({ v | v_argmax(v) } ⍤ 1)(m)) })([[1, 9, 3], [7, 2, 1]])")).toEqual([[0, 1, 0], [1, 0, 0]])
+  })
+  test("⍣: a step that fails without reading its state is the loop's Error, after one run", () => {
+    expect(counted("({ x | spy(x) + nope } ⍣ 50)(0)").calls).toBe(1)
+    expect((run("({ x | x + nope } ⍣ { new, old | new > 5 })(0)") as Error).message).toContain("nope")
+    // a bounds check in a step is a read of the state: each step checks its own
+    expect(value("({ i | [1, 2, 0]_i } ⍣ 4)(0)")).toBe(1)
+    expect((run("({ i | [1, 2, 7]_i } ⍣ 4)(0)") as Error).message).toBe("index 7 is out of bounds for an axis of length 3")
   })
   test("rank ⍤ draws ⚄ for every cell, and ∇ goes through it", () => {
     const r = value("({ v | ⚄(shape(v)) } ⍤ 1)(fill([3, 2], 0))") as number[][]

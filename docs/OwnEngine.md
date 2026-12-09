@@ -171,6 +171,15 @@ value; each element to its own stop is `(f ⍣ p) ⍤ 0`).
   or a list of them, as ⍤ runs a cell. A step that reads the state's numbers, writes a
   cell, draws random numbers or gives other shapes runs step by step, as before. Under ∇
   ⍣ always runs step by step: ∇ needs the history, and a `LOOP` has no derivative.
+- **What a trace says.** A function that read none of its placeholder's numbers did to it
+  what it does to every cell, or step. So ⍤ and ⍣ leave the trace for the slow way – cell
+  by cell, step by step – only after a read or a write of state: an Error given without a
+  read is the answer, after one run, and what ⍤'s f gave that is no tensor is every
+  cell's. A bounds check is no read. `check` makes it where the index has its numbers:
+  now, on the host; for what ⍤'s cells reach, on the whole frame's index once `batch` has
+  built it, as a gather outside ⍤ is checked; for what a loop's state reaches, a step at a
+  time, which is a read of the state. `hostValue` of what a placeholder reaches is
+  undefined, as for a value still on the GPU.
 - **Running it.** A loop runs where it is built, so the budget's Error (10,000 steps) is
   ⍣'s value, unless a trace holds its inputs; then it runs in each step of the trace's own
   loop. Each step stands the states' leaves in for the placeholders and computes the next

@@ -1010,8 +1010,9 @@ const FunctionRepeat = function (this: CurrentScope, f: Value, n: Value, invert?
 // The loop as one engine step, wherever no ∇ needs its history: step, and the predicate,
 // run once on placeholders shaped like the state – a tensor, or a list of them – and the
 // engine runs what they built. A step that reads the state's numbers, writes a cell, draws
-// random numbers or gives anything but numbers of the state's shapes, and a loop ∇
-// follows, runs step by step instead (undefined), and the draws it made are taken back.
+// random numbers or gives other shapes than the state's, and a loop ∇ follows, runs step
+// by step instead (undefined), and the draws it made are taken back. A step that fails
+// without reading the state fails at every step: its Error is the loop's.
 const loopStep = (step: Function, until: Value, value: Value, n: number, scope: CurrentScope): Value | undefined => {
   // a state of several values is read as one value is: each cell in the list is its value now
   const list = Array.isArray(value), xs = list ? value.map(sampled) : [value]
@@ -1021,11 +1022,13 @@ const loopStep = (step: Function, until: Value, value: Value, n: number, scope: 
   try {
     const out = engine.loop(xs, n, isFn(until), (cells) => {
       const s = list ? cells : cells[0]!, next = step(s)
+      if (isFailure(next)) { return next }
       const ns = list ? (Array.isArray(next) && next.length === cells.length ? next : []) : [next]
       const verdict = isFn(until) && ns.length && ns.every(isTensor) ? safeApply(until, [next, s], scope) : null
       if (drawCount !== drawn || !ns.length || !ns.every(isTensor) || (isFn(until) && !isTensor(verdict))) { return undefined }
       return isTensor(verdict) ? [...ns, verdict] : ns
     })
+    if (out instanceof Error) { return out }
     if (out) { return list ? out : out[0]! }
   } catch (e) {
     if (!(e instanceof StateWrite)) { return asError(e) }
@@ -1637,9 +1640,13 @@ const TensorUnstack = (a: Value, b?: Value): Value[] => {
 // (f ⍤ k): f on each rank-k cell, mapped over the frame of leading axes – a negative k
 // fixes the frame's rank instead. f takes as many arguments as it is given, and k may be a
 // rank for each: (f ⍤ [2, 1]) takes a matrix and a vector, as in J, and one argument alone
-// takes the right one of two. The frames agree as they do under +. f runs once, on a cell, and the engine gives the graph
-// it built the frame; an f that reads its cell's numbers – a branch on them, a bounds check
-// – or writes state, which it may not do while it is traced, runs cell by cell instead.
+// takes the right one of two. The frames agree as they do under +. f runs once, on a cell
+// that has no numbers yet, and what it does there it does to every cell: the engine gives
+// the graph it built the frame, a list it gave is stacked as [ … ] stacks one, and an Error
+// is the answer – a misspelt name in f fails once, however many cells there are. Only an f
+// that reads its cell's numbers – a branch on them – or writes state, which it may not do
+// while it is traced, runs cell by cell, as far as the first cell that fails. A bounds
+// check reads nothing: it waits for the frame (engine.check).
 // With no cells, f on a cell of zeros tells the shape of the result's cells, as in J.
 const TensorRank = (map: Value, k?: Value) => {
   const f = asMap(map)
@@ -1663,41 +1670,53 @@ const TensorRank = (map: Value, k?: Value) => {
       const r = frameRank(x.ndim, i), cell = x.shape.slice(r)
       return engine.broadcastTo(engine.reshape(x, [...Array(F.length - r).fill(1), ...x.shape]), [...F, ...cell])
     })
-    try {
-      const view = differentiating(null, () => engine.overFrame(F, framed, (cells) => safeApply(f, cells, this)))
-      if (view) { return view }
-    } catch (e) {
-      if (!(e instanceof StateWrite)) { throw e }
-    }
     const cells = framed.map((x) => x.shape.slice(F.length)), n = F.reduce((p, q) => p * q, 1)
-    if (n === 0) {
-      const z = safeApply(f, cells.map((c) => engine.zeros(c)), this)
-      return isTensorish(z) ? engine.zeros([...F, ...shapeOf(z)]) : z
-    }
-    const items = framed.map((x, i) => [...engine.reshape(x, [n, ...cells[i]!])])
-    const rs = Array.from({ length: n }, (_, j) => safeApply(f, items.map((c) => c[j]!), this))
     // the first cell that failed is the answer; a live cell's result makes the stack live
     const stacked = (done: Value[]): Value => {
       const st = done.find(isFailure) ?? TensorStack(done)
       return isTensor(st) ? engine.reshape(st, [...F, ...st.shape.slice(1)]) : st
     }
+    try {
+      const whole = differentiating(null, () => engine.overFrame(F, framed, (traced): Value => {
+        const r = safeApply(f, traced, this)
+        return Array.isArray(r) ? safeApply(TensorStack, [r], this) : r
+      }))
+      if (isTensor(whole) || isFailure(whole)) { return whole }
+      // what is no numbers, given without a read of the cell, is every cell's
+      if (whole !== undefined && n > 0) { return safeApply(stacked, [Array<Value>(n).fill(whole)], this) }
+    } catch (e) {
+      if (!(e instanceof StateWrite)) { throw e }
+    }
+    if (n === 0) {
+      const z = safeApply(f, cells.map((c) => engine.zeros(c)), this)
+      return isTensorish(z) ? engine.zeros([...F, ...shapeOf(z)]) : z
+    }
+    // a cell at a time, and no further than the first that fails
+    const items = framed.map((x, i) => engine.reshape(x, [n, ...cells[i]!])[Symbol.iterator]())
+    const rs: Value[] = []
+    for (let j = 0; j < n; j++) {
+      const r = safeApply(f, items.map((c) => c.next().value as engine.Tensor), this)
+      rs.push(r)
+      if (isFailure(r)) { break }
+    }
     return safeApply(stacked, [rs], this)
   })
 }
 
-// Index values for a bounds check: read when they are on the host or cheap to compute
-// there; values still on the GPU – a minibatch drawn from a cell of data – flow through
-// unchecked, as trusted data
-const cheapValues = (v: Value): Float32Array | undefined => {
+// A bounds check, made where the index has its numbers (engine.check): on the host or cheap
+// to compute there, now; under ⍤, once the frame is there; still on the GPU – a minibatch
+// drawn from a cell of data – never: it flows through unchecked, as trusted data
+const outOfBounds = (v: Value, bad: (i: number) => boolean, say: (i: number) => string): Error | undefined => {
   const t = v instanceof FluentVariable ? v.value : v
-  return isTensor(t) ? engine.hostValue(t) : undefined
+  if (!isTensor(t)) { return undefined }
+  return engine.check(t, (data) => { const i = data.find(bad); return i === undefined ? undefined : new Error(say(i)) })
 }
 // oneHot of an index outside 0..<depth would be an all-zero row: an off-by-one label, or a
 // -1 "unknown", would silently drop out of the loss
 const TensorOneHot = (indices: Value, depth: Value) => {
   const n = asWhole(depth)
-  const bad = cheapValues(indices)?.find((i) => !(i >= 0 && i < n))
-  if (bad !== undefined) { return new Error(`oneHot: class ${bad} is out of bounds for a depth of ${n}`) }
+  const bad = outOfBounds(indices, (i) => !(i >= 0 && i < n), (i) => `oneHot: class ${i} is out of bounds for a depth of ${n}`)
+  if (bad) { return bad }
   return engine.oneHot(engine.trunc(operand(indices)), n)
 }
 
@@ -1986,8 +2005,8 @@ const TensorGather = (a: Value, b: Value): Value => {
   if (!isTensorish(a)) { return decline("numbers", a) }
   const x = rowsOf(a), size = x.shape[0]!
   // `!(0 <= w < size)` also rejects a NaN index, which slips past `<` and `>=`
-  const bad = cheapValues(b)?.find((i) => { const w = i < 0 ? i + size : i; return !(w >= 0 && w < size) })
-  if (bad !== undefined) { return new Error(`index ${bad} is out of bounds for an axis of length ${size}`) }
+  const bad = outOfBounds(b, (i) => { const w = i < 0 ? i + size : i; return !(w >= 0 && w < size) }, (i) => `index ${i} is out of bounds for an axis of length ${size}`)
+  if (bad) { return bad }
   const raw = engine.trunc(operand(b))
   return engine.take(x, engine.where(engine.less(raw, 0), engine.add(raw, size), raw), 0)
 }

@@ -39,6 +39,7 @@
 - A newer text stops the run of an older one at its next cell, so the keys typed while a program runs cost one run more, not two. In the one-file book the values show 1.46 s after the last of ten keys typed, from 2.18.
 - A cell is parsed once for its text: an edit parses the cells it changed. In the one-file book parsing took about a second of every run.
 - A picture off the screen is not drawn, so Safari scrolls a page of many pictures without compositing each one, and the page no longer jumps after an evaluation in Chrome.
+- A function under `⍤` or `⍣` that fails gives its Error after one run. `({ v | Σ(v) + nope } ⍤ 1)(rows)` ran once for every row before it answered – for a picture's look with a name half typed, once for each of 83,200 rays, and the page stood still. What a function does to a cell that has no numbers yet it does to every cell, so `⍤` runs it cell by cell only when it reads its cell's numbers – a branch on them – or writes a cell. A pick at a computed place, `v_argmax(v)`, is no such read: its bounds are checked for every cell at once, with the same Error, and a list a function gives is stacked as `[ … ]` stacks one.
 
 ### Engine
 
