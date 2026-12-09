@@ -3190,7 +3190,7 @@ describe("every name in shipped Fluent source resolves", () => {
     // and the last, and its fifth a label's first character; the solids' mesh keeps as many
     // edges as the surface parts, and writes the first of its triangles; in Rays `project`
     // keeps a point's first two numbers, across and down, `see` the color of what a place is
-    // made of, and `shot` the first two rows a look brings back; Records takes a room's
+    // made of, and `edged` a camera's first two axes, across and down; Records takes a room's
     // first two elements; Motion and its throw take the three balls a flight starts from
     const book = ["2 ⌊ length(r)", "i", "k", "k", "k", "k"], day1 = ["-3", "-3"], project = ["2", "3", "2"], records = ["2"], flights = ["3", "3"]
     expect(counts.sort()).toEqual(["Σ(parted)", "1", "1", "#b", "arrow", "dots", "Σ(k)", "argmax((more ++ [0]) = 0)", "argmax((more ++ [0]) = 0)", "n", "30", "300", "300", "300", "300", "2", "#at", "-1", ...day1, ...book, ...book, ...project, ...records, ...flights].sort())

@@ -151,10 +151,24 @@ plain: { p |
 },
 glossy(orange),
 
-; ## What a ray brings back
-; `see` is one ray's whole story. It walks `t` mm and stays at `q`, a distance `d` short of the surface: `p` is the surface's place nearest to it, `n` the normal there, and `m` what `made` says it is made of. Its `own` color is lit three ways. Each light gives what `reaches` the place, the more the more squarely it falls on it – `direct` – and a `shine`, narrow, where the light mirrors into the eye. The `sky` gives a third as much, and a little comes from everywhere, so no shadow is black. With its `glow` the ray brings how much of the picture behind it it hides – all where it `landed`, and less as that is far away, at 900 mm a third – then the place, its normal, and how much of a mirror it is.
+; ## At an outline
+; A ray lands once the surface is nearer than its unit of the picture is wide. So a ray that only passes a thing closely lands on it too, and a ray that goes in a hair inside the thing's outline counts for a whole unit: an outline is a stair. `covers` says how much of its unit the surface a ray found does cover. Where the ray stays, at `q`, the scene's distance changes along it by `slope` a millimetre; one more distance, four units on, gives the `bend` of that, and the two make a parabola. Its `least` is how near the ray passes the surface – under 0 when it goes in. A ray that passes half a unit outside covers nothing of its unit, one that goes in half a unit covers it all, and between them a share.
 
-; What the ray through the picture's middle brings back, a row each: its glow, how much of each color it hides, the place, the normal, the mirror:
+; How much of its unit each ray's surface covers – all of it, but at an outline:
+covers: { scene | { q, n, ray, wide |
+  d: scene(q),
+  slope: dot(n, ray),
+  h: 4 * wide,
+  bend: scene(q + h*ray) - d - slope*h ÷ (h*h),
+  least: where(slope < 0, where(bend > 0, d - (slope*slope ÷ (4*bend ⌈ 1e-9)), -wide), d),
+  0.5 - (least ÷ wide) ⌈ 0 ⌊ 1
+} },
+(covers(scene) ⍤ [1, 1, 1, 0])(places, normals, rays(view), walked ÷ view_"zoom"),
+
+; ## What a ray brings back
+; `see` is one ray's whole story. It walks `t` mm and stays at `q`, a distance `d` short of the surface: `p` is the surface's place nearest to it, `n` the normal there, and `m` what `made` says it is made of. Its `own` color is lit three ways. Each light gives what `reaches` the place, the more the more squarely it falls on it – `direct` – and a `shine`, narrow, where the light mirrors into the eye. The `sky` gives a third as much, and a little comes from everywhere, so no shadow is black. With its `glow` the ray brings how much of the picture behind it it hides – all where it `landed`, and less as that is far away, at 900 mm a third – then the place, its normal, how much of a mirror it is, and the `share` of its unit that it covers.
+
+; What the ray through the picture's middle brings back, a row each: its glow, how much of each color it hides, the place, the normal, the mirror, the share:
 see: { scene, lights, made | { from, ray, zoom |
   t: march(scene)(from, ray, zoom),
   q: from + t*ray,
@@ -172,9 +186,11 @@ see: { scene, lights, made | { from, ray, zoom |
     stack((direct, shine))
   } ⌿ +,
   glow: own * (both_0 + 0.35*sky + 0.03) + (m_3 * both_1),
-  landed: d ≤ (t ÷ zoom),
+  wide: t ÷ zoom,
+  landed: d ≤ wide,
   seen: landed * exp(-((t ÷ 900)^2)),
-  stack((glow * seen, [1, 1, 1] * seen, p, n, [1, 1, 1] * m_4))
+  share: covers(scene)(q, n, ray, wide),
+  stack((glow * seen, [1, 1, 1] * seen, p, n, [1, 1, 1] * m_4, [1, 1, 1] * share))
 } },
 see(scene, day, plain)(view_"from", aim(view)([160, 130]), view_"zoom"),
 
@@ -192,13 +208,36 @@ stretch: { x, n |
 },
 stretch([0, 8], 4),
 
+; ## Beyond the edge
+; What a ray's unit does not cover shows what lies beyond the edge, and a neighbour has seen that. `edged` takes what the rays of a camera brought back, and gives the first two rows of each with the outlines mixed. A normal at an outline lies in the picture and points `out` of the thing, so two units that way – a `step` to one of eight neighbours, twice – a ray passed the thing by: `beyond`. Where that ray went farther, by more than four units' width, something lies `behind` the edge: the ray keeps its own for the share it covers and `shows` the neighbour's for the rest. A neighbour that went no farther found another part of the thing itself, and nothing is mixed.
+
+; What the mixing changes in the glow of the picture's rays, four times as bright:
+edged: { saw, view |
+  (:from, :frame, :zoom, :size): view,
+  layer: unstack(saw, -2),
+  out: layer_3 @ transpose(frame ↑ 2),
+  step: floor(unit(out) + 0.5),
+  at: stack(meshgrid(0 ..< size_0, 0 ..< size_1), -1) + 2*step,
+  col: unstack(at, -1)_0 ⌈ 0 ⌊ (size_0 - 1),
+  row: unstack(at, -1)_1 ⌈ 0 ⌊ (size_1 - 1),
+  k: row * size_0 + col,
+  far: norm(layer_2 - from, -1),
+  mine: stack((layer_0, layer_1), -2),
+  beyond: (mine ⍴ [-1, 2, 3])_(k),
+  behind: (far ⍴ [-1])_(k) > (4*far ÷ zoom + far),
+  shows: 1 - layer_5 * unsqueeze(behind, -1),
+  beyond - mine * unsqueeze(shows, -2) + mine
+},
+brought: ({ ray | see(scene, day, plain)(view_"from", ray, view_"zoom") } ⍤ 1)(rays(view)),
+abs(unstack(edged(brought, view), -2)_0 - unstack(brought, -2)_0) * 4,
+
 ; ## The shot
-; `shot` is a step from picture to picture. `⍤ 1` runs a look – `see`, made for a scene – on every ray of the camera's picture at once, and keeps its first two rows. What the rays saw is stretched down the picture, then along each of its rows, and laid over what the picture held.
+; `shot` is a step from picture to picture. `⍤ 1` runs a look – `see`, made for a scene – on every ray of the camera's picture at once, and `edged` mixes the outlines in what they bring back. That is stretched down the picture, then along each of its rows, and laid over what the picture held.
 
 ; The two balls on the ground:
 shot: { look, view | { picture |
   (:from, :zoom): view,
-  saw: ({ ray | look(from, ray, zoom) ↑ 2 } ⍤ 1)(rays(view)),
+  saw: edged(({ ray | look(from, ray, zoom) } ⍤ 1)(rays(view)), view),
   tall: stretch(saw, shape(picture)_0),
   wide: ({ row | stretch(row, shape(picture)_1) } ⍤ -1)(tall),
   layer: unstack(wide, -2),
@@ -226,7 +265,7 @@ mirrored: { look | { from, ray, zoom |
   away: ray - (2 * dot(ray, n) * n),
   second: look(p + n, away, zoom),
   back: second_0 + (1 - second_1 * light(heaven)),
-  first + ([1, 0, 0, 0, 0] ⊗(*) (first_4 * first_1 * back))
+  first + ([1, 0, 0, 0, 0, 0] ⊗(*) (first_4 * first_1 * back))
 } },
 tiles: { p |
   dark: floor(p_0 ÷ 16) + floor(p_1 ÷ 16) % 2,
@@ -240,4 +279,4 @@ canvas(320, 260) . shot(mirrored(see(scene, day, polished)), view),
 
 ; ## For other pages
 ; What this page gives a page that imports it: the words that shoot a scene. The two balls, their camera and the pictures above stay here.
-export(up, unit, cross, camera, project, aim, rays, march, normal, sun, bulb, noon, day, lit, open, matte, glossy, metal, see, stretch, shot, heaven, mirrored),
+export(up, unit, cross, camera, project, aim, rays, march, normal, sun, bulb, noon, day, lit, open, matte, glossy, metal, covers, see, stretch, edged, shot, heaven, mirrored),

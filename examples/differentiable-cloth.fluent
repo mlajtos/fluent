@@ -88,7 +88,7 @@ plane: { from, ray | where(ray_2 < 0, -from_2 ÷ ray_2, 1e9) },
 ; ## What a ray brings back
 ; A knot leans the way the cloth faces there: square to how the knots change along its row and along its column. Across a triangle the lean is a mix of its three corners', so a fold shows round.
 
-; A ray is measured by all 50 triangles at once. `met` is how near each one it crosses is, `hit` the nearest of them, and `kind` what the ray found first: the cloth, the ball or the ground. Each of the two is a proposition that picks – what is not meant counts 0 times. A place is `lit` when nothing stands between it and the sun; there the triangles measure with the sun's way for their third, and a place behind one is in its shadow. The cloth is lit from either side, the ball shines, and the sky lights what faces up.
+; A ray is measured by all 50 triangles at once. `met` is how near each one it crosses is, `hit` the nearest of them, and `kind` what the ray found first: the cloth, the ball or the ground. Each of the two is a proposition that picks – what is not meant counts 0 times. A place is `lit` when nothing stands between it and the sun; there the triangles measure with the sun's way for their third, and a place behind one is in its shadow. The cloth is lit from either side, the ball shines, and the sky lights what faces up. With its glow and how much it hides, a ray brings back the rows `shot` reads: the place, which way it faces, no mirror, and its unit covered whole.
 
 ; Drag either **handle** – the cloth swings, and the ball pushes it aside as it comes:
 along: { grid | drop(grid, 1) ++ drop(grid, last) - (drop(grid, -last) ++ drop(grid, -1)) },
@@ -125,7 +125,7 @@ look: { knots |
     sky: Σ(out * up) + 1 ÷ 2,
     glow: own * (direct + (0.35 * sky) + 0.03) + (0.35 * shine),
     seen: (t < 1e8) * exp(-((t ÷ 900)^2)),
-    stack((glow * seen, [1, 1, 1] * seen))
+    stack((glow * seen, [1, 1, 1] * seen, p, out, [0, 0, 0], [1, 1, 1]))
   }
 },
 picture: ${ canvas(W, H) . shot(look(θ_0), view) },

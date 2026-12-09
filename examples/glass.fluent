@@ -63,7 +63,7 @@ glazed: { look, glass, index | { from, ray, zoom |
   n: normal(glass)(way_0),
   rim: (1 + dot(ray, n) ⌈ 0)^5 * 0.96 + 0.04,
   clear: rim * light(heaven) + (1 - rim * behind),
-  where(hit, stack((clear, [1, 1, 1], way_0, n, [0, 0, 0])), bare)
+  where(hit, stack((clear, [1, 1, 1], way_0, n, [0, 0, 0], [1, 1, 1])), bare)
 } },
 things: ball(18) . shift([-40, 60, 18]) ∪ (ball(12) . shift([30, 50, 12])),
 tiles: { p |
