@@ -68,13 +68,13 @@ rays: { view |
 (aim(view)([0, 0]), shape(rays(view))),
 
 ; ## The walk
-; The scene's distance at a point says how far a ray may go from there without touching anything. So the ray goes that far, 56 times over. The steps shrink as a surface nears, and the ray has landed once the surface is nearer than one unit of the picture is wide at that distance: there it stays. A ray that meets nothing stops 2000 mm out. A walk starts `from` anywhere; these start at the camera.
+; The scene's distance at a point says how far a ray may go from there without touching anything. So the ray goes that far, 56 times over. The steps shrink as a surface nears, and the ray has landed once the surface is in its unit of the picture – nearer than half of what a unit is wide at that distance: there it stays. A ray that meets nothing stops 2000 mm out. A walk starts `from` anywhere; these start at the camera.
 
 ; How far each ray of the picture goes, brighter the farther, up to 400 mm:
 march: { scene | { from, ray, zoom |
   step: { t |
     d: scene(from + t*ray),
-    far: d > (t ÷ zoom),
+    far: d > (t ÷ zoom ÷ 2),
     far * d + t ⌊ 2000
   },
   (step ⍣ 56)(0)
@@ -152,25 +152,41 @@ plain: { p |
 glossy(orange),
 
 ; ## At an outline
-; A ray lands once the surface is nearer than its unit of the picture is wide. So a ray that only passes a thing closely lands on it too, and a ray that goes in a hair inside the thing's outline counts for a whole unit: an outline is a stair. `covers` says how much of its unit the surface a ray found does cover. Where the ray stays, at `q`, the scene's distance changes along it by `slope` a millimetre; one more distance, four units on, gives the `bend` of that, and the two make a parabola. Its `least` is how near the ray passes the surface – under 0 when it goes in. A ray that passes half a unit outside covers nothing of its unit, one that goes in half a unit covers it all, and between them a share.
+; A ray lands once the surface is nearer than half its unit of the picture is wide. So a ray that only passes a thing closely lands on it too, and a ray that goes in a hair inside the thing's outline counts for a whole unit: an outline is a stair. `covers` says how much of its unit the surface a ray found does cover. Where the ray stays, at `q`, the scene's distance changes along it by `slope` a millimetre; one more distance, a unit on, gives the `bend` of that, and the two make a parabola. A unit on and no farther: beyond it the scene may be nearer to what stands behind the outline, and the distance there would not be this surface's. The parabola's `least` is how near the ray passes the surface – under 0 when it goes in. A ray that passes half a unit outside covers nothing of its unit, one that goes in half a unit covers it all, and between them a share.
 
 ; How much of its unit each ray's surface covers – all of it, but at an outline:
 covers: { scene | { q, n, ray, wide |
   d: scene(q),
   slope: dot(n, ray),
-  h: 4 * wide,
-  bend: scene(q + h*ray) - d - slope*h ÷ (h*h),
+  bend: scene(q + wide*ray) - d - slope*wide ÷ (wide*wide),
   least: where(slope < 0, where(bend > 0, d - (slope*slope ÷ (4*bend ⌈ 1e-9)), -wide), d),
   0.5 - (least ÷ wide) ⌈ 0 ⌊ 1
 } },
 (covers(scene) ⍤ [1, 1, 1, 0])(places, normals, rays(view), walked ÷ view_"zoom"),
 
+; ## Over the ground
+; Over the ground a ray may go as far as it is high, and a ray that skims the ground is never high: its steps stay short, and 56 of them end in the air, short of the ground's far end. But a plane is no surprise to a ray. A millimetre on it is nearer by the same `rate` wherever the ray is, so it lies `plane(p) ÷ rate` `along` the ray: there in one step, where nothing stands before it, and never for a ray that goes away from it. `walk` is the walk past things and over a plane: the things as far as they are near, the plane as far as it lies along the ray.
+
+; A camera 12 mm over the ground: how many mm farther its rays go by `walk` than by `march`:
+walk: { things, plane | { from, ray, zoom |
+  along: { p |
+    rate: plane(p) - plane(p + ray),
+    plane(p) ÷ (rate ⌈ 1e-6)
+  },
+  march({ p | things(p) ⌊ along(p) })(from, ray, zoom)
+} },
+balls: { p | big(p) ⌊ small(p) },
+low: camera([95, -150, 12], [10, -6, 14], 620, [320, 260]),
+(walk(balls, ground) ⍤ 1)(low_"from", rays(low), low_"zoom")
+  - (march(scene) ⍤ 1)(low_"from", rays(low), low_"zoom"),
+
 ; ## What a ray brings back
-; `see` is one ray's whole story. It walks `t` mm and stays at `q`, a distance `d` short of the surface: `p` is the surface's place nearest to it, `n` the normal there, and `m` what `made` says it is made of. Its `own` color is lit three ways. Each light gives what `reaches` the place, the more the more squarely it falls on it – `direct` – and a `shine`, narrow, where the light mirrors into the eye. The `sky` gives a third as much, and a little comes from everywhere, so no shadow is black. With its `glow` the ray brings how much of the picture behind it it hides – all where it `landed`, and less as that is far away, at 900 mm a third – then the place, its normal, how much of a mirror it is, and the `share` of its unit that it covers.
+; `see` is one ray's whole story, in a scene of `things` on a `plane`. It walks `t` mm and stays at `q`, a distance `d` short of the surface: `p` is the surface's place nearest to it, `n` the normal there, and `m` what `made` says it is made of. Its `own` color is lit three ways. Each light gives what `reaches` the place, the more the more squarely it falls on it – `direct` – and a `shine`, narrow, where the light mirrors into the eye. The `sky` gives a third as much, and a little comes from everywhere, so no shadow is black. With its `glow` the ray brings how much of the picture behind it it hides – all where it `landed`, and less as that is far away, at 900 mm a third – then the place, its normal, how much of a mirror it is, and the `share` of its unit that it covers. A ray has landed with a surface within a unit of it, not half: one whose steps ran out along an edge stays that far off, and covers nothing of its unit. An outline is a thing's: the plane is covered whole wherever a ray meets it, and a thing's share is asked of the things alone, so the ground just behind an outline does not pass for the thing.
 
 ; What the ray through the picture's middle brings back, a row each: its glow, how much of each color it hides, the place, the normal, the mirror, the share:
-see: { scene, lights, made | { from, ray, zoom |
-  t: march(scene)(from, ray, zoom),
+see: { things, plane, lights, made | { from, ray, zoom |
+  scene: { p | things(p) ⌊ plane(p) },
+  t: walk(things, plane)(from, ray, zoom),
   q: from + t*ray,
   d: scene(q),
   n: normal(scene)(q),
@@ -189,27 +205,27 @@ see: { scene, lights, made | { from, ray, zoom |
   wide: t ÷ zoom,
   landed: d ≤ wide,
   seen: landed * exp(-((t ÷ 900)^2)),
-  share: covers(scene)(q, n, ray, wide),
+  share: where(plane(q) < things(q), 1, covers(things)(q, n, ray, wide)),
   stack((glow * seen, [1, 1, 1] * seen, p, n, [1, 1, 1] * m_4, [1, 1, 1] * share))
 } },
-see(scene, day, plain)(view_"from", aim(view)([160, 130]), view_"zoom"),
+see(balls, ground, day, plain)(view_"from", aim(view)([160, 130]), view_"zoom"),
 
 ; ## Stretched
 ; The rays see a small picture, a unit of the camera's a ray. `stretch` makes `n` rows of the rows of `x`: a new row's middle lies at `u` among the old rows, between row `i` and the `next`, and it is their mix – so a denser display asks for no more rays.
 
 ; Two rows stretched to four:
 stretch: { x, n |
-  last: (#x) - 1,
-  u: 0 ..< n + 0.5 ÷ n * (#x) - 0.5 ⌈ 0 ⌊ last,
+  last: #x - 1,
+  u: 0..<n + 0.5 ÷ n * #x - 0.5 ⌈ 0 ⌊ last,
   i: floor(u),
-  row: x_(i),
+  row: x_i,
   next: x_(i + 1 ⌊ last),
   next - row (* ⍤ [-1, 0]) (u - i) + row
 },
 stretch([0, 8], 4),
 
 ; ## Beyond the edge
-; What a ray's unit does not cover shows what lies beyond the edge, and a neighbour has seen that. `edged` takes what the rays of a camera brought back, and gives the first two rows of each with the outlines mixed. A normal at an outline lies in the picture and points `out` of the thing, so two units that way – a `step` to one of eight neighbours, twice – a ray passed the thing by: `beyond`. Where that ray went farther, by more than four units' width, something lies `behind` the edge: the ray keeps its own for the share it covers and `shows` the neighbour's for the rest. A neighbour that went no farther found another part of the thing itself, and nothing is mixed.
+; What a ray's unit does not cover shows what lies beyond the edge, and a neighbour has seen that. `edged` takes what the rays of a camera brought back, and gives the first two rows of each with the outlines mixed. A normal at an outline lies in the picture and points `out` of the thing, so two units that way – a `step` to one of eight neighbours, twice – a ray passed the thing by: `beyond`. Where that ray went no nearer, it saw what lies `behind` the edge: the ray keeps its own for the share it covers and `shows` the neighbour's for the rest. A neighbour that stopped nearer found something that stands in front, and nothing is mixed.
 
 ; What the mixing changes in the glow of the picture's rays, four times as bright:
 edged: { saw, view |
@@ -223,12 +239,12 @@ edged: { saw, view |
   k: row * size_0 + col,
   far: norm(layer_2 - from, -1),
   mine: stack((layer_0, layer_1), -2),
-  beyond: (mine ⍴ [-1, 2, 3])_(k),
-  behind: (far ⍴ [-1])_(k) > (4*far ÷ zoom + far),
+  beyond: (mine ⍴ [-1, 2, 3])_k,
+  behind: (far ⍴ [-1])_k ≥ far,
   shows: 1 - layer_5 * unsqueeze(behind, -1),
   beyond - mine * unsqueeze(shows, -2) + mine
 },
-brought: ({ ray | see(scene, day, plain)(view_"from", ray, view_"zoom") } ⍤ 1)(rays(view)),
+brought: ({ ray | see(balls, ground, day, plain)(view_"from", ray, view_"zoom") } ⍤ 1)(rays(view)),
 abs(unstack(edged(brought, view), -2)_0 - unstack(brought, -2)_0) * 4,
 
 ; ## The shot
@@ -245,16 +261,16 @@ shot: { look, view | { picture |
   hides: layer_1,
   picture * (1 - hides) + glow
 } },
-canvas(320, 260) . shot(see(scene, day, plain), view),
+canvas(320, 260) . shot(see(balls, ground, day, plain), view),
 
 ; ## Two lights
 ; Lights are a list, and a place adds up what each one gives it.
 
 ; The sun, and the bulb beside the small ball:
-canvas(320, 260) . shot(see(scene, day ++ (lamp,), plain), view),
+canvas(320, 260) . shot(see(balls, ground, day ++ (lamp,), plain), view),
 
 ; ## A mirror
-; A mirror shows what a ray would see that leaves the place the way a ball would bounce off it: the ray's way, turned about the normal. `mirrored` makes a look of a look: it asks once more from where the first ray landed, and adds what comes `back`, as much as the place is a mirror. A ray that then lands on nothing brings the color of the sky. One bounce: a mirror seen in a mirror mirrors nothing. In [A picture that settles](?example=rays-settled) the stairs of this picture go: the camera looks a hair aside each frame, and the mean of the frames is shown.
+; A mirror shows what a ray would see that leaves the place the way a ball would bounce off it: the ray's way, turned about the normal. `mirrored` makes a look of a look: it asks once more from where the first ray landed, and adds what comes `back`, as much as the place is a mirror. A ray that then lands on nothing brings the color of the sky. One bounce: a mirror seen in a mirror mirrors nothing.
 
 ; The big ball in metal, on a floor of tiles:
 heaven: [0.45, 0.6, 0.85],
@@ -275,8 +291,20 @@ polished: { p |
   where(ground(p) < (big(p) ⌊ small(p)), tiles(p),
   where(big(p) < small(p), metal([0.9, 0.9, 0.9]), glossy(blue)))
 },
-canvas(320, 260) . shot(mirrored(see(scene, day, polished)), view),
+canvas(320, 260) . shot(mirrored(see(balls, ground, day, polished)), view),
+
+; ## A hair aside
+; A ray goes through the middle of its unit of the picture, so a unit shows one place: an edge is a stair. `aside` is the camera turned a little: what stood `shift` units across and down from a spot shows at that spot, so with a shift under one unit every ray goes through another spot of its own unit. `moved` is the shift of frame `k` in a row of frames: none for the first, and each next one far from those before it, within half a unit either way. It goes on by `1 ÷ plastic` of a unit across and by the square of that down, and keeps what is left over a whole unit; `plastic` is the number whose cube is one more than itself, and steps so measured never fall into a rhythm, so the shifts fill the unit evenly. The mean of such frames is the picture with its stairs gone – [A picture that settles](?example=rays-settled) shows this picture so.
+
+; Where the big ball's middle shows to a camera a quarter unit aside, and the shifts of the first four frames:
+aside: { view, shift |
+  (:from, :frame, :zoom, :size): view,
+  camera(from, shift @ (frame ↑ 2) ÷ zoom + frame_2 + from, zoom, size)
+},
+plastic: 1.3247179572,
+moved: { k | k ⊗(*) (1 ÷ plastic ^ [1, 2]) + 0.5 % 1 - 0.5 },
+(project(aside(view, [0.25, 0]))([0, 0, 20]), moved(0 ..< 4)),
 
 ; ## For other pages
 ; What this page gives a page that imports it: the words that shoot a scene. The two balls, their camera and the pictures above stay here.
-export(up, unit, cross, camera, project, aim, rays, march, normal, sun, bulb, noon, day, lit, open, matte, glossy, metal, covers, see, stretch, edged, shot, heaven, mirrored),
+export(up, unit, cross, camera, project, aim, rays, march, normal, sun, bulb, noon, day, lit, open, matte, glossy, metal, covers, walk, see, stretch, edged, shot, heaven, mirrored, aside, moved),

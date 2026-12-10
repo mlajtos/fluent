@@ -46,7 +46,7 @@ spots: { c | project(view)(lain(c)) },
 look: { c |
   lump: clay(c, soft),
   canvas(W, H)
-    . shot(see(lump ∪ ground, day, { p |
+    . shot(see(lump, ground, day, { p |
       glossy(where(ground(p) < lump(p), gray, orange))
     }), view)
     . paint(dots(spots(c)), stroke(ink, 7) above stroke([0.09, 0.09, 0.09], 11))

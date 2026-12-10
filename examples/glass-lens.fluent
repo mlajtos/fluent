@@ -69,7 +69,7 @@ drag(curve, spots, vary . constrain({ c | clamp(c, 28, 400) }), look),
 curve,
 
 ; ## Through it
-; The same lens lies flat, 45 mm over a floor of tiles 8 mm wide, and a camera looks down through it. Let the handle go, and the picture is shot again.
+; The same lens lies flat, 45 mm over a floor of tiles 8 mm wide, and a camera looks down through it. On the floor stands `nothing`: no thing nearer than 2000 mm. Let the handle go, and the picture is shot again.
 
 ; Tiles under the lens:
 tiles: { p |
@@ -78,5 +78,6 @@ tiles: { p |
 },
 overhead: camera([0, -70, 230], [0, 0, 0], 480, [320, 240]),
 held: { c | lens(c) . turn([1, 0, 0], π ÷ 2) . shift([0, 0, 45]) },
-plain: see(ground, (noon,), tiles),
+nothing: { p | 2000 },
+plain: see(nothing, ground, (noon,), tiles),
 ${ canvas(320, 240) . shot(glazed(plain, held(curve), 1.5), overhead) },

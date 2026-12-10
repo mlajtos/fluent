@@ -60,7 +60,7 @@ look: { l |
   tint: where(abs(c_0) + abs(15 * a) < 0.1, green, red),
   along: [0, 0, 1] * cos(a) - ([1, 0, 0] * sin(a)),
   canvas(W, H)
-    . shot(see(shown ∪ ground, day, { p |
+    . shot(see(shown, ground, day, { p |
       glossy(where(ground(p) < shown(p), gray, where(abs(p @ [0, 1, 0]) < 0.1, cream, blue)))
     }), view)
     . draw(line(project(view)([[0, 0, 0], [0, 0, 36]])), ink, 1)

@@ -18,7 +18,6 @@ gray: [0.45, 0.45, 0.48],
 ; The columns cut 10 mm over the ground, seen from above:
 column: rod(5, 56) . shift([40, 0, 28]),
 columns: column . copies(8),
-hall: columns ∪ ground,
 canvas(220, 220) . paint(
   section(columns, [0, 0, 10], transpose(plan)) . scale(2) . shift([110, 110]),
   solid(orange)
@@ -39,7 +38,7 @@ cream: [1, 0.9, 0.7],
 look: { l |
   glow: bulb(hung(l), 55, warm),
   canvas(W, H)
-    . shot(see(hall, (glow,), { p |
+    . shot(see(columns, ground, (glow,), { p |
       where(ground(p) < columns(p), matte(gray), glossy(cream))
     }), view)
     . paint(dots(spots(l)), stroke(warm, 7) above stroke([0.09, 0.09, 0.09], 11))

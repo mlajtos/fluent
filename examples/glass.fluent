@@ -75,7 +75,7 @@ made: { p |
   where(p_0 < 0, glossy(orange), glossy(blue)))
 },
 view: camera([40, -250, 120], [0, 15, 24], 290, [160, 120]),
-plain: see(things ∪ ground, (noon,), made),
+plain: see(things, ground, (noon,), made),
 canvas(320, 240) . shot(glazed(plain, bead, 1.5), view),
 
 ; ## For other pages

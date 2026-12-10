@@ -51,7 +51,7 @@ Grid([2, 5])(
 ${
   part: now(),
   canvas(W, H) . shot(
-    mirrored(see(part ∪ ground, day, { p |
+    mirrored(see(part, ground, day, { p |
       where(ground(p) < part(p), glossy(gray), metal([0.75, 0.78, 0.8]))
     })),
     view

@@ -84,7 +84,7 @@ made: { p |
   where(balls(p) < world(p), glossy(orange),
   where(ground(p) < wall(p), matte(gray), glossy(cream)))
 },
-canvas(320, 200) . shot(see(world ∪ balls, (noon,), made), view),
+canvas(320, 200) . shot(see(wall ∪ balls, ground, (noon,), made), view),
 
 ; ## ∇ of a landing
 ; Where the ball meets the ground the second time is a function of the speed it was thrown at – through two flights, a floor and a wall. ∇ of that function is how the landing moves with the throw.

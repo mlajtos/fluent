@@ -47,5 +47,5 @@ view: { g |
 },
 ; a drag to the right walks to the left, and a drag down climbs
 spots: { g | g * [-100, 100] ⍴ [1, 2] },
-look: { g | canvas(W, H) . shot(see(thing ∪ ground, day, made), view(g)) },
+look: { g | canvas(W, H) . shot(see(thing, ground, day, made), view(g)) },
 drag(gaze, spots, vary . constrain({ g | clamp(g, [-100, 0.35], [100, 1.45]) }), look, 1000),

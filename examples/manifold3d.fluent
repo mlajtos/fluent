@@ -142,7 +142,7 @@ ground: outside(half(up)),
 gray: [0.3, 0.3, 0.32],
 stand: part . shift([0, 0, 20]),
 canvas(320, 260) . shot(
-  see(stand ∪ ground, day, { p | glossy(where(ground(p) < stand(p), gray, orange)) }),
+  see(stand, ground, day, { p | glossy(where(ground(p) < stand(p), gray, orange)) }),
   camera([110, -150, 110], [0, 0, 16], 700, [320, 260])
 ),
 
@@ -163,7 +163,7 @@ hub: rod(13, 28) . shift([0, 0, 14]),
 bolt: rod(3.5, 30) . shift([23, 0, 0]),
 flange: plate ∪ hub ∖ rod(8, 80) ∖ (bolt . copies(6)),
 canvas(320, 260) . shot(
-  mirrored(see(flange ∪ ground, day, { p |
+  mirrored(see(flange, ground, day, { p |
     where(ground(p) < flange(p), glossy(gray), metal([0.75, 0.78, 0.8]))
   })),
   camera([70, -110, 95], [0, 0, 11], 640, [320, 260])

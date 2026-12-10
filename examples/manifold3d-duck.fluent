@@ -80,7 +80,7 @@ look: { l |
   f: afloat(duck(l, bubble), w),
   tint: where(abs(f_0) + abs(f_1) + f_2 < 0.2, green, red),
   canvas(W, H)
-    . shot(see(shown ∪ pool, day, { p |
+    . shot(see(shown, pool, day, { p |
       dry: where(pool(p) < shown(p), gray, where(abs(p @ [0, 1, 0]) < 0.1, cream, yellow)),
       glossy(where(p @ up < deep, dry * 0.45 + (blue * 0.55), dry))
     }), view)

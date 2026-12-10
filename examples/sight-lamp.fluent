@@ -27,7 +27,7 @@ made: { p | where(ground(p) < things(p), matte(gray), glossy(orange)) },
 small: camera([0, -190, 170], [0, 0, 16], 70, [40, 32]),
 seen: { l |
   lamp: bulb(l ++ [90], 80, warm),
-  sight(see(things ∪ ground, (lamp,), made), small)
+  sight(see(things, ground, (lamp,), made), small)
 },
 large(seen([40, -40]), 8),
 

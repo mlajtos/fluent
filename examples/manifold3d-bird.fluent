@@ -64,7 +64,7 @@ look: { h |
   tint: where(skin(h)(below) < 0, green, red),
   plumb: project(view)(stack((c, below))),
   canvas(W, H)
-    . shot(see(shown ∪ ground, day, { p |
+    . shot(see(shown, ground, day, { p |
       glossy(where(ground(p) < shown(p), gray, where(abs(p @ [0, 1, 0]) < 0.1, cream, orange)))
     }), view)
     . draw(line(plumb), tint, 2)
