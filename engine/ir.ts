@@ -378,10 +378,14 @@ export const imod = (a: UOp, b: UOp): UOp => {
 };
 // rebuild a kernel node from new sources, simplifying index arithmetic as it goes
 export const rebuild = (op: Op, src: UOp[], arg: unknown, shape: readonly number[]): UOp =>
-  op === "IADD" ? iadd(src[0]!, src[1]!) : op === "IMUL" ? imul(src[0]!, src[1]!) : op === "IDIV" ? idiv(src[0]!, src[1]!) : op === "IMOD" ? imod(src[0]!, src[1]!) : node(op, src, arg, shape);
+  op === "IADD" ? iadd(src[0]!, src[1]!) : op === "IMUL" ? imul(src[0]!, src[1]!) : op === "IDIV" ? idiv(src[0]!, src[1]!) : op === "IMOD" ? imod(src[0]!, src[1]!) : op === "IIDX" ? iidx(src[0]!) : node(op, src, arg, shape);
 export const load = (slot: number, idx: UOp): UOp => node("LOAD", [idx], { slot }, []);
 export const acc = (op: Fold, r: UOp, body: UOp): UOp => node("ACC", [r, body], { op }, []);
-export const iidx = (v: UOp): UOp => node("IIDX", [v], null, []);              // value → index (u32 cast)
+// value → index (u32 cast); a whole number known now is that index
+export const iidx = (v: UOp): UOp => {
+  const x = v.op === "CONSTANT" && (v.arg as Float32Array).length === 1 ? (v.arg as Float32Array)[0]! : -1;
+  return Number.isInteger(x) && x >= 0 && x < 2 ** 31 ? iconst(x + 0) : node("IIDX", [v], null, []);
+};
 export const ival = (i: UOp): UOp => node("IVAL", [i], null, []);              // index → value (f32 cast)
 
 // FUSED src = [gid, value, ...inputs]; LOAD's slot is positional into `inputs`.

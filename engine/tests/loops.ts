@@ -3,7 +3,7 @@
 // runs – an inner loop too, inside each step of an outer one. Runs in headless Chrome:
 //   bun engine/tests/run.ts engine/tests/loops.ts
 
-import { init, engineGpu, loop, overFrame, tensor, scalar, add, subtract, multiply, maximum, minimum, less, min, max, arange, full, deviceBytes, type Tensor } from "../tensor.ts";
+import { init, engineGpu, loop, overFrame, tensor, scalar, add, subtract, multiply, maximum, minimum, less, min, max, where, take, reshape, arange, full, deviceBytes, type Tensor } from "../tensor.ts";
 import { made } from "../ir.ts";
 
 export default async function (): Promise<{ fails: number }> {
@@ -135,6 +135,38 @@ export default async function (): Promise<{ fails: number }> {
     // on the host too: a small state that stops changing ends its loop
     const small = await loop([tensor([0, 0, 0, 0])], 100000, false, ([x]) => [minimum(add(x!, 1), tensor([3, 1, 4, 1]))])![0]!.read();
     check("a small state that settles ends its loop on the host", small.join() === "3,1,4,1", small.join());
+  }
+  // A step that makes each cell of its state from that cell alone takes its turns in the
+  // thread too, a cell the numbers along the last axis. A cell is how far it has gone and
+  // the least room it has seen: it goes on by 1 while that is more than 0, and the room is
+  // a limit of its own, 0 to 199, less how far it has gone. Each number is made from the
+  // other, so a thread carries both: 150 steps are three runs, a cell past its limit is
+  // stepped no more, and all end where stepping by hand ends
+  {
+    const m = n / 2, limit = Float32Array.from({ length: m }, (_, i) => i % 200), limits = reshape(tensor(limit), [m, 1]), queue = engineGpu()?.device.queue, submit = queue?.submit;
+    const step = ([s]: Tensor[]) => {
+      const far = reshape(take(s!, 0, -1), [m, 1]), least = reshape(take(s!, 1, -1), [m, 1]);
+      return [where(tensor([1, 0]), add(s!, less(0, least)), minimum(s!, subtract(limits, far)))];
+    };
+    const start = reshape(tensor(Float32Array.from({ length: n }, (_, i) => i % 2)), [m, 2]);
+    for (const steps of [150, 70]) {
+      let submits = 0;
+      if (queue) queue.submit = function (...xs: Parameters<GPUQueue["submit"]>) { submits++; return submit!.apply(this, xs); };
+      const got = await loop([start], steps, false, step)![0]!.read();
+      if (queue) queue.submit = submit!;
+      let off = 0;
+      for (let i = 0; i < m; i++) {
+        let far = 0, least = 1;
+        for (let k = 0; k < steps; k++) [far, least] = [far + (least > 0 ? 1 : 0), Math.min(least, limit[i]! - far)];
+        if (got[2 * i] !== far || got[2 * i + 1] !== least) off++;
+      }
+      check(`${steps} steps of cells of two numbers, each made from the other, end where stepping by hand ends`, off === 0, `${off} cells off`);
+      if (queue) check("and go to the device as a run for 64 turns", submits <= 3, `${submits} submits`);
+    }
+    // a step that reads a neighbouring cell is no step of a cell: a turn is a run, and the numbers are right
+    const rolled = ([s]: Tensor[]) => [add(take(s!, tensor(Float32Array.from({ length: m }, (_, i) => (i + 1) % m)), 0), 1)];
+    const got = await loop([start], 3, false, rolled)![0]!.read();
+    check("a step that reads the next cell is stepped a run a turn", got[0] === 3 && got[1] === 4 && got[n - 1] === 4, `${got[0]}, ${got[1]}, ${got[n - 1]}`);
   }
   return { fails };
 }

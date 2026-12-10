@@ -227,7 +227,7 @@ const VIEW = new Set<Op>(["BROADCAST", "PERMUTE", "RESHAPE", "SLICE", "WINDOW"])
 const INDEX = new Set<Op>(["IADD", "IMUL", "IDIV", "IMOD"]);
 const MAX_INPUTS = 6;                                                          // soft cap on kernel growth (computing in place stops here; mandatory reads may still add)
 const HARD_INPUTS = 8;                                                         // past this a kernel is rebuilt materialize-everything. THE TARGET IS THE BROWSER: Chrome/Dawn caps storage buffers at 10/stage (Deno's Metal wgpu falsely reports 31), so inputs+output ≤ 9+1 = 10
-const REGION = 1024;                                                           // the most ops a kernel computes in place
+export const REGION = 1024;                                                           // the most ops a kernel computes in place
 // An input this small – a point, a color, a table of corners – shares a binding: a kernel
 // with more inputs than the device binds reads its small ones from blocks of HARD_INPUTS
 // (packMany), so they cost one binding a block

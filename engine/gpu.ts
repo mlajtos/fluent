@@ -4,7 +4,7 @@
 
 import type { UOp, Syntax, Site } from "./ir.ts";
 import { siteLabel, node, numel, sameShape, kInputs, bufName, toposort, MATHS, WGSL_HASH_UNIFORM, range, iconst, iadd, imul, idiv, imod, load, rebuild, nest, planUses, render, bind, infix, INDEX_SYNTAX } from "./ir.ts";
-import { optimizeMany, COST, planner, checkMemory, rangesIn, accCost, MEMORY_BUDGET } from "./opt.ts";
+import { optimizeMany, COST, REGION, planner, checkMemory, rangesIn, accCost, MEMORY_BUDGET } from "./opt.ts";
 
 // Dispatches per queue.submit. Submitting each kernel alone costs ~15× in dispatch
 // overhead; one submit per step wedges some drivers and starves the compositor. 16–32 is
@@ -123,34 +123,67 @@ ${c.scopes[0]!.join("\n")}
   };
 }
 
-// A loop's step that makes each number of its state from that number alone takes its turns
-// in the thread: the thread reads its number once, steps it `turns` times and writes it
-// once. A step that gives back the bits it was given would give them every turn after, so
-// the thread stops there: a ray that has landed walks no more. `turnWord` is where among
-// the kernel's parameters the count of turns stands.
-function printTurns(u: UOp, nIn: number, slot: number, turns: number): Printed {
-  const n = Math.max(numel(u.shape), 1);
+// A loop's step that makes each cell of its state from that cell alone takes its turns in
+// the thread: the thread reads its cell once, steps it `turns` times and writes it once. A
+// cell is one number, or the `K` numbers along the state's last axis. A step that gives
+// back the bits it was given would give them every turn after, so the thread stops there: a
+// ray that has landed walks no more. `turnWord` is where among the kernel's parameters the
+// count of turns stands.
+function printTurns(u: UOp, nIn: number, slot: number, turns: number, K: number): Printed {
+  const { q, steps, reads } = cellSteps(u, slot, K)!, n = Math.max(numel(u.shape), 1) / K;
   const WG = n >= 256 ? 256 : 64;
   const groups = Math.ceil(n / WG), GX = Math.min(groups, 32768), ny = Math.ceil(groups / GX);
-  const c = nest(WGSL, new Map([[u.src[0]!.id, "i"]]));
-  for (const v of toposort(u.src[1]!)) if (v.op === "LOAD" && (v.arg as { slot: number }).slot === slot) c.bound.set(v.id, "was");
-  planUses(u.src[1]!, c);
-  const body = render(u.src[1]!, c), bound = `let i = ${ny > 1 ? `g.y * ${GX * WG}u + g.x` : "g.x"}; if (i >= ${u32(n)}) { return; }`, turnWord = params!.length;
+  const c = nest(WGSL, new Map([[q.id, "i"]]));
+  for (const [id, k] of reads) c.bound.set(id, `was${k}`);
+  for (const step of steps) planUses(step, c);
+  const now = steps.map((step) => render(step, c)), bound = `let i = ${ny > 1 ? `g.y * ${GX * WG}u + g.x` : "g.x"}; if (i >= ${u32(n)}) { return; }`, turnWord = params!.length;
+  const at = (k: number): string => (K === 1 ? "i" : `i * ${K}u + ${k}u`), each = (line: (k: number) => string, glue = "\n"): string => now.map((_, k) => line(k)).join(glue);
   return {
     wgsl: `${binds(nIn)}
 @compute @workgroup_size(${WG})
 fn main(@builtin(global_invocation_id) g: vec3<u32>) {
   ${bound}
-  var was = a${slot}[i];
+${each((k) => `  var was${k} = a${slot}[${at(k)}];`)}
   for (var turn = 0u; turn < ${slotOf(turns)}; turn = turn + 1u) {
 ${c.scopes[0]!.join("\n")}
-    let now = ${body};
-    if (bitcast<u32>(now) == bitcast<u32>(was)) { break; }
-    was = now;
+${each((k) => `    let now${k} = ${now[k]};`)}
+    if (${each((k) => `bitcast<u32>(now${k}) == bitcast<u32>(was${k})`, " && ")}) { break; }
+${each((k) => `    was${k} = now${k};`)}
   }
-  o[i] = was;
+${each((k) => `  o[${at(k)}] = was${k};`)}
 }`, dispatch: ny > 1 ? [GX, ny] : [groups], turnWord,
   };
+}
+// The step of each number of a cell, for a step's kernel `u` whose state stands in `slot`
+// in cells of `K` numbers: over the cell's index `q`, with which of the cell's numbers each
+// read of the state takes – or null, when a read may leave its cell, or the K steps are
+// more than a kernel computes in place. PROVED as a tile's reads are: the index of number c
+// of cell q is rewritten as q·K + c, and a read of the state must then simplify to q·K + c'.
+// What two of a cell's numbers share is one node, computed once.
+function cellSteps(u: UOp, slot: number, K: number): { q: UOp; steps: UOp[]; reads: Map<number, number> } | null {
+  const n = Math.max(numel(u.shape), 1);
+  if (K < 1 || K > REGION || n % K) return null;
+  const q = range(n / K), base = imul(q, iconst(K)), one = new Map<string, UOp>(), steps: UOp[] = [], reads = new Map<number, number>();
+  for (let c = 0; c < K; c++) {
+    const sub = new Map<number, UOp>([[u.src[0]!.id, iadd(base, iconst(c))]]);
+    const subst = (v: UOp): UOp => {
+      let o = sub.get(v.id);
+      if (o) return o;
+      o = v.src.length ? rebuild(v.op, v.src.map(subst), v.arg, v.shape) : v;
+      if (o.src.length) { const key = `${o.op} ${JSON.stringify(o.arg)} ${o.src.map((x) => x.id)}`; o = one.get(key) ?? (one.set(key, o), o); }
+      sub.set(v.id, o);
+      return o;
+    };
+    steps.push(subst(u.src[1]!));
+    if (K > 1 && one.size > REGION) return null;
+  }
+  for (const v of toposort(steps)) {
+    if (v.op !== "LOAD" || (v.arg as { slot: number }).slot !== slot) continue;
+    const c = imod(v.src[0]!, iconst(K));
+    if (idiv(v.src[0]!, iconst(K)) !== q || c.op !== "ICONST") return null;
+    reads.set(v.id, c.arg as number);
+  }
+  return { q, steps, reads };
 }
 
 // ── tiling as a schedule rule: match the LOOP NEST, never a name. A tiled matmul is a
@@ -356,19 +389,21 @@ export function lowerMany(roots: UOp[]): UOp[] {
 }
 // A loop's step, each root the next value of the leaf state[j], lowered to take `turns`
 // turns in one run – or null, when some root is not one kernel over leaves that reads, of
-// the state, only its own number where it writes: then a turn is a run.
+// the state, only its own cell where it writes: then a turn is a run. The cell is one
+// number where that will do, else the numbers along the state's last axis.
 export function lowerTurns(roots: UOp[], state: readonly UOp[], turns: number): UOp[] | null {
-  const plan = optimizeMany(roots), names = state.map(bufName), slots: number[] = [];
+  const plan = optimizeMany(roots), names = state.map(bufName), cells: { slot: number; K: number }[] = [];
   const own = plan.every((r, j) => {
     if (r.op !== "FUSED" || plan.indexOf(r) !== j || !sameShape(r.shape, state[j]!.shape)) return false;
     const ins = kInputs(r), read = ins.flatMap((x, i) => (x.op === "BUFFER" && names.includes(bufName(x)) ? [i] : []));
     if (ins.some((x) => x.op !== "BUFFER" && x.op !== "CONSTANT") || read.length !== 1 || bufName(ins[read[0]!]!) !== names[j]) return false;
-    slots.push(read[0]!);
-    return toposort(r.src[1]!).every((v) => v.op !== "LOAD" || (v.arg as { slot: number }).slot !== read[0] || v.src[0] === r.src[0]);
+    const K = [1, r.shape.at(-1) ?? 1].find((K) => cellSteps(r, read[0]!, K));
+    if (K) cells.push({ slot: read[0]!, K });
+    return !!K;
   });
-  return own ? plan.map((r, j) => lower(r, [...kInputs(r)], { slot: slots[j]!, turns })) : null;
+  return own ? plan.map((r, j) => lower(r, [...kInputs(r)], { ...cells[j]!, turns })) : null;
 }
-function lower(u: UOp, ins: UOp[], turning?: { slot: number; turns: number }): UOp {
+function lower(u: UOp, ins: UOp[], turning?: { slot: number; K: number; turns: number }): UOp {
   if (ins.length + 1 > MAX_BINDINGS) throw new Error(`gpu: kernel needs ${ins.length + 1} bindings — over the ${MAX_BINDINGS} storage buffers per stage (shape [${u.shape}])`);
   // `work` counts the loop steps a kernel runs, for the profile's FLOP rate; `words` are
   // its parameters, declared after its output
@@ -383,7 +418,7 @@ function lower(u: UOp, ins: UOp[], turning?: { slot: number; turns: number }): U
     params = [];
     try { const k = print(); words = params; return k; } finally { params = null; }
   };
-  const k = turning ? printed(() => printTurns(u, ins.length, turning.slot, turning.turns))!
+  const k = turning ? printed(() => printTurns(u, ins.length, turning.slot, turning.turns, turning.K))!
     : printed(() => tileNest(u, ins.length)) ?? printed(() => coopReduce(u, ins.length)) ?? printed(() => printFused(u, ins.length))!, work = numel(u.shape) * accCost(u.src[1]!);
   // a split: the partials' kernel, then the kernel combining them
   return k.wgsl2 ? kernel([kernel(ins, k.wgsl, k.dispatch, k.pShape!, work, words)], k.wgsl2, k.dispatch2!, u.shape, numel(k.pShape!)) : kernel(ins, k.wgsl, k.dispatch, u.shape, work, words);
