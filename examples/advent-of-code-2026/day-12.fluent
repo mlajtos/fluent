@@ -1,0 +1,176 @@
+; # AoC, day 12: Unfathomable Workshop
+
+; [The puzzle](https://adventofcode.com/2026/day/12): Santa's workshop is described by a schematic of room types. A room has two diagrams. The second is the room as it stands, in mundane mode: walls `#` and empty space `.`, with one opening in each of its four outer walls. The first is the room in recursive mode: a square of room names, each to be replaced by a whole room. The workshop is one room `T` in recursive mode, whose every name is replaced by that room in recursive mode, eight times over, and then every room stands in mundane mode: a map 9 765 625 tiles wide. The puzzle asks:
+
+; > What is the fewest steps required to get from any empty space in the leftmost column to any empty space in the rightmost column?
+
+; A text in Fluent ends at a `"`, so the schematic stands here without the quotes it has around the rooms' names, `Room T:` for `Room "T":`. Paste your own over it, take its quotes out the same way, and the page gives your answer.
+input: "Room T:
+
+92tt9
+2929t
+TTt2T
+ttt29
+99t9t
+
+##.##
+##..#
+..#..
+#...#
+##.##
+
+
+Room t:
+
+t9tt9
+9t2tt
+t9t9t
+tt22t
+9tt29
+
+##.##
+##..#
+..#..
+#..##
+##.##
+
+
+Room 9:
+
+92229
+ttt9t
+t2ttt
+t9t29
+9tt9t
+
+##.##
+###.#
+..#..
+#.###
+##.##
+
+
+Room 2:
+
+92299
+222t2
+222t2
+9t222
+29229
+
+##.##
+#..##
+..#..
+##..#
+##.##",
+
+; ## The rooms
+; `split "Room "` cuts the schematic into rooms, and `split "\n\n"` a room into its name and its two diagrams. A room's name is one character; all the names in a row:
+rooms: input
+  . trim
+  split "Room "
+  drop 1
+  each (split ⟜ "\n\n"),
+names: rooms each { room | room_0 take 1 } reduce ++,
+names,
+
+; ## The two diagrams
+; A recursive diagram is a table of names, and each name becomes its place among `names`. A mundane diagram becomes a 1 for an empty tile and a 0 for a wall. Room `T`, both ways:
+plans: rooms each { room |
+  StringToCodes(trim(room_1) split "\n")
+    (⊗ =) StringToCodes(names)
+    @ (0 ..< #names)
+} . stack,
+floors: rooms each { room | StringToCodes(trim(room_2) split "\n") = StringToCodes(".") } . stack,
+plans_0,
+
+floors_0,
+
+; ## Steps between two tiles
+; The tiles of a mundane room numbered row after row, `row` and `column` say where each stands. Two tiles are one step apart when they are neighbours – their rows and columns differ by 1 in all – and both are empty. A tile is no steps from itself, and every other pair is `far` apart, more than any number of steps. A row and a column for each of room `T`'s 25 tiles:
+far: 1 ÷ 0,
+tiles: #(floors_0),
+spots: 0 ..< (tiles * tiles),
+row: floor(spots + 0.5 ÷ tiles),
+column: spots % tiles,
+beside: abs(row (⊗ -) row) + abs(column (⊗ -) column) = 1,
+apart: { open | where(eye(#spots), 0, where(beside * (open (⊗ *) open), 1, far)) },
+apart(flat(floors_0)),
+
+; ## Any number of steps
+; `+ ∙ ⌊` goes from each tile to each tile through every tile between: the steps to the one between plus the steps on from it, the fewest of all. Done to its own result it joins walks of two steps into walks of four, then of eight. `longer` does it as many times as joins walks through `n` places:
+longer: { d, n | ({ w | w (+ ∙ ⌊) w } ⍣ ceil(log2(n)))(d) },
+longer(apart(flat(floors_0)), #spots),
+
+; ## From door to door
+; Only the doors of a room matter from outside: the openings in the middle of its upper, right, lower and left wall. A row and a column for each, in that order – the steps through room `T` from door to door:
+half: tiles - 1 ÷ 2,
+doors: [half, half + 1 * tiles - 1, tiles - 1 * tiles + half, half * tiles],
+between: { d, at | transpose(transpose(d_at)_at) },
+mundane: floors each { open | between(longer(apart(flat(open)), #spots), doors) },
+mundane_0,
+
+; All the rooms, a table each. In the example room `9` leads nowhere, and `t` and `2` each join two pairs of doors:
+unstack(mundane),
+
+; ## A room of rooms
+; A room in recursive mode is a square of rooms, each with four doors: `places` numbers every door of every room. Inside a room, the steps from door to door are that room's table. `inside` lays the tables of a plan's rooms along the diagonal of one large table, with `far` between the doors of different rooms. The doors of the first two rooms of `T`'s plan:
+wide: #(plans_0),
+places: 0 ..< (wide * wide * 4),
+inside: { steps, plan |
+  where(eye(wide * wide) ⍴ [wide * wide, 1, wide * wide, 1], steps_flat(plan) ⍴ [wide * wide, 4, 1, 4], far) ⍴ [#places, #places]
+},
+inside(mundane, plans_0) take 8 each (take ⟜ 8),
+
+; ## Through the doors
+; A room's right door opens onto the left door of the room to its right, one step on; its lower door onto the upper door of the room below; and so on. `next` is the room a door leads to, as its row and its column in the plan, and `onto` the place of the door it opens onto there: -1 for a door in the plan's own outer wall. The doors of the plan's first two rooms:
+
+; Whichever way a walk winds from one door to another, it ends as many rooms to the right, and as many down, as the two doors lie apart. So its steps to the right outnumber its steps back to the left by a number known beforehand, and each step back costs two: itself, and one more to the right to make up for it. The same holds for up and down. So a step right or down counts 0 here, a step left or up 2, and what is known beforehand is added at the end.
+
+; That keeps every number even – the steps inside a room, from door to door, are even too. Fluent's numbers are 32-bit: they hold every whole number up to 16 777 216, and every even one up to 33 554 432. The puzzle's answer for its example lies between the two.
+door: places % 4,
+room: floor(places + 0.5 ÷ 4),
+down: floor(room + 0.5 ÷ wide),
+across: room % wide,
+next: stack((down, across), 1) + [[-1, 0], [0, 1], [1, 0], [0, -1]]_door,
+outside: max(next < 0 ⌈ (next ≥ wide), 1),
+onto: where(outside, -1, next @ [wide, 1] * 4 + (door + 2 % 4)),
+crossing: where(onto (⊗ =) places, [2, 0, 0, 2]_door ⍴ [-1, 1], far),
+onto take 8,
+
+; ## The doors of a room of rooms
+; The doors in a plan's outer walls, a row for each wall – upper, right, lower, left – and the middle one of each row: the four doors by which the room of rooms is entered, as a mundane room is by its four. `ahead` is what is known beforehand for each pair of them: how many rooms further right and down the second lies.
+side: 0 ..< wide,
+facing: stack((side * 4, side + 1 * wide - 1 * 4 + 1, wide - 1 * wide + side * 4 + 2, side * wide * 4 + 3)),
+gates: transpose(facing)_(wide - 1 ÷ 2),
+lies: (down + across)_gates,
+ahead: lies (⊗ { from, to | to - from }) lies,
+facing,
+
+; ## One level up
+; Given the steps from door to door of every room at one level, `all` is every walk through a plan of such rooms, and `grow` keeps the walks between its four doors, for each room's plan: the same kind of table, one level up. Room `T` as a room of mundane rooms – the puzzle walks 40 steps from its left door to its right:
+all: { steps, plan | longer(inside(steps, plan) ⌊ crossing, #places) },
+grow: { steps | plans each { plan | between(all(steps, plan), gates) + ahead } },
+grow(mundane)_0,
+
+; ## The other openings
+; The puzzle lets a walk start at any opening of the leftmost column and end at any of the rightmost, and so far only the middle ones count. `stray` counts the pairs of doors in a plan's outer walls with a walk between them, other than the four in the middle and a door with itself. A row for each level, a column for each room: where all are 0, every other opening is a dead end, and the middle doors are the only way through.
+middle: flat(max(facing (⊗ =) gates, -1)),
+stray: { steps, plan | Σ(between(all(steps, plan), flat(facing)) < far * (1 - (eye(#middle) ⌈ (middle (⊗ *) middle)))) },
+levels: (grow ⍣ (0 ... 9))(mundane),
+levels take 9 each { steps | plans each { plan | stray(steps, plan) } },
+
+; ## Level by level
+; The steps from the left door to the right door of room `T` – row 3, column 1 of its table – for a mundane room, a room of rooms, and each of the eight expansions, each five times as wide as the one before:
+home: argmax(names = "T"),
+ways: levels each { steps | steps_home_3_1 },
+ways,
+
+; ## The answer
+; The last of them. A number this long shows rounded, so it is written out in two parts: `upper` counts how many times 10 000 fits in it, and `lower` is the rest, digit by digit – the puzzle's 19472200 for its example:
+answer: ways_(-1),
+upper: Σ(answer ≥ (1 ... 3355 * 10000)),
+lower: answer - (upper * 10000),
+Text(format(upper) ++ "0123456789"_[floor(lower + 0.5 ÷ 1000), floor(lower + 0.5 ÷ 100) % 10, floor(lower + 0.5 ÷ 10) % 10, lower % 10]),
+
+; Back to [all the days](?example=advent-of-code-2026).

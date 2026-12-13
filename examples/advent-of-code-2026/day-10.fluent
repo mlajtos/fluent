@@ -1,0 +1,106 @@
+; # AoC, day 10: Icy Expanse
+
+; [The puzzle](https://adventofcode.com/2026/day/10): groups of robots harvest time crystals on a frozen lake, each group in a region of its own. Before the crystals can be collected, every robot of a group has to stand in a shelter. A region's map shows paths `.`, crystals `#`, robots `@` and shelters `S`. An instruction moves one robot one step up, down, left or right, along paths and onto shelters, and never onto a tile where another robot stands. The puzzle asks:
+
+; > For each region, determine the minimum number of instructions required to move every robot in that region into its own shelter. What do you get if you multiply these values together?
+
+; The puzzle's example regions stand below; paste your own over them, and the page gives your answer.
+input: "###################
+#@#...#@....#@....#
+#.#.#.#.###.#.#####
+#...#.#.#.#.#.#...#
+#.#####.#.#.#.#.#.#
+#....S#...#S#...#S#
+###################
+
+#########################
+#@..#.#@....#@..#.#@....#
+#.###.#.#####.#.#.#####.#
+#.....#.#...#.#.#.#.#...#
+#####.#.#.###.###.#.#.###
+#....S#....S#....S#....S#
+#########################
+
+#########################
+#@..#...#@....#.#@......#
+#.#.#.#.#.#####.#.#.#####
+#.#...#.#.#.....#.#.....#
+#.#######.#.###.#.#####.#
+#...#...#.#...#.#.#...#.#
+#.#.#.###.###.#.#.###.#.#
+#.#....S#.....#S#...#..S#
+#########################",
+
+; ## The regions
+; `trim` takes off a line break left at the end of a pasted input, and `split "\n\n"` cuts it at the empty lines between the regions. The rows of a region are all of one length, so `StringToCodes` takes them as one table of characters, each as its number. The first region, a 1 where a robot can stand:
+regions: input
+  . trim
+  split "\n\n",
+tiles: { region | region split "\n" . StringToCodes },
+kind: { t, character | t = StringToCodes(character) },
+1 - kind(tiles(regions_0), "#"),
+
+; ## Robots and shelters
+; The tiles of a region numbered row after row, `mask` keeps the numbers of those of one kind. The first region's robots, and under them its shelters:
+spots: { t, character | mask(0 ..< #flat(t), flat(kind(t, character))) },
+stack((spots(tiles(regions_0), "@"), spots(tiles(regions_0), "S"))),
+
+; ## Steps from a robot
+; How many steps it is from a robot to every tile: 0 where the robot stands, and nothing known yet anywhere else – `far`, more than any number of steps. Then, over and over, a tile is one step further than the nearest of the four tiles around it, unless it was nearer already. `roll` moves the whole table one tile over, so the four tables it gives hold each tile's four neighbours, and `⌊` keeps the smaller of two numbers. A crystal stays `far`. `⍣` runs `spread` until a round leaves every number as it was.
+
+; A table for each robot. From the first region's first robot:
+far: 1 ÷ 0,
+walks: { t |
+  free: 1 - kind(t, "#"),
+  robots: spots(t, "@"),
+  start: where(robots (⊗ =) (0 ..< #flat(t)), 0, far) ⍴ ([#robots] ++ shape(t)),
+  spread: { d | where(free, roll(d, 1, 1) ⌊ roll(d, -1, 1) ⌊ roll(d, 1, 2) ⌊ roll(d, -1, 2) + 1 ⌊ d, far) },
+  (spread ⍣ { was, now | min(was = now) })(start)
+},
+walks(tiles(regions_0))_0,
+
+; ## From each robot to each shelter
+; Of each robot's table only the shelters' tiles matter: a row a robot, a column a shelter. The puzzle sends the first region's robots 8, 8 and 12 steps, each to the only shelter it can reach:
+costs: { t |
+  w: walks(t),
+  transpose(transpose(w ⍴ [#w, -1])_spots(t, "S"))
+},
+costs(tiles(regions_0)),
+
+; ## Who goes where
+; Each robot needs a shelter of its own, and all their steps together should be as few as can be. Robots that would be in each other's way can swap their shelters for the same number of steps, so the steps of the best pairing are the instructions the region needs.
+
+; A set of shelters is a number: shelter 0 counts 1 in it, shelter 1 counts 2, shelter 2 counts 4. `has` says which shelters a set holds, a row a set. `best` holds, for every set, the fewest steps in which the robots so far fill exactly that set – none of them yet, so the empty set costs 0 and every other is `far`. The next robot takes one shelter `s` of a set, and the robots before it fill the set without `s`: `best` of that smaller set, plus the robot's steps to `s`, for the cheapest `s`. `fold` hands `settle` the robots one by one, and the smallest number at the end is the region's.
+fewest: { c |
+  shelters: #(c_0),
+  worth: 2 ^ (0 ..< shelters),
+  sets: 0 ..< (2 ^ shelters),
+  has: floor(sets (⊗ ÷) worth) % 2,
+  settle: { best, robot | min(where(has, best_(sets (⊗ -) worth) + robot, far), 1) },
+  min(fold(c, settle, where(sets = 0, 0, far)))
+},
+fewest(costs(tiles(regions_0))),
+
+; ## Every region
+; The same for each region, a bar a region – the puzzle's 28, 36 and 48:
+counts: regions each { region | fewest(costs(tiles(region))) } . stack,
+counts,
+
+; ## The product
+; Fluent's numbers are 32-bit, exact for whole numbers up to 16 777 216, and the product of many regions is far larger. So it is multiplied the way it is done on paper: the number is a row of digits, the ones first. Every digit is multiplied, and then `carry` keeps of each what is under 10 and hands the tens to the next digit, until no digit is over 9. The first row is the number 1, and each row after it the digits after one more region:
+width: #counts * 7,
+carry: { d |
+  up: floor(d + 0.5 ÷ 10),
+  d - (up * 10) + roll(up, 1)
+},
+times: { d, n | (carry ⍣ ≡)(d * n) },
+one: 0 ..< width = 0,
+digits: ListScan(unstack(counts), times, one) . stack,
+digits,
+
+; ## The answer
+; The last row's digits, the highest first, without the zeros before them – the puzzle's 48384 for its example:
+high: reverse(digits_(-1)),
+Text("0123456789"_high drop argmax(high > 0)),
+
+; Back to [all the days](?example=advent-of-code-2026).

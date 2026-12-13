@@ -1,0 +1,59 @@
+; # AoC, day 8: Word Pass
+
+; [The puzzle](https://adventofcode.com/2026/day/8): the password of a mountain pass is made from a seed, a short string of letters. The seed grows step by step: step N takes the N letters that start at the Nth letter of the string, and writes them at its end in reverse order. The password is a few letters far along the grown string – the input says where it starts and how long it is. The puzzle asks:
+
+; > Using the seed, password start, and password length given to you by the Elves, what is the password?
+
+; The puzzle's example stands below; paste your own input over it, and the page gives your answer.
+input: "Seed: abcde
+Password start: 60
+Password length: 8",
+
+; ## The three lines
+; Each line is a name, `: ` and a value. The seed stays text, under the name `stem`; `execute` reads the other two as numbers.
+given: input
+  . trim
+  split "\n"
+  each { entry | (entry split ": ")_1 },
+stem: given_0,
+start: execute(given_1),
+long: execute(given_2),
+[start, long],
+
+; ## Step by step
+; A step as the puzzle says it: without its first N - 1 letters the string starts at its Nth letter; `take` keeps N of them, `reverse` turns them and `++` writes them at the end. `fold` takes the steps 1 to 11 in turn, from the seed – the puzzle's last string, 71 letters:
+step: { text, n | text ++ reverse(text drop (n - 1) take n) },
+grown: fold(1 ... 11, step, stem),
+grown,
+
+; The 8 letters from the 60th on. Fluent counts places from 0, so the 60th letter is at place 59:
+grown drop 59 take 8,
+
+; ## Where the steps begin
+; A password may start millions of letters in, and growing a string that long letter by letter takes too long. But a letter that a step wrote is a copy of a letter before it, so a place can be followed back to the seed with no string at all.
+
+; The seed fills the places before `#stem`, its length. Step 1 writes one letter there, step 2 the next two, step 3 the next three: each step begins where the one before it ended. `⍀ +` adds the steps' lengths up as it goes. After `steps` steps the string has more than half of `steps` times `steps` letters, so these are enough to reach the password's end:
+steps: ceil(sqrt(start + long * 2)),
+begins: 0 ..< steps ⍀ + + #stem,
+begins take 12,
+
+; ## One step back
+; For a place `p`, `n` counts the steps that begin at `p` or before it, less 1: the step that wrote the place, the first step as 0. That step copied the letters at places `n` to `2 * n`, the last of them first. So the place that is `p - begins_n` letters into what the step wrote holds the letter that stood that far before `2 * n`. A place within the seed stays where it is.
+
+; The password's eight places, each one step back:
+back: { p |
+  n: Σ(p (⊗ ≥) begins, -1) - 1,
+  where(p < #stem, p, 2 * n - (p - begins_n))
+},
+places: start - 1 + (0 ..< long),
+back(places),
+
+; ## All the way back
+; Step N copies from places before 2 × N and writes at places near N × N ÷ 2, so one step back takes a place most of the way to the seed. `⍣` runs `back` so many times in a row; a row for no step back, for one, for two, up to six – in the last rows every place is within the seed and stays:
+(back ⍣ (0 ... 6))(places),
+
+; ## The answer
+; `⍣ ≡` runs `back` until nothing changes, and the seed's letters at those places are the password – the puzzle's `dceacbed` for its example:
+stem_((back ⍣ ≡)(places)),
+
+; Back to [all the days](?example=advent-of-code-2026).

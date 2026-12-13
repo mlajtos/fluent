@@ -1,0 +1,64 @@
+; # AoC, day 11: Sprawling Warehouse
+
+; [The puzzle](https://adventofcode.com/2026/day/11): the only computer that could run the warehouse's logistics software is full of coffee. The software is a list of instructions for a machine with one number in it, the accumulator, `acc`. An instruction is `acc = acc + X`, or `acc = X - acc`, and it may end in a condition, `if acc < Y` or `if acc > Y`: then it runs only while the condition holds. The machine starts with an item's number in `acc`, runs the instructions from top to bottom, and ends with the item's location. The puzzle asks:
+
+; > What location ID does the logistics software report for item number `2026`?
+
+; The puzzle's example software stands below; paste your own over it, and the page gives your answer.
+input: "acc = acc + 48 if acc < 460
+acc = 1538 - acc
+acc = 2109 - acc if acc > 1055
+acc = acc + 513
+acc = acc + -8 if acc > 1554
+acc = 3937 - acc
+acc = 4773 - acc if acc > 2385
+acc = acc + 1 if acc > 2380
+acc = 4765 - acc if acc < 2382
+acc = acc + -1 if acc < 2384
+acc = 4769 - acc if acc < 2385
+acc = acc + -359",
+
+; ## An instruction as four numbers
+; `split " "` cuts an instruction into its words. The fourth word is `+` or `-`. After a `+` the number `X` is the fifth word, and the instruction keeps `acc` as it is and adds `X`; after a `-` the number is the third word, and the instruction turns `acc` into its negative and adds `X`. So both are one thing: `acc` times a `sign`, 1 or -1, plus `X`.
+
+; A condition makes nine words of an instruction: the eighth is `<` or `>`, the ninth is `Y`. `side` is -1 for `<`, 1 for `>`, and 0 when there is no condition. The third instruction of the example:
+read: { text |
+  word: text split " ",
+  minus: word_3 ≡ "-",
+  conditional: #word = 9,
+  [
+    1 - (2 * minus),
+    execute(cond(guard(minus, { word_2 }), { word_4 })),
+    cond(guard(conditional, { word_7 ≡ ">" * 2 - 1 }), 0),
+    cond(guard(conditional, { execute(word_8) }), 0)
+  ]
+},
+read("acc = 2109 - acc if acc > 1055"),
+
+; ## The software
+; `trim` takes off a line break left at the end of a pasted list, and `split "\n"` cuts it into instructions. Each read, a row an instruction:
+software: input
+  . trim
+  split "\n"
+  each read
+  . stack,
+software,
+
+; ## One instruction
+; `acc - Y` is above 0 when `acc > Y` holds and below 0 when `acc < Y` does; times `side`, it is above 0 when the instruction's own condition holds. With no condition, `side` is 0 and the instruction runs anyway. `where` picks the new number where it runs, and leaves `acc` where it does not. The third instruction on 2000, where it runs, and on 1000, where it does not:
+run: { acc, i |
+  runs: i_2 * (acc - i_3) > 0 ∨ (i_2 = 0),
+  where(runs, i_0 * acc + i_1, acc)
+},
+run([2000, 1000], [-1, 2109, 1, 1055]),
+
+; ## From top to bottom
+; The machine starts with 2026. `ListScan` runs the instructions one after another and keeps the accumulator after each – a bar an instruction, the first for the start:
+path: ListScan(unstack(software), run, 2026) . stack,
+path,
+
+; ## The answer
+; What the accumulator holds at the end – the puzzle's 3545 for its example:
+path_(-1),
+
+; Back to [all the days](?example=advent-of-code-2026).

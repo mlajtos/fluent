@@ -1,0 +1,50 @@
+; # AoC, day 7: Lava Flows
+
+; [The puzzle](https://adventofcode.com/2026/day/7): the Elves left their shovel at home, and the way to the emergency backup shovel is a list of instructions taped inside a hat. Each instruction says where a named location is: `X is at 123,456` gives its coordinates, `Y is -2,+8 from X` says how far it is from another location, and `Z is between X and Y` puts it exactly halfway between two others. The puzzle asks:
+
+; > What are the coordinates of the `SHOVEL`?
+
+; The list holds many instructions the shovel has nothing to do with. The puzzle's example list stands below; paste your own over it, and the page gives your answer.
+input: "A is at 10606,13707
+B is +17,-161 from A
+C is -91,+60 from D
+E is at 10379,13888
+G is +0,-0 from H
+SHOVEL is between F and C
+F is at 9960,13817
+D is between E and B",
+
+; ## The instructions, by name
+; `trim` takes off a line break left at the end of a pasted list, `split "\n"` cuts it into instructions and `split " "` an instruction into its words. The first word is the location the instruction is about. `ListNamed` keeps each instruction under that name, so `told_"SHOVEL"` is what the list says of the shovel:
+lines: input
+  . trim
+  split "\n"
+  each (split ⟜ " "),
+told: ListNamed(lines, lines each (_ ⟜ 0)),
+told_"SHOVEL",
+
+; ## A pair of numbers
+; With brackets around, `10606,13707` is a vector as Fluent writes one, and `execute` reads it. A `+` before a number does no harm:
+pair: { text | execute("[" ++ text ++ "]") },
+pair("-91,+60"),
+
+; ## Where a location is
+; An instruction of four words gives the coordinates themselves. One of five words gives a step from another location: where that one is, plus the step. One of six puts the location between two others: where those are, added up and halved.
+
+; `place` asks itself where the other locations are, and so follows the list as far as it has to and no further. In the example the shovel is between `F` and `C`, `C` is a step from `D`, `D` is between `E` and `B`, and `B` a step from `A`: the instruction for `G` is never read. `memo` keeps each answer, so a location many others lean on is worked out once.
+place: memo({ name |
+  word: told_name,
+  cond(
+    guard(#word = 4, { pair(word_3) }),
+    guard(#word = 5, { place(word_4) + pair(word_2) }),
+    { place(word_3) + place(word_5) ÷ 2 }
+  )
+}),
+shovel: place("SHOVEL"),
+shovel,
+
+; ## The answer
+; The two numbers as the puzzle writes them, with a comma between – its 10185,13797 for the example:
+Text(format(shovel_0) ++ "," ++ format(shovel_1)),
+
+; Back to [all the days](?example=advent-of-code-2026).

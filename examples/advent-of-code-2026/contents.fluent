@@ -9,3 +9,10 @@
 ; | 3 | [Foggy Forest](?example=advent-of-code-2026-3) | how many squares have a tree at each corner |
 ; | 4 | [Perilous Pier](?example=advent-of-code-2026-4) | the fewest colours a printer repeats into each damaged barcode |
 ; | 5 | [Rhythmic Factory](?example=advent-of-code-2026-5) | the sum of the numbers three presses of a microwave's buttons reach |
+; | 6 | [Obscured Airfield](?example=advent-of-code-2026-6) | the light in the middle of a tangled square grid |
+; | 7 | [Lava Flows](?example=advent-of-code-2026-7) | where a shovel lies, by instructions that lean on each other |
+; | 8 | [Word Pass](?example=advent-of-code-2026-8) | a password far along a string that grows from a seed |
+; | 9 | [Peaceful Parlor](?example=advent-of-code-2026-9) | the time to print a board with its damaged traces deduced |
+; | 10 | [Icy Expanse](?example=advent-of-code-2026-10) | the fewest moves that bring every robot to a shelter of its own |
+; | 11 | [Sprawling Warehouse](?example=advent-of-code-2026-11) | where a machine of one number says item 2026 is |
+; | 12 | [Unfathomable Workshop](?example=advent-of-code-2026-12) | the fewest steps across a workshop of rooms within rooms |

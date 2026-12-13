@@ -1,0 +1,97 @@
+; # AoC, day 9: Peaceful Parlor
+
+; [The puzzle](https://adventofcode.com/2026/day/9): the soft serve machine's mainboard is a grid of tiles. `#` is an obstruction; `|`, `-`, `F`, `7`, `L` and `J` are traces, each connecting to two of the four tiles around it; and `.` is a damaged trace, whose shape can no longer be seen. Every trace connects in exactly two directions, and from that the shape of some damaged traces follows. Printing a trace takes its shape's time – `|` 2, `-` 3, `F` 5, `7` 7, `L` 11, `J` 13 microseconds – times 1, plus 1 for each tile above it, plus 1000 for each tile to its left. The puzzle asks:
+
+; > How many microseconds would it take to print a partially-repaired mainboard with as many traces as you can deduce?
+
+; The puzzle's first example stands below; paste your own board over it, and the page gives your answer.
+input: "...#..
+......
+F...F.
+L..7..
+......
+...#..",
+
+; ## The tiles
+; `trim` takes off a line break left at the end of a pasted board, `split "\n"` cuts it into rows, and `StringToCodes` makes a table of the rows' characters as numbers. `pad` lays a ring of zeros around it: tiles of no kind, so that every tile of the board has four neighbours. `(⊗ =)` compares each tile with each of the eight kinds, and `@` with the numbers 0 to 7 gives the kind's place among them – 0 an obstruction, 1 a damaged trace, then the six shapes; the ring is 0 as well:
+kinds: "#.|-F7LJ",
+is: input
+  . trim
+  split "\n"
+  . StringToCodes
+  pad 1
+  (⊗ =) StringToCodes(kinds),
+is @ (0 ..< 8),
+
+; ## What a tile says
+; A row for each kind, a column for each direction – up, right, down, left: 1 where a tile of that kind connects, 0 where it does not, and ½ for a damaged trace, which cannot say yet.
+ends: [
+  [0, 0, 0, 0],
+  [0.5, 0.5, 0.5, 0.5],
+  [1, 0, 1, 0],
+  [0, 1, 0, 1],
+  [0, 1, 1, 0],
+  [0, 0, 1, 1],
+  [1, 1, 0, 0],
+  [1, 0, 0, 1]
+],
+
+; Each tile's row of the table, and the directions moved to the front: four boards, one for each direction. The first says where a tile connects up:
+says: moveaxis(is @ ends, -1, 0),
+says_0,
+
+; ## What a tile hears
+; A tile connects up only if the tile above it connects down. So what a tile hears from above is what that tile says of down: the board for down, moved one row down by `roll`. The same for the other three directions. `roll` wraps around the edge, and there it moves zeros onto zeros – the ring. What the tiles hear from above:
+hears: { s |
+  stack((
+    roll(s_2, 1, 0),
+    roll(s_3, -1, 1),
+    roll(s_0, -1, 0),
+    roll(s_1, 1, 1)
+  ))
+},
+hears(says)_0,
+
+; ## A deduction
+; A damaged trace counts the directions it hears a 1 from, and those it hears a ½ from. With two 1s, it connects there and nowhere else: `floor` keeps the 1s and makes 0 of every ½. With a 1 and a ½, or two of ½, and nothing else, those are the only two directions left: `ceil` makes 1 of every ½. Otherwise it still cannot say. A trace that could say before says the same.
+
+; The top left corner hears 0 from above and from the left, and ½ from the other two: it must be an `F`. What the tiles say of up after one round of deductions:
+deduce: { s |
+  h: hears(s),
+  yes: Σ(h = 1, 0),
+  open: Σ(h = 0.5, 0),
+  found: where(yes = 2, floor(h), where(yes + open = 2, ceil(h), s)),
+  where(s = 0.5, found, s)
+},
+deduce(says)_0,
+
+; ## As many as can be deduced
+; A trace found lets its neighbours hear more, so the deductions go round after round; `⍣ ≡` runs `deduce` until nothing changes.
+known: (deduce ⍣ ≡)(says),
+
+; ## The shapes
+; For each tile, what it says against each row of `ends`: a trace that says 1 twice scores 2 with its own shape and less with any other, a trace still damaged scores 1 at most, first as a damaged trace, and an obstruction 0 everywhere. `argmax` gives the place of the first highest score – the tile's kind. The board as the puzzle draws it, without the ring:
+shapes: argmax(moveaxis(known, 0, -1) @ transpose(ends), -1),
+board: CodesToString(StringToCodes(kinds)_(shapes ↓ 1 ↓ -1)) each { row | row drop 1 drop -1 },
+Text("```\n" ++ (board reduce { upper, row | upper ++ "\n" ++ row }) ++ "\n```"),
+
+; ## Print times
+; A tile's base time by its kind – nothing for an obstruction or a trace still damaged:
+base: [0, 0, 2, 3, 5, 7, 11, 13]_shapes,
+base,
+
+; ## The answer
+; A tile's time is its base time times 1, plus its row, plus 1000 times its column. Fluent's numbers are 32-bit, exact for whole numbers up to 16 777 216, and a large board takes longer than that. So the times are added up in two parts that stay under it on a board up to some 150 tiles a side: `down` with the rows, and `across` with the columns, which counts thousands. In the table with its ring, a tile's row number is already 1 more than its row on the board, and its column number 1 more than its column:
+rows: 0 ..< #base,
+columns: 0 ..< #(base_0) - 1,
+down: Σ(base @ (columns * 0 + 1) * rows),
+across: Σ(base @ columns),
+[down, across],
+
+; `down` has thousands of its own: `thousands` counts how many times 1000 fits in it. Those go to `across`, and what is left of `down` is the answer's last three digits – the puzzle's 290521 for its first example, and 50104 and 1853455 for the other two:
+thousands: Σ(down ≥ (1 ... 16777 * 1000)),
+rest: down - (thousands * 1000),
+last: "0123456789"_[floor(rest + 0.5 ÷ 100), floor(rest + 0.5 ÷ 10) % 10, rest % 10],
+Text(format(across + thousands) ++ last),
+
+; Back to [all the days](?example=advent-of-code-2026).

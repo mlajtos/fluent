@@ -1,0 +1,63 @@
+; # AoC, day 6: Obscured Airfield
+
+; [The puzzle](https://adventofcode.com/2026/day/6): the airfield's new lights are a large square grid, each light wired to the lights right next to it – above, below, left and right. The grid arrived all tangled up, and all the Elves have is a manual that says which light is wired to which. A line holds a light's ID, a dash, and the IDs of lights it is wired to. The puzzle asks:
+
+; > Analyze the wire connections described in the instruction manual. What is the ID of the light which is exactly in the middle of the grid?
+
+; The puzzle's example manual stands below; paste your own over it, and the page gives your answer.
+input: "7-8
+6-9,8
+1-4,6
+5-7,6,2
+9-2,4
+3-1
+8-3",
+
+; ## The wires
+; `split "-"` cuts a line into the light and the list of the others. With brackets around, the list is a vector as Fluent writes one, and `execute` reads it. A wire is a row of two IDs: the line's light, repeated, beside each of the others. The example's fourth line:
+wires: { entry |
+  ends: entry split "-",
+  others: execute("[" ++ ends_1 ++ "]"),
+  stack((repeat([execute(ends_0)], #others), others), 1)
+},
+wires("5-7,6,2"),
+
+; `trim` takes off a line break left at the end of a pasted manual, `split "\n"` cuts it into lines, and `concat` joins the wires of every line:
+once: input
+  . trim
+  split "\n"
+  each wires
+  . concat,
+once,
+
+; ## Both ways
+; The manual names a wire once, from one of its ends. Below the wires stand the same wires turned round, so `from` holds every light once for each wire that ends in it, and `to` the light at the wire's other end:
+both: once ++ reverse(once, 1) . transpose,
+from: both_0,
+to: both_1,
+both,
+
+; ## How many wires end in a light
+; An ID is a light's place in a vector: `size` places, up to the largest ID. `scatterAdd` adds a 1 at the place of each wire's end. A light in a corner of the grid has 2 wires, one along its edge 3, and one inside 4:
+size: max(once) + 1,
+wired: scatterAdd(from, from * 0 + 1, size),
+wired,
+
+; ## The outer ring
+; A light inside the grid has four neighbours; a light on the grid's edge has fewer. `ring` is given a 1 for each light that is on. It counts the neighbours that are on, as `wired` counts the wires – `on_to` is 1 where a wire's other end is on – and keeps on only a light with four of them. From a square of lights that are on it turns off the outer ring. All the lights, and what is left without their outer ring:
+ring: { on | scatterAdd(from, on_to, size) = 4 },
+lights: wired > 0,
+stack((lights, ring(lights))),
+
+; ## Ring after ring
+; A square 3 lights wide is down to its middle after one ring, one 5 wide after two: half of the width less 1. The lights are the square's width times itself, so the width is their square root:
+width: round(sqrt(Σ(lights))),
+rings: width - 1 ÷ 2,
+middle: (ring ⍣ rings)(lights),
+[width, rings],
+
+; ## The answer
+; One light is left on, and its place is its ID – the puzzle's 6 for its example:
+argmax(middle),
+
+; Back to [all the days](?example=advent-of-code-2026).
