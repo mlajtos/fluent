@@ -128,7 +128,7 @@ test("a - glued after a value is colored as the operator it is", async ({ page }
 })
 
 test("a function is drawn as its doc card, and one with no card as its source â€“ when another cell wrote that", async ({ page }) => {
-  await open(page, 'f: { a | a + 1 },\n\ndouble: doc({ x | x * 2 }, "double(x)", "x twice", "double(2) = 4"),\n\nf\n\nsoftmax')
+  await open(page, 'f: { a | a + 1 },\n\ndouble: { x | x * 2 } doc ("x twice", "double(2) = 4"),\n\nf\n\nsoftmax')
   const values = page.getByTestId("cell-value")
   // the first cell wrote its function, and there is nothing more to say of it
   await expect(values).toHaveCount(3)
@@ -140,6 +140,48 @@ test("a function is drawn as its doc card, and one with no card as its source â€
   // one of the Prelude's: its card says what it does, and its source is not added to that
   await expect(values.nth(2)).toContainText("softmax(x, axis?)")
   await expect(values.nth(2)).not.toContainText("cond(")
+})
+
+test("F12 on a name goes to the place the text binds it, and pointing at a name shows how it is called and its card", async ({ page }) => {
+  await open(page, 'double: { x | x * 2 } doc ("Twice the number.", "double(2) = 4"),\n\nlimit: 16,\n\ndouble(limit)')
+  await expect(panel(page)).toContainText("32")
+  type Editor = {
+    getModel(): { findMatches(text: string, ...rest: unknown[]): { range: { startLineNumber: number, startColumn: number } }[] }
+    getPosition(): { lineNumber: number, column: number }
+    setPosition(position: { lineNumber: number, column: number }): void
+    getScrolledVisiblePosition(position: { lineNumber: number, column: number }): { left: number, top: number, height: number }
+    getDomNode(): HTMLElement
+    focus(): void
+  }
+  // the cursor goes to a text of the source, and the pointer's place over it is given back
+  const at = (use: string) => page.evaluate((use) => {
+    const ed = (globalThis as unknown as { __fluentEditor: () => Editor }).__fluentEditor()
+    const { startLineNumber: lineNumber, startColumn: column } = ed.getModel().findMatches(use, false, false, true, null, false)[0]!.range
+    ed.setPosition({ lineNumber, column })
+    ed.focus()
+    const seen = ed.getScrolledVisiblePosition({ lineNumber, column }), box = ed.getDomNode().getBoundingClientRect()
+    return { x: box.left + seen.left + 4, y: box.top + seen.top + seen.height / 2 }
+  }, use)
+  const cursor = () => page.evaluate(() => { const p = (globalThis as unknown as { __fluentEditor: () => Editor }).__fluentEditor().getPosition(); return [p.lineNumber, p.column] })
+  // the names come with the text's parse, a moment after the page opens
+  const goes = (use: string, to: number[]) => expect(async () => {
+    await at(use)
+    await page.keyboard.press("F12")
+    await expect.poll(cursor, { timeout: 1000 }).toEqual(to)
+  }).toPass()
+  await goes("double(limit)", [1, 1])
+  await goes("limit)", [3, 1])
+  // a name the text does not bind stays where it is
+  await at("* 2")
+  await page.keyboard.press("F12")
+  await expect.poll(cursor).toEqual([1, 17])
+  const { x, y } = await at("double(limit)")
+  await page.mouse.move(x - 100, y + 100)
+  await page.mouse.move(x, y, { steps: 6 })
+  const card = page.locator(".monaco-hover:not(.hidden)")
+  await expect(card).toContainText("double(x)")
+  await expect(card).toContainText("Twice the number.")
+  await expect(card).toContainText("double(2) = 4")
 })
 
 test("a cell that defines a function draws nothing, and a cell's Error marks its own text in the source", async ({ page }) => {

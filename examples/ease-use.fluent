@@ -1,0 +1,12 @@
+; # A dot that moves gently
+
+; Four words of [Ease](?example=ease): two functions, a list and a number. Point at one, here or under the name this page gives it.
+
+(:gentle, :along, :paces, :past): import("https://mlajtos.github.io/fluent/examples/ease.fluent"),
+
+; Where a dot going from 0 to 300 is at each of 12 moments:
+soft: gentle,
+along(0, 300, soft(0 ..< 12 ÷ 11)),
+
+; How far past the end a spring runs, and how many paces there are:
+(past, #paces),

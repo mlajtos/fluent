@@ -9,12 +9,12 @@ import {
   extendEnvironment, setCodeNodePrinter, beginGeneration, registerDisposable,
   getAsSyncList, getMeta, setMeta, getOrigin, SignalCreate, SignalUpdate, StringLiteral,
   Signal, computed, signal, onWrite, awaiting, occurrence, keepingFrom, density,
-  engine, isTensor, TensorScalarLive, asError, nextFrame, stepsWaiting,
+  engine, isTensor, TensorScalarLive, asError, nextFrame, stepsWaiting, describeArg, FluentVariable, PRELUDE, cardOf,
   type Value, type SyntaxTreeNode, type Origin, type CurrentScope, type ParseError,
 } from "./language"
 import {
   tensorView, labelled, heatScale, documentHash, cellsBefore,
-  type Desc, type Doc, type Given, type SourceKind, type TensorView, type ToPage, type ToWorker, type Tree, type Where,
+  type Binding, type Desc, type Doc, type Given, type SourceKind, type Spot, type TensorView, type ToPage, type ToWorker, type Tree, type Where,
 } from "./protocol"
 import { Documentation } from "./documentation"
 import { blocksOf } from "./notebook"
@@ -351,10 +351,7 @@ const warn = (error: Error, origin: Origin | undefined) => {
 const sendWarnings = () => post({ t: "warnings", warnings: [...warnings.values()] })
 
 // a built-in's doc card, from its metadata
-const docOf = (value: unknown): Doc | undefined => {
-  const meta = typeof value === "function" ? getMeta(value) : {}
-  return meta.doc ? { signature: meta.signature, doc: meta.doc, example: meta.example } : undefined
-}
+const docOf = (value: unknown): Doc | undefined => cardOf(value)
 
 // a function shows the expression that made it; a built-in's JS internals help nobody
 const describeFunction = (fn: Function): Desc =>
@@ -782,6 +779,23 @@ const root: Live = { id: 0, target: program, refs: 0, at: -1, quiet: 0, reading:
 lives.set(0, root)
 
 
+// What a name holds once the program has run, for the page's hover: the value's kind, and
+// for a function the file it was written in and its parameters
+const heldNow = (v: Value): string => {
+  try {
+    if (v instanceof FluentVariable) { return `a variable ~, now ${describeArg(v.peek() as Value)}` }
+    if (v instanceof Signal) { return `a live value, now ${heldNow(v.peek() as Value)}` }
+    if (v instanceof Error) { return `an Error: ${v.message}` }
+    if (v instanceof Widget) { return `a ${v.type}` }
+    if (typeof v === "function") {
+      const text = getOrigin(v)?.document
+      const file = text === undefined ? "" : text === PRELUDE ? "the Prelude" : [...files].find(([, held]) => held === text)?.[0].split("/").at(-1) ?? ""
+      return `a function${file ? ` from ${file}` : ""}`
+    }
+    return describeArg(v)
+  } catch { return "a value" }
+}
+const paramsOf = (v: Value): string | null => typeof v === "function" ? /^\{\s*([^|{}"]*?)\s*\|/.exec(getOrigin(v)?.source ?? "")?.[1] ?? null : null
 // The program runs once, at the instant its text arrives: what it reads at its top level
 // is read then, and what it shows live follows. Each run's value replaces the last one's;
 // the page lets go of what it showed of the last one as it shows the new one.
@@ -840,6 +854,7 @@ const run = async () => {
   }
   lastScope = scope
   lastCells = Array.isArray(code) ? code : null
+  post({ t: "names", names: Object.keys(scope).map((name) => { const v = scope[name] as Value; return [name, heldNow(v), paramsOf(v), docOf(v) ?? null] }) })
   // the value goes at once if the page may take it, before any loop's first frame
   program.value = value
   dirty.add(root)
@@ -878,6 +893,86 @@ const errorsOf = (source: string): ParseError[] => blocksOf(source).flatMap((blo
   const line = (p: ParseError["start"]) => ({ line: p.line + block.from, column: p.column })
   return errors.map((e) => ({ message: e.message.replace(/^Line (\d+)/, (_, n) => `Line ${Number(n) + block.from}`), start: line(e.start), end: line(e.end) }))
 })
+// A document's names: each place its text binds one, and for each use the binding it reads.
+// The walk keeps the evaluator's scopes. The cells of a program share one; a function, a
+// ( … ), a [ … ] and a call whose arguments bind each have their own. A use reads the last
+// binding of its name that stands whole before it, in the nearest scope that has one; a
+// use inside a function may read one bound after it, since the function runs later – so a
+// function finds itself, and a word written under it. A name no scope of the text binds is
+// the environment's, and has no place here. A cell that does not parse has no names.
+type NameScope = { up: NameScope | null, runs: boolean, bound: Map<string, { i: number, from: number }[]> }
+const namesOfText = (source: string): { bound: Binding[], reads: [Spot, number][] } => {
+  const bound: Binding[] = [], uses: { name: string, at: Spot, scope: NameScope }[] = []
+  const top: NameScope = { up: null, runs: false, bound: new Map() }
+  const within = (up: NameScope, runs = false): NameScope => ({ up, runs, bound: new Map() })
+  let line = 0
+  const spot = ({ start, end }: Origin): Spot => [start.line + line, start.column, end.column]
+  const order = (l: number, column: number) => l * 2 ** 24 + column
+  // a name is bound from a place on: a parameter from itself, a `name: value` from its end
+  const bind = (node: SyntaxTreeNode & { type: "Symbol" }, scope: NameScope, from: { line: number, column: number }, head?: string, alone = false) => {
+    const how = head !== undefined ? "given" : scope === top ? "top" : (function runs(s: NameScope | null): boolean { return !!s && (s.runs || runs(s.up)) })(scope) ? "run" : "inside"
+    const all = scope.bound.get(node.content.value) ?? scope.bound.set(node.content.value, []).get(node.content.value)!
+    all.push({ i: bound.push({ at: spot(node.origin), how, ...(head !== undefined && { head }), ...(alone && { ends: [from.line + line, from.column] as [number, number] }) }) - 1, from: order(from.line + line, from.column) })
+  }
+  const isName = (n: SyntaxTreeNode | null | undefined): n is SyntaxTreeNode & { type: "Symbol" } => n?.type === "Symbol"
+  const colon = (n: SyntaxTreeNode): SyntaxTreeNode[] | null =>
+    n.type === "Operation" && isName(n.content.operator) && n.content.operator.content.value === ":" ? n.content.args.content.value : null
+  // the names a name place spells: name, (a, b), (:a, :b)
+  const spelled = (place: SyntaxTreeNode): (SyntaxTreeNode & { type: "Symbol" })[] | null => {
+    if (isName(place)) { return [place] }
+    if (place.type !== "List" || place.content.synthetic || place.content.value.length === 0) { return null }
+    const names = place.content.value.map((n) => isName(n) ? n : colon(n)?.length === 1 && isName(colon(n)![0]) ? colon(n)![0] : null)
+    return names.every(isName) ? names : null
+  }
+  const walk = (node: SyntaxTreeNode, scope: NameScope): void => {
+    switch (node.type) {
+      case "Program": { for (const n of node.content) { walk(n, scope) } return }
+      case "Symbol": { uses.push({ name: node.content.value, at: spot(node.origin), scope }); return }
+      case "Tensor": case "List": { const local = within(scope); for (const n of node.content.value) { walk(n, local) } return }
+      case "Lambda": {
+        const local = within(scope, true), given = node.content.args.filter(isName), head = given.map((a) => a.content.value).join(", ")
+        for (const a of given) { bind(a, local, a.origin.start, head) }
+        walk(node.content.expr, local)
+        return
+      }
+      case "Operation": {
+        const { operator, args } = node.content, { synthetic, value: argNodes } = args.content
+        const local = synthetic || !argNodes.some((a) => a.type === "Operation") ? scope : within(scope)
+        const named = colon(node)
+        // :name is the name, as text
+        if (named?.length === 1 && isName(named[0])) { return }
+        const names = named?.length === 2 ? spelled(named[0]!) : null
+        if (names) {
+          walk(named![1]!, local)
+          for (const name of names) { bind(name, scope, node.origin.end, undefined, isName(named![0])) }
+          return
+        }
+        walk(operator, scope)
+        for (const a of argNodes) { walk(a, local) }
+        return
+      }
+      // a quoted program is drawn, not run; numbers and text read no name
+      default: return
+    }
+  }
+  for (const block of blocksOf(source)) {
+    if (block.kind !== "code") { continue }
+    line = block.from
+    const tree = parsedOnce(block.source)
+    if (tree.type !== "Error") { walk(tree, top) }
+  }
+  const reads: [Spot, number][] = []
+  for (const { name, at, scope } of uses) {
+    const here = order(at[0], at[1])
+    let later = false
+    for (let s: NameScope | null = scope; s; later ||= s.runs, s = s.up) {
+      const all = s.bound.get(name)
+      const found = all?.findLast((b) => b.from <= here) ?? (later ? all?.find((b) => b.from > here) : undefined)
+      if (found) { reads.push([at, found.i]); break }
+    }
+  }
+  return { bound, reads }
+}
 const receive = (m: ToWorker) => {
   if (running && m.t !== "code" && m.t !== "cells" && m.t !== "parse") { waiting.push(m); return }
   switch (m.t) {
@@ -896,7 +991,7 @@ const receive = (m: ToWorker) => {
     }
     case "parse": {
       const d = documentHash(m.source)
-      post({ t: "parsed", d, errors: errorsOf(m.source).map(({ message, start, end }) => ({ message, o: { s: [start.line, start.column], e: [end.line, end.column], d } as Where })) })
+      post({ t: "parsed", d, errors: errorsOf(m.source).map(({ message, start, end }) => ({ message, o: { s: [start.line, start.column], e: [end.line, end.column], d } as Where })), ...namesOfText(m.source) })
       return
     }
     case "set": {
@@ -997,6 +1092,7 @@ const receive = (m: ToWorker) => {
 export const giveFile = (address: string, text: string): void => { files.set(address, text); parsed.delete(address) }
 export { forgetModules }
 export { SITE }
+export { namesOfText }
 export const startHost = (postMessage: Post): ((message: ToWorker) => void) => {
   post = postMessage
   const gpu = engine.engineGpu()

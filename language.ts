@@ -1306,14 +1306,20 @@ const wordsOf = function (this: CurrentScope, names: symbol[], made: Value) {
     keys.forEach((key, i) => bind(this, key, element(i, key)))
     return made
   }
+  // taking by name gives what it took: a list of those elements under their names, in the
+  // order asked
   let missing: Error | null = null
+  const taken: Value[] = []
   for (const key of keys) {
     const at = has.indexOf(key)
     const value = at >= 0 ? element(at, key) : new Error(`the list has no \`${key}\` – it has ${has.filter((n) => n !== undefined).join(", ")}`)
     if (at < 0) { missing ??= value as Error }
     bind(this, key, value)
+    taken.push(value)
   }
-  return missing ?? made
+  if (missing) { return missing }
+  listNames.set(taken, keys)
+  return taken
 }
 const bind = (scope: CurrentScope, key: string, value: Value) => {
   try { scope[key] = value } catch { Object.defineProperty(scope, key, { value, writable: true, enumerable: true, configurable: true }) }
@@ -1468,11 +1474,25 @@ const FunctionWhen = function (this: CurrentScope, cond: Value, thunk: Value) {
 const ErrorCreate = (message: Value, cause?: Value): Error =>
   new Error(isText(message) ? String(message) : StringLiteral(message), cause == null ? undefined : { cause })
 
-// Attach a card to a function and give it back – written next to the binding in the
-// prelude. Aliases share the function, so one card covers them all.
-const doc = (target: Value, signature: Value, description: Value, example: Value): Value => {
-  if (isFn(target)) { setMeta(target, { signature: String(signature), doc: String(description), example: String(example) }) }
+// Give a value its card and hand the value back. A card is a sentence that says what the
+// value is, or a list that starts with one: then an example, then how it is called, where
+// they add something. Any value with an identity takes one – a function, numbers, a list,
+// a text, a cell – and the card goes where the value goes: under every name, through a
+// file that imports it. A function's is in its metadata, so an alias shares it; any other
+// value's is kept beside it.
+type Card = { signature?: string, doc: string, example?: string }
+const cards = new WeakMap<object, Card>()
+const doc = (target: Value, written: Value): Value => {
+  const [sentence, example, signature] = Array.isArray(written) ? written : [written]
+  if (sentence == null || !isText(sentence)) { return new Error(`doc: a card is a sentence, or a list that starts with one – got ${describeArg(written)}`) }
+  const card: Card = { doc: String(sentence), ...(example != null && { example: String(example) }), ...(signature != null && { signature: String(signature) }) }
+  if (isFn(target)) { setMeta(target, card) } else if (isObject(target)) { cards.set(target, card) }
   return target
+}
+setMeta(doc, { places: ["cell"] })
+const cardOf = (value: unknown): Card | undefined => {
+  if (typeof value === "function") { const meta = getMeta(value); return meta.doc ? { signature: meta.signature, doc: meta.doc, example: meta.example } : undefined }
+  return isObject(value) ? cards.get(value) : undefined
 }
 
 // The kernel's places: the name `:` binds and the value it binds, a write's cell, the two
@@ -2374,7 +2394,7 @@ export {
   CodeParse, getParseErrors,
   evaluateSyntaxTreeNode, evaluateProgram, evaluateCells, setFiles, forgetModules, treeOf, listNames, CodeEvaluate, getAsSyncList, getMeta, setMeta, getOrigin,
   evaluateGeneration, beginGeneration, flushRetirements, registerDisposable, nextFrame, stepsWaiting, asError,
-  NoMatch, StringLiteral,
+  NoMatch, StringLiteral, describeArg, cardOf,
   DefaultEnvironment, extendEnvironment, setCodeNodePrinter, PRELUDE, createScope,
   SignalCreate, SignalUpdate, Signal, signal, computed, onWrite, awaiting, occurrence, keepingFrom, density,
 }

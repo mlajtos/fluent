@@ -114,7 +114,7 @@ Button("Reset", { x← 0 }),
   - tables: \`Table(values, rows?, columns?)\` shows a matrix number by number, or a list of rows of any values, its rows and columns headed by the values listed – \`a: 0 ... 5, Table(a (⊗ +) a, a, a)\` is the table of +
   - live inputs: \`Camera\`, \`Microphone\`, \`MicrophoneSpectrum\`, \`Time\`, \`MousePosition\`, \`Density\`
   - optimizers: \`sgd\` (optional momentum), \`adam\`, \`adamw\`, \`adagrad\`, \`rmsprop\`, \`lion\`, \`muon\` and more – each built on \`optimizer(init, rule)\`
-  - metadata: \`doc(fn, signature, description, example)\` attaches the card hover shows
+  - metadata: \`value doc sentence\`, or \`value doc (sentence, example, call)\`, gives a value the card hover shows
 - Ad-hoc operators
   - define custom operators: \`(+-): { a, b | (a - b, a + b) }, 10 +- 3\`
 

@@ -49,6 +49,8 @@ import xmanifold3d_lamp from "./examples/manifold3d-lamp.fluent" with { type: "t
 import xmanifold3d_clay from "./examples/manifold3d-clay.fluent" with { type: "text" }
 import xmanifold3d_flange from "./examples/manifold3d-flange.fluent" with { type: "text" }
 import xrays from "./examples/rays.fluent" with { type: "text" }
+import xease from "./examples/ease.fluent" with { type: "text" }
+import xease_use from "./examples/ease-use.fluent" with { type: "text" }
 import xglass from "./examples/glass.fluent" with { type: "text" }
 import xglass_lens from "./examples/glass-lens.fluent" with { type: "text" }
 import xsight from "./examples/sight.fluent" with { type: "text" }
@@ -137,6 +139,8 @@ export const EXAMPLES = {
   "manifold3d-clay": example(xmanifold3d_clay),
   "manifold3d-flange": example(xmanifold3d_flange),
   rays: example(xrays),
+  ease: example(xease),
+  "ease-use": example(xease_use),
   glass: example(xglass),
   "glass-lens": example(xglass_lens),
   sight: example(xsight),

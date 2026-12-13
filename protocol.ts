@@ -21,6 +21,13 @@ export type Where = { s: [number, number], e: [number, number], d: number }
 
 // A syntax tree as the tree view draws it
 export type Tree = { label: string, o: Where, children: Tree[] }
+// where a name stands in a document: its line, and the columns it runs from and up to
+export type Spot = [line: number, from: number, to: number]
+// A name the text binds, and how: `top`, in the program's own scope, where it holds a value
+// once the program has run; `given`, a function's parameter, with all of that function's;
+// `run`, bound each time a function runs; `inside`, within a ( … ), a [ … ] or a call.
+// A `name: value` that binds this name alone says where it ends.
+export type Binding = { at: Spot, how: "top" | "given" | "run" | "inside", head?: string, ends?: [line: number, column: number] }
 
 export type Doc = { signature?: string, doc?: string, example?: string, also?: string[] }
 
@@ -141,8 +148,12 @@ export type SourceKind = "camera" | "microphone" | "spectrum" | "pointer"
 export type ToPage =
   // the environment's documented names, for hover cards and completion
   | { t: "ready", names: [string, string, Doc | null][] }
-  // a document's parse errors, by its hash
-  | { t: "parsed", d: number, errors: { message: string, o: Where }[] }
+  // a document's parse errors, by its hash,
+  // and its names: each place the text binds one, and each use with the binding it reads
+  | { t: "parsed", d: number, errors: { message: string, o: Where }[], bound: Binding[], reads: [at: Spot, of: number][] }
+  // what each name the program bound holds after its run – its kind in the messages' words,
+  // a function's parameters, and the value's card
+  | { t: "names", names: [name: string, held: string, params: string | null, doc: Doc | null][] }
   // what the program computed that nothing shows: an Error of a statement before the
   // last, a write a control couldn't make – all there are since the program last ran
   | { t: "warnings", warnings: { message: string, o: Where }[] }
@@ -369,3 +380,11 @@ export const stringRegexp = /"(?:[^"\\]|\\.)*"/
 // are taken first, so the ASCII letters and digits it covers never reach it
 export const operatorRegexp = new RegExp(`[${charClass(OPERATOR_RANGES)}]`, "u")
 export const delimiterRegexp = new RegExp(RESERVED_SYMBOLS, "u")
+// A word of the source, as the grammar reads one: a number, an identifier, or a run of
+// operator characters – a name spelled in glyphs, `..<`, `∪`, `:=`. The grammar's `operator`
+// takes none of its reserved characters, no letter and no digit, so a run ends where a name,
+// a number, a bracket or a string begins: `x+y` is three words, `f(x)+{` has one `+`. The
+// editor asks it for the word under the pointer; each alternative is tried in this order at
+// every place, as the tokenizer tries its rules.
+const NO_OPERATOR = '[|,{}()\\[\\];"`\\p{L}0-9]'
+export const wordRegexp = new RegExp(`${numberRegexp.source.replace(/^-\?/, "")}|${identifierRegexp.source}|(?:(?!${NO_OPERATOR})[${charClass(OPERATOR_RANGES)}])+`, "gu")

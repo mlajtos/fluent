@@ -4,9 +4,9 @@
 
 import { describe, test, expect, beforeAll, afterAll } from "bun:test"
 import { readFileSync } from "node:fs"
-import { CodeParse, getParseErrors, evaluateSyntaxTreeNode, evaluateCells, evaluateGeneration, flushRetirements, createScope, engine, FluentVariable, setCodeNodePrinter, setMeta, extendEnvironment, SignalCreate, CodeEvaluate, DefaultEnvironment, NoMatch, getOrigin, PRELUDE, Signal, occurrence, keepingFrom, type Value } from "./language"
-import { startHost, giveFile, forgetModules, SITE } from "./host"
-import { numberText, tensorView, connect, update, call, write, mirrors, documentHash, type ToPage, type ToWorker } from "./protocol"
+import { CodeParse, getParseErrors, evaluateSyntaxTreeNode, evaluateCells, evaluateGeneration, flushRetirements, createScope, engine, FluentVariable, setCodeNodePrinter, setMeta, extendEnvironment, SignalCreate, CodeEvaluate, DefaultEnvironment, NoMatch, getOrigin, PRELUDE, Signal, occurrence, keepingFrom, cardOf, type Value } from "./language"
+import { startHost, giveFile, forgetModules, namesOfText, SITE } from "./host"
+import { numberText, tensorView, connect, update, call, write, mirrors, documentHash, wordRegexp, type ToPage, type ToWorker } from "./protocol"
 import { EXAMPLES } from "./examples"
 import { TOUR_SOURCE } from "./tour"
 import { blocksOf, notesOf, sourcesOf } from "./notebook"
@@ -1722,6 +1722,9 @@ describe("records: a ( … ) list keeps its elements' names", () => {
   test("the pattern chooses: words take by place, names take by name", () => {
     expect(value("(first, second): (10, 20), first - second")).toBe(-10)
     expect(value("room: (wide: 4, tall: 3, area: 12), (:area, :wide): room, area - wide")).toBe(8)
+    // taking by name gives what it took, under its names, in the order asked
+    expect(value("room: (wide: 4, tall: 3, area: 12), part: (:area, :wide): room, stack((#part, part_(:wide), part_0))")).toEqual([2, 4, 12])
+    expect(says("room: (wide: 4, tall: 3, area: 12), part: (:area, :wide): room, part_(:tall)")).toBe("the list has no `tall` – it has area, wide")
     expect(says("room: (wide: 4, tall: 3), (high, across): room")).toBe("`(high, across): list` takes by place, and this list has names – take it by name, `(:wide, :tall): list`")
     expect(says("(:a, :b): (1, 2)")).toBe("`(:a, :b): list` takes by name, and the list's elements have none")
     expect(says("room: (wide: 4, tall: 3), (:deep,): room")).toBe("the list has no `deep` – it has wide, tall")
@@ -3033,8 +3036,16 @@ describe("String is the inverse of CodeEvaluate", () => {
     expect(value("String(sin)")).toBe("TensorSine")
     expect(value("f: { x | { y | x + y } }, String(f(1))")).toBe("f(1)")
     // a literal keeps its own source, also when a call passes it through
-    expect(value("double: doc({ x | x × 2 }, \"double(x)\", \"twice\", \"\"), String(double)")).toBe("{ x | x × 2 }")
+    expect(value("double: doc({ x | x × 2 }, \"twice\"), String(double)")).toBe("{ x | x × 2 }")
     expect(value("String(StringConcat(\"f is \", sin))")).toBe('"f is TensorSine"')
+  })
+  test("a card is one value: a sentence, or a list that starts with one", () => {
+    expect(cardOf(run("{ x | x × 2 } doc (\"Twice `x`.\", \"double(4) = 8\")"))).toEqual({ signature: undefined, doc: "Twice `x`.", example: "double(4) = 8" })
+    expect(cardOf(run("[1, 2] doc \"Two numbers.\""))).toEqual({ doc: "Two numbers." })
+    expect(cardOf(run("(a: 1) doc (\"A list.\", \"#it = 1\", \"it\")"))).toEqual({ doc: "A list.", example: "#it = 1", signature: "it" })
+    // a card with no sentence is no card
+    expect(run("[1, 2] doc 5")).toBeInstanceOf(Error)
+    expect(run("[1, 2] doc ()")).toBeInstanceOf(Error)
   })
   test("a live value a call makes is named by that call", () => {
     expect(getOrigin(run("x: $(5), x × 2"))?.source).toBe("x × 2")
@@ -3118,6 +3129,44 @@ describe("every name in shipped Fluent source resolves", () => {
       expect(names(src.trim())).toEqual({ parsed: true, unresolved: [], shadowed: [] })
     })
   }
+  // the editor's words in a line: where each starts, and its text
+  const wordsIn = (line: string): [number, string][] => [...line.matchAll(wordRegexp)].map((m) => [m.index, m[0]])
+  test("the editor's words are the grammar's: numbers, names, and names spelled in glyphs", () => {
+    const words = (line: string) => wordsIn(line).map(([, word]) => word)
+    expect(words("x+y")).toEqual(["x", "+", "y"])
+    expect(words("f(x)+{ a | a }")).toEqual(["f", "x", "+", "a", "a"])
+    expect(words("0..<n + 1.5e-3")).toEqual(["0", "..<", "n", "+", "1.5e-3"])
+    expect(words("plate ∪ hub∖rod(8, 80)")).toEqual(["plate", "∪", "hub", "∖", "rod", "8", "80"])
+    expect(words("x:= toys_chosen ↓ 1")).toEqual(["x", ":=", "toys", "_", "chosen", "↓", "1"])
+    expect(words('"a"++"b", l_"far"')).toEqual(["a", "++", "b", "l", "_", "far"])
+    expect(words("(∪): { a, b | 𝓛(a)⌊b }")).toEqual(["∪", ":", "a", "b", "𝓛", "a", "⌊", "b"])
+    expect(words("(:from, :zoom): view ; a note")).toEqual([":", "from", ":", "zoom", ":", "view", "a", "note"])
+  })
+  test("a name the grammar reads is one word of the editor, whole and alone", () => {
+    // every Symbol the parser finds in the Prelude, the Tour and the gallery, a quoted
+    // program's too: the editor's word at its first character starts there and is the symbol
+    const off: string[] = []
+    let seen = 0
+    for (const source of SHIPPED) {
+      const lines = source.split("\n"), found = new Map<number, [number, string][]>()
+      const walk = (n: any) => {
+        if (!n || typeof n !== "object") { return }
+        if (Array.isArray(n)) { n.forEach(walk); return }
+        const name = symbolOf(n)
+        if (name !== undefined && n.origin.start.line === n.origin.end.line) {
+          const row = n.origin.start.line - 1, at = n.origin.start.column - 1
+          const words = found.get(row) ?? found.set(row, wordsIn(lines[row]!)).get(row)!
+          const word = words.find(([from, text]) => from <= at && at < from + text.length)
+          seen++
+          if (!word || word[0] !== at || word[1] !== name) { off.push(`${name} in «${lines[row]!.trim().slice(0, 60)}» is in the word ${word?.[1] ?? "(none)"}`) }
+        }
+        for (const k of Object.keys(n)) { if (k !== "origin") { walk(n[k]) } }
+      }
+      walk(parsed(source))
+    }
+    expect(off.slice(0, 20)).toEqual([])
+    expect(seen).toBeGreaterThan(20000)
+  })
   test("no statement in shipped Fluent applies numbers or text and drops the result", () => {
     // every sequence – a program, a lambda's body, a cell's seed – in the Prelude, the Tour
     // and the gallery: a statement before the last whose head is numbers, text, or a name
@@ -3253,6 +3302,67 @@ describe("every name in shipped Fluent source resolves", () => {
       const unlisted = (namesOf.get(fns[0]) ?? []).filter((n) => (!glyph && !/^[A-Za-z]/.test(n)) || (!word && /^[a-z]/.test(n)))
       expect([row, fns.every((f) => typeof f === "function" && agree(fns[0], f)), unlisted]).toEqual([row, true, []])
     }
+  })
+})
+
+// The editor goes from a name to the place that binds it, and says what a name is, by the
+// table the worker reads off the text as it parses it
+describe("the names of a text: where each is bound, and which binding a use reads", () => {
+  // each binding as name@line:column and how it binds, each use as name@line:column→line:column
+  const names = (source: string) => {
+    const lines = source.split("\n"), { bound, reads } = namesOfText(source)
+    const text = ([line, from, to]: number[]) => `${lines[line! - 1]!.slice(from! - 1, to! - 1)}@${line}:${from}`
+    return {
+      bound: bound.map((b) => `${text(b.at)} ${b.how}${b.head !== undefined ? ` {${b.head}}` : ""}`).join("  "),
+      reads: reads.map(([at, of]) => `${text(at)}→${bound[of]!.at[0]}:${bound[of]!.at[1]}`).join("  "),
+    }
+  }
+  test("a use reads the last binding that stands whole before it", () => {
+    expect(names("a: 1,\nb: a + 1,\n\nb")).toEqual({ bound: "a@1:1 top  b@2:1 top", reads: "a@2:4→1:1  b@4:1→2:1" })
+    // a binding's own value reads the binding before it
+    expect(names("x: 1,\nx: x + 1").reads).toBe("x@2:4→1:1")
+    expect(names("(a, b): (1, 2),\na + b")).toEqual({ bound: "a@1:2 top  b@1:5 top", reads: "a@2:1→1:2  b@2:5→1:5" })
+    expect(names("(+-): { a, b | a - b },\n10 +- 3").reads).toBe("a@1:16→1:9  b@1:20→1:12  +-@2:4→1:2")
+    // :name is the name as text: it reads nothing, and in a name place it binds
+    expect(names("(:u, :v): m,\nu(v, :w)")).toEqual({ bound: "u@1:3 top  v@1:7 top", reads: "u@2:1→1:3  v@2:3→1:7" })
+    expect(names("x: 1,\nexport(x)").reads).toBe("x@2:8→1:1")
+  })
+  test("a function has its parameters and what it binds; it reads a name bound after it", () => {
+    expect(names("x: 1,\nf: { x | y: x, y }")).toEqual({ bound: "x@1:1 top  x@2:6 given {x}  y@2:10 run  f@2:1 top", reads: "x@2:13→2:6  y@2:16→2:10" })
+    expect(names("f: { n | f(n - 1) }").reads).toBe("f@1:10→1:1  n@1:12→1:6")
+    expect(names("f: { x | x + k },\nk: 2,\nf(1)").reads).toBe("x@1:10→1:6  k@1:14→2:1  f@3:1→1:1")
+    // outside a function a name bound further down is not this text's
+    expect(names("a + 1,\na: 2").reads).toBe("")
+  })
+  test("a ( … ), a [ … ] and a call that binds keep their names to themselves", () => {
+    expect(names("p: (a: 1, b: a),\na")).toEqual({ bound: "a@1:5 inside  b@1:11 inside  p@1:1 top", reads: "a@1:14→1:5" })
+    expect(names("g(a: 1, b: a)").reads).toBe("a@1:12→1:3")
+    expect(names("a: 1,\n[a, t: 2, t],\nt").reads).toBe("a@2:2→1:1  t@2:11→2:5")
+  })
+  test("cells share one scope and lines count through the whole text; a cell that does not parse and a quoted program have no names", () => {
+    expect(names("a: 1,\n\n; prose\n\nb: 1 |,\n\nc: `a + b`,\na")).toEqual({ bound: "a@1:1 top  c@7:1 top", reads: "a@8:1→1:1" })
+  })
+  test("in every page of the gallery and the Tour a use and its binding spell one name", () => {
+    let seen = 0
+    const off: string[] = []
+    for (const [page, source] of [...Object.entries(EXAMPLES), ["the Tour", TOUR_SOURCE]] as [string, string][]) {
+      const lines = source.split("\n"), { bound, reads } = namesOfText(source)
+      const text = ([line, from, to]: number[]) => lines[line! - 1]?.slice(from! - 1, to! - 1)
+      for (const [at, of] of reads) {
+        seen++
+        if (!text(at) || text(at) !== text(bound[of]!.at)) { off.push(`${page}: ${text(at)} at ${at} reads ${text(bound[of]!.at)} at ${bound[of]!.at}`) }
+      }
+    }
+    expect(off.slice(0, 20)).toEqual([])
+    expect(seen).toBeGreaterThan(5000)
+  })
+  test("the worker sends them with a text's parse errors", async () => {
+    const source = "twice: { x | x * 2 },\ntwice(4)"
+    toWorker({ t: "parse", source })
+    await new Promise((r) => setTimeout(r, 0))
+    const parsed = inbox.findLast((m) => m.t === "parsed" && m.d === documentHash(source)) as Extract<ToPage, { t: "parsed" }>
+    expect(parsed.bound).toEqual([{ at: [1, 10, 11], how: "given", head: "x" }, { at: [1, 1, 6], how: "top", ends: [1, 21] }])
+    expect(parsed.reads).toEqual([[[1, 14, 15], 0], [[2, 1, 6], 1]])
   })
 })
 
@@ -4836,23 +4946,35 @@ describe("doc cards", () => {
       : approx.length === 2 ? `(${approx[0]}) ≈ (${approx[1]})`
         : s
   }
+  const holds = (example: string, value: (source: string) => any) => {
+    for (const ex of example.split("\n")) {
+      // as written, not only inside the claim's parentheses
+      expect([ex, getParseErrors(ex)]).toEqual([ex, []])
+      const parts = split(ex, ", ")
+      const binds = split(ex, ":").slice(1).some((p) => !p.startsWith("="))
+      for (const [head, last] of binds ? [[parts.slice(0, -1), parts.at(-1)!] as const] : parts.map((p) => [[], p] as const)) {
+        const src = [...head, claim(last)].join(", ")
+        const v = value(src)
+        expect([src, v instanceof Error ? v.message : "ok"]).toEqual([src, "ok"])
+        if (claim(last) !== last) { expect([src, v]).toEqual([src, 1]) }
+        flushRetirements()
+      }
+    }
+  }
   for (const [fn, names] of groups) {
     const example = (fn as any).__meta__?.example as string | undefined
     if (!example) { continue }
-    test(`${names[0]}: ${example.split("\n")[0]}`, () => {
-      for (const ex of example.split("\n")) {
-        // as written, not only inside the claim's parentheses
-        expect([ex, getParseErrors(ex)]).toEqual([ex, []])
-        const parts = split(ex, ", ")
-        const binds = split(ex, ":").slice(1).some((p) => !p.startsWith("="))
-        for (const [head, last] of binds ? [[parts.slice(0, -1), parts.at(-1)!] as const] : parts.map((p) => [[], p] as const)) {
-          const src = [...head, claim(last)].join(", ")
-          const v = value(src)
-          expect([src, v instanceof Error ? v.message : "ok"]).toEqual([src, "ok"])
-          if (claim(last) !== last) { expect([src, v]).toEqual([src, 1]) }
-          flushRetirements()
-        }
-      }
+    test(`${names[0]}: ${example.split("\n")[0]}`, () => holds(example, value))
+  }
+  // a page of the gallery that gives its own values cards: each example, among the page's names
+  for (const [page, source] of Object.entries(EXAMPLES)) {
+    if (!/ doc [("]/.test(source)) { continue }
+    test(`the cards of ${page}`, () => {
+      const scope = createScope()
+      evaluateGeneration(() => evaluateCells(sourcesOf(blocksOf(source)), scope) as unknown as Value)
+      const examples = Object.keys(scope).flatMap((name) => cardOf(scope[name])?.example ?? [])
+      expect(examples.length).toBeGreaterThan(0)
+      for (const example of new Set(examples)) { holds(example, (src) => unwrap(evaluateIn(src, Object.create(scope)))) }
     })
   }
 })

@@ -1,0 +1,70 @@
+; # Ease: ways to get from 0 to 1
+
+; A move takes a while. A pace says how far along it is at each moment: it takes the share of the time gone and gives the share of the way done, both from 0 to 1. Each word here is one pace, and `along` goes by one between two values.
+
+; ## Moments
+; A pace shows best at many moments at once. Here are 24, the first at 0 and the last at 1.
+
+moments: 0 ..< 24 ÷ 23,
+moments,
+
+; ## Steady and gentle
+; The plainest pace does in each moment as much as in any other. A gentle one spares the start and the end, and makes it up in the middle.
+
+; A steady pace at the 24 moments:
+steady: { t | t } doc (
+  "The share of the way done when the share `t` of the time has gone, both from 0 to 1: as much in each moment as in any other.",
+  "steady([0, 0.25, 1]) = [0, 0.25, 1]"),
+steady(moments),
+
+; A gentle one:
+gentle: { t | 3 - (2*t) * t*t } doc (
+  "The share of the way done when the share `t` of the time has gone, both from 0 to 1: slow at the start and at the end.",
+  "gentle([0, 0.25, 0.5, 1]) = [0, 0.15625, 0.5, 1]"),
+gentle(moments),
+
+; ## Late and eager
+; A pace may keep its hurry for one end.
+
+; A late pace:
+late: { t | t^3 } doc (
+  "The share of the way done when the share `t` of the time has gone, both from 0 to 1: it holds back, then hurries.",
+  "late([0, 0.5, 1]) = [0, 0.125, 1]"),
+late(moments),
+
+; An eager one:
+eager: { t | 1 - (1 - t)^3 } doc (
+  "The share of the way done when the share `t` of the time has gone, both from 0 to 1: it hurries, then settles.",
+  "eager([0, 0.5, 1]) = [0, 0.875, 1]"),
+eager(moments),
+
+; ## Past the end
+; A spring runs past where it is going and comes back. How far past is one number.
+
+; A spring at the 24 moments:
+past: 1.7 doc "How far past the end a spring runs: more is farther.",
+spring: { t |
+  u: t - 1,
+  1 + u^3*(past + 1) + u^2*past
+} doc (
+  "The share of the way done when the share `t` of the time has gone, both from 0 to 1: it runs past the end, farther for a greater `past`, and comes back to it.",
+  "spring(0.75) > 1"),
+spring(moments),
+
+; ## Along
+; A pace alone is a number. `along` puts it to work between two values: numbers, places, colors.
+
+; A quarter of the time into a gentle move from one place to another:
+along: { a, b, t | a + (b - a * t) } doc (
+  "The value the share `t` of the way from `a` to `b`: numbers, places, colors.",
+  "along([0, 0], [100, 40], 0.25) = [25, 10]"),
+along([0, 0], [100, 40], gentle(0.25)),
+
+; ## All of them
+; A page that lets its reader choose a pace wants them by name.
+
+; The paces, each under its name:
+paces: (steady: steady, gentle: gentle, late: late, eager: eager, spring: spring) doc "Every pace of this page under its name.",
+paces,
+
+export(steady, gentle, late, eager, spring, along, paces, past),

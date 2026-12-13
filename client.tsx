@@ -76,9 +76,9 @@
 
 import { signal, computed, effect, batch } from "@preact/signals-core"
 import {
-  tensorView, labelled, heatScale, numberText, documentHash, identifierRegexp, numberRegexp, numberRules, stringRegexp, operatorRegexp, delimiterRegexp,
+  tensorView, labelled, heatScale, numberText, documentHash, identifierRegexp, numberRegexp, numberRules, stringRegexp, operatorRegexp, delimiterRegexp, wordRegexp,
   connect, mirrors, payloads, root, update, write, call, told, cellsBefore,
-  type Desc, type Doc, type SourceKind, type ToPage, type ToWorker, type Tree as SyntaxTree, type Where,
+  type Binding, type Desc, type Doc, type SourceKind, type Spot, type ToPage, type ToWorker, type Tree as SyntaxTree, type Where,
 } from "./protocol"
 import { EXAMPLES } from "./examples"
 import { COURSE } from "./course/index"
@@ -137,6 +137,8 @@ loader.config({ monaco })
 // and streams the camera, the microphone and the pointer in.
 
 const environmentNames = signal(new Map<string, { detail: string, doc: Doc | null }>())
+// what the program's names hold after its last run
+const programNames = signal(new Map<string, { held: string, params: string | null, doc: Doc | null }>())
 
 // The display's pixels a CSS pixel: the worker draws pictures at it, and hears of each change
 // – a move to another screen, a zoom
@@ -174,7 +176,8 @@ function receive({ data: m, target }: MessageEvent<ToPage>) {
       environmentNames.value = new Map(m.names.map(([name, detail, doc]) => [name, { detail, doc }]))
       return
     }
-    case "parsed": { showParseErrors(m); parsedOnPage(m); return }
+    case "parsed": { showParseErrors(m); keepNames(m); parsedOnPage(m); return }
+    case "names": { programNames.value = new Map(m.names.map(([name, held, params, doc]) => [name, { held, params, doc }])); return }
     case "warnings": { showWarnings(m); return }
     case "lives": case "tensor": {
       // the program's value says which program it is of, as it is shown
@@ -836,6 +839,24 @@ const markersOf = (list: { message: string, o: Where }[], severity: monaco.Marke
 const showParseErrors = ({ d, errors }: Extract<ToPage, { t: "parsed" }>) => {
   for (const ed of editorsShowing(d)) { monaco.editor.setModelMarkers(ed.getModel()!, "fluent-syntax", markersOf(errors, monaco.MarkerSeverity.Error)) }
 }
+// Its names come with the errors: where each is bound, and which binding each use reads.
+// They are kept for the text they were read from; a text that has moved on has none.
+const namesIn = new WeakMap<editor.ITextModel, { version: number, bound: Binding[], reads: [Spot, number][] }>()
+const keepNames = ({ d, bound, reads }: Extract<ToPage, { t: "parsed" }>) => {
+  for (const ed of editorsShowing(d)) { const model = ed.getModel()!; namesIn.set(model, { version: model.getVersionId(), bound, reads }) }
+}
+const rangeAt = ([line, from, to]: Spot) => new monaco.Range(line, from, line, to)
+// the name at a place – the pointer on it, or the cursor at its end – and its binding
+const nameAt = (model: editor.ITextModel, position: monaco.Position): { at: monaco.Range, of: Binding } | null => {
+  const names = namesIn.get(model)
+  if (!names || names.version !== model.getVersionId()) { return null }
+  const find = (reach: number) => {
+    const on = ([line, from, to]: Spot) => line === position.lineNumber && from <= position.column && position.column < to + reach
+    const read = names.reads.find(([at]) => on(at)), of = read ? names.bound[read[1]] : names.bound.find(({ at }) => on(at))
+    return of ? { at: rangeAt(read ? read[0] : of.at), of } : null
+  }
+  return find(0) ?? find(1)
+}
 // The warnings since the program last ran mark each editor that shows their document
 const showWarnings = ({ warnings }: Extract<ToPage, { t: "warnings" }>) => {
   for (const ed of editorRegistry) {
@@ -1060,11 +1081,7 @@ function ViewInner({ d }: { d: Desc }): JSX.Element {
         ))}
       </div>
     )
-    case "record": return (
-      <div>
-        {d.entries.map(([key, value]) => <div key={key}><span className="font-bold">{key}:</span> <View d={value} /></div>)}
-      </div>
-    )
+    case "record": return <RecordView d={d} />
     case "function": return <FunctionView d={d} />
     case "error": return <ErrorView d={d} />
     case "tree": return <TreeView roots={d.roots} />
@@ -1073,6 +1090,21 @@ function ViewInner({ d }: { d: Desc }): JSX.Element {
     case "callback": return <div className="text-violet-500">function</div>
     case "ui": return <WidgetView d={d} />
   }
+}
+
+// A list with names. The names stand in a column of their own, written as the source
+// writes them, and each value stands beside its name.
+function RecordView({ d }: { d: Extract<Desc, { k: "record" }> }): JSX.Element {
+  return (
+    <div className="grid gap-x-3" style={{ gridTemplateColumns: "max-content minmax(0, 1fr)" }}>
+      {d.entries.map(([key, value], row) => (
+        <div key={key} className={`grid col-span-2 ${row ? "border-t border-neutral-800 mt-1.5 pt-1.5" : ""}`} style={{ gridTemplateColumns: "subgrid" }}>
+          <div className="font-mono"><span style={{ color: `#${tokenColors.identifier}` }}>{key}</span><span style={{ color: `#${tokenColors.operator}` }}>:</span></div>
+          <div><View d={value} /></div>
+        </div>
+      ))}
+    </div>
+  )
 }
 
 const Pending = () => <span className="opacity-50">…</span>
@@ -1327,6 +1359,8 @@ const EDITOR_OPTIONS: editor.IStandaloneEditorConstructionOptions = {
   // hook glyphs ⊸/⟜ come from one face instead of two mismatched fallbacks
   fontFamily: '"BQN386", Menlo, Monaco, "Courier New", monospace',
   fixedOverflowWidgets: true,
+  // the page's names are offered by its own provider, which offers no name spelled in glyphs
+  wordBasedSuggestions: "off",
   scrollBeyondLastLine: false,
   bracketPairColorization: { independentColorPoolPerBracketType: true, enabled: true },
   unicodeHighlight: { ambiguousCharacters: false },
@@ -1508,11 +1542,49 @@ monaco.languages.register({ id: "fluent" })
 // worker lists every name in the environment with its card when it starts.
 registeredProviders.push(monaco.languages.registerHoverProvider("fluent", {
   provideHover(model, position) {
-    const token = fluentTokenAt(model, position)
+    // a name the text binds is the text's, whatever the environment calls by it
+    const token = nameAt(model, position) ? null : fluentTokenAt(model, position)
     const meta = token ? environmentNames.peek().get(token)?.doc : null
     return meta ? { contents: [{ value: docCard(meta, true, coloredInline), supportHtml: true }] } : null
   },
 }))
+
+// A name goes to the place the text binds it: Cmd+Click and F12 ask here. The worker
+// resolved every name as it parsed the text; a name of the environment has no place.
+registeredProviders.push(monaco.languages.registerDefinitionProvider("fluent", {
+  provideDefinition(model, position) {
+    const found = nameAt(model, position)
+    if (!found) { return null }
+    const of = rangeAt(found.of.at)
+    return [{ uri: model.uri, range: of, targetSelectionRange: of, originSelectionRange: found.at }]
+  },
+}))
+// What a name of the text is: how it is called or the line that binds it, what it holds
+// now, and its card. A parameter and a name bound inside a function hold a value only
+// while the function runs, and the worker keeps none. What a name of the program's own
+// scope holds is what the last run left under it.
+registeredProviders.push(monaco.languages.registerHoverProvider("fluent", {
+  provideHover(model, position) {
+    const found = nameAt(model, position)
+    if (!found) { return null }
+    const { at, of } = found, name = model.getValueInRange(rangeAt(of.at))
+    if (of.how === "given") {
+      return { range: at, contents: [{ value: [fenced(`{ ${of.head} | … }`), "given when the function is called"].join("\n\n") }] }
+    }
+    const held = of.how === "top" ? programNames.peek().get(name) : undefined
+    // the binding as written, to the end of its first line and without the card it gives its
+    // value; one that binds more names says no more than this name
+    const [row, from] = of.at, last = of.ends && (of.ends[0] === row ? of.ends[1] : model.getLineMaxColumn(row))
+    const written = last ? model.getValueInRange(new monaco.Range(row, from, row, last)).trim().replace(/\s+doc\s+"(?:\\.|[^"\\])*"$/, "") : name
+    const head = held?.doc?.signature || (held?.params != null ? `${name}(${held.params})` : held?.held.startsWith("a function") ? name : written.length > 80 ? written.slice(0, 79) + "…" : written)
+    // a head that is a call already says the name holds a function
+    const kind = held ? (held.doc?.signature || held.params) != null ? held.held.replace(/^a function ?/, "") : held.held : of.how === "run" ? "bound each time the function runs" : ""
+    const said = held?.doc ? docCard(held.doc, false, coloredInline) : ""
+    return { range: at, contents: [{ value: [fenced(head), kind, said].filter(Boolean).join("\n\n"), supportHtml: true }] }
+  },
+}))
+// the page's tests ask for the editor here, to put its cursor at a name and see where it goes
+;(globalThis as Record<string, unknown>).__fluentEditor = () => mainEditor
 
 // Brackets are counted as they open and close, all kinds together as the editor counts
 // them: the state stack holds how deep the text stands, three colors round, so a bracket's
@@ -1556,8 +1628,8 @@ monaco.languages.setLanguageConfiguration("fluent", {
   autoClosingPairs: [...PAIRS, '""'].map(([open, close]) => ({ open: open!, close: close! })),
   surroundingPairs: [...PAIRS, '""'].map(([open, close]) => ({ open: open!, close: close! })),
   indentationRules: { increaseIndentPattern: /^\s*[\(\{\[]/, decreaseIndentPattern: /^\s*[\)\}\]]/ },
-  // identifiers: letter-based symbols
-  wordPattern: /(?:\p{L})[\p{L}\p{N}]*/gu,
+  // a word is what the grammar reads as one: a number, a name, a name spelled in glyphs
+  wordPattern: wordRegexp,
   comments: { lineComment: ";" },
 })
 
@@ -1738,9 +1810,15 @@ const TABLED = new Set(SYMBOL_TABLE.map(([symbol]) => symbol))
 registeredProviders.push(monaco.languages.registerCompletionItemProvider("fluent", {
   provideCompletionItems: (model, position) => {
     const word = model.getWordUntilPosition(position)
+    // a name spelled in glyphs is typed whole: nothing is offered to finish `+` or `..<`
+    if (word.word && !/[\p{L}\p{N}]/u.test(word.word) && !identifierRegexp.test(word.word)) { return { suggestions: [] } }
     const range = { startLineNumber: position.lineNumber, endLineNumber: position.lineNumber, startColumn: word.startColumn, endColumn: word.endColumn }
+    // the names the page's text holds, but the one being typed and those the environment offers
+    const held = new Set(model.getValue().match(new RegExp(identifierRegexp.source, "gu")))
+    held.delete(word.word)
     return {
       suggestions: [
+        ...[...held].filter((name) => !environmentNames.peek().has(name)).map((name) => ({ label: name, kind: monaco.languages.CompletionItemKind.Text, insertText: name, range })),
         ...SYMBOL_TABLE.map(([symbol, name, detail, filterText]) => ({
           label: `${symbol} ${name}`, kind: monaco.languages.CompletionItemKind.Text, insertText: symbol, detail, range, filterText,
         })),
