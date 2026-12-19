@@ -497,6 +497,15 @@ export class GPU {
   get device(): GPUDevice { return this.#dev; }
   #bytes = (u: UOp): number => Math.max(numel(u.shape), 1) * 4;
 
+  // A kernel is bound with every buffer it declares – its inputs, its output, its parameters
+  // – read or not, and its layout says so. A layout WebGPU derives from the shader leaves out
+  // an input the kernel never reads, as a gather's index is where every row of the table is
+  // one row: the bind group that names it fails, and its submit with it.
+  #layout = (k: UOp): GPUPipelineLayout => {
+    const n = k.src.length, entry = (binding: number, type: GPUBufferBindingType): GPUBindGroupLayoutEntry => ({ binding, visibility: GPUShaderStage.COMPUTE, buffer: { type } });
+    const entries = [...k.src.map((_, i) => entry(i, "read-only-storage")), entry(n, "storage"), ...((k.arg as { params?: Uint32Array }).params ? [entry(n + 1, "uniform")] : [])];
+    return this.#dev.createPipelineLayout({ bindGroupLayouts: [this.#dev.createBindGroupLayout({ entries })] });
+  };
   // A plan is its kernels in waves (a wave reads only earlier waves, so it runs as one pass)
   // and its leaves. A pipeline lives while some plan runs its text.
   #pipes = new Map<string, { pipe: GPUComputePipeline; plans: number }>();
@@ -515,11 +524,11 @@ export class GPU {
       wave.set(u.id, w);
       (waves[w] ??= []).push(u);
     }
-    const codes = [...new Set(waves.flat().map((k) => (k.arg as { wgsl: string }).wgsl))];
-    for (const code of codes) {
+    const byCode = new Map(waves.flat().map((k) => [(k.arg as { wgsl: string }).wgsl, k] as const)), codes = [...byCode.keys()];
+    for (const [code, k] of byCode) {
       const p = this.#pipes.get(code);
       if (p) p.plans++;
-      else this.#pipes.set(code, { pipe: this.#dev.createComputePipeline({ layout: "auto", compute: { module: this.#dev.createShaderModule({ code }), entryPoint: "main" } }), plans: 1 });
+      else this.#pipes.set(code, { pipe: this.#dev.createComputePipeline({ layout: this.#layout(k), compute: { module: this.#dev.createShaderModule({ code }), entryPoint: "main" } }), plans: 1 });
     }
     // the kernels' parameters, each in a slot of one uniform buffer, written once: a plan's
     // numbers are part of its structure. A slot starts on 256 bytes, the alignment every

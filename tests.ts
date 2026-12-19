@@ -4869,13 +4869,14 @@ describe("the engine", () => {
     const buffer = (size: number) => ({ size, destroy: () => { log.destroyed++ } }) as unknown as GPUBuffer
     const pass = { setPipeline() {}, setBindGroup() {}, dispatchWorkgroups() {}, end() {} }
     const dev = {
-      createBuffer: ({ size }: { size: number }) => { log.created++; return buffer(size) }, createShaderModule: () => ({}), createBindGroup: () => ({}),
+      createBuffer: ({ size }: { size: number }) => { log.created++; return buffer(size) }, createShaderModule: () => ({}), createBindGroup: () => ({}), createBindGroupLayout: () => ({}), createPipelineLayout: () => ({}),
       createComputePipeline: () => { log.pipelines++; return { getBindGroupLayout: () => ({}) } },
       createCommandEncoder: () => ({ beginComputePass: () => pass, copyBufferToBuffer() {}, finish: () => ({}) }),
       queue: { writeBuffer() {}, submit() {}, onSubmittedWorkDone: () => { const p = Promise.resolve(); log.done.push(new WeakRef(p)); return p } },
       pushErrorScope() {}, popErrorScope: async () => (failFirst && !log.popped++ ? { message: "invalid" } : null),
     }
     ;(globalThis as any).GPUBufferUsage ??= { STORAGE: 128, COPY_SRC: 4, COPY_DST: 8 }
+    ;(globalThis as any).GPUShaderStage ??= { COMPUTE: 4 }
     return { gpu: new GPU(dev as unknown as GPUDevice, false), log, buffer }
   }
   test("a scatter-add sums each row's own values: an ∞ in one row is not NaN in another", async () => {
