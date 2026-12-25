@@ -1,0 +1,169 @@
+; # Remembering less
+
+; A language model that reads a long text looks back at everything it has read, for every word it writes. What would it still know if it kept much less? Here the past is a row of handwritten digits, read a column of pixels at a time, so what a memory loses can be seen.
+
+; ## The past
+; Sixty-four digits, 16 columns each: 1024 columns, read left to right and line by line. Below them, sixteen more digits, which are not in the row. The file arrives after the page; until it does, everything is blank.
+N: 64, ; digits in the past
+Q: 16, ; digits to ask about
+B: 16, ; columns in a digit
+mnist: LoadSafeTensorFromURL("mnist.safetensors"),
+framed: { x | padAxis(padAxis(x ⍴ [-1, 14, 14], 1, 1, 1), 2, 1, 1) },
+digits: ${ cond(guard((#mnist) > 0, { framed(slice(mnist_2_1, 0, N + Q)) }), { fill([N + Q, B, B], 0) }) },
+past: slice(digits, 0, N),
+asked: slice(digits, N),
+board: { x, wide | permute(x ⍴ [-1, wide, B, B], [0, 2, 1, 3]) ⍴ [-1, wide*B] },
+enlarged: { x, s | h: shape(x)_0, w: shape(x)_1, x ⍴ [h, 1, w, 1, -1] * fill([1, s, 1, s, 1], 1) ⍴ [h*s, w*s, -1] },
+tinted: { x, color, s | enlarged(unsqueeze(x ⌈ 0 ⌊ 1, -1) * light(color), s) },
+size: 2*Density(),
+Grid(1)(
+  tinted(board(past, 16), ink, size),
+  tinted(board(asked, 16), orange, size),
+),
+
+; ## A question
+; A column of the past carries a key, which says what it belongs to, and a value, its 16 pixels. The key is its digit seen at half the sharpness, less what all digits share, at length 1. A question is made the same way from the upper half of a new digit. The keys nearest to a question point to digits that begin as it does. How alike the 16 questions and the 64 digits are, a question a row:
+seenSmall: { x | μ(μ(x ⍴ [-1, B÷2, 2, B÷2, 2], 4), 2) ⍴ [-1, B*B÷4] },
+common: μ(seenSmall(past), 0),
+unit: { v | v ÷ (norm(v, -1, 1) + 0.000001) },
+keys: unit(seenSmall(past) - common),
+upper: 0 ..< B*B÷4 < B*B÷8,
+questions: unit(seenSmall(asked) - common * upper),
+alike: questions @ transpose(keys),
+enlarged(heat(alike), 4*Density()),
+
+; ## Where in the digit
+; An answer is drawn a column at a time, so a question also says which column it wants. A position is an angle that turns by the same step with every column. Four hands turn here, once, twice, three and four times a digit; `place` is how well they agree across a gap, and it is 1 when the gap is whole digits.
+turns: [1, 2, 3, 4] * 2*π ÷ B,
+place: { gap | μ(cos(unsqueeze(gap, -1) * turns), -1) },
+gaps: linspace([-24, 24], 200),
+plot(gaps, (place(gaps),), ("agreement",), ("columns apart", "")),
+
+; ## Looking back at everything
+; The two agreements add up to a score, e to the score is a weight, and the answer is the weighted mean of all the values so far. Above, what the question shows; below, the answer drawn from the whole past.
+sharp: 30,
+exact: 12,
+never: -1000000000,
+scores: { sims, from, seen |
+  sims * sharp ⍴ [Q, 1, N, 1] + (exact * place(0..<B ⍴ [B, 1] - (0..<B)) ⍴ [1, B, 1, B]) + (1 - (seen ⍴ [from, 1, N, B]) * never) ⍴ [Q, B, N*B]
+},
+values: permute(past, [0, 2, 1]) ⍴ [N*B, B],
+upright: { y | permute(y, [0, 2, 1]) },
+columns: 0 ..< N*B,
+whole: { t | upright(softmax(scores(alike, 1, columns ≤ t), -1) @ values) },
+half: asked * (0..<B ⍴ [B, 1] < B÷2),
+answers: whole(N*B - 1),
+Grid(1)(
+  tinted(board(half, 16), orange, size),
+  tinted(board(answers, 16), ink, size),
+),
+
+; ## Sums that merge
+; Keeping every column costs more the longer the past is. So an old digit is folded into a sum: how many columns, their keys, their keys squared, their values, their positions. Two sums that cover equally many digits add up to one that covers twice as many, as a carry does in a binary counter – 1 and 1 make 2, 2 and 2 make 4 – so 62 old digits need at most 6 sums. Down the picture time passes, a digit a row; across are the old digits, and a color is one sum.
+levels: 2 ^ 0..<6,
+sumOf: { old | ; [6, N]: which old digits each level's sum holds, of `old` of them
+  at: 0..<N - 1,
+  size: levels ⍴ [6, 1],
+  start: floor(old ÷ (2*size)) * 2*size,
+  (floor(old ÷ size) % 2) * (at ≥ start) * (at < (start + size))
+},
+heldBy: { old | Σ(sumOf(old) * (levels ⍴ [6, 1]), 0) },
+history: stack(unstack(0..<N-1) ' heldBy),
+enlarged(heat(log(history + 0.5)), 4*Density()),
+
+; ## What a mean leaves out
+; A sum gives the mean key, and the mean key gives one score for all it holds. But the mean of e^x is more than e to the mean of x: the few best keys count most. For scores spread like a bell, what is missing is half their variance, and the keys squared are kept to know it. The sharper the question, the more it matters. Yet no weight is more than the best key's, so past some sharpness the bell promises too much. The logarithm of the mean weight of the 64 digits, for the first question – all of them, their mean alone, and the mean with half the variance:
+spreadOf: { middle, squares | squares - middle^2 ⌈ 0 },
+meanKey: μ(keys, 0),
+spread: spreadOf(meanKey, μ(keys^2, 0)),
+sharps: linspace([0, 40], 100),
+q: questions_0,
+plot(sharps, (
+  log(μ(exp(sharps ⍴ [-1, 1] * alike_0), -1)),
+  sharps * Σ(q * meanKey),
+  sharps * Σ(q * meanKey) + (sharps^2 ÷ 2 * Σ(q^2 * spread)),
+), ("all", "the mean", "with half the variance"), ("sharpness", "log weight")),
+
+; ## Looking up
+; Old digits are also put on a shelf, their keys and values rounded to 3 bits. The catalogue has one key a digit, at 4 bits, and a question picks the `count` best old digits by it. Where in the digit a column stands is not in the catalogue: the hands turn too much within a digit to say anything about the whole of it. What is picked is taken out of its sum – a sum can give back what it was given – so nothing counts twice. The start of the past and its newest digits stay as they were.
+rounded: { x, bits |
+  low: min(x, -1, 1),
+  step: max(x, -1, 1) - low ÷ (2^bits - 1) + 0.000001,
+  round(x - low ÷ step) * step + low
+},
+shelf: rounded(keys, 3),
+shelfValues: rounded(values, 3),
+catalogue: rounded(keys, 4),
+kept: 2, ; the newest digits that stay whole
+memory: { t, count, corrected |
+  complete: floor(t - B ⌈ 0 ÷ B) + 1,
+  old: complete - (complete ⌊ kept),
+  isOld: (0..<N ≥ 1) * (0..<N ≤ old),
+  fitting: where(isOld, questions @ transpose(catalogue), -9),
+  better: Σ((fitting ⍴ [Q, 1, N]) > (fitting ⍴ [Q, N, 1]), -1),
+  found: (better < count) * isOld, ; [Q, N]
+  fresh: (columns ≤ t) * (1 - repeat(isOld, B)) ⍴ [N, B],
+  rest: sumOf(old) * (1 - found ⍴ [Q, 1, N]), ; [Q, 6, N]
+  many: Σ(rest, -1, 1), ; [Q, 6, 1]
+  each1: many ⌈ 1,
+  key: rest @ keys ÷ each1,
+  value: rest @ μ(past, -1) ÷ each1, ; [Q, 6, B]
+  position: rest @ (0..<N * B + (B-1 ÷ 2) ⍴ [N, 1]) ÷ each1,
+  spreads: spreadOf(key, rest @ (keys^2) ÷ each1),
+  ask: questions ⍴ [Q, 1, -1],
+  gain: corrected * sharp^2 ÷ 2 * Σ(ask^2 * spreads, -1),
+  bySum: sharp * Σ(ask * key, -1) + gain + log(B * each1 ⍴ [Q, 6]) + ((many ⍴ [Q, 6] = 0) * never),
+  sums: bySum ⍴ [Q, 1, 6] + (exact * place(0..<B ⍴ [1, B, 1] - (position ⍴ [Q, 1, 6]))),
+  sims: where(found, questions @ transpose(shelf), alike),
+  single: scores(sims, Q, unsqueeze(found, -1) + (fresh ⍴ [1, N, B]) ⌊ 1),
+  weights: softmax(concat((single, sums), -1), -1), ; [Q, B, N*B + 6]
+  (
+    upright(slice(weights, [0, 0, 0], [-1, -1, N*B]) @ shelfValues + (slice(weights, [0, 0, N*B]) @ value)),
+    fresh, found, rest, value, many
+  )
+},
+
+; ## The memory at work
+; Time runs with the first slider, the second picks the question, the third how many digits are looked up. White is kept as it was, orange is looked up, blue is all that the sums still know. Below them stand the question, the answer from everything, and the answer from this memory.
+moment: $1,
+which: $0.73,
+lookups: $0.25,
+corrected: $0,
+t: round(moment * (N*B - 1)),
+now: round(which * (Q-1)),
+count: round(lookups * 8),
+state: ${ memory(t, count, corrected) },
+remembered: ${
+  smear: Σ((state_3)_now ⍴ [6, N, 1] * (state_4_now ⍴ [6, 1, B]), 0) ⍴ [N, B, 1],
+  found: state_2_now ⍴ [N, 1, 1],
+  fresh: state_1 ⍴ [N, 1, B],
+  colored: { x, color | unsqueeze(board(x, 16), -1) * light(color) },
+  enlarged(colored(past * fresh, [1, 1, 1]) + colored(past * found, orange) + colored(smear * fill([1, 1, B], 1), blue), size)
+},
+close: { x, color | tinted(x, color, 12*Density()) },
+used: ${ Σ(state_1) + (Σ(state_2_now) * B) + Σ((state_5)_now > 0) },
+passing: $0,
+{ when(passing, { moment:= moment + 1÷256 ⌊ 1, passing:= moment < 1 }) } ⟳ Time()*30, ; a quarter of a digit, 30 times a second
+Grid(1)(
+  Grid([1, 3])(
+    Text("time"), Slider(moment),
+    Text("question"), Slider(which),
+    Text("looked up"), Slider(lookups),
+    Text("half the variance"), Checkbox(corrected),
+  ),
+  Button("Let time pass", { moment:= 0, passing:= 1 }),
+  remembered,
+  Grid(3)(
+    Text("question"), Text("from everything"), Text("from memory"),
+    ${ close(half_now, orange) }, ${ close(whole(t)_now, ink) }, ${ close(state_0_now, ink) },
+  ),
+  ${ Text("**" ++ String(used) ++ "** things to weigh, where the whole past has **" ++ String(t + 1) ++ "**") },
+),
+
+; ## How much to look up
+; How far the memory's answers are from the answers from everything, over all 16 questions at the end of the past: the root of the mean squared difference of a pixel, for 0 to 8 digits looked up. With a softer question – set `sharp` to 10 above – more digits have a say, and more have to be looked up.
+missed: { corrected | stack(unstack(0..<9) ' { n | √μ((memory(N*B - 1, n, corrected)_0 - answers)^2) }) },
+plot(0..<9, (missed(0), missed(1)), ("the mean", "with half the variance"), ("digits looked up", "difference")),
+
+; ## What it costs
+; The columns, digits and sums to weigh stay few, but the shelf and its catalogue still grow with the past, only more slowly. And a sum has forgotten which value went with which key: it can say what old digits look like on the whole, never what one of them was.
