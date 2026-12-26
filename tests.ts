@@ -4833,6 +4833,18 @@ describe("the engine", () => {
     expect(toposort(optimizeMany([joined.node])[0]!).filter((u) => u.op === "FUSED").length).toBeLessThan(40)
     expect(joined.slice(200).js()).toEqual(pieces[200]!.slice(0).js())
   })
+  test("a side of a matrix product that is itself computed is stored, not computed again for each column", async () => {
+    const { optimizeMany } = await import("./engine/opt.ts")
+    const { toposort } = await import("./engine/ir.ts")
+    const table = (...shape: number[]) => engine.tensor(Float32Array.from({ length: shape.reduce((a, n) => a * n, 1) }, (_, i) => Math.sin(i)), { shape })
+    const x = table(64, 32), W = table(32, 48), V = table(48, 40), b = table(48)
+    const inner = engine.add(engine.matmul(x, W), b), out = engine.matmul(engine.tanh(inner), V)
+    const kernels = toposort(optimizeMany([out.node])[0]!).filter((u) => u.op === "FUSED")
+    // the last kernel reads two tables, [64, 48] and V, so it runs as a tile
+    expect(kernels.at(-1)!.src.slice(2).map((s) => s.shape.reduce((a, n) => a * n, 1)).sort((a, b) => a - b)).toEqual([48 * 40, 64 * 48])
+    const [X, w, v] = [x, W, V].map((t) => t.js() as number[][]), at = (i: number, j: number) => Math.tanh(X![i]!.reduce((s, y, k) => s + y * w![k]![j]!, 0) + Math.sin(j))
+    expect((out.js() as number[][])[5]![7]!).toBeCloseTo(v!.reduce((s, row, j) => s + at(5, j) * row[7]!, 0), 3)
+  })
   // a WebGPU device that only counts what the GPU executor asks of it
   const fakeGpu = async ({ failFirst = false } = {}) => {
     const { GPU } = await import("./engine/gpu.ts")

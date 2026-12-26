@@ -320,6 +320,12 @@ const loopOps = (u: UOp, store: Set<number>): { ops: number; loops: UOp[] } => {
 function stores(roots: UOp[], reads: Map<number, number>, ways: Map<number, Map<string, number>>): Set<number> {
   const order = toposort(roots), store = new Set(roots.map((r) => r.id)), at = new Map<number, Map<number, number>>();
   const base = (x: UOp): UOp => { while (VIEW.has(x.op)) x = x.src[0]!; return x; };
+  // the two sides of a product a sum of COST.tile steps or more runs over: stored, it runs as a tile
+  const factors = new Set<number>();
+  for (const u of order) {
+    const p = u.op === "REDUCE" && (u.arg as { op: Fold }).op === "ADD" && u.src[0]!.shape[(u.arg as { axis: number }).axis]! >= COST.tile ? base(u.src[0]!) : null;
+    if (p?.op === "MULTIPLY") for (const x of p.src) factors.add(base(x).id);
+  }
   for (let i = order.length - 1; i >= 0; i--) {
     const u = order[i]!;
     if (VIEW.has(u.op)) continue;
@@ -329,8 +335,8 @@ function stores(roots: UOp[], reads: Map<number, number>, ways: Map<number, Map<
     const a = e / n, steps = u.op === "REDUCE" ? u.src[0]!.shape[(u.arg as { axis: number }).axis]! : 1;
     if (!store.has(u.id)) {
       if (u.op === "REDUCE") { if ((r > 1 && steps > UNROLL) || (a > 1 && (!crowded || stored(loopOps(u, store).ops, a)))) store.add(u.id); }
-      else if (ELEM.has(u.op) && r > 1 && a > 1) {
-        if (stored(mapOps(u, Math.min(REGION, (COST.recompute + a) / (a - 1))), a)) store.add(u.id);
+      else if (ELEM.has(u.op) && (r > 1 || factors.has(u.id)) && a > 1) {
+        if ((factors.has(u.id) && a >= COST.tile) || stored(mapOps(u, Math.min(REGION, (COST.recompute + a) / (a - 1))), a)) store.add(u.id);
         else { const l = loopOps(u, store); if (stored(l.ops, a)) for (const x of l.loops) store.add(x.id); }
       }
     }
