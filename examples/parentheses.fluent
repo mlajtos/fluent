@@ -10,7 +10,7 @@
 ; ```
 ; A point can be one value, so nothing is written twice. Spaced operators run left to right, and `.` hands what stands on its left to the function on its right. The scale goes in at one place:
 this: [7, 6], that: [4, 2], scale: [1, 2],
-shown: { code | Text(StringConcat(format(code), " → ", String(execute(code)))) },
+shown: { code | Text(format(code) ++ " → " ++ format(execute(code))) },
 Grid(1)(
   shown(`this - that ^ 2 . Σ . √`),
   shown(`this - that * scale ^ 2 . Σ . √`),
@@ -20,8 +20,8 @@ Grid(1)(
 ; Such a line is whole after every step, so it can be written without going back. Press the button to write the next step. The tree grows only at its root:
 steps: ("this", "- that", "* scale", "^ 2", ". Σ", ". √"),
 written: $1,
-quoted: { text | StringConcat("`", text, "`") },
-sofar: ${ steps ↑ written ⌿ { a, b | StringConcat(a, " ", b) } },
+quoted: { text | "`" ++ text ++ "`" },
+sofar: ${ steps ↑ written ⌿ { a, b | a ++ " " ++ b } },
 Grid(1)(
   Grid(2)(
     Button("Next step", { written:= written + 1 ⌊ #steps }),
@@ -75,19 +75,17 @@ Grid(1)(
 ; ## Sums before products
 ; School rules do powers first, then products, then sums. Whoever needs another order pays in parentheses: ((a + b)(c + d))². In Fluent no operator goes before another. What is written without spaces goes first, whatever it is:
 (a, b, c, d): (1, 2, 3, 4),
-Grid(2)(
-  shown(`a+b * c+d ^ 2`), `a+b * c+d ^ 2`,
-),
+drawn: { code | Grid(2)(shown(code), code) },
+drawn(`a+b * c+d ^ 2`),
 
 ; The school's own favourite, a²b² + c²d², is not a line of such steps. It is the same thing done to two pairs, so the pairs can stand in rows:
-Grid(2)(
-  shown(`[a, c] * [b, d] ^ 2 . Σ`), `[a, c] * [b, d] ^ 2 . Σ`,
-),
+drawn(`[a, c] * [b, d] ^ 2 . Σ`),
 
-; With and without spaces makes two levels, and no more. A tree that branches deeper on both sides still takes a parenthesis:
-Grid(2)(
-  shown(`a*b + c ^ (d-c * b)`), `a*b + c ^ (d-c * b)`,
-),
+; Without spaces a line runs left to right too, so a few steps can stand on the right of an operator as well:
+drawn(`a*b + c ^ d-c*b`),
+
+; With and without spaces makes two levels, and no more. When what stands on the right is itself two such groups joined, it still takes a parenthesis:
+drawn(`a*b - (a+b * c+d)`),
 
 ; ## Handing over a function
 ; Haskell writes the function first, and needs parentheses for the trees above. Forth writes it last, and `data sqrt map` takes the root too early. In Fluent a function between two values is called with them, and one that stands to the right of an operator is itself a value:
@@ -106,12 +104,12 @@ Grid(1)(
 ;
 ; Marks alone put the used values back on top. A word without marks puts its own value there. That is the whole language, and its functions can be Fluent's:
 amid: { word, marks | Σ(StringToCodes(word) (⊗ =) StringToCodes(marks), -1) },
-chosen: { values, wanted | ListGather(values, (>wanted) ↑ Σ(wanted)) },
+chosen: { values, wanted | ListGather(values, >wanted ↑ Σ(wanted)) },
 obey: { pile, word |
   n: Σ(amid(word, ".:;,")),
-  seen: pile ↑ (0 - n),
+  seen: pile ↑ -n,
   used: chosen(seen, amid(word, ".:") ↑ n),
-  kept: pile ↓ (0 - n) ++ chosen(seen, amid(word, ":;") ↑ n),
+  kept: pile ↓ -n ++ chosen(seen, amid(word, ":;") ↑ n),
   name: word ↓ n,
   cond(
     guard(n = 0, { pile ++ (execute(word),) }),
@@ -128,7 +126,7 @@ Grid(1)(
   ${
     words: struck split " ",
     piles: ListScan(words, obey, ()) ↓ 1,
-    Grid([1, 4])(ListReduce(ListZip(words, piles), { rows, row | rows ++ (Text(quoted(row_0)), Text(quoted(String(row_1)))) }, ()))
+    Grid([1, 4])(ListZip(words, piles) ' { row | (Text(quoted(row_0)), Text(quoted(format(row_1)))) })
   },
 ),
 
