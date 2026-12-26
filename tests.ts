@@ -3274,10 +3274,13 @@ describe("every name in shipped Fluent source resolves", () => {
     // Toys on a floor takes where a ray meets the floor, its first two numbers;
     // Advent of Code's eighth day takes the n letters a step copies, a password's 8 letters
     // and the first 12 steps, and its twelfth a room's name, the doors of a plan's first
-    // two rooms, twice, and the 9 levels below the workshop
+    // two rooms, twice, and the 9 levels below the workshop; the page on parentheses takes
+    // the steps written so far, the values a word looks at from the top of the pile, the
+    // marks of a word, twice, and as many values as are wanted
     const day8 = ["n", "8", "12"], day12 = ["1", "8", "8", "9"]
     const book = ["2 ⌊ length(r)", "i", "k", "k", "k", "k"], day1 = ["-3", "-3"], project = ["2", "3", "2", "2"], records = ["2"], flights = ["3", "3"], toys = ["2"]
-    expect(counts.sort()).toEqual(["Σ(parted)", "1", "1", "#b", "arrow", "dots", "Σ(k)", "argmax((more ++ [0]) = 0)", "argmax((more ++ [0]) = 0)", "n", "30", "300", "300", "300", "300", "2", "#at", "-1", ...day1, ...book, ...book, ...project, ...records, ...flights, ...toys, ...day8, ...day12].sort())
+    const parentheses = ["written", "0 - n", "n", "n", "Σ(wanted)"]
+    expect(counts.sort()).toEqual(["Σ(parted)", "1", "1", "#b", "arrow", "dots", "Σ(k)", "argmax((more ++ [0]) = 0)", "argmax((more ++ [0]) = 0)", "n", "30", "300", "300", "300", "300", "2", "#at", "-1", ...day1, ...book, ...book, ...project, ...records, ...flights, ...toys, ...day8, ...day12, ...parentheses].sort())
   })
 
   test("the README's names at a glance are each one function", async () => {

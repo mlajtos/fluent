@@ -1,0 +1,142 @@
+; # Fewer parentheses
+
+; In [I Hate Parenthesis](https://aaah.run/struck) Aaron Kriegman names two curses of code: parentheses, and names for values that deserve none. Here are the problems of that article, one at a time, written in Fluent.
+
+; ## Adding a scale
+; How far apart are two points, and how far when each axis has a scale of its own? In most languages the second line is the first one changed in four places:
+; ```text
+; sqrt(pow2(this.x - that.x) + pow2(this.y - that.y))
+; sqrt(pow2(scale.x * (this.x - that.x)) + pow2(scale.y * (this.y - that.y)))
+; ```
+; A point can be one value, so nothing is written twice. Spaced operators run left to right, and `.` hands what stands on its left to the function on its right. The scale goes in at one place:
+this: [7, 6], that: [4, 2], scale: [1, 2],
+shown: { code | Text(StringConcat(format(code), " → ", String(execute(code)))) },
+Grid(1)(
+  shown(`this - that ^ 2 . Σ . √`),
+  shown(`this - that * scale ^ 2 . Σ . √`),
+),
+
+; ## In the order you think
+; Such a line is whole after every step, so it can be written without going back. Press the button to write the next step. The tree grows only at its root:
+steps: ("this", "- that", "* scale", "^ 2", ". Σ", ". √"),
+written: $1,
+quoted: { text | StringConcat("`", text, "`") },
+sofar: ${ steps ↑ written ⌿ { a, b | StringConcat(a, " ", b) } },
+Grid(1)(
+  Grid(2)(
+    Button("Next step", { written:= written + 1 ⌊ #steps }),
+    Button("Start again", { written:= 1 }),
+  ),
+  ${ Text(quoted(sofar)) },
+  ${ execute(quoted(sofar)) },
+  ${ execute(sofar) },
+),
+
+; ## Using a value twice
+; The article's next expression needs the distance r twice, once under 1 and once by itself: 1/r + r. Must r be cut out of the line and given a name?
+; `+ ⟜ reciprocal` adds a value to its own reciprocal. The value arrives from the left once, and the function uses it twice:
+(x, y): (3, 4),
+Grid(1)(
+  shown(`x^2 + y^2 . √ . (+ ⟜ reciprocal)`),
+  shown(`x^2 + y^2 . √ . { r | 1÷r + r }`),
+),
+
+; The second line does name it, but at the place where it is used, and the name is gone after `}`. Nothing before it had to be changed. The article asks for a graph where the root is computed once and read twice. Written out in full, and with the value handed on:
+Grid(2)(
+  `1 ÷ √(x^2 + y^2) + √(x^2 + y^2)`,
+  `x^2 + y^2 . √ . (+ ⟜ reciprocal)`,
+),
+
+; ## Asking a question once
+; Data with a hole in it must be refused with a word about the hole, and data with a zero must be refused too. With `if`, the question about the hole is either asked twice or stored under a name:
+; ```text
+; if data.any(is_nan) || data.any(is_zero) {
+;   if data.any(is_nan) { log("uh oh!"); }
+;   return Error;
+; }
+; ```
+; `cond` takes the first guard that holds, so each question stands once, beside its answer:
+verdict: { data | cond(
+  guard(data . isNaN . max, { "refused – uh oh, a hole!" }),
+  guard(data = 0 . max, { "refused" }),
+  { "accepted" },
+) },
+data: $[1, 2, 3],
+Grid(1)(
+  Grid(3)(
+    Button("Whole", { data:= [1, 2, 3] }),
+    Button("With a zero", { data:= [1, 0, 3] }),
+    Button("With a hole", { data:= [1, 0, 0÷0] }),
+  ),
+  data,
+  ${ verdict(data) },
+),
+
+; ## Sums before products
+; School rules do powers first, then products, then sums. Whoever needs another order pays in parentheses: ((a + b)(c + d))². In Fluent no operator goes before another. What is written without spaces goes first, whatever it is:
+(a, b, c, d): (1, 2, 3, 4),
+Grid(2)(
+  shown(`a+b * c+d ^ 2`), `a+b * c+d ^ 2`,
+),
+
+; The school's own favourite, a²b² + c²d², is not a line of such steps. It is the same thing done to two pairs, so the pairs can stand in rows:
+Grid(2)(
+  shown(`[a, c] * [b, d] ^ 2 . Σ`), `[a, c] * [b, d] ^ 2 . Σ`,
+),
+
+; With and without spaces makes two levels, and no more. A tree that branches deeper on both sides still takes a parenthesis:
+Grid(2)(
+  shown(`a*b + c ^ (d-c * b)`), `a*b + c ^ (d-c * b)`,
+),
+
+; ## Handing over a function
+; Haskell writes the function first, and needs parentheses for the trees above. Forth writes it last, and `data sqrt map` takes the root too early. In Fluent a function between two values is called with them, and one that stands to the right of an operator is itself a value:
+areas: (4, 9, 16),
+Grid(1)(
+  shown(`areas ' √`),
+  shown(`areas ⌿ +`),
+),
+
+; ## A language of piles
+; The article ends with a sketch of a language with no parentheses and no names. Values wait in a pile, and a word is a function with a mark for each value it looks at, the last mark for the top of the pile:
+; - `.` takes the value and uses it
+; - `:` uses it and leaves it there
+; - `;` leaves it there unused
+; - `,` throws it away
+;
+; Marks alone put the used values back on top. A word without marks puts its own value there. That is the whole language, and its functions can be Fluent's:
+amid: { word, marks | Σ(StringToCodes(word) (⊗ =) StringToCodes(marks), -1) },
+chosen: { values, wanted | ListGather(values, (>wanted) ↑ Σ(wanted)) },
+obey: { pile, word |
+  n: Σ(amid(word, ".:;,")),
+  seen: pile ↑ (0 - n),
+  used: chosen(seen, amid(word, ".:") ↑ n),
+  kept: pile ↓ (0 - n) ++ chosen(seen, amid(word, ":;") ↑ n),
+  name: word ↓ n,
+  cond(
+    guard(n = 0, { pile ++ (execute(word),) }),
+    guard(#name = 0, { kept ++ used }),
+    { kept ++ (apply(execute(name), used),) },
+  )
+},
+obey((5, 1), ".:/"),
+
+; The article's line for 1/r + r, word by word, with the pile after each. The line can be changed:
+struck: $"3 2 ..^ 4 2 ..^ ..+ .sqrt 1 .; .:/ ..+",
+Grid(1)(
+  TextEditor(struck),
+  ${
+    words: struck split " ",
+    piles: ListScan(words, obey, ()) ↓ 1,
+    Grid([1, 4])(ListReduce(ListZip(words, piles), { rows, row | rows ++ (Text(quoted(row_0)), Text(quoted(String(row_1)))) }, ()))
+  },
+),
+
+; ## Your own line
+; Write any line, and see where it still wants a parenthesis:
+mine: $"3^2 + 4^2 . √",
+Grid(1)(
+  TextEditor(mine),
+  ${ execute(quoted(mine)) },
+  ${ execute(mine) },
+),
