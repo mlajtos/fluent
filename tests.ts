@@ -3358,7 +3358,7 @@ describe("the names of a text: where each is bound, and which binding a use read
     }
     expect(off.slice(0, 20)).toEqual([])
     expect(seen).toBeGreaterThan(5000)
-  })
+  }, 10_000) // every page of the gallery, parsed – over five seconds on a CI runner
   test("the worker sends them with a text's parse errors", async () => {
     const source = "twice: { x | x * 2 },\ntwice(4)"
     toWorker({ t: "parse", source })
