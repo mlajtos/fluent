@@ -4845,6 +4845,23 @@ describe("the engine", () => {
     const [X, w, v] = [x, W, V].map((t) => t.js() as number[][]), at = (i: number, j: number) => Math.tanh(X![i]!.reduce((s, y, k) => s + y * w![k]![j]!, 0) + Math.sin(j))
     expect((out.js() as number[][])[5]![7]!).toBeCloseTo(v!.reduce((s, row, j) => s + at(5, j) * row[7]!, 0), 3)
   })
+  test("a tile reads a table at places another table names, and the names its index takes stand beside the read", async () => {
+    const { lowerMany } = await import("./engine/gpu.ts")
+    const table = (...shape: number[]) => engine.tensor(Float32Array.from({ length: shape.reduce((a, n) => a * n, 1) }, (_, i) => Math.abs(Math.sin(i))), { shape })
+    const program = `{ c, e, r, order |
+      facts: argsort(order),
+      softmax(e @ transpose(c_(0..<512 % 128)) * 3 + (r @ transpose(oneHot(floor(0..<512 ÷ 128), 4)))) @ c_(flat(facts))
+    }`
+    const picked = (run(program) as (...xs: engine.Tensor[]) => engine.Tensor)(table(128, 32), table(256, 32), table(256, 4), engine.uniform(1, [4, 128]))
+    const { toposort } = await import("./engine/ir.ts")
+    const texts = toposort(lowerMany([picked.node])).filter((u) => u.op === "KERNEL").map((u) => (u.arg as { wgsl: string }).wgsl)
+    // a tile's read takes a let of its own, and every name a kernel reads is one it declares
+    expect(texts.some((wgsl) => /\{\n  let v\d+ = .*\n(  let .*\n)*    +[AB]s\d/.test(wgsl))).toBe(true)
+    for (const wgsl of texts) {
+      const declared = new Set([...wgsl.matchAll(/let (v\d+)/g)].map((m) => m[1]))
+      expect([...wgsl.matchAll(/\bv\d+\b/g)].map((m) => m[0]).filter((v) => !declared.has(v))).toEqual([])
+    }
+  })
   // a WebGPU device that only counts what the GPU executor asks of it
   const fakeGpu = async ({ failFirst = false } = {}) => {
     const { GPU } = await import("./engine/gpu.ts")

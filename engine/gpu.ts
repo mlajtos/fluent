@@ -262,18 +262,24 @@ function tileNest(u: UOp, nIn: number): Printed | null {
     else if (of(y, col) && of(x, row)) pairs.push({ term, a: y, b: x });
     else return null;
   }
-  const named = (...m: [UOp, string][]) => nest(WGSL, new Map(m.map(([r, s]) => [r.id, s])));
   const steps = Math.ceil(K / T), SP = Math.ceil(steps / G), MN = M * N;
   // register-blocked micro-tiles: each thread owns an RT×RT block of outputs — RT² FMAs
   // per pair of shared reads, RT² accumulators of instruction-level parallelism
   const RT = 2, L = T / RT;                                                    // L lanes per axis
   const slabDecls = pairs.map((_, j) => `var<workgroup> As${j}: array<f32, ${T * T}>;\nvar<workgroup> Bs${j}: array<f32, ${T * T}>;`).join("\n");
   const stageCells: string[] = [], accDecls: string[] = [], accUpd: string[] = [], ctr = { n: 0 };
+  // one number of a slab: a read, or 0 past its end; an index that reads a table itself takes lets of its own
+  const staged = (cell: string, at: UOp, inside: string, ...names: [UOp, string][]): string => {
+    const c = nest(WGSL, new Map(names.map(([r, s]) => [r.id, s])), ctr);
+    planUses(at, c);
+    const e = `${cell} = select(0.0, ${render(at, c)}, ${inside});`, lets = c.scopes[0]!;
+    return lets.length ? `    {\n${lets.join("\n")}\n    ${e}\n    }` : `    ${e}`;
+  };
   for (let i = 0; i < RT; i++) for (let jj = 0; jj < RT; jj++) {
     const r = `(l.y * ${RT}u + ${i}u)`, cc = `(l.x * ${RT}u + ${jj}u)`;
     pairs.forEach(({ a, b }, j) => {
-      stageCells.push(`    As${j}[${r} * ${T}u + ${cc}] = select(0.0, ${render(a.at, named([row, `(rowB + ${r})`], [k, `(t * ${T}u + ${cc})`]))}, (rowB + ${r}) < ${M}u && (t * ${T}u + ${cc}) < ${K}u);`);
-      stageCells.push(`    Bs${j}[${r} * ${T}u + ${cc}] = select(0.0, ${render(b.at, named([col, `(colB + ${cc})`], [k, `(t * ${T}u + ${r})`]))}, (t * ${T}u + ${r}) < ${K}u && (colB + ${cc}) < ${N}u);`);
+      stageCells.push(staged(`As${j}[${r} * ${T}u + ${cc}]`, a.at, `(rowB + ${r}) < ${M}u && (t * ${T}u + ${cc}) < ${K}u`, [row, `(rowB + ${r})`], [k, `(t * ${T}u + ${cc})`]));
+      stageCells.push(staged(`Bs${j}[${r} * ${T}u + ${cc}]`, b.at, `(t * ${T}u + ${r}) < ${K}u && (colB + ${cc}) < ${N}u`, [col, `(colB + ${cc})`], [k, `(t * ${T}u + ${r})`]));
     });
     // each output adds every term, its reads bound to the slabs
     const c = nest(WGSL, new Map(), ctr);
