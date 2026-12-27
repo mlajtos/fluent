@@ -90,6 +90,7 @@ const server = serve({
     "/fluent.worker.js": evaluationWorker,
     // dataset for the MNIST example (build.ts copies it into dist/ for prod)
     "/mnist.safetensors": () => new Response(Bun.file("./mnist.safetensors")),
+    "/digits28.safetensors": () => new Response(Bun.file("./digits28.safetensors")),
     // names for the makemore example: makemore's names.txt, 32,033 names (build.ts copies it too)
     "/names.txt": () => new Response(Bun.file("./names.txt")),
     // symbol font for the editor and AST viz (build.ts copies it for prod)

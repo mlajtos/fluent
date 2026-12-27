@@ -50,6 +50,8 @@ import xmanifold3d_clay from "./examples/manifold3d-clay.fluent" with { type: "t
 import xmanifold3d_flange from "./examples/manifold3d-flange.fluent" with { type: "text" }
 import xrays from "./examples/rays.fluent" with { type: "text" }
 import xmemory from "./examples/memory.fluent" with { type: "text" }
+import xmind from "./examples/mind.fluent" with { type: "text" }
+import xletters from "./examples/letters.fluent" with { type: "text" }
 import xparentheses from "./examples/parentheses.fluent" with { type: "text" }
 import xease from "./examples/ease.fluent" with { type: "text" }
 import xease_use from "./examples/ease-use.fluent" with { type: "text" }
@@ -142,6 +144,8 @@ export const EXAMPLES = {
   "manifold3d-flange": example(xmanifold3d_flange),
   rays: example(xrays),
   memory: example(xmemory),
+  mind: example(xmind),
+  letters: example(xletters),
   parentheses: example(xparentheses),
   ease: example(xease),
   "ease-use": example(xease_use),

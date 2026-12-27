@@ -35,6 +35,7 @@ const app = await bundle("App", {
 // Copy static datasets the examples fetch at runtime (the deployed site is
 // static – no /mnist.safetensors or /names.txt route like the dev server has)
 await Bun.write(`${outdir}/mnist.safetensors`, Bun.file("./mnist.safetensors"));
+await Bun.write(`${outdir}/digits28.safetensors`, Bun.file("./digits28.safetensors"));
 await Bun.write(`${outdir}/names.txt`, Bun.file("./names.txt"));
 await Bun.write(`${outdir}/BQN386.ttf`, Bun.file("./BQN386.ttf"));
 // The site's Fluent files, each at its address: what a page's import reads

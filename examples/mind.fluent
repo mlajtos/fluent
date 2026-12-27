@@ -1,0 +1,120 @@
+; # A mind of four decisions
+
+; Put everything a mind knows outside it, in a table: what there is, what is true, even what the words mean. What is left inside is to know what to look up. Here that takes one decision for each of four kinds of words. With them it answers questions, sees what is like what, and learns words that you make up.
+
+; ## What it can look up
+; Twenty-four countries, each with its capital, its language and its continent. A fact is a row of the table: who, by which link, whom.
+countries: "France Italy Germany Spain Greece Poland Hungary Slovakia Sweden Norway Russia Denmark Finland Portugal Turkey Japan China Thailand Vietnam Iran Egypt Kenya Peru Brazil" split " ",
+capitals: "Paris Rome Berlin Madrid Athens Warsaw Budapest Bratislava Stockholm Oslo Moscow Copenhagen Helsinki Lisbon Ankara Tokyo Beijing Bangkok Hanoi Tehran Cairo Nairobi Lima Brasilia" split " ",
+languages: "French Italian German Spanish Greek Polish Hungarian Slovak Swedish Norwegian Russian Danish Finnish Portuguese Turkish Japanese Chinese Thai Vietnamese Persian Arabic Swahili Quechua" split " ",
+continents: "Europe Asia Africa America" split " ",
+links: "capital language continent" split " ",
+names: countries ++ capitals ++ languages ++ continents,
+who: 0..<72 % 24,
+link: floor(0..<72 ÷ 24),
+shores: concat((fill([14], 0), fill([6], 1), fill([2], 2), fill([2], 3))), ; which continent each is on
+whom: concat((24 + 0..<24, 48 + 0..<23, [61], 71 + shores)), ; Brazil speaks what Portugal does
+Grid(4)(unstack(0..<24) ' { i | Text("**" ++ (countries_i) ++ "** " ++ (names_(whom_i)) ++ ", " ++ (names_(whom_(24 + i))) ++ ", " ++ (names_(whom_(48 + i)))) }),
+
+; ## What it decides
+; It holds a thing, the thing before it, and a link. A question is read word by word, and each word leaves a row of the table with a hole in it, which the mind fills in. The only thing it decides is which hole:
+; - after a **link** – France, capital: …
+; - after a link **back** – Paris, capital of: …
+; - after **as** – France, Paris, as: …
+; - after **so** – France, Paris, as Italy, so: …
+holes: ("nothing", "whom", "who", "link"),
+kindsNames: ("link", "back", "as", "so"),
+decided: $[1, 2, 3, 1],
+think: { kinds, codes, decided | ; kinds of words: 0 a thing, 1 a link, 2 a link back, 3 as, 4 so, 5 no word; −1 is nothing held
+  nobody: fill([#kinds], -1),
+  choice: concat(([0], decided, [0])),
+  is: { column, held | column = unsqueeze(held, -1) },
+  ListScan(unstack(0..<(shape(kinds)_1)), { held, j |
+    (e, g, l): held,
+    (kind, code): (transpose(kinds)_j, transpose(codes)_j),
+    g: where(kind = 0, e, g),
+    e: where(kind = 0, code, e),
+    l: where(kind = 1 ∨ (kind = 2), code, l),
+    hole: choice_kind,
+    fits: where(unsqueeze(hole = 1, -1), is(who, e) + is(link, l), where(unsqueeze(hole = 2, -1), is(link, l) + is(whom, e), is(who, g) + is(whom, e))),
+    row: where(max(fits, -1) = 2, argmax(fits, -1), -1),
+    filled: { column | where(row < 0, -1, column_(row ⌈ 0)) },
+    (where(hole = 1, filled(whom), where(hole = 2, filled(who), e)), g, where(hole = 3, filled(link), l))
+  }, (nobody, nobody, nobody))
+},
+last: { states | states_(-1)_0 },
+
+; Press a decision to change it, and see what the mind can no longer do. It is asked everything there is to ask: where every link leads, whose capital every capital is, by what link the two of a fact hang together, France is to Paris as Italy is to what for every two countries, and whether two countries lie on one continent.
+exam: { decided |
+  asked: { kinds, codes | think(fill([#(codes_0), 1], 1) * kinds, stack(codes, 1), decided) },
+  (a, c): (floor(0..<576 ÷ 24), 0..<576 % 24),
+  none: a * 0,
+  shore: { x | last(asked([0, 1], (x, none + 2))) },
+  (
+    μ(last(asked([0, 1], (who, link))) = whom),
+    μ(last(asked([0, 2], (24 + 0..<24, 0..<24 * 0))) = (0..<24)),
+    μ(asked([0, 0, 3], (who, whom, who * 0))_(-1)_2 = link),
+    μ(last(asked([0, 0, 3, 0, 4], (a, whom_a, none, c, none))) = (whom_c)),
+    μ(shore(a) = (shore(c)) = (shores_a = (shores_c)) * (shore(a) ≥ 0)),
+  )
+},
+abilities: ("follows a link", "goes back", "sees the link", "draws an analogy", "tells the same from another"),
+marks: ${ exam(decided) },
+Grid(4)(unstack(0..<4) ' { k | Button(${ "after a " ++ (kindsNames_k) ++ " → " ++ (holes_(decided_k)) }, { decided:= where(0..<4 = k, decided + 1 % 4, decided) }) }),
+
+${ Grid(5)(unstack(0..<5) ' { k | Text("**" ++ format(round(marks_k * 100)) ++ " %** " ++ (abilities_k)) }) },
+
+; ## Ask it
+; Write a question of names and of these words: capital, language, continent; the same three with an o before them to go back – ocapital is whose capital it is; as, and so. A word of your own works as well, once it is learned:
+question: $"France Paris as Italy so",
+words: $((("capital", [1, 5, 5], [0, 0, 0]), ("language", [1, 5, 5], [1, 0, 0]), ("continent", [1, 5, 5], [2, 0, 0]), ("ocapital", [2, 5, 5], [0, 0, 0]), ("olanguage", [2, 5, 5], [1, 0, 0]), ("ocontinent", [2, 5, 5], [2, 0, 0]), ("as", [3, 5, 5], [0, 0, 0]), ("so", [4, 5, 5], [0, 0, 0]))),
+placeOf: { list, name | hits: stack(list ' { x | x ≡ name }), where(max(hits) > 0, argmax(hits), -1) },
+tokensOf: { words, name | ; a word of the question as three tokens: a thing, or the row of a word
+  thing: placeOf(names, name), known: placeOf(words ' { w | w_0 }, name),
+  cond(guard(thing ≥ 0, { ([0, 5, 5], thing * [1, 0, 0]) }), guard(known ≥ 0, { (words_known_1, words_known_2) }), { ([5, 5, 5], [0, 0, 0]) })
+},
+spell: { i | cond(guard(i < 0, { "nothing" }), { names_i }) },
+answer: { question, words, decided |
+  strange: ListReduce(question split " ", { all, w | cond(guard(placeOf(names, w) ⌈ placeOf(words ' { x | x_0 }, w) < 0, { all ++ " " ++ w }), { all }) }, ""),
+  rows: question split " " ' { w | tokensOf(words, w) },
+  cond(guard(#strange > 0, { "It does not know" ++ strange }), { spell(last(think(concat(rows ' { r | r_0 }) ⍴ [1, -1], concat(rows ' { r | r_1 }) ⍴ [1, -1], decided))_0) })
+},
+Grid(1)(
+  TextEditor(question),
+  ${ Text("### " ++ answer(question, words, decided)) },
+),
+
+; ## Teach it a word
+; Think of a word, and do not say what it means. Give examples: from what it leads to what, a pair to a line. The mind holds every meaning of one to three steps that fits them all, 258 to begin with. Where they agree, it knows the answer even before it knows the word; where they quarrel, it asks:
+steps: ("its capital", "its language", "its continent", "whose capital it is", "whose language it is", "whose continent it is"),
+short: { k | all: 0 ..< 6^k, stack(unstack(0..<3) ' { p | cond(guard(p < k, { floor(all ÷ 6^(k - 1 - p)) % 6 }), { all * 0 - 1 }) }, 1) },
+meanings: concat((short(1), short(2), short(3)), 0), ; a row of steps each, −1 for none
+(stepKinds, stepLinks): (where(meanings < 0, 5, 1 + (meanings ≥ 3)), meanings ⌈ 0 % 3),
+likely: 6 ^ (0 - Σ(meanings ≥ 0, -1)) ÷ 3, ; the short ones first
+leads: { ; where each meaning leads from each thing, thought through by the mind: [258, 75]
+  (m, x): (floor(0..<(258*75) ÷ 75), 0..<(258*75) % 75), last(think(concat((m * 0 ⍴ [-1, 1], stepKinds_m), 1), concat((x ⍴ [-1, 1], stepLinks_m), 1), [1, 2, 3, 1])) ⍴ [258, 75]
+}(),
+newWord: $"mothertongue",
+told: $"Paris French",
+pairs: ${ told split "\n" ' { l | l split " " } . { ls | ListReduce(ls, { kept, l | cond(guard(#l < 2, { kept }), { p: (placeOf(names, l_0), placeOf(names, l_1)), cond(guard(p_0 < 0 ∨ (p_1 < 0), { kept }), { kept ++ (stack(p),) }) }) }, ()) } },
+fits: ${ ListReduce(pairs, { f, p | f * (transpose(leads)_(p_0) = (p_1)) }, fill([258], 1)) },
+views: ${ held: fits * likely, stack(unstack(0..<76) ' { y | Σ(leads = (y - 1) * (held ⍴ [-1, 1]), 0) }) ÷ (Σ(held) ⌈ 0.000001) }, ; for each answer, nothing first, its share at each thing
+sure: ${ max(views, 0) },
+says: ${ argmax(views, 0) - 1 },
+meant: ${ argmax(fits * likely) },
+inWords: { m | ListReduce(unstack(meanings_m), { said1, k | cond(guard(k < 0, { said1 }), { cond(guard(#said1 = 0, { steps_k }), { said1 ++ ", then " ++ (steps_k) }) }) }, "") },
+Grid(2)(Text("**the word**"), TextEditor(newWord), Text("**examples**"), TextEditor(told)),
+
+about: $"Cairo",
+Grid(1)(
+  ${ Text(cond(
+    guard(Σ(fits) = 0, { "No meaning of one to three steps fits these." }),
+    { format(Σ(fits)) ++ " of 258 meanings fit. The shortest: **" ++ inWords(meant) ++ "**." })) },
+  ${ Text(cond(
+    guard(Σ(fits) = 0, { "" }),
+    guard(min(sure) > 0.999, { "They agree about everything, so it can sleep on it." }),
+    { "They agree about " ++ format(Σ(sure > 0.999)) ++ " of 75 things. What it would like to be told: where does it lead from **" ++ (names_(argmin(sure))) ++ "**?" })) },
+  Grid([1, 3])(TextEditor(about), ${ x: placeOf(names, about), Text(cond(guard(x < 0, { "It does not know that name." }), guard(Σ(fits) = 0, { "–" }), guard(sure_x < 0.55, { "It does not know." }), { "**" ++ spell(says_x) ++ "**, " ++ format(round(sure_x * 100)) ++ " % sure" })) }),
+  Button("Sleep on it: write the word into the book", { when(Σ(fits) > 0 ∧ (min(sure) > 0.999), { words:= words ++ ((newWord ++ "", stepKinds_meant, stepLinks_meant),) }) }),
+  ${ Text("In its book: " ++ ListReduce(words ' { w | w_0 }, { a, b | a ++ ", " ++ b })) },
+),

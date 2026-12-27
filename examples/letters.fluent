@@ -1,0 +1,97 @@
+; # A reader of digits in 57 letters
+
+; This line of Python tells a handwritten digit. X is its picture, p is the digit:
+; ```text
+; from numpy import*
+; d=gradient
+; p=argmin([*b"+0GZe1hI-YUmra./_J&UyWxx=xq3f+2_e|#p&fw&0 &SsG-R.b%]Ho@9P"]**c_[11:21]@
+; fft.irfftn(X*d(d(X))).T[:,:3].flat[:57])
+; ```
+; There is no model to load. All it has learned is the 57 letters in the quotes. Here it is taken apart, and then taught again.
+
+; ## The digits
+; Two thousand digits somebody wrote, 28 by 28 pixels each. The first thousand are to learn from, the others to be tried on:
+file: LoadSafeTensorFromURL("digits28.safetensors"),
+here: ${ (#file) > 0 },
+digits: ${ cond(guard(here, { file_0_1 ÷ 255 ⍴ [-1, 28, 28] }), { fill([2000, 28, 28], 0) }) },
+labels: ${ cond(guard(here, { flat(file_1_1) }), { fill([2000], 0) }) },
+half: 1000,
+sheet: { x | permute(x ⍴ [2, 12, 28, 28], [0, 2, 1, 3]) ⍴ [56, 336] },
+larger28: { x, k | (rows, cols): (floor(0 ..< k*shape(x)_0 ÷ k), floor(0 ..< k*shape(x)_1 ÷ k)), transpose(transpose(x_rows)_cols) }, ; each number k times over, down and across
+${ unsqueeze(larger28(sheet(slice(digits, half, 24)), 2*Density()), -1) * light(ink) },
+
+; ## Letters as numbers
+; A letter is a number, + is 43. The line raises it to the powers 11 to 20, one for each digit from 0 to 9. The results do not fit into the 64 bits of a whole number, so they turn over like the counter of a car, and what is left looks like chance. Every letter gives ten such numbers, and always the same ten.
+; The counter has eight wheels of 256 marks. A wheel that goes past its end moves the next one:
+turnOver: { wheels | ; [128, 8], the lowest wheel first
+  fold(0..<8, { s, i | (carry, done): s, v: transpose(wheels)_i + carry, (floor(v ÷ 256), done ++ (v % 256,)) }, (fill([128], 0), ()))_1 . { list | stack(list, 1) }
+},
+powers: ListScan(unstack(1 ..< 20), { wheels, k | turnOver(wheels * (0..<128 ⍴ [128, 1])) }, concat((0..<128 ⍴ [128, 1], fill([128, 7], 0)), 1)),
+asNumber: { wheels | v: Σ(wheels * (256 ^ (0..<8 - 8)), 1), where(v ≥ 0.5, v - 1, v) * 2 },
+numbersOf: stack((powers ↓ 10) ' asNumber, 1), ; [128, 10], each between −1 and 1
+text: $"+0GZe1hI-YUmra./_J&UyWxx=xq3f+2_e|#p&fw&0 &SsG-R.b%]Ho@9P",
+codes: ${ StringToCodes(text ++ "                                                          ") . { c | slice(c, 0, 57) ⌊ 126 ⌈ 0 } }, ; 57 of them: a longer text is cut, a shorter one ends in spaces
+
+; The ten numbers of each of the 57 letters:
+${ heat(larger28(transpose(numbersOf_codes), 6*Density())) },
+
+; ## What it looks at
+; d is the slope of the ink, down and across, and d of d is how the slope turns. Each pixel is multiplied by the turns at its own place, so only what is under the ink counts. Added up over a picture, they say which way its strokes run: one sum is large for strokes that stand, another for strokes that lie, a third tells / from \\. The six turns of three digits:
+at28: 0..<28,
+d: oneHot(at28 + 1 ⌊ 27, 28) - oneHot(at28 - 1 ⌈ 0, 28) ÷ (where(at28 = 0 ∨ (at28 = 27), 1, 2) ⍴ [28, 1]),
+turnsOf: { x |
+  (down, across): (d @ x, x @ transpose(d)),
+  stack((across - down, across - down, d @ down, d @ across, down @ transpose(d), across @ transpose(d)), 1) * unsqueeze(x, 1)
+},
+${ heat(larger28(permute(turnsOf(slice(digits, half, 3)), [0, 2, 1, 3]) ⍴ [84, 168], 4)) },
+
+; That is which way, but not where. So they are added up again and again, each time against another slow wave, light on one side of the picture and dark on the other. This is what the Fourier transform does; here it is a table of cosines nobody had to write. Only the 57 slowest are kept, so the exact place of a stroke matters little. Three of them, over the six turns:
+(a, b, c, m): (0..<57 % 3, floor(0..<57 ÷ 3) % 2, floor(0..<57 ÷ 6) % 3, floor(0..<57 ÷ 18)),
+q: 0..<4704,
+(i, j, r, k): (floor(q ÷ 1568), floor(q ÷ 784) % 2, floor(q ÷ 28) % 28, q % 28),
+waves: cos(2*π * (a (⊗ *) i ÷ 3 + (b (⊗ *) j ÷ 2) + (c (⊗ *) r ÷ 28) + (m (⊗ *) k ÷ 54))) * where(k = 0 ∨ (k = 27), 1, 2),
+heat(larger28(waves_[7, 24, 50] ⍴ [3, 6, 28, 28] . { w | permute(w, [0, 2, 1, 3]) ⍴ [84, 168] }, 4)),
+
+; ## Reading
+; Each of the 57 sums is multiplied by the ten numbers of its letter and added up, one total for each digit. The least total wins. Change a letter, or a few, and see how much each of them knows:
+sums: ${ s: turnsOf(digits) ⍴ [-1, 4704] @ transpose(waves), s ÷ σ(s) },
+totalsBy: { codes | sums @ (numbersOf_codes) },
+read: ${ argmin(totalsBy(codes), -1) },
+rightOf: { read, from | μ(slice(read = labels, from, half)) },
+share: { x | tenths: round(x * 1000), format(floor(tenths ÷ 10)) ++ "." ++ format(tenths % 10) ++ " %" },
+Grid(1)(
+  TextEditor(text),
+  ${ Text(cond(guard(here, { "### Right in " ++ share(rightOf(read, half)) ++ " of the second thousand" }), { "The digits are on their way…" })) },
+),
+
+; What it reads in the digits at the top; where it is wrong, the right one stands beside:
+${ Grid(12)(unstack(0..<24) ' { p | (is, so): (read_(half + p), labels_(half + p)), Text(cond(guard(is = so, { format(is) }), { "**" ++ format(is) ++ "** (" ++ format(so) ++ ")" })) }) },
+
+; ## Teaching it again
+; Start from letters drawn by chance, which know nothing. Then go over the places one after another, and at each try every letter of the keyboard on the thousand digits, and keep the best. No slope is used, only trying:
+learning: $0,
+place: $0,
+keys: concat((32 ..< 34, 35 ..< 92, 93 ..< 127)),
+byChance: { keys_(floor(rand([57]) * 93)) },
+taught: $byChance(),
+tryKeys: {
+  f: place % 57,
+  now: slice(totalsBy(taught), 0, half),
+  change: numbersOf_keys - (numbersOf_(taught_f)), ; [93, 10]
+  ; the totals with each key in this place, turned so that the largest wins
+  all: unsqueeze(change, 1) * unsqueeze(slice(sums, [0, f], [half, 1]), 0) + now * (0 - 4 ÷ σ(now)),
+  sure: μ(Σ(logSoftmax(all, -1) * oneHot(slice(labels, 0, half), 10), -1), -1),
+  taught:= where(0..<57 = f, keys_(argmax(sure)), taught),
+  place:= place + 1
+},
+{ when(learning ∧ here, tryKeys) } ⟳ Time()*30,
+Grid(3)(
+  Button(${ cond(guard(learning, { "Stop" }), { "Learn" }) }, { learning:= 1 - learning }),
+  Button("Letters by chance", { taught:= byChance(), place:= 0 }),
+  Button("Put them into the line above", { text:= CodesToString(taught) }),
+),
+
+Grid(1)(
+  ${ CodesToString(taught) },
+  ${ readNow: argmin(totalsBy(taught), -1), Text("After " ++ format(place) ++ " places: right in " ++ share(rightOf(readNow, 0)) ++ " of the thousand it learns from, and in " ++ share(rightOf(readNow, half)) ++ " of the other thousand. The line from Python has 94.9 %.") },
+),
