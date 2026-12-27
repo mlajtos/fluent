@@ -34,17 +34,17 @@ Grid(1)(
 
 ; ## Using a value twice
 ; The article's next expression needs the distance r twice, once under 1 and once by itself: 1/r + r. Must r be cut out of the line and given a name?
-; `+ ⟜ reciprocal` adds a value to its own reciprocal. The value arrives from the left once, and the function uses it twice:
+; `+ ⟜ ÷` adds a value to its own reciprocal, since `÷` of one number is 1 over it. The value arrives from the left once, and the function uses it twice:
 (x, y): (3, 4),
 Grid(1)(
-  shown(`x^2 + y^2 . √ . (+ ⟜ reciprocal)`),
+  shown(`x^2 + y^2 . √ . (+ ⟜ ÷)`),
   shown(`x^2 + y^2 . √ . { r | 1÷r + r }`),
 ),
 
 ; The second line does name it, but at the place where it is used, and the name is gone after `}`. Nothing before it had to be changed. The article asks for a graph where the root is computed once and read twice. Written out in full, and with the value handed on:
 Grid(2)(
   `1 ÷ √(x^2 + y^2) + √(x^2 + y^2)`,
-  `x^2 + y^2 . √ . (+ ⟜ reciprocal)`,
+  `x^2 + y^2 . √ . (+ ⟜ ÷)`,
 ),
 
 ; ## Asking a question once
