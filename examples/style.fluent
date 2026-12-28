@@ -47,6 +47,12 @@ total: 1 + 2
   + 3,
 total,
 
+; ## What changes
+; `$` marks a value that can change, and `:=` writes a new one. That is all there is to write: a line that reads it is worked out again, and so is a line that reads that line. Do not wrap them in `${ … }`:
+apples: $3,
+price: apples * 2,
+Grid(2)(Button("One more apple", { apples:= apples + 1 }), Text("**" ++ format(price) ++ "** for " ++ format(apples))),
+
 ; ## Your own operators
 ; Define an operator whenever an operation of two arguments recurs, or has a sign of its own. Bind the glyph in parentheses and write it between its arguments: it follows the spacing rules of `+`. Any function stands there, words too.
 (∥): ÷ ⍢ +, ; resistors in parallel

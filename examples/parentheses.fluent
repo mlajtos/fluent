@@ -21,15 +21,15 @@ Grid(1)(
 steps: ("this", "- that", "* scale", "^ 2", ". Σ", ". √"),
 written: $1,
 quoted: { text | "`" ++ text ++ "`" },
-sofar: ${ steps ↑ written ⌿ { a, b | a ++ " " ++ b } },
+sofar: steps ↑ written ⌿ { a, b | a ++ " " ++ b },
 Grid(1)(
   Grid(2)(
     Button("Next step", { written:= written + 1 ⌊ #steps }),
     Button("Start again", { written:= 1 }),
   ),
-  ${ Text(quoted(sofar)) },
-  ${ execute(quoted(sofar)) },
-  ${ execute(sofar) },
+  Text(quoted(sofar)),
+  execute(quoted(sofar)),
+  execute(sofar),
 ),
 
 ; ## Using a value twice
@@ -69,7 +69,7 @@ Grid(1)(
     Button("With a hole", { data:= [1, 0, 0÷0] }),
   ),
   data,
-  ${ verdict(data) },
+  verdict(data),
 ),
 
 ; ## Sums before products
@@ -121,13 +121,11 @@ obey((5, 1), ".:/"),
 
 ; The article's line for 1/r + r, word by word, with the pile after each. The line can be changed:
 struck: $"3 2 ..^ 4 2 ..^ ..+ .sqrt 1 .; .:/ ..+",
+words: struck split " ",
+piles: ListScan(words, obey, ()) ↓ 1,
 Grid(1)(
   TextEditor(struck),
-  ${
-    words: struck split " ",
-    piles: ListScan(words, obey, ()) ↓ 1,
-    Grid([1, 4])(ListZip(words, piles) ' { row | (Text(quoted(row_0)), Text(quoted(format(row_1)))) })
-  },
+  Grid([1, 4])(ListZip(words, piles) ' { row | (Text(quoted(row_0)), Text(quoted(format(row_1)))) }),
 ),
 
 ; ## Your own line
@@ -135,6 +133,6 @@ Grid(1)(
 mine: $"3^2 + 4^2 . √",
 Grid(1)(
   TextEditor(mine),
-  ${ execute(quoted(mine)) },
-  ${ execute(mine) },
+  execute(quoted(mine)),
+  execute(mine),
 ),
