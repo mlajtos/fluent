@@ -761,7 +761,7 @@ const CodeWidgetView = ({ d }: { d: UIDesc }) => {
 const CodeEditorWidgetView = ({ d }: { d: UIDesc }) => {
   useSignals()
   const { text, write } = useText(d.slots.source)
-  return <CodeEditorView value={text} onChange={write} auto={d.props.auto === true} />
+  return <CodeEditorView value={text} onChange={write} auto />
 }
 
 const WIDGETS: Record<string, (p: { d: UIDesc }) => JSX.Element> = {

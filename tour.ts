@@ -45,13 +45,13 @@ status: { check, done, hint |
 challenge: { src, check, done, hint |
   code: $(src),
   result: CodeEvaluate(code),
-  (CodeEditor(code, "auto"), result, status({ check(result, code) }, done, hint))
+  (CodeEditor(code), result, status({ check(result, code) }, done, hint))
 },
 
 ; An unchecked cell – editor and live result only.
 demo: { src |
   code: $(src),
-  (CodeEditor(code, "auto"), CodeEvaluate(code))
+  (CodeEditor(code), CodeEvaluate(code))
 },
 
 ; The header doubles as navigation – every room's first row is

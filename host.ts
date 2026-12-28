@@ -636,9 +636,8 @@ const Pointer = (target: Value, range?: Value, press?: Value, release?: Value) =
   })
 
 const Code = (source: Value) => widget("Code", {}, { source })
-// CodeEditor(code) fills its container; CodeEditor(code, "auto") sizes itself to its
-// content and grows as you type – for editors in auto-sized rows
-const CodeEditor = (source: Value, sizing?: Value) => widget("CodeEditor", { auto: String(sizing ?? "") === "auto" }, { source })
+// CodeEditor(code) is as high as its content and grows as you type
+const CodeEditor = (source: Value) => widget("CodeEditor", {}, { source })
 
 const Print = (value: Value) => widget("Print", {}, {}, [value])
 const PrettyPrint = (value: Value) => widget("PrettyPrint", {}, {}, [value])

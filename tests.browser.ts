@@ -1211,8 +1211,8 @@ test("a reactive cell: lifts inside CodeEvaluate survive slider drags", async ({
   await expect(panel(page).locator("canvas").first()).toBeVisible()
 })
 
-test("CodeEditor auto mode sizes to its content", async ({ page }) => {
-  await open(page, `code: $("a: 1,\nb: 2,\nc: 3,\nd: 4,\na + b + c + d"),\n(CodeEditor(code, "auto"), CodeEvaluate(code))`)
+test("CodeEditor sizes to its content", async ({ page }) => {
+  await open(page, `code: $("a: 1,\nb: 2,\nc: 3,\nd: 4,\na + b + c + d"),\n(CodeEditor(code), CodeEvaluate(code))`)
   await expect(panel(page)).toContainText("10")
   const cell = page.locator("section", { hasText: "a: 1" }).first()
   // the fit is measured a frame after mount – poll rather than snapshot
@@ -1220,7 +1220,7 @@ test("CodeEditor auto mode sizes to its content", async ({ page }) => {
 })
 
 test("hover on a value highlights its source in the cell that produced it", async ({ page }) => {
-  await open(page, `code: $("1 + 2*3"),\n(CodeEditor(code, "auto"), CodeEvaluate(code))`)
+  await open(page, `code: $("1 + 2*3"),\n(CodeEditor(code), CodeEvaluate(code))`)
   await expect(panel(page)).toContainText("7")
   await page.getByText("7", { exact: true }).last().hover()
   const hl = page.locator(".ast-hover-highlight").first()
@@ -1231,7 +1231,7 @@ test("hover on a value highlights its source in the cell that produced it", asyn
 test("hover docs show exactly one card no matter how many editors mounted", async ({ page }) => {
   // regression: providers registered per editor mount, stacking one more
   // identical doc card onto every hover
-  await open(page, `a: $("sum([1, 2, 3])"), b: $("1 + 1"), c: $("2 + 2"),\n(CodeEditor(a, "auto"), CodeEditor(b, "auto"), CodeEditor(c, "auto"), CodeEvaluate(a))`)
+  await open(page, `a: $("sum([1, 2, 3])"), b: $("1 + 1"), c: $("2 + 2"),\n(CodeEditor(a), CodeEditor(b), CodeEditor(c), CodeEvaluate(a))`)
   await expect(panel(page)).toContainText("6")
   await page.locator(".view-line", { hasText: "sum([1, 2, 3])" }).first()
     .locator("span", { hasText: /^sum$/ }).first().hover()
@@ -1247,8 +1247,8 @@ test("swapping views does not recycle another view's mounted editor", async ({ p
   await open(page, [
     `step: $(0),`,
     `one: $("1 + 1"), many: $("v: [1, 2, 3],\nw: [4, 5, 6],\nv + w"),`,
-    `roomA: Grid(1)(Text("room a"), CodeEditor(one, "auto"), Button("go", { step← 1 })),`,
-    `roomB: Grid(1)(Text("room b"), CodeEditor(many, "auto")),`,
+    `roomA: Grid(1)(Text("room a"), CodeEditor(one), Button("go", { step← 1 })),`,
+    `roomB: Grid(1)(Text("room b"), CodeEditor(many)),`,
     `$({ ListGet((roomA, roomB), step()) })`,
   ].join("\n"))
   await expect(panel(page).getByText("room a")).toBeVisible()
