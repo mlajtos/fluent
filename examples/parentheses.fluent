@@ -4,13 +4,15 @@
 
 ; ## Adding a scale
 ; How far apart are two points, and how far when each axis has a scale of its own? In most languages the second line is the first one changed in four places:
-; ```text
+; ```javascript
 ; sqrt(pow2(this.x - that.x) + pow2(this.y - that.y))
 ; sqrt(pow2(scale.x * (this.x - that.x)) + pow2(scale.y * (this.y - that.y)))
 ; ```
 ; A point can be one value, so nothing is written twice. Spaced operators run left to right, and `.` hands what stands on its left to the function on its right. The scale goes in at one place:
 this: [7, 6], that: [4, 2], scale: [1, 2],
-shown: { code | Text(format(code) ++ " → " ++ format(execute(code))) },
+quoted: { text | "`" ++ text ++ "`" },
+unquoted: { code | format(code) ↓ 1 ↓ -1 },
+shown: { code | "```fluent\n" ++ unquoted(code) ++ "\n```\n" ++ quoted(format(execute(code))) . Text },
 Grid(1)(
   shown(`this - that ^ 2 . Σ . √`),
   shown(`this - that * scale ^ 2 . Σ . √`),
@@ -20,7 +22,6 @@ Grid(1)(
 ; Such a line is whole after every step, so it can be written without going back. Press the button to write the next step. The tree grows only at its root:
 steps: ("this", "- that", "* scale", "^ 2", ". Σ", ". √"),
 written: $1,
-quoted: { text | "`" ++ text ++ "`" },
 sofar: steps ↑ written ⌿ { a, b | a ++ " " ++ b },
 Grid(1)(
   Grid(2)(
@@ -49,7 +50,7 @@ Grid(2)(
 
 ; ## Asking a question once
 ; Data with a hole in it must be refused with a word about the hole, and data with a zero must be refused too. With `if`, the question about the hole is either asked twice or stored under a name:
-; ```text
+; ```javascript
 ; if data.any(is_nan) || data.any(is_zero) {
 ;   if data.any(is_nan) { log("uh oh!"); }
 ;   return Error;
@@ -132,7 +133,7 @@ Grid(1)(
 ; Write any line, and see where it still wants a parenthesis:
 mine: $"3^2 + 4^2 . √",
 Grid(1)(
-  TextEditor(mine),
+  CodeEditor(mine),
   execute(quoted(mine)),
   execute(mine),
 ),
