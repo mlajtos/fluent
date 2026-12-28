@@ -82,8 +82,8 @@ drawn(`a+b * c+d ^ 2`),
 ; The school's own favourite, a²b² + c²d², is not a line of such steps. It is the same thing done to two pairs, so the pairs can stand in rows:
 drawn(`[a, c] * [b, d] ^ 2 . Σ`),
 
-; Without spaces a line runs left to right too, so a few steps can stand on the right of an operator as well:
-drawn(`a*b + c ^ d-c*b`),
+; Without spaces a line runs left to right too, so a few steps can stand on either side of an operator:
+drawn(`a*b+c ^ d-c*b`),
 
 ; With and without spaces makes two levels, and no more. When what stands on the right is itself two such groups joined, it still takes a parenthesis:
 drawn(`a*b - (a+b * c+d)`),
@@ -105,7 +105,7 @@ Grid(1)(
 ;
 ; Marks alone put the used values back on top. A word without marks puts its own value there. That is the whole language, and its functions can be Fluent's:
 amid: { word, marks | Σ(StringToCodes(word) (⊗ =) StringToCodes(marks), -1) },
-chosen: { values, wanted | ListGather(values, >wanted ↑ Σ(wanted)) },
+chosen: { values, wanted | values _ (>wanted ↑ Σ(wanted)) },
 obey: { pile, word |
   n: Σ(amid(word, ".:;,")),
   seen: pile ↑ -n,
